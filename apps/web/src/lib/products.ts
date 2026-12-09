@@ -1,4 +1,4 @@
-import { formatCents, type ProductSummary, type Totals } from '@cartinos/shared';
+import { formatCents, type AdminProductListResponse, type ProductSummary, type Totals } from '@cartinos/shared';
 import { h, productThumb, userAvatar } from './ui.ts';
 
 /** Fila de producto de la home (también en el detalle de grupo). */
@@ -29,17 +29,39 @@ export function productItem(p: ProductSummary): HTMLLIElement {
   }
   if (settled) content.append(h('span', { class: 'list-item__supporting' }, p.archived ? 'Archivado · Al día' : 'Al día'));
 
+  return productRow(p, content, settled);
+}
+
+function productRow(p: ProductSummary, content: HTMLElement, dimmed: boolean): HTMLLIElement {
   return h(
     'li',
     null,
     h(
       'a',
-      { class: `list-item${settled ? ' list-item--settled' : ''}`, href: `/product?id=${p.id}` },
+      { class: `list-item${dimmed ? ' list-item--settled' : ''}`, href: `/product?id=${p.id}` },
       productThumb(p),
       content,
       h('span', { class: 'list-item__trailing' }, `${formatCents(p.monthlyCostCents)}/mes`),
     ),
   );
+}
+
+type AdminProduct = AdminProductListResponse['products'][number];
+
+/** Fila del panel de administración: propietario, participantes y deuda total (no la mía). Archivados atenuados. */
+export function adminProductItem(p: AdminProduct): HTMLLIElement {
+  const n = p.participants;
+  const headline = h('span', { class: 'list-item__headline' }, p.name);
+  const content = h(
+    'span',
+    { class: 'list-item__content' },
+    p.archived ? h('span', { class: 'list-item__title-row' }, headline, h('span', { class: 'chip chip--plain chip--small' }, 'Archivado')) : headline,
+    h('span', { class: 'list-item__supporting' }, `De ${p.owner.username} · ${n} ${n === 1 ? 'participante' : 'participantes'}`),
+    p.debtCents > 0
+      ? h('span', { class: 'list-item__supporting' }, 'Deuda total ', h('span', { class: 'amount-owe' }, formatCents(p.debtCents)))
+      : h('span', { class: 'list-item__supporting' }, 'Al día'),
+  );
+  return productRow(p, content, p.archived);
 }
 
 /** Saldos sumados desde las filas (lo que debo y lo que me deben). */

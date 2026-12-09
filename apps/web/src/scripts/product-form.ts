@@ -49,6 +49,8 @@ const removeBtn = $('#image-remove');
 let productId: number | null = location.pathname.includes('/edit') ? Number(new URLSearchParams(location.search).get('id')) : null;
 let existing: ProductDetail | null = null;
 let myId = 0;
+/** Propietario del producto (yo al crear). Nunca puede ser participante (regla 2). */
+let ownerId = 0;
 let rows: Row[] = [];
 let groups: GroupSummary[] = [];
 let newImage: { blob: Blob; url: string } | null = null;
@@ -63,10 +65,12 @@ async function init(): Promise<void> {
       productId === null ? null : api<ProductDetail>('GET', `/products/${productId}`),
     ]);
     myId = me.user.id;
+    ownerId = detail?.owner.id ?? myId;
     groups = list.groups;
     if (detail) {
       existing = detail;
-      if (!existing.isOwner || existing.archived) return location.replace(`/product?id=${detail.id}`);
+      // Un admin edita como si fuera el propietario (regla 19).
+      if (!(existing.isOwner || me.isAdmin) || existing.archived) return location.replace(`/product?id=${detail.id}`);
       fill(existing);
     }
     renderGroupOptions(existing?.group ?? null);
@@ -210,7 +214,7 @@ function addRow(user: UserPublic, kind: ShareKind, value: string): Row {
 attachUserSearch({
   input: searchInput,
   results,
-  exclude: () => new Set([myId, ...rows.map((r) => r.user.id)]),
+  exclude: () => new Set([ownerId, ...rows.map((r) => r.user.id)]),
   onPick: (u) => {
     const row = addRow(u, 'fixed', '');
     update();
@@ -232,7 +236,7 @@ function renderGroupOptions(current: GroupRef | null): void {
 groupSelect.addEventListener('change', () => {
   const g = groups.find((x) => String(x.id) === groupSelect.value);
   if (!g) return;
-  const present = new Set([myId, ...rows.map((r) => r.user.id)]);
+  const present = new Set([ownerId, ...rows.map((r) => r.user.id)]);
   const added = g.members.filter((m) => !present.has(m.id)).map((m) => addRow(m, 'fixed', ''));
   update();
   if (added.length) {
@@ -273,7 +277,7 @@ function update(): boolean {
     const over = assigned > cost;
     summary.textContent = over
       ? `Asignado ${formatCents(assigned)} de ${formatCents(cost)}: supera el precio en ${formatCents(assigned - cost)}`
-      : `Asignado ${formatCents(assigned)} de ${formatCents(cost)} · Tu parte ${formatCents(cost - assigned)}`;
+      : `Asignado ${formatCents(assigned)} de ${formatCents(cost)} · ${ownerId === myId ? 'Tu parte' : `Parte de ${existing?.owner.username ?? ''}`} ${formatCents(cost - assigned)}`;
     summary.classList.toggle('summary--error', over);
     if (over) valid = false;
   }

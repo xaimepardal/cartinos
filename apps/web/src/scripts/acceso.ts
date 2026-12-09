@@ -14,8 +14,11 @@ async function login(): Promise<void> {
   } catch (err) {
     $('#status').hidden = true;
     $('#failed').hidden = false;
+    const title = $('#failed .headline');
     const detail = $('#failed .body-medium');
-    if (!(err instanceof HttpError)) detail.textContent = 'No se pudo conectar. Inténtalo de nuevo con el mismo enlace.';
+    title.textContent = err instanceof HttpError && err.code === 'account_disabled' ? 'Cuenta desactivada' : 'Enlace no válido';
+    if (err instanceof HttpError && err.code === 'account_disabled') detail.textContent = 'Esta cuenta está desactivada. Habla con el administrador.';
+    else if (!(err instanceof HttpError)) detail.textContent = 'No se pudo conectar. Inténtalo de nuevo con el mismo enlace.';
     else if (err.status === 429) detail.textContent = 'Demasiados intentos. Espera un minuto y vuelve a abrir el enlace.';
     else detail.textContent = 'Puede que lo hayas regenerado o que esté incompleto.';
   }

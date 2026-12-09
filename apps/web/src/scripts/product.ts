@@ -47,23 +47,30 @@ function renderHeader(): void {
     g.href = `/group?id=${p.group.id}`;
     g.hidden = false;
   }
+  const mine = p.owner.id === me.user.id;
   $('#p-owner').textContent =
-    p.isOwner && p.ownerPartCents !== null ? `Tu parte: ${formatCents(p.ownerPartCents)}` : `De ${p.owner.username}`;
+    mine && p.ownerPartCents !== null
+      ? `Tu parte: ${formatCents(p.ownerPartCents)}`
+      : `De ${p.owner.username}${p.ownerPartCents !== null ? ` · su parte: ${formatCents(p.ownerPartCents)}` : ''}`;
+  $('#admin-view').hidden = !(me.isAdmin && !mine);
 
-  if (p.isOwner) {
+  if (canManage()) {
     $('#owner-actions').hidden = false;
     $<HTMLAnchorElement>('#edit-link').href = `/product/edit?id=${p.id}`;
     $('#archive-btn').hidden = p.archived;
     $('#edit-link').hidden = p.archived;
   }
-  $('#shares-title').textContent = p.isOwner ? 'Meses pendientes por persona' : 'Tus meses pendientes';
+  $('#shares-title').textContent = canManage() ? 'Meses pendientes por persona' : 'Tus meses pendientes';
 }
 
 function renderShares(): void {
   const container = $('#shares');
   container.replaceChildren(...product.shares.map(shareCard));
-  $('#no-shares').hidden = product.shares.length > 0 || !product.isOwner;
+  $('#no-shares').hidden = product.shares.length > 0 || !canManage();
 }
+
+/** El propietario o un admin (regla 19). La API ya debería marcar isOwner para admins; isAdmin es el respaldo. */
+const canManage = (): boolean => product.isOwner || me.isAdmin;
 
 function shareCard(s: ShareDetail): HTMLElement {
   const isMe = s.user.id === me.user.id;

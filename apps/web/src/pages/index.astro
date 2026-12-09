@@ -8,7 +8,11 @@ import Icon from '../components/Icon.astro';
 
   <section id="register" class="stack" hidden aria-labelledby="register-title">
     <h2 id="register-title" class="headline">Bienvenido a Cartiños</h2>
-    <p class="body-medium">Reparte suscripciones y gastos mensuales y lleva la cuenta de quién debe qué. Solo necesitas un nombre de usuario.</p>
+    <p id="register-intro" class="body-medium">Reparte suscripciones y gastos mensuales y lleva la cuenta de quién debe qué. Solo necesitas un nombre de usuario.</p>
+    <div id="register-closed" class="card stack" role="status" hidden>
+      <p class="list-item__headline">El registro está cerrado.</p>
+      <p class="body-medium">Pide tu enlace al administrador.</p>
+    </div>
     <form id="register-form" class="stack" novalidate>
       <div class="text-field">
         <input
