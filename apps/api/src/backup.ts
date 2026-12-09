@@ -1,5 +1,7 @@
-// Copias de seguridad en Workers KV (regla 22). Un valor por copia: JSON gzip con todas las tablas salvo `sessions`;
-// los metadatos de KV (BackupMeta) permiten listar sin leer los valores.
+// Copias de seguridad en Workers KV (regla 22). Un valor por copia: JSON gzip con todas las tablas salvo `sessions`
+// y sin imágenes (avatares y productos): son lo que más CPU cuesta y el plan gratuito da 10 ms por invocación.
+// Al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo (mismo id).
+// Los metadatos de KV (BackupMeta) permiten listar sin leer los valores.
 import { TIME_ZONE, type BackupInfo, type BackupKind } from '@cartinos/shared';
 import { stmt, type Db, type Stmt } from './d1.ts';
 import { HttpError } from './http.ts';
@@ -31,11 +33,11 @@ const PREFIX = 'backup:';
 
 /** Tablas en orden de inserción (padres antes que hijos); se borran en orden inverso. Columnas BLOB aparte. */
 export const TABLES: { name: string; cols: string[]; blobs?: string[] }[] = [
-  { name: 'users', cols: ['id', 'username', 'access_key_lookup', 'access_key_enc', 'avatar', 'avatar_mime', 'avatar_updated_at', 'created_at', 'is_admin', 'disabled_at'], blobs: ['access_key_enc', 'avatar'] },
+  { name: 'users', cols: ['id', 'username', 'access_key_lookup', 'access_key_enc', 'created_at', 'is_admin', 'disabled_at'], blobs: ['access_key_enc'] },
   { name: 'settings', cols: ['key', 'value'] },
   { name: 'groups', cols: ['id', 'owner_id', 'name', 'created_at'] },
   { name: 'group_members', cols: ['group_id', 'user_id', 'added_at'] },
-  { name: 'products', cols: ['id', 'owner_id', 'name', 'monthly_cost_cents', 'image', 'image_mime', 'image_updated_at', 'start_period', 'archived_at', 'created_at', 'billing_day', 'group_id'], blobs: ['image'] },
+  { name: 'products', cols: ['id', 'owner_id', 'name', 'monthly_cost_cents', 'start_period', 'archived_at', 'created_at', 'billing_day', 'group_id'] },
   { name: 'shares', cols: ['id', 'product_id', 'user_id', 'kind', 'value', 'start_period', 'end_period'] },
   { name: 'charges', cols: ['id', 'share_id', 'period', 'amount_cents', 'paid_at', 'paid_marked_by', 'notified_at'] },
   { name: 'push_subscriptions', cols: ['id', 'user_id', 'endpoint', 'p256dh', 'auth', 'created_at'] },
@@ -181,8 +183,20 @@ export async function parseBackup(data: Uint8Array): Promise<BackupFile> {
  * e inserta las filas por tabla con json_each, en trozos que respetan el límite de tamaño de parámetro de D1.
  * Las tablas usan INTEGER PRIMARY KEY sin AUTOINCREMENT: no hay sqlite_sequence que ajustar.
  */
+/** Columnas de imagen que no van en la copia y se conservan al restaurar. */
+const IMAGES = [
+  { table: 'users', data: 'avatar', mime: 'avatar_mime', at: 'avatar_updated_at' },
+  { table: 'products', data: 'image', mime: 'image_mime', at: 'image_updated_at' },
+] as const;
+const KEEP = '_restore_images';
+
 export function restoreStatements(db: Db, file: BackupFile): Stmt[] {
-  const out: Stmt[] = [stmt(db, 'DELETE FROM sessions')];
+  const out: Stmt[] = [
+    stmt(db, 'DELETE FROM sessions'),
+    stmt(db, `DROP TABLE IF EXISTS ${KEEP}`),
+    stmt(db, `CREATE TABLE ${KEEP} (tbl TEXT NOT NULL, id INTEGER NOT NULL, data BLOB, mime TEXT, at TEXT)`),
+    ...IMAGES.map((i) => stmt(db, `INSERT INTO ${KEEP} SELECT '${i.table}', id, ${i.data}, ${i.mime}, ${i.at} FROM ${i.table} WHERE ${i.data} IS NOT NULL`)),
+  ];
   for (const t of [...TABLES].reverse()) out.push(stmt(db, `DELETE FROM ${t.name}`));
   for (const t of TABLES) {
     const sql = `INSERT INTO ${t.name} (${t.cols.join(', ')}) SELECT ${t.cols
@@ -213,6 +227,11 @@ export function restoreStatements(db: Db, file: BackupFile): Stmt[] {
     }
     flush();
   }
+  for (const i of IMAGES) {
+    out.push(stmt(db, `UPDATE ${i.table} SET (${i.data}, ${i.mime}, ${i.at}) = (SELECT data, mime, at FROM ${KEEP} k WHERE k.tbl = '${i.table}' AND k.id = ${i.table}.id)
+      WHERE id IN (SELECT id FROM ${KEEP} WHERE tbl = '${i.table}')`));
+  }
+  out.push(stmt(db, `DROP TABLE ${KEEP}`));
   return out;
 }
 

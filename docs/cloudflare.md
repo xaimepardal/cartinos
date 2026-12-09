@@ -88,7 +88,7 @@ npm run admin -- enable <username>
 - Cron Triggers: 5 por cuenta en el plan gratuito; Cartiños usa 1.
 - Imágenes (avatar y producto): WebP de 256 px, máx. 100 KB, guardadas en D1. Con un uso entre amigos, el límite de 500 MB está lejos.
 - KV: 1 000 escrituras/día y 1 GB. Las copias usan unas pocas al día.
-- Copias y CPU: crear o restaurar hace todo el trabajo (volcado, base64, gzip) en una invocación. Medido en Node, ~1 000 filas sin imágenes (≈200 KB de JSON) ya rondan los 10 ms, y cada imagen de 100 KB añade varios ms (sobre todo el gzip). Si una copia falla por CPU (error 1102), la restauración no cambia nada (es atómica); usa Time Travel o `wrangler d1 export`, o el plan de pago (30 s de CPU).
+- Copias y CPU: crear o restaurar se hace en una sola invocación. Las copias no incluyen imágenes (al restaurar se conservan las actuales), que era lo que más CPU consumía. Aun así, con muchos miles de filas podría superarse el límite de 10 ms (error 1102). La restauración es atómica, así que no cambia nada si falla. En ese caso usa Time Travel, `wrangler d1 export` o el plan de pago (30 s de CPU).
 
 Estado de uso: panel de Cloudflare → Workers & Pages → `cartinos` → Metrics, y D1 → `cartinos`.
 

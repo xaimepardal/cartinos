@@ -66,7 +66,7 @@ Volver a la versión anterior del código: `npx wrangler rollback --config apps/
 
 Guarda `CARTINOS_SECRET` (y la clave privada VAPID) junto a las copias. Sin el secreto, los enlaces de acceso de una copia no sirven.
 
-> En el plan gratuito, cada petición tiene 10 ms de CPU. Crear o restaurar copias desde la web puede fallar cuando haya muchas imágenes o varios miles de filas. En ese caso, usa `wrangler d1 export` y Time Travel.
+Las copias de la web no incluyen imágenes (avatares y fotos de producto), para no superar los 10 ms de CPU por petición del plan gratuito. Al restaurar se conservan las imágenes actuales. `wrangler d1 export` sí lo incluye todo.
 
 ## Administración por terminal
 

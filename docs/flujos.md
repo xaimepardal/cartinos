@@ -172,14 +172,14 @@ sequenceDiagram
   participant K as KV BACKUPS
   AD->>UI: Crear copia
   UI->>A: POST /admin/backups
-  A->>D: SELECT * de cada tabla (salvo sessions)
+  A->>D: SELECT de cada tabla (salvo sessions e imágenes)
   A->>A: JSON → gzip (CompressionStream)
   A->>K: put(id, gz, metadata{kind, fecha, tamaño, filas})
   AD->>UI: Restaurar (escribe RESTAURAR)
   UI->>A: POST /admin/backups/:id/restore
   A->>K: get(id) → gunzip → validar formato y versión
   A->>K: copia pre-restore del estado actual
-  A->>D: batch único: borrar tablas → insertar filas → borrar sesiones
+  A->>D: batch único: apartar imágenes actuales → borrar tablas →<br/>insertar filas → reponer imágenes → borrar sesiones
   A-->>UI: 204 → todos vuelven a entrar con su enlace
 ```
 
