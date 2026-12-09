@@ -1,0 +1,219 @@
+import { afterEach, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import type { BackupInfo } from '@cartinos/shared';
+import { base64ToHex, gzip, hexToBase64, RETENTION, SCHEMA_MIGRATION, TABLES } from './backup.ts';
+import { fakeWebp, startTestApp, type Client, type TestEnv } from './test-helpers.ts';
+
+let env: TestEnv;
+let admin: Client, ana: Client;
+let ids: { admin: number; ana: number };
+let adminKey: string;
+
+const keyOf = (link: string) => new URL(link).hash.slice(3);
+
+beforeEach(async () => {
+  env = startTestApp('2026-12-15T12:00:00Z');
+  [admin, ana] = [env.client(), env.client()];
+  const root = await admin.register('root');
+  ids = { admin: root.id, ana: (await ana.register('ana')).id };
+  adminKey = root.key;
+});
+afterEach(() => env.close());
+
+const MIGRATIONS = join(import.meta.dirname, '..', 'migrations');
+
+/** Todas las tablas salvo sessions, tal cual (BLOB incluidos). */
+async function snapshot(): Promise<Record<string, unknown[]>> {
+  const out: Record<string, unknown[]> = {};
+  for (const t of TABLES) out[t.name] = (await env.db.prepare(`SELECT * FROM ${t.name} ORDER BY 1, 2`).all()).results;
+  return out;
+}
+
+const list = async (): Promise<BackupInfo[]> => (await admin.get('/api/admin/backups')).json.backups;
+const download = async (id: string) => new Uint8Array(await (await admin.raw('GET', `/api/admin/backups/${id}/download`)).arrayBuffer());
+const gunzipJson = async (data: Uint8Array) =>
+  JSON.parse(await new Response(new Blob([data as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+const upload = (c: Client, data: Uint8Array) => c.req('POST', '/api/admin/backups/restore-upload', data, { 'content-type': 'application/gzip' });
+
+async function relogin(): Promise<void> {
+  admin = env.client();
+  assert.equal((await admin.post('/api/auth/key', { key: adminKey })).status, 200);
+}
+
+test('TABLES y SCHEMA_MIGRATION coinciden con las migraciones', () => {
+  const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();
+  assert.equal(files.at(-1)!.slice(0, 4), SCHEMA_MIGRATION);
+  const db = new DatabaseSync(':memory:');
+  for (const f of files) db.exec(readFileSync(join(MIGRATIONS, f), 'utf8'));
+  const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name != 'sessions' ORDER BY name").all() as { name: string }[]).map((r) => r.name);
+  assert.deepEqual(TABLES.map((t) => t.name).sort(), tables);
+  for (const t of TABLES) {
+    const cols = db.prepare('SELECT name, type FROM pragma_table_info(?)').all(t.name) as { name: string; type: string }[];
+    assert.deepEqual(t.cols, cols.map((c) => c.name), t.name);
+    assert.deepEqual(t.blobs ?? [], cols.filter((c) => c.type === 'BLOB').map((c) => c.name), t.name);
+  }
+  db.close();
+});
+
+test('conversión hex <-> base64', () => {
+  for (let n = 0; n < 70; n++) {
+    const bytes = crypto.getRandomValues(new Uint8Array(n));
+    const hex = Buffer.from(bytes).toString('hex').toUpperCase();
+    const b64 = Buffer.from(bytes).toString('base64');
+    assert.equal(hexToBase64(hex), b64, `n=${n}`);
+    assert.equal(base64ToHex(b64), hex, `n=${n}`);
+    assert.equal(base64ToHex(b64.replace(/=+$/, '')), hex, `sin relleno n=${n}`);
+  }
+  assert.equal(base64ToHex('a$b='), null);
+  assert.equal(base64ToHex('abcde'), null);
+});
+
+test('crear, listar, descargar y borrar; no admin 403', async () => {
+  const r = await admin.post('/api/admin/backups');
+  assert.equal(r.status, 201);
+  const info: BackupInfo = r.json;
+  assert.equal(info.kind, 'manual');
+  assert.equal(info.createdAt, '2026-12-15T12:00:00.000Z');
+  assert.ok(info.sizeBytes > 0);
+  assert.equal(info.rows, 3, '2 usuarios + open_registration');
+  assert.deepEqual(await list(), [info]);
+
+  const res = await admin.raw('GET', `/api/admin/backups/${info.id}/download`);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'application/gzip');
+  assert.equal(res.headers.get('content-disposition'), 'attachment; filename="cartinos-2026-12-15-1300.json.gz"');
+  const data = new Uint8Array(await res.arrayBuffer());
+  assert.equal(data.byteLength, info.sizeBytes);
+  const file = await gunzipJson(data);
+  assert.deepEqual([file.format, file.version, file.migration, file.createdAt], ['cartinos-backup', 1, SCHEMA_MIGRATION, info.createdAt]);
+  assert.ok(!('sessions' in file.tables));
+  assert.match(file.tables.users[0].access_key_enc, /^[A-Za-z0-9+/]+=*$/, 'BLOB en base64');
+
+  for (const [method, path] of [['GET', '/api/admin/backups'], ['POST', '/api/admin/backups'], ['GET', `/api/admin/backups/${info.id}/download`],
+    ['DELETE', `/api/admin/backups/${info.id}`], ['POST', `/api/admin/backups/${info.id}/restore`]] as const) {
+    const x = await ana.req(method, path, method === 'POST' ? {} : undefined);
+    assert.equal(x.status, 403, `${method} ${path}`);
+    assert.equal(x.json.error.code, 'not_admin');
+  }
+  assert.equal((await upload(ana, data)).status, 403);
+
+  assert.equal((await admin.del(`/api/admin/backups/${info.id}`)).status, 204);
+  assert.deepEqual(await list(), []);
+  assert.equal((await admin.del(`/api/admin/backups/${info.id}`)).status, 404);
+  assert.equal((await admin.get(`/api/admin/backups/${info.id}/download`)).status, 404);
+});
+
+test('ida y vuelta: copia → cambios → restaurar deja los datos iguales (BLOB incluidos) y cierra sesiones', async () => {
+  await admin.put('/api/me/avatar', fakeWebp(300));
+  const p = (await ana.post('/api/products', {
+    name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, groupId: null, shares: [{ userId: ids.admin, kind: 'fixed', value: 400 }],
+  })).json;
+  await ana.put(`/api/products/${p.id}/image`, fakeWebp(200));
+  await ana.post('/api/groups', { name: 'Piso ñ', memberIds: [ids.admin] });
+  await admin.patch('/api/admin/settings', { openRegistration: false });
+  const before = await snapshot();
+  assert.ok(before.notifications!.length > 0 && before.charges!.length > 0);
+  const backup: BackupInfo = (await admin.post('/api/admin/backups')).json;
+
+  env.clock.now = new Date('2026-12-16T12:00:00Z');
+  await admin.del('/api/me/avatar');
+  await ana.del(`/api/products/${p.id}`);
+  await admin.post('/api/admin/users', { username: 'nuevo' });
+  await admin.patch('/api/admin/settings', { openRegistration: true });
+  assert.notDeepEqual(await snapshot(), before);
+
+  const r = await admin.post(`/api/admin/backups/${backup.id}/restore`);
+  assert.equal(r.status, 204);
+  assert.match(r.res.headers.get('set-cookie')!, /Max-Age=0/);
+  assert.deepEqual(await snapshot(), before);
+  assert.equal((await env.db.prepare('SELECT count(*) AS n FROM sessions').first<{ n: number }>())!.n, 0);
+  assert.equal((await ana.get('/api/me')).status, 401, 'todas las sesiones cerradas');
+
+  await relogin();
+  assert.equal((await admin.get(`/api/products/${p.id}`)).json.archived, false);
+  assert.deepEqual((await list()).map((b) => b.kind), ['pre-restore', 'manual']);
+});
+
+test('subir un .json.gz descargado; incompatible_backup e invalid_backup', async () => {
+  const backup: BackupInfo = (await admin.post('/api/admin/backups')).json;
+  const data = await download(backup.id);
+  await admin.post('/api/admin/users', { username: 'despues' });
+  assert.equal((await upload(admin, data)).status, 204);
+  assert.deepEqual((await env.db.prepare('SELECT username FROM users ORDER BY id').all<{ username: string }>()).results.map((u) => u.username), ['root', 'ana']);
+  await relogin();
+
+  const file = await gunzipJson(data);
+  for (const [patch, code] of [
+    [{ version: 2 }, 'incompatible_backup'],
+    [{ migration: '0002' }, 'incompatible_backup'],
+    [{ format: 'otra' }, 'incompatible_backup'],
+    [{ tables: { ...file.tables, extra: [] } }, 'incompatible_backup'],
+    [{ tables: { ...file.tables, users: [{ id: 1 }] } }, 'invalid_backup'],
+    [{ tables: { ...file.tables, users: [{ ...file.tables.users[0], avatar: '%%%' }] } }, 'invalid_backup'],
+  ] as const) {
+    const r = await upload(admin, await gzip(JSON.stringify({ ...file, ...patch })));
+    assert.equal(r.status, 400, JSON.stringify(patch));
+    assert.equal(r.json.error.code, code, JSON.stringify(patch));
+  }
+  assert.equal((await upload(admin, new TextEncoder().encode('no es gzip'))).json.error.code, 'invalid_backup');
+  // Content-Type distinto → 415 (CSRF).
+  assert.equal((await admin.req('POST', '/api/admin/backups/restore-upload', data, { 'content-type': 'application/json' })).status, 415);
+  // Nada ha cambiado y la sesión sigue (los fallos no llegan a restaurar).
+  assert.equal((await admin.get('/api/me')).status, 200);
+  assert.equal((await env.db.prepare('SELECT count(*) AS n FROM users').first<{ n: number }>())!.n, 2);
+});
+
+test('retención por tipo', async () => {
+  for (let i = 0; i < RETENTION.manual + 2; i++) {
+    env.clock.now = new Date(Date.parse('2026-12-15T12:00:00Z') + i * 60_000);
+    assert.equal((await admin.post('/api/admin/backups')).status, 201);
+  }
+  const manual = await list();
+  assert.equal(manual.length, RETENTION.manual);
+  assert.equal(manual.at(-1)!.createdAt, '2026-12-15T12:02:00.000Z', 'se borran las más antiguas');
+  const keep = manual[0]!;
+  for (let i = 0; i < RETENTION['pre-restore'] + 1; i++) {
+    await relogin();
+    assert.equal((await admin.post(`/api/admin/backups/${keep.id}/restore`)).status, 204);
+  }
+  await relogin();
+  const all = await list();
+  assert.equal(all.filter((b) => b.kind === 'pre-restore').length, RETENTION['pre-restore']);
+  assert.equal(all.filter((b) => b.kind === 'manual').length, RETENTION.manual, 'otros tipos no cuentan');
+});
+
+test('cron: copia auto solo a las 03:00 de Madrid, una por día, y conserva 14', async () => {
+  env.clock.now = new Date('2026-12-16T01:30:00Z'); // 02:30 en Madrid
+  await env.cron();
+  assert.deepEqual(await list(), []);
+  env.clock.now = new Date('2026-12-16T02:00:00Z'); // 03:00
+  await env.cron();
+  env.clock.now = new Date('2026-12-16T02:45:00Z'); // 03:45: ya hay una de hoy
+  await env.cron();
+  env.clock.now = new Date('2026-12-16T03:00:00Z'); // 04:00
+  await env.cron();
+  assert.deepEqual((await list()).map((b) => [b.kind, b.createdAt]), [['auto', '2026-12-16T02:00:00.000Z']]);
+
+  for (let d = 1; d <= 15; d++) {
+    env.clock.now = new Date(Date.parse('2026-12-16T02:05:00Z') + d * 86_400_000);
+    await env.cron();
+  }
+  const autos = await list();
+  assert.equal(autos.length, RETENTION.auto);
+  assert.equal(autos[0]!.createdAt, '2026-12-31T02:05:00.000Z');
+  // Verano (UTC+2): las 03:00 de Madrid son la 01:00 UTC.
+  env.clock.now = new Date('2027-07-01T01:10:00Z');
+  await env.cron();
+  assert.equal((await list())[0]!.createdAt, '2027-07-01T01:10:00.000Z');
+});
+
+test('sin binding BACKUPS: 503', async () => {
+  delete env.env.BACKUPS;
+  const r = await admin.get('/api/admin/backups');
+  assert.equal(r.status, 503);
+  assert.equal(r.json.error.code, 'backups_unavailable');
+  await env.cron();
+});

@@ -1,6 +1,7 @@
 import { createApp } from './app.ts';
 import { toHex } from './crypto.ts';
 import type { AppEnv } from './context.ts';
+import type { Kv } from './backup.ts';
 import { openTestDb } from './test-d1.ts';
 import type { FetchFn } from './webpush.ts';
 
@@ -16,6 +17,7 @@ export type TestEnv = {
   /** Ejecuta el handler scheduled (cron). */
   cron: () => Promise<void>;
   db: ReturnType<typeof openTestDb>;
+  kv: MemoryKv;
 };
 
 export type TestOptions = { vapid?: { publicKey: string; privateKey: string }; pushFetch?: FetchFn };
@@ -25,8 +27,10 @@ export function startTestApp(start = '2026-12-15T12:00:00Z', rateLimit = 1000, o
   const db = openTestDb();
   const clock = { now: new Date(start) };
   const worker = createApp({ now: () => clock.now, rateLimit, ...(opts.pushFetch ? { pushFetch: opts.pushFetch } : {}) });
+  const kv = new MemoryKv();
   const env: AppEnv = {
     DB: db,
+    BACKUPS: kv,
     ASSETS: { fetch: async (req) => new Response(`asset ${new URL(req.url).pathname}`, { headers: { 'content-type': 'text/html' } }) },
     CARTINOS_SECRET: toHex(crypto.getRandomValues(new Uint8Array(32))),
   };
@@ -42,7 +46,7 @@ export function startTestApp(start = '2026-12-15T12:00:00Z', rateLimit = 1000, o
     while (waiting.length > 0) await waiting.shift();
   };
   return {
-    env, clock, db, flush,
+    env, clock, db, kv, flush,
     client: () => new Client(fetch),
     cron: () => worker.scheduled({}, env, exec).then(flush),
     close: () => db.close(),
@@ -79,6 +83,11 @@ export class Client {
     return { status: res.status, json, res };
   }
 
+  /** Respuesta sin leer el cuerpo (descargas binarias). */
+  raw(method: string, path: string): Promise<Response> {
+    return this.#fetch(new Request(BASE + path, { method, headers: this.cookie ? { cookie: this.cookie } : {} }));
+  }
+
   get = (path: string) => this.req('GET', path);
   post = (path: string, body?: unknown) => this.req('POST', path, body);
   patch = (path: string, body?: unknown) => this.req('PATCH', path, body);
@@ -100,4 +109,38 @@ export function fakeWebp(size = 64): Uint8Array {
   new DataView(buf.buffer).setUint32(4, size - 8, true);
   ascii('WEBP', 8);
   return buf;
+}
+
+/** Workers KV en memoria: get/put/delete/list con metadata, en orden de clave y paginado como KV. */
+export class MemoryKv implements Kv {
+  store = new Map<string, { value: Uint8Array; metadata: unknown }>();
+  pageSize: number;
+  constructor(pageSize = 1000) {
+    this.pageSize = pageSize;
+  }
+
+  async get(key: string, _type: 'arrayBuffer'): Promise<ArrayBuffer | null> {
+    const e = this.store.get(key);
+    return e ? e.value.slice().buffer : null;
+  }
+
+  async put(key: string, value: Uint8Array, options?: { metadata?: unknown }): Promise<void> {
+    this.store.set(key, { value: new Uint8Array(value), metadata: options?.metadata });
+  }
+
+  async delete(key: string): Promise<void> {
+    this.store.delete(key);
+  }
+
+  async list<M = unknown>(options: { prefix?: string; cursor?: string } = {}) {
+    const names = [...this.store.keys()].filter((k) => k.startsWith(options.prefix ?? '')).sort();
+    const start = options.cursor ? Number(options.cursor) : 0;
+    const page = names.slice(start, start + this.pageSize);
+    const done = start + this.pageSize >= names.length;
+    return {
+      keys: page.map((name) => ({ name, metadata: this.store.get(name)!.metadata as M })),
+      list_complete: done,
+      ...(done ? {} : { cursor: String(start + this.pageSize) }),
+    };
+  }
 }

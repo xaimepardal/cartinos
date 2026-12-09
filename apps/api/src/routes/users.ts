@@ -26,7 +26,7 @@ export function userRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const pending = chargesInsert(ctx.db, await readSync(ctx.db, user.id), ctx.now());
     const { totals, unread } = await totalsFor(ctx.db, user.id, pending ? [pending] : []);
-    return { json: { user: toUserPublic(user), totals, unreadNotifications: unread } satisfies MeResponse };
+    return { json: { user: toUserPublic(user), totals, unreadNotifications: unread, isAdmin: ctx.isAdmin } satisfies MeResponse };
   });
 
   router.add('PATCH', '/api/me', async (ctx) => {
@@ -68,7 +68,7 @@ export function userRoutes(router: Router<Ctx>): void {
       // q solo contiene [a-z0-9_.-]: basta con escapar '_' para LIKE.
       users = await all<UserRow>(
         ctx.db,
-        `SELECT ${USER_COLS} FROM users WHERE username LIKE ? ESCAPE '\\' AND id != ? ORDER BY username LIMIT 10`,
+        `SELECT ${USER_COLS} FROM users WHERE username LIKE ? ESCAPE '\\' AND id != ? AND disabled_at IS NULL ORDER BY username LIMIT 10`,
         `${q.replaceAll('_', '\\_')}%`, user.id,
       );
     }

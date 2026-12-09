@@ -37,25 +37,26 @@ export class RateLimiter {
 // Best-effort: el contador vive en memoria de cada isolate, no es global entre ubicaciones.
 const clientIp = (req: Request): string => req.headers.get('cf-connecting-ip') ?? 'unknown';
 
-export async function loadSession(db: Db, now: Date, req: Request): Promise<{ user: UserRow; sessionHash: string } | null> {
+/** Sesión válida de un usuario activo (las de usuarios desactivados no valen aunque queden filas). */
+export async function loadSession(db: Db, now: Date, req: Request): Promise<{ user: UserRow; isAdmin: boolean; sessionHash: string } | null> {
   const token = parseCookies(req.headers.get('cookie'))[SESSION_COOKIE];
   if (!token) return null;
   const hash = await sha256(token);
-  const row = await first<UserRow & { last_seen_at: string }>(
+  const row = await first<UserRow & { last_seen_at: string; is_admin: number }>(
     db,
-    `SELECT u.id, u.username, u.avatar_updated_at, s.last_seen_at
-     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`,
+    `SELECT u.id, u.username, u.avatar_updated_at, u.is_admin, s.last_seen_at
+     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.disabled_at IS NULL`,
     hash,
   );
   if (!row) return null;
   if (now.getTime() - Date.parse(row.last_seen_at) > TOUCH_INTERVAL_MS) {
     await run(db, 'UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?', now.toISOString(), hash);
   }
-  const { last_seen_at: _, ...user } = row;
-  return { user, sessionHash: hash };
+  const { last_seen_at: _, is_admin, ...user } = row;
+  return { user, isAdmin: is_admin === 1, sessionHash: hash };
 }
 
-const sessionCookie = (ctx: Ctx, token: string, maxAge: number): string =>
+export const sessionCookie = (ctx: Ctx, token: string, maxAge: number): string =>
   `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${ctx.url.protocol === 'https:' ? '; Secure' : ''}`;
 
 /** INSERT de la sesión (para ejecutarlo solo o dentro de un batch) y su cookie. */
@@ -80,12 +81,18 @@ export function authRoutes(router: Router<Ctx>): void {
     const invalid = validateUsername(body.username);
     if (invalid) throw badRequest(invalid);
     const username = normalizeUsername(body.username as string);
+    // Regla 21. Sin usuarios se permite siempre (el primero será el admin).
+    const gate = await first<{ open: number }>(ctx.db,
+      `SELECT NOT EXISTS (SELECT 1 FROM users) OR coalesce((SELECT value FROM settings WHERE key = 'open_registration'), '1') = '1' AS open`);
+    if (!gate?.open) throw new HttpError(403, 'registration_closed', 'El registro está cerrado. Pide tu enlace al administrador.');
     const key = await newAccessKey(ctx.keys);
     const session = await newSession(ctx, '(SELECT id FROM users WHERE username = ?)', username);
     let id: number;
     try {
       const [created] = await ctx.db.batch([
-        stmt(ctx.db, 'INSERT INTO users (username, access_key_lookup, access_key_enc, created_at) VALUES (?, ?, ?, ?)',
+        // Regla 18: el primer usuario es admin; la comprobación va en la misma sentencia (atómica).
+        stmt(ctx.db, `INSERT INTO users (username, access_key_lookup, access_key_enc, created_at, is_admin)
+                      VALUES (?, ?, ?, ?, NOT EXISTS (SELECT 1 FROM users))`,
           username, key.lookup, key.enc, ctx.now().toISOString()),
         session.insert,
       ]);
@@ -102,9 +109,11 @@ export function authRoutes(router: Router<Ctx>): void {
     ctx.limiter.check(`key:${clientIp(ctx.req)}`);
     const { key } = await readJson(ctx.req);
     const user = typeof key === 'string' && key.length > 0 && key.length <= 100
-      ? await first<UserRow>(ctx.db, `SELECT ${USER_COLS} FROM users WHERE access_key_lookup = ?`, await keyLookup(ctx.keys, key))
+      ? await first<UserRow & { disabled_at: string | null }>(ctx.db,
+        `SELECT ${USER_COLS}, disabled_at FROM users WHERE access_key_lookup = ?`, await keyLookup(ctx.keys, key))
       : null;
     if (!user) throw new HttpError(401, 'invalid_key', 'Enlace de acceso no válido.');
+    if (user.disabled_at !== null) throw new HttpError(403, 'account_disabled', 'Tu cuenta está desactivada. Habla con el administrador.');
     const session = await newSession(ctx, '?', user.id);
     await session.insert.run();
     const json: KeyLoginResponse = { user: toUserPublic(user) };

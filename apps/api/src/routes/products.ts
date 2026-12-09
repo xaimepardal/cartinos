@@ -21,7 +21,11 @@ import { compact, monthLabel, notificationsInsert, productUrl, type Notification
 
 const productNotFound = () => notFound('Producto no encontrado.');
 
-async function readProductInput(ctx: Ctx, ownerId: number): Promise<ProductInput> {
+/**
+ * Valida el cuerpo con las reglas del propietario `ownerId` (también cuando edita un admin: regla 2 y 11 intactas).
+ * Los usuarios desactivados no pueden entrar como participantes nuevos; los que ya lo son (`productId`) se mantienen.
+ */
+async function readProductInput(ctx: Ctx, ownerId: number, productId = 0): Promise<ProductInput> {
   const result = validateProductInput(await readJson(ctx.req), ownerId);
   if (!result.ok) throw badRequest(result.errors[0]!);
   const { value } = result;
@@ -29,23 +33,28 @@ async function readProductInput(ctx: Ctx, ownerId: number): Promise<ProductInput
   if (ids.length === 0 && value.groupId === null) return value;
   // Usuarios y pertenencia al grupo en una sola consulta.
   const [users, member] = await ctx.db.batch([
-    stmt(ctx.db, 'SELECT id FROM users WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(ids)),
+    stmt(ctx.db, `SELECT id, disabled_at IS NOT NULL AND NOT EXISTS (
+                    SELECT 1 FROM shares WHERE product_id = ?2 AND user_id = users.id AND end_period IS NULL) AS blocked
+                  FROM users WHERE id IN (SELECT value FROM json_each(?1))`, JSON.stringify(ids), productId),
     stmt(ctx.db, 'SELECT 1 AS ok FROM group_members WHERE group_id = ? AND user_id = ?', value.groupId ?? 0, ownerId),
   ]);
-  const found = new Set((users!.results as { id: number }[]).map((r) => r.id));
+  const rows = users!.results as { id: number; blocked: number }[];
+  const found = new Set(rows.map((r) => r.id));
   const missing = ids.findIndex((id) => !found.has(id));
   if (missing >= 0) throw new HttpError(400, 'unknown_user', 'El usuario no existe.', `shares[${missing}]`);
+  const blocked = ids.findIndex((id) => rows.some((r) => r.id === id && r.blocked));
+  if (blocked >= 0) throw new HttpError(400, 'user_disabled', 'Ese usuario está desactivado.', `shares[${blocked}]`);
   if (value.groupId !== null && member!.results.length === 0) {
     throw new HttpError(400, 'invalid_group', 'No eres miembro de ese grupo.', 'groupId');
   }
   return value;
 }
 
-/** Producto en el que el usuario puede escribir: 404 si no lo ve, 403 si no es el propietario. */
+/** Producto en el que el usuario puede escribir: 404 si no lo ve, 403 si no es el propietario (el admin siempre puede). */
 async function loadOwnedProduct(ctx: Ctx, id: number, userId: number): Promise<ProductRow> {
-  const p = await findVisibleProduct(ctx.db, id, userId);
+  const p = await findVisibleProduct(ctx.db, id, userId, ctx.isAdmin);
   if (!p) throw productNotFound();
-  if (p.owner_id !== userId) throw forbidden('Solo el propietario puede modificar el producto.');
+  if (p.owner_id !== userId && !ctx.isAdmin) throw forbidden('Solo el propietario puede modificar el producto.');
   return p;
 }
 
@@ -54,7 +63,7 @@ function detailReply(view: ProductView | null, status = 200): Reply {
   return { status, json: view.detail satisfies ProductDetail };
 }
 
-function addedNotice(owner: UserRow, productId: number, name: string, amount: number, billingDay: number, start: string): Omit<NotificationItem, 'userId'> {
+function addedNotice(owner: Pick<UserRow, 'username'>, productId: number, name: string, amount: number, billingDay: number, start: string): Omit<NotificationItem, 'userId'> {
   return {
     kind: 'share_added',
     title: `${owner.username} te ha añadido a ${name}`,
@@ -69,6 +78,7 @@ function addedNotice(owner: UserRow, productId: number, name: string, amount: nu
  * Cambiar el día de pago no toca cargos existentes: solo afecta a los siguientes.
  */
 async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow, input: ProductInput, now: Date): Promise<Stmt[]> {
+  // `owner` es quien hace el cambio: el propietario o un admin (regla 19), que firma los avisos.
   const { db } = ctx;
   const current = lastDuePeriod(now, p.billing_day);
   const first = firstPeriod(now, input.billingDay);
@@ -127,6 +137,13 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow, input: 
       userId: row.user_id, kind: 'share_removed', url,
       title: `${owner.username} te ha quitado de ${input.name}`,
       body: `Ya no se te cobrará a partir de ${monthLabel(current)}.`,
+    });
+  }
+  if (owner.id !== p.owner_id) {
+    notices.push({
+      userId: p.owner_id, kind: 'share_changed', url,
+      title: `${owner.username} ha modificado ${input.name}`,
+      body: 'Un administrador ha cambiado tu producto. Revisa el precio y las partes.',
     });
   }
   const amounts = JSON.stringify(input.shares.map((s) => ({ userId: s.userId, amount: amountOf(input.monthlyCostCents, s) })));
@@ -192,22 +209,23 @@ export function productRoutes(router: Router<Ctx>): void {
         { urlSql: `'/product?id=' || ${newId}` },
       ),
     ]));
-    return detailReply(await detailView(db, user.id, created!.meta.last_row_id), 201);
+    return detailReply(await detailView(db, user.id, created!.meta.last_row_id, [], ctx.isAdmin), 201);
   });
 
   router.add('GET', '/api/products/:id', async (ctx, { id }) => {
     const user = requireUser(ctx);
-    const pending = chargesInsert(ctx.db, await readSync(ctx.db, user.id), ctx.now());
-    return detailReply(await detailView(ctx.db, user.id, id!, pending ? [pending] : []));
+    const sync = await readSync(ctx.db, user.id, ctx.isAdmin ? { productId: id! } : {});
+    const pending = chargesInsert(ctx.db, sync, ctx.now());
+    return detailReply(await detailView(ctx.db, user.id, id!, pending ? [pending] : [], ctx.isAdmin));
   });
 
   router.add('PATCH', '/api/products/:id', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const p = await loadOwnedProduct(ctx, id!, user.id);
     if (p.archived_at !== null) throw new HttpError(409, 'archived', 'El producto está archivado.');
-    const input = await readProductInput(ctx, user.id);
+    const input = await readProductInput(ctx, p.owner_id, p.id);
     const writes = await updateStatements(ctx, user, p, input, ctx.now());
-    return detailReply(await detailView(ctx.db, user.id, p.id, writes));
+    return detailReply(await detailView(ctx.db, user.id, p.id, writes, ctx.isAdmin));
   });
 
   router.add('DELETE', '/api/products/:id', async (ctx, { id }) => {
@@ -216,7 +234,7 @@ export function productRoutes(router: Router<Ctx>): void {
     if (p.archived_at === null) {
       const { db } = ctx;
       const now = ctx.now();
-      const synced = await readSync(db, user.id);
+      const synced = await readSync(db, p.owner_id);
       const month = periodOf(now);
       const participants = synced.filter((s) => s.product_id === p.id && s.end_period === null);
       await db.batch(compact([
@@ -225,8 +243,8 @@ export function productRoutes(router: Router<Ctx>): void {
         // El mes del archivado ya no se factura (billablePeriods).
         stmt(db, 'DELETE FROM charges WHERE period >= ? AND paid_at IS NULL AND share_id IN (SELECT id FROM shares WHERE product_id = ?)',
           month, p.id),
-        notificationsInsert(ctx, user.id, participants.map((s) => ({
-          userId: s.user_id, kind: 'product_archived', url: productUrl(p.id),
+        notificationsInsert(ctx, user.id, [...participants.map((s) => s.user_id), p.owner_id].map((userId) => ({
+          userId, kind: 'product_archived', url: productUrl(p.id),
           title: `${user.username} ha archivado ${p.name}`,
           body: `No se generarán más cargos desde ${monthLabel(month)}.`,
         }))),
@@ -240,8 +258,8 @@ export function productRoutes(router: Router<Ctx>): void {
     const row = await first<ImageRow>(
       ctx.db,
       `SELECT image AS data, image_mime AS mime, image_updated_at AS version FROM products p
-       WHERE p.id = ?2 AND (p.owner_id = ?1 OR EXISTS (SELECT 1 FROM shares v WHERE v.product_id = p.id AND v.user_id = ?1))`,
-      user.id, id!,
+       WHERE p.id = ?2 AND (?3 OR p.owner_id = ?1 OR EXISTS (SELECT 1 FROM shares v WHERE v.product_id = p.id AND v.user_id = ?1))`,
+      user.id, id!, ctx.isAdmin ? 1 : 0,
     );
     if (!row) throw productNotFound();
     return imageReply(ctx.req, row);
@@ -253,13 +271,13 @@ export function productRoutes(router: Router<Ctx>): void {
     const data = await readWebp(ctx.req);
     const update = stmt(ctx.db, "UPDATE products SET image = ?, image_mime = 'image/webp', image_updated_at = ? WHERE id = ?",
       data, nextVersion(ctx.now(), p.image_updated_at), p.id);
-    return detailReply(await detailView(ctx.db, user.id, p.id, [update]));
+    return detailReply(await detailView(ctx.db, user.id, p.id, [update], ctx.isAdmin));
   });
 
   router.add('DELETE', '/api/products/:id/image', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const p = await loadOwnedProduct(ctx, id!, user.id);
     const update = stmt(ctx.db, 'UPDATE products SET image = NULL, image_mime = NULL, image_updated_at = NULL WHERE id = ?', p.id);
-    return detailReply(await detailView(ctx.db, user.id, p.id, [update]));
+    return detailReply(await detailView(ctx.db, user.id, p.id, [update], ctx.isAdmin));
   });
 }
