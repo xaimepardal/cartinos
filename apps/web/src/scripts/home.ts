@@ -6,6 +6,7 @@ import {
   type ProductListResponse,
   type ProductSummary,
   type GroupRef,
+  type PublicSettings,
   type RegisterResponse,
 } from '@cartinos/shared';
 import { productItem, productTotals, totalsLine } from '../lib/products.ts';
@@ -18,9 +19,9 @@ async function init(): Promise<void> {
   try {
     me = await api<MeResponse>('GET', '/me');
   } catch (err) {
-    loading.hidden = true;
-    if (err instanceof HttpError && err.status === 401) showRegister();
+    if (err instanceof HttpError && err.status === 401) await showRegister();
     else handleError(err);
+    loading.hidden = true;
     return;
   }
   setAppBarMe(me);
@@ -29,12 +30,29 @@ async function init(): Promise<void> {
 
 // ---- Registro ----
 
-function showRegister(): void {
+async function registrationOpen(): Promise<boolean> {
+  try {
+    return (await api<PublicSettings>('GET', '/settings/public')).openRegistration;
+  } catch {
+    // Si no se puede saber, se muestra el formulario: el servidor responderá 403 si está cerrado.
+    return true;
+  }
+}
+
+function showRegistrationClosed(): void {
+  $('#register-form').hidden = true;
+  $('#register-intro').hidden = true;
+  $('#register-closed').hidden = false;
+}
+
+async function showRegister(): Promise<void> {
   const section = $('#register');
   const form = $<HTMLFormElement>('#register-form');
   const input = $<HTMLInputElement>('#username');
   const submit = $<HTMLButtonElement>('button[type=submit]', form);
+  const open = await registrationOpen();
   section.hidden = false;
+  if (!open) return showRegistrationClosed();
   input.focus();
 
   input.addEventListener('input', () => {
@@ -54,7 +72,8 @@ function showRegister(): void {
       showWelcome(res.accessLink);
     } catch (err) {
       submit.disabled = false;
-      if (err instanceof HttpError && err.status === 409) setFieldError(input, 'Ese nombre ya existe. Prueba con otro.');
+      if (err instanceof HttpError && err.code === 'registration_closed') showRegistrationClosed();
+      else if (err instanceof HttpError && err.status === 409) setFieldError(input, 'Ese nombre ya existe. Prueba con otro.');
       else if (err instanceof HttpError && err.field === 'username') setFieldError(input, err.message);
       else handleError(err);
     }

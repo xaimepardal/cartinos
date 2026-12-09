@@ -20,7 +20,7 @@ async function init(): Promise<void> {
     const [m, detail] = await Promise.all([loadMe(), editId === null ? null : api<GroupDetail>('GET', `/groups/${editId}`)]);
     me = m.user;
     if (detail) {
-      if (!detail.isAdmin) return location.replace(`/group?id=${detail.id}`);
+      if (!(detail.isAdmin || m.isAdmin)) return location.replace(`/group?id=${detail.id}`);
       existing = detail;
       fill(detail);
     }
@@ -82,7 +82,7 @@ nameInput.addEventListener('input', update);
 attachUserSearch({
   input: $<HTMLInputElement>('#search'),
   results: $('#search-results'),
-  exclude: () => new Set([me.id, existing?.admin.id ?? me.id, ...members.map((u) => u.id)]),
+  exclude: () => new Set([existing?.admin.id ?? me.id, ...members.map((u) => u.id)]),
   onPick: (u) => {
     members.push(u);
     render();

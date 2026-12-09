@@ -1,0 +1,321 @@
+import {
+  formatCents,
+  normalizeUsername,
+  validateUsername,
+  type AdminCreateUserRequest,
+  type AdminUpdateUserRequest,
+  type AdminUser,
+  type AdminUserLinkResponse,
+  type AdminUserListResponse,
+} from '@cartinos/shared';
+import { accessLinkPanel } from '../lib/access-link.ts';
+import { adminApi, adminUserErrorText, ask } from '../lib/admin.ts';
+import { iconSvg } from '../lib/icons.ts';
+import { $, debounce, h, handleError, HttpError, parseServerDate, relativeTime, setFieldError, svg, toast, userAvatar } from '../lib/ui.ts';
+
+let myId = 0;
+let query = '';
+let seq = 0;
+
+const list = $('#user-list');
+const searchInput = $<HTMLInputElement>('#user-search');
+
+export function initUsers(meId: number): void {
+  myId = meId;
+  searchInput.addEventListener('input', () => search(normalizeUsername(searchInput.value)));
+  void loadUsers();
+}
+
+const search = debounce((q: string) => {
+  query = q;
+  void loadUsers();
+}, 250);
+
+async function loadUsers(): Promise<void> {
+  const mine = ++seq;
+  try {
+    const { users } = await adminApi<AdminUserListResponse>('GET', `/users${query ? `?q=${encodeURIComponent(query)}` : ''}`);
+    if (mine !== seq) return; // respuesta obsoleta
+    $('#users-loading').hidden = true;
+    list.replaceChildren(...users.map(userItem));
+    list.hidden = users.length === 0;
+    $('#users-empty').hidden = users.length > 0;
+  } catch (err) {
+    $('#users-loading').hidden = true;
+    handleError(err);
+  }
+}
+
+function chipsFor(u: AdminUser): HTMLElement[] {
+  const chips: HTMLElement[] = [];
+  if (u.isAdmin) chips.push(h('span', { class: 'chip chip--plain chip--small chip--success' }, 'Admin'));
+  if (u.disabled) chips.push(h('span', { class: 'chip chip--plain chip--small chip--error' }, 'Desactivado'));
+  return chips;
+}
+
+const lastSeen = (u: AdminUser) => (u.lastSeenAt ? `Activo ${relativeTime(parseServerDate(u.lastSeenAt))}` : 'Sin actividad');
+
+function balanceLine(u: AdminUser): HTMLSpanElement {
+  return h(
+    'span',
+    { class: 'list-item__supporting' },
+    'Debe ',
+    h('span', { class: u.totals.owesCents > 0 ? 'amount-owe' : '' }, formatCents(u.totals.owesCents)),
+    ' · Le deben ',
+    h('span', { class: u.totals.owedCents > 0 ? 'amount-owed' : '' }, formatCents(u.totals.owedCents)),
+  );
+}
+
+function userItem(u: AdminUser): HTMLLIElement {
+  const btn = h(
+    'button',
+    { class: `list-item${u.disabled ? ' list-item--settled' : ''}`, type: 'button' },
+    userAvatar(u),
+    h(
+      'span',
+      { class: 'list-item__content' },
+      h(
+        'span',
+        { class: 'list-item__title-row' },
+        h('span', { class: 'list-item__headline' }, u.id === myId ? `${u.username} (tú)` : u.username),
+        ...chipsFor(u),
+      ),
+      balanceLine(u),
+      h('span', { class: 'list-item__supporting' }, lastSeen(u)),
+    ),
+    svg(iconSvg('chevronRight')),
+  );
+  btn.addEventListener('click', () => openDetail(u));
+  return h('li', null, btn);
+}
+
+// ---- Crear usuario ----
+
+const createDialog = $<HTMLDialogElement>('#create-dialog');
+const createForm = $<HTMLFormElement>('#create-form');
+const createInput = $<HTMLInputElement>('#create-username');
+const createAdmin = $<HTMLInputElement>('#create-admin');
+const createSubmit = $<HTMLButtonElement>('#create-submit');
+
+$('#create-open').addEventListener('click', () => {
+  createForm.reset();
+  setFieldError(createInput, null);
+  createSubmit.disabled = true;
+  createForm.hidden = false;
+  $('#create-done').hidden = true;
+  createDialog.showModal();
+  createInput.focus();
+});
+$('#create-cancel').addEventListener('click', () => createDialog.close());
+$('#create-close').addEventListener('click', () => createDialog.close());
+
+createInput.addEventListener('input', () => {
+  const err = validateUsername(createInput.value);
+  createSubmit.disabled = err !== null;
+  setFieldError(createInput, createInput.value && err ? err.message : null);
+});
+
+createForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (validateUsername(createInput.value)) return;
+  createSubmit.disabled = true;
+  const body: AdminCreateUserRequest = { username: normalizeUsername(createInput.value), isAdmin: createAdmin.checked };
+  try {
+    const res = await adminApi<AdminUserLinkResponse>('POST', '/users', body);
+    createForm.hidden = true;
+    $('#create-done-text').textContent = `Envíale este enlace a ${res.user.username}: es su llave para entrar. Podrás volver a verlo desde su ficha.`;
+    $('#create-link').replaceChildren(accessLinkPanel(res.accessLink, res.user.username));
+    $('#create-done').hidden = false;
+    $('#create-close').focus();
+    void loadUsers();
+  } catch (err) {
+    createSubmit.disabled = false;
+    if (err instanceof HttpError && err.status === 409) setFieldError(createInput, 'Ese nombre ya existe.');
+    else if (err instanceof HttpError && err.field === 'username') setFieldError(createInput, err.message);
+    else handleError(err);
+  }
+});
+
+// ---- Detalle de usuario ----
+
+const dialog = $<HTMLDialogElement>('#user-dialog');
+const errorBox = $('#ud-error');
+const renameInput = $<HTMLInputElement>('#ud-username');
+const renameSave = $<HTMLButtonElement>('#ud-rename-save');
+const adminSwitch = $<HTMLInputElement>('#ud-admin');
+const disableBtn = $<HTMLButtonElement>('#ud-disable');
+let current: AdminUser | null = null;
+let linkSeq = 0;
+let changed = false;
+
+function openDetail(u: AdminUser): void {
+  changed = false;
+  renameInput.value = u.username;
+  setFieldError(renameInput, null);
+  showError(null);
+  renderDetail(u);
+  void loadLink(u.id);
+  dialog.showModal();
+  $<HTMLButtonElement>('#ud-close').focus();
+}
+
+function renderDetail(u: AdminUser): void {
+  current = u;
+  const isMe = u.id === myId;
+  $('#ud-avatar').replaceChildren(userAvatar(u, 'avatar--md'));
+  $('#ud-name').textContent = isMe ? `${u.username} (tú)` : u.username;
+  $('#ud-chips').replaceChildren(...chipsFor(u));
+  const n = u.ownedProducts;
+  const m = u.participations;
+  $('#ud-meta').replaceChildren(
+    `${lastSeen(u)} · ${n} ${n === 1 ? 'producto propio' : 'productos propios'} · participa en ${m}`,
+    h('br'),
+    balanceLine(u),
+  );
+  renameSave.disabled = true;
+  adminSwitch.checked = u.isAdmin;
+  // Un admin no puede quitarse el rol ni desactivarse (regla 18); el servidor también lo impide.
+  adminSwitch.disabled = isMe;
+  $('#ud-admin-hint').textContent = isMe
+    ? 'No puedes quitarte el rol a ti mismo.'
+    : 'Controla usuarios, productos, grupos, copias y ajustes.';
+  $('#ud-remove-photo').hidden = u.avatarVersion === null;
+  disableBtn.hidden = isMe;
+  disableBtn.replaceChildren(svg(iconSvg(u.disabled ? 'personAdd' : 'personRemove')), u.disabled ? 'Reactivar' : 'Desactivar');
+  disableBtn.classList.toggle('btn--danger', !u.disabled);
+}
+
+function showError(message: string | null): void {
+  errorBox.textContent = message ?? '';
+  errorBox.hidden = message === null;
+  if (message) errorBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+async function loadLink(id: number): Promise<void> {
+  const mine = ++linkSeq;
+  const box = $('#ud-link');
+  box.replaceChildren(h('p', { class: 'body-medium' }, 'Cargando…'));
+  try {
+    const res = await adminApi<AdminUserLinkResponse>('GET', `/users/${id}/access-link`);
+    if (mine !== linkSeq) return;
+    box.replaceChildren(accessLinkPanel(res.accessLink, res.user.username));
+  } catch (err) {
+    if (mine !== linkSeq) return;
+    box.replaceChildren(h('p', { class: 'error-text' }, 'No se pudo cargar el enlace.'));
+    handleError(err);
+  }
+}
+
+/** PATCH con el error legible dentro del diálogo. Devuelve el usuario actualizado o null. */
+async function patch(body: AdminUpdateUserRequest): Promise<AdminUser | null> {
+  if (!current) return null;
+  showError(null);
+  try {
+    const { user } = await adminApi<{ user: AdminUser }>('PATCH', `/users/${current.id}`, body);
+    changed = true;
+    renderDetail(user);
+    return user;
+  } catch (err) {
+    const text = adminUserErrorText(err);
+    if (text) showError(text);
+    else throw err;
+    return null;
+  }
+}
+
+dialog.addEventListener('close', () => {
+  linkSeq++;
+  if (changed) void loadUsers();
+});
+$('#ud-close').addEventListener('click', () => dialog.close());
+
+renameInput.addEventListener('input', () => {
+  const err = validateUsername(renameInput.value);
+  setFieldError(renameInput, renameInput.value && err ? err.message : null);
+  renameSave.disabled = err !== null || normalizeUsername(renameInput.value) === current?.username;
+});
+
+$('#ud-rename').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (renameSave.disabled) return;
+  renameSave.disabled = true;
+  try {
+    const user = await patch({ username: normalizeUsername(renameInput.value) });
+    if (user) {
+      renameInput.value = user.username;
+      toast('Nombre actualizado');
+    }
+  } catch (err) {
+    renameSave.disabled = false;
+    if (err instanceof HttpError && err.code === 'username_taken') setFieldError(renameInput, 'Ese nombre ya existe.');
+    else if (err instanceof HttpError && err.field === 'username') setFieldError(renameInput, err.message);
+    else handleError(err);
+  }
+});
+
+adminSwitch.addEventListener('change', async () => {
+  const want = adminSwitch.checked;
+  adminSwitch.disabled = true;
+  try {
+    const user = await patch({ isAdmin: want });
+    if (user) toast(want ? `${user.username} ahora es administrador` : `${user.username} ya no es administrador`);
+    else adminSwitch.checked = !want;
+  } catch (err) {
+    adminSwitch.checked = !want;
+    handleError(err);
+  } finally {
+    adminSwitch.disabled = current?.id === myId;
+  }
+});
+
+$('#ud-remove-photo').addEventListener('click', async () => {
+  if (!current) return;
+  try {
+    const { user } = await adminApi<{ user: AdminUser }>('DELETE', `/users/${current.id}/avatar`);
+    changed = true;
+    renderDetail(user);
+    toast('Foto eliminada');
+  } catch (err) {
+    handleError(err);
+  }
+});
+
+$('#ud-rotate').addEventListener('click', async () => {
+  const u = current;
+  if (!u) return;
+  const ok = await ask(
+    '¿Regenerar enlace?',
+    `El enlace actual de ${u.username} dejará de funcionar y se cerrarán todas sus sesiones. Tendrás que enviarle el nuevo.`,
+    'Regenerar',
+  );
+  if (!ok) return;
+  try {
+    const res = await adminApi<AdminUserLinkResponse>('POST', `/users/${u.id}/rotate-key`);
+    linkSeq++;
+    changed = true;
+    renderDetail(res.user);
+    $('#ud-link').replaceChildren(accessLinkPanel(res.accessLink, res.user.username));
+    toast('Enlace regenerado');
+  } catch (err) {
+    handleError(err);
+  }
+});
+
+disableBtn.addEventListener('click', async () => {
+  const u = current;
+  if (!u) return;
+  const ok = u.disabled
+    ? await ask('¿Reactivar usuario?', `${u.username} podrá volver a entrar con su enlace y aparecerá de nuevo en el buscador.`, 'Reactivar', false)
+    : await ask(
+        '¿Desactivar usuario?',
+        `${u.username} no podrá entrar, se cerrarán sus sesiones y dejará de aparecer en el buscador. Su historial de cargos se conserva.`,
+        'Desactivar',
+      );
+  if (!ok) return;
+  try {
+    const user = await patch({ disabled: !u.disabled });
+    if (user) toast(user.disabled ? `${user.username} desactivado` : `${user.username} reactivado`);
+  } catch (err) {
+    handleError(err);
+  }
+});

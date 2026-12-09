@@ -21,6 +21,7 @@ async function init(): Promise<void> {
     setUser(me.user);
     usernameInput.value = me.user.username;
     showLink(link.accessLink);
+    $('#admin-entry').hidden = !me.isAdmin;
   } catch (err) {
     return handleError(err);
   }

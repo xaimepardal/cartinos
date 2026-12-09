@@ -1097,8 +1097,149 @@ button.list-item:active {
   vertical-align: -3px;
 }
 
+/* ---- Pestañas (tabs primarias, desplazables si no caben) ---- */
+
+.tabs {
+  position: sticky;
+  top: 64px;
+  z-index: 5;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--md-sys-color-surface);
+  border-bottom: 1px solid var(--md-sys-color-surface-container-highest);
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  position: relative;
+  flex: 1 0 auto;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-title-small);
+  cursor: pointer;
+}
+
+.tab::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity var(--md-sys-motion-duration-short) linear;
+  pointer-events: none;
+}
+
+.tab:hover::before { opacity: 0.08; }
+.tab:active::before { opacity: 0.12; }
+
+.tab:focus-visible {
+  outline-offset: -3px;
+}
+
+.tab[aria-selected='true'] {
+  color: var(--md-sys-color-primary);
+}
+
+.tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--md-sys-color-primary);
+}
+
+/* ---- Administración ---- */
+
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.admin-toolbar__search {
+  flex: 1 1 200px;
+}
+
+.list-item__title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.list-item__title-row > .list-item__headline {
+  min-width: 0;
+}
+
+.chip--small {
+  height: 24px;
+  padding: 0 8px;
+  font: var(--md-sys-typescale-label-medium);
+}
+
+.chip--error {
+  border-color: transparent;
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+
+.chip--admin-view {
+  align-self: flex-start;
+}
+
+.chip--admin-view .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.dialog--wide {
+  width: min(100% - 32px, 480px);
+}
+
+.user-sheet__header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -11px;
+  cursor: pointer;
+  font: var(--md-sys-typescale-body-large);
+}
+
+.backup-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  padding: 0 8px 8px;
+}
+
+.dialog .qr {
+  width: min(100%, 176px);
+}
+
+.backup-item__actions .btn {
+  padding-inline: 12px;
+}
+
 /* Fondo que tapa el borde bajo el label flotante, según el contenedor */
 .list { --field-bg: var(--md-sys-color-surface-container-low); }
 .card { --field-bg: var(--md-sys-color-surface-container-low); }
 .card--filled { --field-bg: var(--md-sys-color-surface-container-highest); }
 .card--outlined { --field-bg: var(--md-sys-color-surface); }
+.dialog { --field-bg: var(--md-sys-color-surface-container-high); }

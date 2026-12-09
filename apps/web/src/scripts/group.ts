@@ -1,4 +1,4 @@
-import type { GroupDetail } from '@cartinos/shared';
+import type { GroupDetail, MeResponse } from '@cartinos/shared';
 import { productItem, totalsLine } from '../lib/products.ts';
 import { $, api, confirmDialog, h, handleError, HttpError, loadMe, userAvatar } from '../lib/ui.ts';
 
@@ -7,15 +7,16 @@ const id = Number(new URLSearchParams(location.search).get('id'));
 async function init(): Promise<void> {
   if (!Number.isSafeInteger(id) || id <= 0) return notFound();
   let g: GroupDetail;
+  let me: MeResponse;
   try {
-    [, g] = await Promise.all([loadMe(), api<GroupDetail>('GET', `/groups/${id}`)]);
+    [me, g] = await Promise.all([loadMe(), api<GroupDetail>('GET', `/groups/${id}`)]);
   } catch (err) {
     if (err instanceof HttpError && err.status === 404) return notFound();
     $('#loading').hidden = true;
     return handleError(err);
   }
   $('#loading').hidden = true;
-  render(g);
+  render(g, me);
   $('#group').hidden = false;
 }
 
@@ -24,14 +25,20 @@ function notFound(): void {
   $('#not-found').hidden = false;
 }
 
-function render(g: GroupDetail): void {
+function render(g: GroupDetail, me: MeResponse): void {
   document.title = `${g.name} · Cartiños`;
+  const mine = g.admin.id === me.user.id;
+  // Un admin de la app gestiona cualquier grupo (regla 19); la API debería marcar isAdmin, me.isAdmin es el respaldo.
+  const canManage = g.isAdmin || me.isAdmin;
+  const isMember = g.members.some((u) => u.id === me.user.id);
   $('#g-name').textContent = g.name;
-  $('#g-admin').textContent = g.isAdmin ? 'Administras este grupo' : `Administra ${g.admin.username}`;
+  $('#g-admin').textContent = mine ? 'Administras este grupo' : `Administra ${g.admin.username}`;
   $('#g-totals').replaceChildren(totalsLine(g.totals, ''));
+  $('#g-totals').hidden = !isMember; // un admin ajeno al grupo no tiene saldo en él
+  $('#admin-view').hidden = !(me.isAdmin && !mine);
 
-  $('#admin-actions').hidden = !g.isAdmin;
-  $('#member-actions').hidden = g.isAdmin;
+  $('#admin-actions').hidden = !canManage;
+  $('#member-actions').hidden = mine || !isMember;
   $<HTMLAnchorElement>('#edit-link').href = `/group/edit?id=${g.id}`;
 
   // Administrador primero; el resto por nombre.

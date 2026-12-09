@@ -110,6 +110,9 @@ let snackTimer: ReturnType<typeof setTimeout> | undefined;
 export function toast(message: string): void {
   const el = document.getElementById('snackbar');
   if (!el) return;
+  // Un <dialog> modal tapa el resto de la página: el snackbar se muestra dentro del de más arriba.
+  const host = [...document.querySelectorAll('dialog')].filter((d) => d.matches(':modal')).at(-1) ?? document.body;
+  if (el.parentElement !== host) host.append(el);
   el.textContent = message;
   el.classList.add('snackbar--visible');
   clearTimeout(snackTimer);
@@ -203,10 +206,10 @@ export function hundredthsToInput(n: number): string {
 
 // ---- Enlace de acceso ----
 
-export function renderQr(container: HTMLElement, text: string): void {
+export function renderQr(container: HTMLElement, text: string, label = 'Código QR de tu enlace de acceso'): void {
   container.replaceChildren(svg(renderSVG(text, { ecc: 'M', pixelSize: 4 })));
   container.setAttribute('role', 'img');
-  container.setAttribute('aria-label', 'Código QR de tu enlace de acceso');
+  container.setAttribute('aria-label', label);
 }
 
 export async function copyText(text: string, fallbackInput?: HTMLInputElement): Promise<void> {
