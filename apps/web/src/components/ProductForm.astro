@@ -1,5 +1,6 @@
 ---
 import Icon from './Icon.astro';
+import UserSearch from './UserSearch.astro';
 ---
 
 <p id="loading" class="loading">Cargando…</p>
@@ -29,24 +30,35 @@ import Icon from './Icon.astro';
     <span class="text-field__supporting"></span>
   </div>
 
+  <div class="text-field">
+    <input
+      id="billing-day"
+      class="text-field__input"
+      name="billingDay"
+      type="number"
+      min="1"
+      max="31"
+      step="1"
+      value="1"
+      placeholder=" "
+      inputmode="numeric"
+      required
+      autocomplete="off"
+    />
+    <label class="text-field__label" for="billing-day">Se paga el día</label>
+    <span class="text-field__supporting">Día del mes en que se cobra (1–31). En meses más cortos, el último día.</span>
+  </div>
+
+  <div id="group-field" class="text-field" hidden>
+    <select id="group" class="text-field__input text-field__select" name="group"></select>
+    <label class="text-field__label" for="group">Grupo</label>
+    <span class="text-field__supporting">Opcional. Al elegirlo se añaden sus miembros como participantes.</span>
+  </div>
+
   <h3 class="section-title">Participantes</h3>
   <ul id="participants" class="list" aria-label="Participantes" hidden></ul>
 
-  <div class="text-field">
-    <input
-      id="search"
-      class="text-field__input"
-      type="search"
-      placeholder=" "
-      autocomplete="off"
-      autocapitalize="none"
-      spellcheck="false"
-      aria-controls="search-results"
-    />
-    <label class="text-field__label" for="search">Añadir persona por usuario</label>
-    <span class="text-field__supporting">Escribe el principio de su nombre de usuario.</span>
-  </div>
-  <ul id="search-results" class="list search-results" aria-label="Resultados de búsqueda" hidden></ul>
+  <UserSearch label="Añadir persona por usuario" />
 
   <p id="summary" class="summary" aria-live="polite"></p>
   <p id="shares-error" class="error-text" role="alert" hidden></p>

@@ -1,0 +1,23 @@
+---
+/** Buscador por username: lo conecta attachUserSearch() de lib/user-search.ts. */
+interface Props {
+  label: string;
+}
+const { label } = Astro.props;
+---
+
+<div class="text-field">
+  <input
+    id="search"
+    class="text-field__input"
+    type="search"
+    placeholder=" "
+    autocomplete="off"
+    autocapitalize="none"
+    spellcheck="false"
+    aria-controls="search-results"
+  />
+  <label class="text-field__label" for="search">{label}</label>
+  <span class="text-field__supporting">Escribe el principio de su nombre de usuario.</span>
+</div>
+<ul id="search-results" class="list search-results" aria-label="Resultados de búsqueda" hidden></ul>

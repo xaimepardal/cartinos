@@ -848,6 +848,255 @@ button.list-item:active {
   color: var(--md-sys-color-on-surface-variant);
 }
 
+/* ---- Badge (contador en icon-button) ---- */
+
+.badge {
+  position: absolute;
+  top: 6px;
+  left: 26px;
+  min-width: 16px;
+  height: 16px;
+  padding-inline: 4px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
+  font: var(--md-sys-typescale-label-small);
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* ---- Select con aspecto de text field ---- */
+
+.text-field__select {
+  appearance: none;
+  padding-right: 48px;
+  cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--md-sys-color-on-surface-variant) 50%),
+    linear-gradient(135deg, var(--md-sys-color-on-surface-variant) 50%, transparent 50%);
+  background-position: calc(100% - 22px) 50%, calc(100% - 17px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.text-field__select option {
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
+/* Un select siempre tiene valor visible: label flotante fijo. */
+.text-field__select + .text-field__label {
+  transform: translateY(-24px) scale(0.75);
+}
+
+/* Sin flechas de número en el día de pago */
+.text-field__input[type='number'] {
+  -moz-appearance: textfield;
+}
+.text-field__input[type='number']::-webkit-inner-spin-button,
+.text-field__input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* ---- Switch (checkbox role=switch) ---- */
+
+.switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  border: 2px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-surface-container-highest);
+  cursor: pointer;
+  transition: background-color var(--md-sys-motion-duration-short) linear, border-color var(--md-sys-motion-duration-short) linear;
+}
+
+.switch::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-outline);
+  transform: translateY(-50%);
+  transition: left var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+    width var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+    height var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.switch:checked {
+  border-color: var(--md-sys-color-primary);
+  background: var(--md-sys-color-primary);
+}
+
+.switch:checked::before {
+  left: 22px;
+  width: 24px;
+  height: 24px;
+  background: var(--md-sys-color-on-primary);
+}
+
+.switch:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
+}
+
+/* ---- Avatares apilados ---- */
+
+.avatar-stack {
+  display: flex;
+  flex: none;
+  padding-left: 8px;
+}
+
+.avatar-stack > .avatar {
+  margin-left: -8px;
+  box-shadow: 0 0 0 2px var(--stack-ring, var(--md-sys-color-surface-container-low));
+}
+
+.avatar-stack__more {
+  --avatar-hue: 160;
+}
+
+/* ---- Secciones de la home ---- */
+
+.product-sections {
+  gap: 20px;
+}
+
+.product-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.product-section__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding-inline: 4px;
+}
+
+.product-section__title {
+  font: var(--md-sys-typescale-title-small);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.product-section__title a {
+  color: var(--md-sys-color-primary);
+  text-decoration: none;
+}
+
+.product-section__title a:hover {
+  text-decoration: underline;
+}
+
+.product-section__totals {
+  font: var(--md-sys-typescale-body-small);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* ---- Grupo ---- */
+
+.member-chip {
+  padding-right: 12px;
+}
+
+.member-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  min-height: 56px;
+}
+
+.member-row .list-item__content {
+  flex: 1;
+}
+
+/* ---- Notificaciones ---- */
+
+.notification {
+  align-items: flex-start;
+}
+
+.notification .list-item__headline {
+  white-space: normal;
+}
+
+.notification__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.notification__icon .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.notification__time {
+  font: var(--md-sys-typescale-body-small);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.notification--unread {
+  background: color-mix(in oklch, var(--md-sys-color-primary) 8%, transparent);
+}
+
+.notification--unread .list-item__headline {
+  font-weight: 600;
+}
+
+.notification--unread .notification__icon {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.notification__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 8px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-primary);
+}
+
+.steps {
+  margin: 0;
+  padding-left: 20px;
+  font: var(--md-sys-typescale-body-medium);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.steps .icon {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  vertical-align: -3px;
+}
+
 /* Fondo que tapa el borde bajo el label flotante, según el contenedor */
 .list { --field-bg: var(--md-sys-color-surface-container-low); }
 .card { --field-bg: var(--md-sys-color-surface-container-low); }

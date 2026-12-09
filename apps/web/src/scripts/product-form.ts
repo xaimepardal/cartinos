@@ -6,15 +6,17 @@ import {
   shareAmountCents,
   type ProductDetail,
   type ProductInput,
+  type GroupListResponse,
+  type GroupRef,
+  type GroupSummary,
   type ShareKind,
   type UserPublic,
-  type UserSearchResponse,
 } from '@cartinos/shared';
 import { iconSvg } from '../lib/icons.ts';
+import { attachUserSearch } from '../lib/user-search.ts';
 import {
   $,
   api,
-  debounce,
   h,
   handleError,
   HttpError,
@@ -33,6 +35,8 @@ type Row = { user: UserPublic; kind: ShareKind; el: HTMLLIElement; input: HTMLIn
 const form = $<HTMLFormElement>('#product-form');
 const nameInput = $<HTMLInputElement>('#name');
 const priceInput = $<HTMLInputElement>('#price');
+const dayInput = $<HTMLInputElement>('#billing-day');
+const groupSelect = $<HTMLSelectElement>('#group');
 const searchInput = $<HTMLInputElement>('#search');
 const results = $('#search-results');
 const participants = $('#participants');
@@ -46,19 +50,26 @@ let productId: number | null = location.pathname.includes('/edit') ? Number(new 
 let existing: ProductDetail | null = null;
 let myId = 0;
 let rows: Row[] = [];
+let groups: GroupSummary[] = [];
 let newImage: { blob: Blob; url: string } | null = null;
 let imageRemoved = false;
 
 async function init(): Promise<void> {
   try {
-    const me = await loadMe();
+    if (productId !== null && (!Number.isSafeInteger(productId) || productId <= 0)) return location.replace('/');
+    const [me, list, detail] = await Promise.all([
+      loadMe(),
+      api<GroupListResponse>('GET', '/groups'),
+      productId === null ? null : api<ProductDetail>('GET', `/products/${productId}`),
+    ]);
     myId = me.user.id;
-    if (productId !== null) {
-      if (!Number.isSafeInteger(productId) || productId <= 0) return location.replace('/');
-      existing = await api<ProductDetail>('GET', `/products/${productId}`);
-      if (!existing.isOwner || existing.archived) return location.replace(`/product?id=${productId}`);
+    groups = list.groups;
+    if (detail) {
+      existing = detail;
+      if (!existing.isOwner || existing.archived) return location.replace(`/product?id=${detail.id}`);
       fill(existing);
     }
+    renderGroupOptions(existing?.group ?? null);
   } catch (err) {
     if (err instanceof HttpError && err.status === 404) return location.replace('/');
     return handleError(err);
@@ -83,6 +94,7 @@ function fill(p: ProductDetail): void {
   setEditMode(p.id);
   nameInput.value = p.name;
   priceInput.value = hundredthsToInput(p.monthlyCostCents);
+  dayInput.value = String(p.billingDay);
   for (const s of p.shares) addRow(s.user, s.kind, hundredthsToInput(s.value));
 }
 
@@ -195,50 +207,56 @@ function addRow(user: UserPublic, kind: ShareKind, value: string): Row {
   return row;
 }
 
-let searchSeq = 0;
-const search = debounce(async (q: string) => {
-  const seq = ++searchSeq;
-  if (!q) return void (results.hidden = true);
-  try {
-    const { users } = await api<UserSearchResponse>('GET', `/users?q=${encodeURIComponent(q)}`);
-    if (seq !== searchSeq) return; // respuesta obsoleta
-    const added = new Set(rows.map((r) => r.user.id));
-    const candidates = users.filter((u) => u.id !== myId && !added.has(u.id));
-    results.replaceChildren(
-      ...(candidates.length
-        ? candidates.map((u) => {
-            const btn = h('button', { class: 'list-item', type: 'button' }, userAvatar(u, 'avatar--sm'), h('span', { class: 'list-item__headline' }, u.username));
-            btn.addEventListener('click', () => {
-              const row = addRow(u, 'fixed', '');
-              searchInput.value = '';
-              results.hidden = true;
-              update();
-              row.input.focus();
-            });
-            return h('li', null, btn);
-          })
-        : [h('li', { class: 'list-item list-item__supporting' }, 'Nadie con ese nombre')]),
-    );
-    results.hidden = false;
-  } catch (err) {
-    handleError(err);
-  }
-}, 250);
+attachUserSearch({
+  input: searchInput,
+  results,
+  exclude: () => new Set([myId, ...rows.map((r) => r.user.id)]),
+  onPick: (u) => {
+    const row = addRow(u, 'fixed', '');
+    update();
+    row.input.focus();
+  },
+});
 
-searchInput.addEventListener('input', () => search(searchInput.value.trim().toLowerCase()));
-searchInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') results.hidden = true;
-  if (e.key === 'Enter') e.preventDefault(); // no enviar el formulario desde el buscador
+// ---- Grupo ----
+
+function renderGroupOptions(current: GroupRef | null): void {
+  const opts = groups.map((g) => h('option', { value: String(g.id) }, g.name));
+  // Si el producto está en un grupo que ya no aparece en mi lista, se conserva tal cual.
+  if (current && !groups.some((g) => g.id === current.id)) opts.push(h('option', { value: String(current.id) }, current.name));
+  groupSelect.replaceChildren(h('option', { value: '' }, 'Sin grupo'), ...opts);
+  groupSelect.value = current ? String(current.id) : '';
+  $('#group-field').hidden = opts.length === 0;
+}
+
+groupSelect.addEventListener('change', () => {
+  const g = groups.find((x) => String(x.id) === groupSelect.value);
+  if (!g) return;
+  const present = new Set([myId, ...rows.map((r) => r.user.id)]);
+  const added = g.members.filter((m) => !present.has(m.id)).map((m) => addRow(m, 'fixed', ''));
+  update();
+  if (added.length) {
+    toast(added.length === 1 ? `Añadido ${added[0]!.user.username}: indica su parte` : `Añadidos ${added.length} miembros de ${g.name}: indica su parte`);
+  }
 });
 
 // ---- Validación y resumen en vivo ----
+
+function billingDay(): number | null {
+  const v = dayInput.value.trim();
+  if (!/^\d{1,2}$/.test(v)) return null;
+  const n = Number(v);
+  return n >= 1 && n <= 31 ? n : null;
+}
 
 function update(): boolean {
   participants.hidden = rows.length === 0;
   const cost = parseEuros(priceInput.value);
   setFieldError(priceInput, priceInput.value && (cost === null || cost === 0) ? 'Importe no válido (p. ej. 9,99).' : null);
 
-  let valid = nameInput.value.trim().length > 0 && cost !== null && cost > 0;
+  const day = billingDay();
+  setFieldError(dayInput, dayInput.value && day === null ? 'Entre 1 y 31.' : null);
+  let valid = nameInput.value.trim().length > 0 && cost !== null && cost > 0 && day !== null;
   let assigned = 0;
   for (const r of rows) {
     const v = rowValue(r);
@@ -269,6 +287,7 @@ nameInput.addEventListener('input', () => {
   update();
 });
 priceInput.addEventListener('input', update);
+dayInput.addEventListener('input', update);
 
 // ---- Guardar ----
 
@@ -276,6 +295,8 @@ function showServerError(err: HttpError): boolean {
   const f = err.field;
   if (f === 'name') setFieldError(nameInput, err.message);
   else if (f === 'monthlyCostCents') setFieldError(priceInput, err.message);
+  else if (f === 'billingDay') setFieldError(dayInput, err.message);
+  else if (f === 'groupId') toast(err.message);
   else if (f?.startsWith('shares[')) {
     const row = rows[Number(f.slice(7, -1))];
     if (!row) return false;
@@ -293,6 +314,8 @@ form.addEventListener('submit', async (e) => {
   const input: ProductInput = {
     name: nameInput.value.trim(),
     monthlyCostCents: parseEuros(priceInput.value) as number,
+    billingDay: billingDay() as number,
+    groupId: groupSelect.value ? Number(groupSelect.value) : null,
     shares: rows.map((r) => ({ userId: r.user.id, kind: r.kind, value: rowValue(r) as number })),
   };
   saveBtn.disabled = true;

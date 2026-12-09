@@ -1,0 +1,62 @@
+---
+import App from '../layouts/App.astro';
+import Icon from '../components/Icon.astro';
+---
+
+<App title="Grupo" back="/groups">
+  <p id="loading" class="loading">Cargando…</p>
+  <div id="not-found" class="empty-state" hidden>
+    <p class="headline">Grupo no encontrado</p>
+    <a class="btn btn--tonal" href="/groups">Ver tus grupos</a>
+  </div>
+
+  <section id="group" class="stack" hidden>
+    <div class="card stack">
+      <h2 id="g-name" class="product-header__name"></h2>
+      <p id="g-admin" class="body-medium"></p>
+      <p id="g-totals" class="summary"></p>
+      <div id="admin-actions" class="row" hidden>
+        <a id="edit-link" class="btn btn--tonal" href="#"><Icon name="edit" />Editar</a>
+        <button id="delete-btn" class="btn btn--text btn--danger" type="button"><Icon name="delete" />Borrar</button>
+      </div>
+      <div id="member-actions" class="row" hidden>
+        <button id="leave-btn" class="btn btn--text btn--danger" type="button"><Icon name="logout" />Salir del grupo</button>
+      </div>
+    </div>
+
+    <h3 id="members-title" class="section-title">Miembros</h3>
+    <div id="members" class="chips"></div>
+
+    <h3 class="section-title">Productos del grupo</h3>
+    <ul id="products" class="list"></ul>
+    <p id="no-products" class="body-medium" hidden>
+      No participas en ningún producto de este grupo. Al crear o editar un producto puedes asignarlo a este grupo.
+    </p>
+  </section>
+
+  <dialog id="delete-dialog" class="dialog" aria-labelledby="delete-title">
+    <form method="dialog">
+      <h2 id="delete-title" class="dialog__title">¿Borrar grupo?</h2>
+      <p class="dialog__body">Sus productos quedarán sin grupo. No se borra ningún producto ni ninguna deuda.</p>
+      <div class="dialog__actions">
+        <button class="btn btn--text" value="cancel">Cancelar</button>
+        <button class="btn btn--text btn--danger" value="confirm">Borrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="leave-dialog" class="dialog" aria-labelledby="leave-title">
+    <form method="dialog">
+      <h2 id="leave-title" class="dialog__title">¿Salir del grupo?</h2>
+      <p class="dialog__body">Dejarás de ver el grupo. Tus productos y deudas no cambian.</p>
+      <div class="dialog__actions">
+        <button class="btn btn--text" value="cancel">Cancelar</button>
+        <button class="btn btn--text btn--danger" value="confirm">Salir</button>
+      </div>
+    </form>
+  </dialog>
+</App>
+
+<script>
+  import '../scripts/group.ts';
+</script>

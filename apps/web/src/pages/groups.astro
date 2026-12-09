@@ -1,0 +1,23 @@
+---
+import App from '../layouts/App.astro';
+import Icon from '../components/Icon.astro';
+---
+
+<App title="Grupos" back="/">
+  <p id="loading" class="loading">Cargando…</p>
+
+  <section id="groups" class="stack" hidden aria-labelledby="groups-title">
+    <h2 id="groups-title" class="headline">Grupos</h2>
+    <ul id="group-list" class="list"></ul>
+    <div id="empty" class="empty-state" hidden>
+      <Icon name="groups" />
+      <p class="headline">Aún no tienes grupos</p>
+      <p class="body-medium">Agrupa a quienes compartís varios gastos (piso, familia, amigos) y ordena tus productos por grupo.</p>
+    </div>
+  </section>
+  <a class="fab" href="/group/new" aria-label="Nuevo grupo"><Icon name="add" /></a>
+</App>
+
+<script>
+  import '../scripts/groups.ts';
+</script>

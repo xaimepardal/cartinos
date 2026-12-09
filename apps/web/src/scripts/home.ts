@@ -5,9 +5,11 @@ import {
   type MeResponse,
   type ProductListResponse,
   type ProductSummary,
+  type GroupRef,
   type RegisterResponse,
 } from '@cartinos/shared';
-import { $, api, copyText, h, handleError, HttpError, productThumb, renderQr, setAppBarUser, setFieldError, userAvatar } from '../lib/ui.ts';
+import { productItem, productTotals, totalsLine } from '../lib/products.ts';
+import { $, api, copyText, h, handleError, HttpError, renderQr, setAppBarMe, setAppBarUser, setFieldError } from '../lib/ui.ts';
 
 const loading = $('#loading');
 
@@ -21,7 +23,7 @@ async function init(): Promise<void> {
     else handleError(err);
     return;
   }
-  setAppBarUser(me.user);
+  setAppBarMe(me);
   await showHome();
 }
 
@@ -85,7 +87,7 @@ async function showHome(): Promise<void> {
     loading.hidden = true;
   }
   const list = $('#product-list');
-  list.replaceChildren(...data.products.map(productItem));
+  list.replaceChildren(...renderSections(data.products));
   list.hidden = data.products.length === 0;
   $('#empty').hidden = data.products.length > 0;
 
@@ -98,43 +100,35 @@ async function showHome(): Promise<void> {
   $('#home').hidden = false;
 }
 
-function productItem(p: ProductSummary): HTMLLIElement {
-  const content = h('span', { class: 'list-item__content' }, h('span', { class: 'list-item__headline' }, p.name));
-  const debtors = p.owedBy.filter((o) => o.cents > 0);
-  const owedTotal = debtors.reduce((s, o) => s + o.cents, 0);
-  let settled = true;
-
-  if (p.myDebtCents !== null && p.myDebtCents > 0) {
-    settled = false;
-    content.append(
-      h('span', { class: 'list-item__supporting' }, 'Debes ', h('span', { class: 'amount-owe' }, formatCents(p.myDebtCents))),
-    );
+/** Secciones por grupo (por nombre) y "Sin grupo" al final. Sin grupos, lista plana. */
+function renderSections(products: ProductSummary[]): HTMLElement[] {
+  const byGroup = new Map<number, { group: GroupRef; items: ProductSummary[] }>();
+  const ungrouped: ProductSummary[] = [];
+  for (const p of products) {
+    if (!p.group) {
+      ungrouped.push(p);
+      continue;
+    }
+    const entry = byGroup.get(p.group.id) ?? { group: p.group, items: [] };
+    entry.items.push(p);
+    byGroup.set(p.group.id, entry);
   }
-  if (p.isOwner && owedTotal > 0) {
-    settled = false;
-    content.append(
-      h('span', { class: 'list-item__supporting' }, 'Te deben ', h('span', { class: 'amount-owed' }, formatCents(owedTotal))),
-      h(
-        'span',
-        { class: 'chips' },
-        ...debtors.map((o) =>
-          h('span', { class: 'chip', title: o.user.username }, userAvatar(o.user, 'avatar--xs'), h('span', { class: 'visually-hidden' }, `${o.user.username}: `), formatCents(o.cents)),
-        ),
-      ),
-    );
-  }
-  if (settled) content.append(h('span', { class: 'list-item__supporting' }, p.archived ? 'Archivado · Al día' : 'Al día'));
+  if (byGroup.size === 0) return [h('ul', { class: 'list' }, ...products.map(productItem))];
 
+  const sections = [...byGroup.values()]
+    .sort((x, y) => x.group.name.localeCompare(y.group.name, 'es'))
+    .map(({ group, items }) => section(group.name, `/group?id=${group.id}`, items));
+  if (ungrouped.length) sections.push(section('Sin grupo', null, ungrouped));
+  return sections;
+}
+
+function section(title: string, href: string | null, items: ProductSummary[]): HTMLElement {
+  const heading = h('h2', { class: 'product-section__title' }, href ? h('a', { href }, title) : title);
   return h(
-    'li',
-    null,
-    h(
-      'a',
-      { class: `list-item${settled ? ' list-item--settled' : ''}`, href: `/product?id=${p.id}` },
-      productThumb(p),
-      content,
-      h('span', { class: 'list-item__trailing' }, `${formatCents(p.monthlyCostCents)}/mes`),
-    ),
+    'section',
+    { class: 'product-section', 'aria-label': title },
+    h('div', { class: 'product-section__header' }, heading, totalsLine(productTotals(items), 'product-section__totals')),
+    h('ul', { class: 'list' }, ...items.map(productItem)),
   );
 }
 

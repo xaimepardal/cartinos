@@ -12,11 +12,6 @@ interface Props {
   noAvatar?: boolean;
 }
 const { title, back, noAvatar = false } = Astro.props;
-const favicon =
-  "data:image/svg+xml," +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#1f6b4a"/><text x="16" y="22.5" font-family="system-ui,sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#fff">€</text></svg>',
-  );
 ---
 
 <!doctype html>
@@ -29,7 +24,13 @@ const favicon =
     <meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)" />
     <meta name="description" content="Gastos recurrentes compartidos" />
     <meta name="referrer" content="no-referrer" />
-    <link rel="icon" href={favicon} />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Cartiños" />
     <title>{title ? `${title} · Cartiños` : 'Cartiños'}</title>
   </head>
   <body>
@@ -42,11 +43,27 @@ const favicon =
         ) : null
       }
       <h1 class="top-app-bar__title">Cartiños</h1>
-      {!noAvatar && <a id="appbar-avatar" class="top-app-bar__avatar" href="/perfil" aria-label="Perfil" hidden></a>}
+      {
+        !noAvatar && (
+          <>
+            <a id="appbar-groups" class="icon-button" href="/groups" aria-label="Grupos" hidden>
+              <Icon name="groups" />
+            </a>
+            <a id="appbar-notifications" class="icon-button" href="/notificaciones" aria-label="Notificaciones" hidden>
+              <Icon name="notifications" />
+              <span class="badge" aria-hidden="true" hidden></span>
+            </a>
+            <a id="appbar-avatar" class="top-app-bar__avatar" href="/perfil" aria-label="Perfil" hidden></a>
+          </>
+        )
+      }
     </header>
     <main class="page">
       <slot />
     </main>
     <div id="snackbar" class="snackbar" role="status" aria-live="polite"></div>
+    <script>
+      import '../scripts/sw-register.ts';
+    </script>
   </body>
 </html>
