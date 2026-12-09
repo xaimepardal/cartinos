@@ -1,0 +1,287 @@
+// Copias de seguridad en Workers KV (regla 22). Un valor por copia: JSON gzip con todas las tablas salvo `sessions`;
+// los metadatos de KV (BackupMeta) permiten listar sin leer los valores.
+import { TIME_ZONE, type BackupInfo, type BackupKind } from '@cartinos/shared';
+import { stmt, type Db, type Stmt } from './d1.ts';
+import { HttpError } from './http.ts';
+
+/** Subconjunto de KVNamespace que se usa (worker.ts: KVNamespace lo cumple; tests: test-helpers.ts). */
+export interface Kv {
+  get(key: string, type: 'arrayBuffer'): Promise<ArrayBuffer | null>;
+  put(key: string, value: Uint8Array, options?: { metadata?: unknown }): Promise<void>;
+  delete(key: string): Promise<void>;
+  list<M = unknown>(options?: { prefix?: string; cursor?: string }): Promise<{
+    keys: { name: string; metadata?: M }[];
+    list_complete: boolean;
+    cursor?: string;
+  }>;
+}
+
+export const BACKUP_FORMAT = 'cartinos-backup';
+export const BACKUP_VERSION = 1;
+/** Última migración: una copia solo se restaura sobre el mismo esquema (backup.test.ts comprueba que coincide). */
+export const SCHEMA_MIGRATION = '0003';
+export const RETENTION: Record<BackupKind, number> = { auto: 14, 'pre-restore': 5, manual: 30 };
+export const AUTO_BACKUP_HOUR = 3;
+export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+/** Tope al descomprimir (memoria del isolate: 128 MB). */
+const MAX_JSON_CHARS = 64 * 1024 * 1024;
+/** D1 admite como mucho 2 MB por parámetro: trozos de JSON de 600 000 caracteres (≤ 1,8 MB aunque todo fuera de 3 bytes). */
+const CHUNK_CHARS = 600_000;
+const PREFIX = 'backup:';
+
+/** Tablas en orden de inserción (padres antes que hijos); se borran en orden inverso. Columnas BLOB aparte. */
+export const TABLES: { name: string; cols: string[]; blobs?: string[] }[] = [
+  { name: 'users', cols: ['id', 'username', 'access_key_lookup', 'access_key_enc', 'avatar', 'avatar_mime', 'avatar_updated_at', 'created_at', 'is_admin', 'disabled_at'], blobs: ['access_key_enc', 'avatar'] },
+  { name: 'settings', cols: ['key', 'value'] },
+  { name: 'groups', cols: ['id', 'owner_id', 'name', 'created_at'] },
+  { name: 'group_members', cols: ['group_id', 'user_id', 'added_at'] },
+  { name: 'products', cols: ['id', 'owner_id', 'name', 'monthly_cost_cents', 'image', 'image_mime', 'image_updated_at', 'start_period', 'archived_at', 'created_at', 'billing_day', 'group_id'], blobs: ['image'] },
+  { name: 'shares', cols: ['id', 'product_id', 'user_id', 'kind', 'value', 'start_period', 'end_period'] },
+  { name: 'charges', cols: ['id', 'share_id', 'period', 'amount_cents', 'paid_at', 'paid_marked_by', 'notified_at'] },
+  { name: 'push_subscriptions', cols: ['id', 'user_id', 'endpoint', 'p256dh', 'auth', 'created_at'] },
+  { name: 'notifications', cols: ['id', 'user_id', 'kind', 'title', 'body', 'url', 'created_at', 'read_at', 'pushed_at'] },
+];
+
+type Row = Record<string, unknown>;
+export type BackupFile = { format: string; version: number; migration: string; createdAt: string; tables: Record<string, Row[]> };
+type BackupMeta = Omit<BackupInfo, 'id'>;
+
+export const backupsUnavailable = () => new HttpError(503, 'backups_unavailable', 'No hay almacenamiento de copias (binding BACKUPS).');
+export const backupNotFound = () => new HttpError(404, 'not_found', 'Copia no encontrada.');
+const incompatible = (why: string) => new HttpError(400, 'incompatible_backup', `Copia no compatible: ${why}.`);
+
+// ---- base64 <-> hex (D1 devuelve hex() como texto y unhex() lo inserta: sin arrays de números enormes) ----
+// Bucles sobre Uint8Array y un único TextDecoder: es lo que más CPU gasta con imágenes (límite de 10 ms del plan gratuito).
+
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const B64_CODE = Uint8Array.from(B64, (c) => c.charCodeAt(0));
+const HEX_CODE = Uint8Array.from('0123456789ABCDEF', (c) => c.charCodeAt(0));
+const B64_VAL = new Int16Array(256).fill(-1);
+for (let i = 0; i < 64; i++) B64_VAL[B64.charCodeAt(i)] = i;
+const HEX_VAL = new Int16Array(256).fill(-1);
+for (let i = 0; i < 16; i++) HEX_VAL['0123456789abcdef'.charCodeAt(i)] = HEX_VAL['0123456789ABCDEF'.charCodeAt(i)] = i;
+const ascii = new TextDecoder();
+
+export function hexToBase64(hex: string): string {
+  const n = hex.length >> 1;
+  const bytes = new Uint8Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 2) bytes[i] = (HEX_VAL[hex.charCodeAt(j)]! << 4) | HEX_VAL[hex.charCodeAt(j + 1)]!;
+  const out = new Uint8Array(Math.ceil(n / 3) * 4);
+  let o = 0;
+  let i = 0;
+  for (; i + 2 < n; i += 3) {
+    const v = (bytes[i]! << 16) | (bytes[i + 1]! << 8) | bytes[i + 2]!;
+    out[o++] = B64_CODE[v >> 18]!;
+    out[o++] = B64_CODE[(v >> 12) & 63]!;
+    out[o++] = B64_CODE[(v >> 6) & 63]!;
+    out[o++] = B64_CODE[v & 63]!;
+  }
+  if (i < n) {
+    const v = (bytes[i]! << 16) | (i + 1 < n ? bytes[i + 1]! << 8 : 0);
+    out[o++] = B64_CODE[v >> 18]!;
+    out[o++] = B64_CODE[(v >> 12) & 63]!;
+    out[o++] = i + 1 < n ? B64_CODE[(v >> 6) & 63]! : 61;
+    out[o++] = 61;
+  }
+  return ascii.decode(out);
+}
+
+/** Base64 (estándar, con o sin relleno) → hex; null si no es base64 válido. */
+export function base64ToHex(b64: string): string | null {
+  let len = b64.length;
+  while (len > 0 && b64.charCodeAt(len - 1) === 61) len--;
+  if (len % 4 === 1) return null;
+  const n = Math.floor((len * 3) / 4);
+  const out = new Uint8Array(n * 2);
+  let o = 0;
+  let acc = 0;
+  let bits = 0;
+  for (let i = 0; i < len; i++) {
+    const v = B64_VAL[b64.charCodeAt(i) & 255]!;
+    if (v < 0 || b64.charCodeAt(i) > 255) return null;
+    acc = ((acc << 6) | v) & 0xffffff;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      const byte = (acc >> bits) & 255;
+      out[o++] = HEX_CODE[byte >> 4]!;
+      out[o++] = HEX_CODE[byte & 15]!;
+    }
+  }
+  return ascii.decode(out);
+}
+
+// ---- gzip ----
+
+export async function gzip(text: string): Promise<Uint8Array> {
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+async function gunzip(data: Uint8Array): Promise<string> {
+  const reader = new Blob([data as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream('gzip')).pipeThrough(new TextDecoderStream()).getReader();
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text;
+    text += value;
+    if (text.length > MAX_JSON_CHARS) {
+      await reader.cancel();
+      throw new HttpError(413, 'body_too_large', 'La copia descomprimida es demasiado grande.');
+    }
+  }
+}
+
+// ---- Volcado y restauración ----
+
+const selectSql = (t: (typeof TABLES)[number]) =>
+  `SELECT ${t.cols.map((c) => (t.blobs?.includes(c) ? `CASE WHEN ${c} IS NULL THEN NULL ELSE hex(${c}) END AS ${c}` : c)).join(', ')}
+   FROM ${t.name} ORDER BY ${t.cols[0]}${t.name === 'group_members' ? ', user_id' : ''}`;
+
+/** Todas las tablas en un único batch de lectura (una consulta). */
+export async function dump(db: Db, now: Date): Promise<{ file: BackupFile; rows: number }> {
+  const results = await db.batch(TABLES.map((t) => stmt(db, selectSql(t))));
+  const tables: Record<string, Row[]> = {};
+  let rows = 0;
+  TABLES.forEach((t, i) => {
+    const list = results[i]!.results;
+    for (const r of list) for (const c of t.blobs ?? []) if (typeof r[c] === 'string') r[c] = hexToBase64(r[c] as string);
+    tables[t.name] = list;
+    rows += list.length;
+  });
+  return { file: { format: BACKUP_FORMAT, version: BACKUP_VERSION, migration: SCHEMA_MIGRATION, createdAt: now.toISOString(), tables }, rows };
+}
+
+/** Descomprime y valida una copia. 400 si no es una copia de este esquema. */
+export async function parseBackup(data: Uint8Array): Promise<BackupFile> {
+  let value: unknown;
+  try {
+    value = JSON.parse(await gunzip(data));
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    throw new HttpError(400, 'invalid_backup', 'El archivo no es una copia .json.gz válida.');
+  }
+  const f = value as Partial<BackupFile> | null;
+  if (typeof f !== 'object' || f === null || f.format !== BACKUP_FORMAT) throw incompatible('formato desconocido');
+  if (f.version !== BACKUP_VERSION) throw incompatible(`versión ${String(f.version)}`);
+  if (f.migration !== SCHEMA_MIGRATION) throw incompatible(`esquema ${String(f.migration)}, se esperaba ${SCHEMA_MIGRATION}`);
+  const tables = f.tables;
+  if (typeof tables !== 'object' || tables === null) throw incompatible('sin tablas');
+  const known = new Set(TABLES.map((t) => t.name));
+  for (const name of Object.keys(tables)) if (!known.has(name)) throw incompatible(`tabla desconocida ${name}`);
+  for (const t of TABLES) {
+    const rows = tables[t.name];
+    if (!Array.isArray(rows) || !rows.every((r) => typeof r === 'object' && r !== null && !Array.isArray(r))) throw incompatible(`tabla ${t.name}`);
+  }
+  return f as BackupFile;
+}
+
+/**
+ * Sentencias de la restauración, para un único batch: cierra todas las sesiones, vacía las tablas (hijos primero)
+ * e inserta las filas por tabla con json_each, en trozos que respetan el límite de tamaño de parámetro de D1.
+ * Las tablas usan INTEGER PRIMARY KEY sin AUTOINCREMENT: no hay sqlite_sequence que ajustar.
+ */
+export function restoreStatements(db: Db, file: BackupFile): Stmt[] {
+  const out: Stmt[] = [stmt(db, 'DELETE FROM sessions')];
+  for (const t of [...TABLES].reverse()) out.push(stmt(db, `DELETE FROM ${t.name}`));
+  for (const t of TABLES) {
+    const sql = `INSERT INTO ${t.name} (${t.cols.join(', ')}) SELECT ${t.cols
+      .map((c) => (t.blobs?.includes(c) ? `unhex(j.value ->> '$.${c}')` : `j.value ->> '$.${c}'`)).join(', ')} FROM json_each(?) j`;
+    let chunk: string[] = [];
+    let size = 0;
+    const flush = () => {
+      if (chunk.length > 0) out.push(stmt(db, sql, `[${chunk.join(',')}]`));
+      chunk = [];
+      size = 0;
+    };
+    for (const r of file.tables[t.name]!) {
+      const row: Row = {};
+      for (const c of t.cols) {
+        const v = r[c];
+        if (t.blobs?.includes(c) && typeof v === 'string') {
+          const hex = base64ToHex(v);
+          if (hex === null) throw new HttpError(400, 'invalid_backup', `Base64 no válido en ${t.name}.${c}.`);
+          row[c] = hex;
+        } else {
+          row[c] = v ?? null;
+        }
+      }
+      const json = JSON.stringify(row);
+      if (size + json.length > CHUNK_CHARS) flush();
+      chunk.push(json);
+      size += json.length + 1;
+    }
+    flush();
+  }
+  return out;
+}
+
+// ---- KV ----
+
+const keyOf = (id: string) => PREFIX + id;
+
+export async function listBackups(kv: Kv): Promise<BackupInfo[]> {
+  const out: BackupInfo[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await kv.list<BackupMeta>(cursor ? { prefix: PREFIX, cursor } : { prefix: PREFIX });
+    for (const k of page.keys) if (k.metadata) out.push({ id: k.name.slice(PREFIX.length), ...k.metadata });
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  // Los id son milisegundos (13 cifras): el orden de texto es el cronológico.
+  return out.sort((a, b) => (a.id < b.id ? 1 : -1));
+}
+
+/** Crea una copia y aplica la retención de su tipo. `existing`: listado ya leído (evita otro list). */
+export async function createBackup(db: Db, kv: Kv, kind: BackupKind, now: Date, existing?: BackupInfo[]): Promise<BackupInfo> {
+  const { file, rows } = await dump(db, now);
+  const data = await gzip(JSON.stringify(file));
+  const backups = existing ?? await listBackups(kv);
+  // El id es el instante en ms (válido como :id del router); si coincide con otra copia, el siguiente libre.
+  let ms = now.getTime();
+  while (backups.some((b) => b.id === String(ms))) ms++;
+  const info: BackupInfo = { id: String(ms), createdAt: file.createdAt, kind, sizeBytes: data.byteLength, rows };
+  const { id: _, ...metadata } = info;
+  await kv.put(keyOf(info.id), data, { metadata });
+  const sameKind = [info, ...backups.filter((b) => b.kind === kind)].sort((a, b) => (a.id < b.id ? 1 : -1));
+  for (const old of sameKind.slice(RETENTION[kind])) await kv.delete(keyOf(old.id));
+  return info;
+}
+
+export async function readBackup(kv: Kv, id: string): Promise<Uint8Array> {
+  const data = await kv.get(keyOf(id), 'arrayBuffer');
+  if (!data) throw backupNotFound();
+  return new Uint8Array(data);
+}
+
+export async function deleteBackup(kv: Kv, id: string): Promise<void> {
+  await readBackup(kv, id);
+  await kv.delete(keyOf(id));
+}
+
+/** Copia previa ('pre-restore') y restauración en un único batch. Si el batch falla, nada cambia. */
+export async function restore(db: Db, kv: Kv, file: BackupFile, now: Date): Promise<void> {
+  const statements = restoreStatements(db, file);
+  await createBackup(db, kv, 'pre-restore', now);
+  try {
+    await db.batch(statements);
+  } catch (err) {
+    console.error('restore:', err);
+    throw new HttpError(400, 'invalid_backup', 'La copia tiene datos que no encajan con el esquema; no se ha cambiado nada.');
+  }
+}
+
+/** 'YYYY-MM-DD HH:mm' en hora de Madrid. */
+const madridStamp = (d: Date) =>
+  new Intl.DateTimeFormat('sv-SE', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+
+export const backupFilename = (id: string) => `cartinos-${madridStamp(new Date(Number(id))).replace(' ', '-').replace(':', '')}.json.gz`;
+
+/** Cron: a las 03:00 de Madrid, una copia 'auto' si aún no hay una de hoy. */
+export async function autoBackup(db: Db, kv: Kv, now: Date, hour: number): Promise<BackupInfo | null> {
+  if (hour !== AUTO_BACKUP_HOUR) return null;
+  const backups = await listBackups(kv);
+  const today = madridStamp(now).slice(0, 10);
+  if (backups.some((b) => b.kind === 'auto' && madridStamp(new Date(b.createdAt)).slice(0, 10) === today)) return null;
+  return createBackup(db, kv, 'auto', now, backups);
+}

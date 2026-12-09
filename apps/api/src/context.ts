@@ -4,6 +4,7 @@ import type { RateLimiter } from './auth.ts';
 import type { UserRow } from './model.ts';
 import { HttpError } from './http.ts';
 import type { Vapid } from './webpush.ts';
+import type { Kv } from './backup.ts';
 
 /** Bindings que necesita la app (worker.ts los tipa con D1Database/Fetcher). */
 export type AppEnv = {
@@ -16,6 +17,8 @@ export type AppEnv = {
   VAPID_PRIVATE_KEY?: string;
   /** mailto: o https: de contacto para los servicios push (var). */
   VAPID_SUBJECT?: string;
+  /** Workers KV de copias de seguridad (regla 22). */
+  BACKUPS?: Kv;
 };
 
 export type Ctx = {
@@ -26,9 +29,13 @@ export type Ctx = {
   req: Request;
   url: URL;
   user: UserRow | null;
+  /** Regla 19: el admin pasa las comprobaciones de permisos de productos, grupos y cargos. */
+  isAdmin: boolean;
   sessionHash: string | null;
   /** Lo activa notificationsInsert: tras responder se envían los push pendientes. */
   pushPending: boolean;
+  /** KV de copias (null si no hay binding). */
+  backups: Kv | null;
   /** Claves VAPID, o null si no hay push configurado. */
   vapid: () => Promise<Vapid | null>;
 };
@@ -36,4 +43,10 @@ export type Ctx = {
 export function requireUser(ctx: Ctx): UserRow {
   if (!ctx.user) throw new HttpError(401, 'unauthorized', 'Inicia sesión.');
   return ctx.user;
+}
+
+export function requireAdmin(ctx: Ctx): UserRow {
+  const user = requireUser(ctx);
+  if (!ctx.isAdmin) throw new HttpError(403, 'not_admin', 'Solo para administradores.');
+  return user;
 }

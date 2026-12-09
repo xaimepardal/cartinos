@@ -13,6 +13,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Copias de seguridad (regla 22). `npx wrangler kv namespace create BACKUPS` y pega aquí el id (en local no hace falta).
+  "kv_namespaces": [{ "binding": "BACKUPS", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }],
   "assets": {
     "directory": "../web/dist",
     "binding": "ASSETS",
@@ -20,7 +22,7 @@
     // Astro no genera 404.html: el asset que no existe pasa al Worker, que lo delega en ASSETS (404).
     "not_found_handling": "none"
   },
-  // Cada hora: cargos, avisos de día de pago (desde las 08:00 de Madrid) y push pendientes.
+  // Cada hora: cargos, avisos de día de pago (desde las 08:00 de Madrid), push pendientes y copia diaria (03:00).
   "triggers": { "crons": ["0 * * * *"] },
   "vars": {
     // `npm run vapid` genera el par. Vacía = sin push (solo historial en la web).

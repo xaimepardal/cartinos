@@ -6,7 +6,9 @@ import { productRoutes } from './routes/products.ts';
 import { chargeRoutes } from './routes/charges.ts';
 import { groupRoutes } from './routes/groups.ts';
 import { notificationRoutes } from './routes/notifications.ts';
-import { runCron } from './cron.ts';
+import { adminRoutes } from './routes/admin.ts';
+import { autoBackup } from './backup.ts';
+import { madridHour, runCron } from './cron.ts';
 import { deliverPending, vapidLoader } from './push.ts';
 import type { FetchFn } from './webpush.ts';
 import type { AppEnv, Ctx } from './context.ts';
@@ -33,6 +35,7 @@ productRoutes(router);
 chargeRoutes(router);
 groupRoutes(router);
 notificationRoutes(router);
+adminRoutes(router);
 
 function checkCsrf(req: Request, url: URL): void {
   if (!MUTATING.has(req.method)) return;
@@ -40,7 +43,8 @@ function checkCsrf(req: Request, url: URL): void {
   if (origin !== null && origin !== url.origin) throw new HttpError(403, 'bad_origin', 'Origen no permitido.');
   // DELETE no lleva cuerpo y un DELETE entre orígenes siempre requiere preflight CORS.
   if (req.method === 'DELETE') return;
-  const expected = /\/(avatar|image)$/.test(url.pathname) && req.method === 'PUT' ? 'image/webp' : 'application/json';
+  const expected = /\/(avatar|image)$/.test(url.pathname) && req.method === 'PUT' ? 'image/webp'
+    : url.pathname === '/api/admin/backups/restore-upload' ? 'application/gzip' : 'application/json';
   if (mediaType(req) !== expected) throw new HttpError(415, 'unsupported_media_type', `Se esperaba Content-Type ${expected}.`);
 }
 
@@ -76,8 +80,8 @@ export function createApp(opts: AppOptions = {}) {
         if (!match) throw new HttpError(404, 'not_found', 'Ruta no encontrada.');
         checkCsrf(request, url);
         const ctx: Ctx = {
-          db: env.DB, keys: await keysFor(env.CARTINOS_SECRET), now, limiter, req: request, url, user: null, sessionHash: null,
-          pushPending: false, vapid: () => loadVapid(env),
+          db: env.DB, keys: await keysFor(env.CARTINOS_SECRET), now, limiter, req: request, url, user: null, isAdmin: false, sessionHash: null,
+          pushPending: false, vapid: () => loadVapid(env), backups: env.BACKUPS ?? null,
         };
         Object.assign(ctx, await loadSession(env.DB, now(), request));
         reply = await match.handler(ctx, match.params);
@@ -98,8 +102,17 @@ export function createApp(opts: AppOptions = {}) {
     /** Cron Trigger (wrangler.jsonc: cada hora). */
     async scheduled(_controller: unknown, env: AppEnv, exec?: ExecCtx): Promise<void> {
       const task = (async () => {
-        const result = await runCron(env.DB, now(), await loadVapid(env), pushFetch);
-        if (result.billingDue > 0 || (result.push?.notifications ?? 0) > 0) console.log('cron', JSON.stringify(result));
+        const t = now();
+        try {
+          const result = await runCron(env.DB, t, await loadVapid(env), pushFetch);
+          if (result.billingDue > 0 || (result.push?.notifications ?? 0) > 0) console.log('cron', JSON.stringify(result));
+        } finally {
+          // Regla 22: copia diaria a las 03:00 de Madrid (el cron es horario), aunque falle lo anterior.
+          if (env.BACKUPS) {
+            const backup = await autoBackup(env.DB, env.BACKUPS, t, madridHour(t));
+            if (backup) console.log('backup', JSON.stringify(backup));
+          }
+        }
       })();
       exec?.waitUntil?.(task.catch(() => {}));
       await task;

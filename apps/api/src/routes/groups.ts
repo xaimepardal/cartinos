@@ -19,43 +19,49 @@ type TotalsRow = { group_id: number; owes: number; owed: number };
 
 const groupNotFound = () => notFound('Grupo no encontrado.');
 
-/** Grupos de los que el usuario es miembro (`where` con ?2 para uno concreto). */
-const groupsSql = (where: string) =>
+/** Grupos de los que el usuario es miembro (`where` con ?2 para uno concreto). `admin`: cualquiera (regla 19). */
+const groupsSql = (where: string, admin = false) =>
   `SELECT g.id, g.name, g.owner_id, a.username AS owner_username, a.avatar_updated_at AS owner_avatar
-   FROM groups g JOIN group_members me ON me.group_id = g.id AND me.user_id = ?1 JOIN users a ON a.id = g.owner_id
+   FROM groups g ${admin ? 'LEFT ' : ''}JOIN group_members me ON me.group_id = g.id AND me.user_id = ?1 JOIN users a ON a.id = g.owner_id
    ${where} ORDER BY g.name COLLATE NOCASE, g.id`;
 
-const membersSql = (where: string) =>
+const membersSql = (where: string, admin = false) =>
   `SELECT m.group_id, u.id, u.username, u.avatar_updated_at FROM group_members m JOIN users u ON u.id = m.user_id
-   WHERE m.group_id IN (SELECT group_id FROM group_members WHERE user_id = ?1) ${where} ORDER BY u.username`;
+   WHERE ${admin ? '?1 = ?1' : 'm.group_id IN (SELECT group_id FROM group_members WHERE user_id = ?1)'} ${where} ORDER BY u.username`;
 
-function summaries(groups: GroupRow[], members: MemberRow[], totals: TotalsRow[], viewerId: number): GroupSummary[] {
+/** `siteAdmin`: el admin de la app tiene los permisos del administrador del grupo (isAdmin). */
+function summaries(groups: GroupRow[], members: MemberRow[], totals: TotalsRow[], viewerId: number, siteAdmin = false): GroupSummary[] {
   const byGroup = Map.groupBy(members, (m) => m.group_id);
   const totalsBy = new Map(totals.map((t) => [t.group_id, { owesCents: t.owes, owedCents: t.owed } satisfies Totals]));
   return groups.map((g) => ({
     id: g.id,
     name: g.name,
     admin: toUserPublic({ id: g.owner_id, username: g.owner_username, avatar_updated_at: g.owner_avatar }),
-    isAdmin: g.owner_id === viewerId,
+    isAdmin: g.owner_id === viewerId || siteAdmin,
     members: (byGroup.get(g.id) ?? []).map(toUserPublic),
     totals: totalsBy.get(g.id) ?? { owesCents: 0, owedCents: 0 },
   }));
 }
 
-/** Detalle con miembros, productos visibles y saldos; null si no es miembro. `pre` va antes en el mismo batch. */
+/**
+ * Detalle con miembros, productos visibles y saldos; null si no es miembro. `pre` va antes en el mismo batch.
+ * Al admin (regla 19) se le muestra cualquier grupo con todos sus productos: los suyos como siempre y el resto en
+ * vista de propietario (ver buildList). Los saldos del grupo siguen siendo los suyos.
+ */
 async function groupDetail(ctx: Ctx, viewerId: number, groupId: number, pre: Stmt[] = []): Promise<GroupDetail | null> {
   const { db } = ctx;
-  const all = compact([...pre, chargesInsert(db, await readSync(db, viewerId), ctx.now())]);
+  const admin = ctx.isAdmin;
+  const all = compact([...pre, chargesInsert(db, await readSync(db, viewerId, admin ? { groupId } : {}), ctx.now())]);
   const [groups, members, totals, ...list] = after(await db.batch([
     ...all,
-    stmt(db, groupsSql('WHERE g.id = ?2'), viewerId, groupId),
-    stmt(db, membersSql('AND m.group_id = ?2'), viewerId, groupId),
+    stmt(db, groupsSql('WHERE g.id = ?2', admin), viewerId, groupId),
+    stmt(db, membersSql('AND m.group_id = ?2', admin), viewerId, groupId),
     stmt(db, groupTotalsSql('AND p.group_id = ?2'), viewerId, groupId),
-    ...listStatements(db, viewerId, groupId),
+    ...listStatements(db, viewerId, groupId, admin),
   ]), all) as [GroupRow[], MemberRow[], TotalsRow[], ...unknown[][]];
-  const [summary] = summaries(groups, members, totals, viewerId);
+  const [summary] = summaries(groups, members, totals, viewerId, admin);
   if (!summary) return null;
-  const products = buildList(list, viewerId).views.filter((v) => v.listed).map((v) => v.summary);
+  const products = buildList(list, viewerId, admin).views.filter((v) => v.listed).map((v) => v.summary);
   return { ...summary, products };
 }
 
@@ -64,26 +70,29 @@ function detailReply(detail: GroupDetail | null, status = 200) {
   return { status, json: detail satisfies GroupDetail };
 }
 
-type Loaded = { group: { id: number; name: string; owner_id: number }; memberIds: number[]; users: UserRow[] };
+type Loaded = { group: { id: number; name: string; owner_id: number; owner_username: string }; memberIds: number[]; users: UserRow[] };
 
 /**
- * Grupo del que el usuario es miembro (404 si no), sus miembros y, si se pide, los usuarios `userIds` que existen.
- * `admin`: 403 si no es el administrador.
+ * Grupo del que el usuario es miembro (404 si no), sus miembros y, si se pide, los usuarios `userIds` que existen
+ * (los desactivados solo si ya son miembros). `admin`: 403 si no es el administrador. El admin de la app pasa ambas (regla 19).
  */
 async function loadGroup(ctx: Ctx, groupId: number, userId: number, admin: boolean, userIds: number[] = []): Promise<Loaded> {
   const { db } = ctx;
   const [g, m, u] = await db.batch([
-    stmt(db, 'SELECT id, name, owner_id FROM groups WHERE id = ?', groupId),
+    stmt(db, 'SELECT g.id, g.name, g.owner_id, o.username AS owner_username FROM groups g JOIN users o ON o.id = g.owner_id WHERE g.id = ?', groupId),
     stmt(db, 'SELECT user_id FROM group_members WHERE group_id = ?', groupId),
-    stmt(db, 'SELECT id, username, avatar_updated_at FROM users WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(userIds)),
+    stmt(db, 'SELECT id, username, avatar_updated_at, disabled_at FROM users WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(userIds)),
   ]);
   const group = g!.results[0] as Loaded['group'] | undefined;
   const memberIds = (m!.results as { user_id: number }[]).map((r) => r.user_id);
-  if (!group || !memberIds.includes(userId)) throw groupNotFound();
-  if (admin && group.owner_id !== userId) throw forbidden('Solo el administrador puede modificar el grupo.');
-  const users = u!.results as UserRow[];
+  if (!group || (!memberIds.includes(userId) && !ctx.isAdmin)) throw groupNotFound();
+  if (admin && group.owner_id !== userId && !ctx.isAdmin) throw forbidden('Solo el administrador puede modificar el grupo.');
+  const users = u!.results as (UserRow & { disabled_at: string | null })[];
   const missing = userIds.find((id) => !users.some((x) => x.id === id));
   if (missing !== undefined) throw new HttpError(400, 'unknown_user', 'El usuario no existe.', 'userIds');
+  if (users.some((x) => x.disabled_at !== null && !memberIds.includes(x.id))) {
+    throw new HttpError(400, 'user_disabled', 'Ese usuario está desactivado.', 'userIds');
+  }
   return { group, memberIds, users };
 }
 
@@ -112,7 +121,7 @@ export function groupRoutes(router: Router<Ctx>): void {
       stmt(db, membersSql(''), user.id),
       stmt(db, groupTotalsSql(''), user.id),
     ]), pre) as [GroupRow[], MemberRow[], TotalsRow[]];
-    return { json: { groups: summaries(groups, members, totals, user.id) } satisfies GroupListResponse };
+    return { json: { groups: summaries(groups, members, totals, user.id, ctx.isAdmin) } satisfies GroupListResponse };
   });
 
   router.add('POST', '/api/groups', async (ctx) => {
@@ -122,9 +131,10 @@ export function groupRoutes(router: Router<Ctx>): void {
     const { name } = result.value;
     const memberIds = result.value.memberIds.filter((id) => id !== user.id);
     const { db } = ctx;
-    const users = (await db.prepare('SELECT id, username, avatar_updated_at FROM users WHERE id IN (SELECT value FROM json_each(?))')
-      .bind(JSON.stringify(memberIds)).all<UserRow>()).results;
+    const users = (await db.prepare('SELECT id, username, avatar_updated_at, disabled_at FROM users WHERE id IN (SELECT value FROM json_each(?))')
+      .bind(JSON.stringify(memberIds)).all<UserRow & { disabled_at: string | null }>()).results;
     if (users.length !== memberIds.length) throw new HttpError(400, 'unknown_user', 'El usuario no existe.', 'memberIds');
+    if (users.some((u) => u.disabled_at !== null)) throw new HttpError(400, 'user_disabled', 'Ese usuario está desactivado.', 'memberIds');
     const now = ctx.now().toISOString();
     const newId = '(SELECT max(id) FROM groups)';
     const names = [user.username, ...users.map((u) => u.username).sort()];
@@ -176,14 +186,15 @@ export function groupRoutes(router: Router<Ctx>): void {
     if (!Array.isArray(raw) || !raw.every(isPositiveInt) || new Set(raw).size !== raw.length) {
       throw new HttpError(400, 'invalid_members', 'Miembros no válidos.', 'userIds');
     }
-    // El administrador se mantiene siempre, lo envíe o no.
-    const wanted = (raw as number[]).filter((uid) => uid !== user.id);
-    const { group, memberIds, users } = await loadGroup(ctx, id!, user.id, true, wanted);
+    const { group, memberIds, users: found } = await loadGroup(ctx, id!, user.id, true, raw as number[]);
+    // El administrador del grupo se mantiene siempre, lo envíe o no (aunque quien edite sea el admin de la app).
+    const wanted = (raw as number[]).filter((uid) => uid !== group.owner_id);
+    const users = found.filter((u) => u.id !== group.owner_id);
     const added = wanted.filter((uid) => !memberIds.includes(uid));
-    const removed = memberIds.filter((uid) => uid !== user.id && !wanted.includes(uid));
+    const removed = memberIds.filter((uid) => uid !== group.owner_id && !wanted.includes(uid));
     const { db } = ctx;
     const now = ctx.now().toISOString();
-    const names = [user.username, ...users.map((u) => u.username).sort()];
+    const names = [group.owner_username, ...users.map((u) => u.username).sort()];
     const writes = compact([
       removed.length > 0 && stmt(db, 'DELETE FROM group_members WHERE group_id = ? AND user_id IN (SELECT value FROM json_each(?))',
         group.id, JSON.stringify(removed)),

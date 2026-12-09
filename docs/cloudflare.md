@@ -10,6 +10,7 @@ Toda orden de `wrangler` se ejecuta desde la raíz del repo con `--config apps/a
 npm ci
 npx wrangler login                                   # abre el navegador; cuenta gratuita
 npx wrangler d1 create cartinos                      # copia el database_id en apps/api/wrangler.jsonc
+npx wrangler kv namespace create BACKUPS             # copia el id en kv_namespaces de apps/api/wrangler.jsonc
 npm run db:migrate:remote                            # crea las tablas en D1
 openssl rand -hex 32 > cartinos-secret.txt           # GUÁRDALO fuera del repo
 npx wrangler secret put CARTINOS_SECRET --config apps/api/wrangler.jsonc < cartinos-secret.txt
@@ -17,17 +18,19 @@ npm run vapid                                        # opcional (push): sigue la
 npm run deploy                                       # build de la web + wrangler deploy
 ```
 
-La primera vez, Cloudflare pide elegir el subdominio de `workers.dev` de la cuenta. La URL final la imprime `wrangler deploy`. Abre la URL, regístrate y guarda tu enlace personal.
+La primera vez, Cloudflare pide elegir el subdominio de `workers.dev` de la cuenta. La URL final la imprime `wrangler deploy`. Abre la URL, regístrate y guarda tu enlace personal. El primer usuario registrado es el administrador (`/admin`).
 
 ## 2. Configuración
 
 | Qué | Dónde | Notas |
 |---|---|---|
 | `database_id` | `apps/api/wrangler.jsonc` | No es secreto; va en el repo. |
+| KV `BACKUPS` (id) | `kv_namespaces` en `apps/api/wrangler.jsonc` | Copias de seguridad. No es secreto. En local no hace falta. Sin binding, `/api/admin/backups` responde 503. |
 | `CARTINOS_SECRET` | `wrangler secret put` | 32 bytes (hex o base64). Cifra los enlaces de acceso. **Si se pierde o cambia, todos los enlaces dejan de valer.** |
 | `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` | `vars` en `apps/api/wrangler.jsonc` | Clave pública VAPID (de `npm run vapid`) y contacto `mailto:`. Vacía = sin push: los avisos solo quedan en el historial y `GET /api/push/public-key` responde 503. |
 | `VAPID_PRIVATE_KEY` | `wrangler secret put VAPID_PRIVATE_KEY` | Escalar privado del par VAPID. Si se cambia el par, cada dispositivo debe volver a activar los avisos. |
-| Cron | `triggers.crons` en `apps/api/wrangler.jsonc` | Cada hora (`0 * * * *`): genera cargos, avisa del día de pago desde las 08:00 de Madrid y reintenta push pendientes (48 h). |
+| Cron | `triggers.crons` en `apps/api/wrangler.jsonc` | Cada hora (`0 * * * *`): genera cargos, avisa del día de pago desde las 08:00 de Madrid, reintenta push pendientes (48 h) y a las 03:00 hace la copia automática. |
+| Registro abierto | `/admin` → Ajustes | Por defecto sí. Cerrado: solo el admin crea cuentas. |
 | URL pública | — | No se configura: se toma del origen de cada petición. |
 | Local | `apps/api/.dev.vars` | Copia de `.dev.vars.example`. No se sube (`.gitignore`). |
 
@@ -52,18 +55,26 @@ Volver a una versión anterior: `npx wrangler rollback --config apps/api/wrangle
 ## 4. Mantenimiento
 
 **Copias de seguridad**
+- Desde `/admin` → Copias: crear, descargar (`.json.gz`), restaurar, subir un `.json.gz` y borrar. Se guardan en KV (`BACKUPS`). Automática cada día a las 03:00 de Madrid; se conservan 14 automáticas, 30 manuales y 5 `pre-restore` (la que se crea sola antes de cada restauración). Solo se restaura una copia del mismo esquema (misma última migración). Restaurar reemplaza todas las tablas salvo `sessions` y cierra todas las sesiones: cada uno vuelve a entrar con su enlace (los enlaces son los de la copia y solo valen con el mismo `CARTINOS_SECRET`).
 - D1 Time Travel guarda 7 días en el plan gratuito. Restaurar a un momento: `npx wrangler d1 time-travel restore cartinos --timestamp=<ISO8601> --config apps/api/wrangler.jsonc`.
-- Copia propia (recomendado, p. ej. semanal desde tu homelab con cron):
+- Copia fuera de Cloudflare (recomendado, p. ej. semanal desde tu homelab con cron):
   ```sh
   npx wrangler d1 export cartinos --remote --output backup-$(date +%F).sql --config apps/api/wrangler.jsonc
   ```
   Guárdala junto con `CARTINOS_SECRET`: sin el secreto, la copia no permite entrar a nadie.
 
-**Enlace de acceso perdido**
+**Enlace de acceso perdido**: un admin lo ve en `/admin` → Usuarios (enlace y QR) y puede regenerarlo. Si quien lo perdió es el único admin:
 ```sh
 CARTINOS_SECRET=$(cat cartinos-secret.txt) npm run admin -- reset-key <username> --url https://cartinos.<sub>.workers.dev
 ```
 Imprime un enlace nuevo y cierra las sesiones de ese usuario.
+
+**Administradores y cuentas** (sin secreto; añade `--local` para la D1 local):
+```sh
+npm run admin -- make-admin <username>     # da el rol de admin
+npm run admin -- disable <username>        # desactiva y cierra sus sesiones (no si es el último admin activo)
+npm run admin -- enable <username>
+```
 
 **Logs en vivo**: `npx wrangler tail --config apps/api/wrangler.jsonc`.
 
@@ -76,6 +87,8 @@ Imprime un enlace nuevo y cierra las sesiones de ese usuario.
 - Subpeticiones: 50 `fetch` por invocación. El envío push usa como máximo 40 por invocación; lo que no cabe lo envía el cron de la hora siguiente.
 - Cron Triggers: 5 por cuenta en el plan gratuito; Cartiños usa 1.
 - Imágenes (avatar y producto): WebP de 256 px, máx. 100 KB, guardadas en D1. Con un uso entre amigos, el límite de 500 MB está lejos.
+- KV: 1 000 escrituras/día y 1 GB. Las copias usan unas pocas al día.
+- Copias y CPU: crear o restaurar hace todo el trabajo (volcado, base64, gzip) en una invocación. Medido en Node, ~1 000 filas sin imágenes (≈200 KB de JSON) ya rondan los 10 ms, y cada imagen de 100 KB añade varios ms (sobre todo el gzip). Si una copia falla por CPU (error 1102), la restauración no cambia nada (es atómica); usa Time Travel o `wrangler d1 export`, o el plan de pago (30 s de CPU).
 
 Estado de uso: panel de Cloudflare → Workers & Pages → `cartinos` → Metrics, y D1 → `cartinos`.
 
