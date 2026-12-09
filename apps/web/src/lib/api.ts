@@ -1,0 +1,30 @@
+import type { ApiError } from '@cartinos/shared';
+
+export class HttpError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly field: string | undefined;
+  constructor(status: number, body: ApiError | null) {
+    super(body?.error.message ?? `HTTP ${status}`);
+    this.status = status;
+    this.code = body?.error.code ?? 'http_error';
+    this.field = body?.error.field;
+  }
+}
+
+/** Cliente mínimo para /api. Lanza HttpError en respuestas no 2xx. */
+export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const init: RequestInit = { method, credentials: 'same-origin', headers: {} };
+  if (body instanceof Blob) {
+    init.body = body;
+    (init.headers as Record<string, string>)['content-type'] = body.type;
+  } else if (body !== undefined) {
+    init.body = JSON.stringify(body);
+    (init.headers as Record<string, string>)['content-type'] = 'application/json';
+  }
+  const res = await fetch(`/api${path}`, init);
+  if (res.status === 204) return undefined as T;
+  const data = res.headers.get('content-type')?.includes('application/json') ? await res.json() : null;
+  if (!res.ok) throw new HttpError(res.status, data as ApiError | null);
+  return data as T;
+}
