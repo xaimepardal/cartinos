@@ -1,9 +1,10 @@
 import { PERCENT_SCALE, shareAmountCents } from './money.ts';
-import type { ProductInput, ShareInput } from './api.ts';
+import type { GroupInput, ProductInput, ShareInput } from './api.ts';
 
 export const USERNAME_RE = /^[a-z0-9_.-]{3,24}$/;
 export const MAX_COST_CENTS = 10_000_000;
 export const MAX_NAME_LENGTH = 60;
+export const MAX_GROUP_NAME_LENGTH = 40;
 export const MAX_IMAGE_BYTES = 100 * 1024;
 
 export type ValidationError = { field: string; code: string; message: string };
@@ -53,6 +54,16 @@ export function validateProductInput(
     errors.push({ field: 'monthlyCostCents', code: 'invalid_cost', message: 'Precio mensual no válido.' });
   }
 
+  const billingDay = r.billingDay ?? 1;
+  if (!isPositiveInt(billingDay) || billingDay > 31) {
+    errors.push({ field: 'billingDay', code: 'invalid_billing_day', message: 'Día de pago entre 1 y 31.' });
+  }
+
+  const groupId = r.groupId ?? null;
+  if (groupId !== null && !isPositiveInt(groupId)) {
+    errors.push({ field: 'groupId', code: 'invalid_group', message: 'Grupo no válido.' });
+  }
+
   const shares = Array.isArray(r.shares) ? r.shares : [];
   if (r.shares !== undefined && !Array.isArray(r.shares)) {
     errors.push({ field: 'shares', code: 'invalid_shares', message: 'Participantes no válidos.' });
@@ -79,7 +90,30 @@ export function validateProductInput(
     value: {
       name,
       monthlyCostCents: cost as number,
+      billingDay: billingDay as number,
+      groupId,
       shares: shares.map(({ userId, kind, value }) => ({ userId, kind, value })),
     },
   };
+}
+
+export function validateGroupName(raw: unknown): ValidationError | null {
+  const name = typeof raw === 'string' ? raw.trim() : '';
+  if (name.length < 1 || name.length > MAX_GROUP_NAME_LENGTH) {
+    return { field: 'name', code: 'invalid_name', message: `Nombre de 1 a ${MAX_GROUP_NAME_LENGTH} caracteres.` };
+  }
+  return null;
+}
+
+export function validateGroupInput(raw: unknown): { ok: true; value: GroupInput } | { ok: false; errors: ValidationError[] } {
+  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Partial<GroupInput>;
+  const errors: ValidationError[] = [];
+  const nameError = validateGroupName(r.name);
+  if (nameError) errors.push(nameError);
+  const ids = r.memberIds ?? [];
+  if (!Array.isArray(ids) || !ids.every(isPositiveInt) || new Set(ids).size !== ids.length) {
+    errors.push({ field: 'memberIds', code: 'invalid_members', message: 'Miembros no válidos.' });
+  }
+  if (errors.length > 0) return { ok: false, errors };
+  return { ok: true, value: { name: (r.name as string).trim(), memberIds: ids } };
 }

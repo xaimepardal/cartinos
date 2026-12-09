@@ -33,7 +33,7 @@ export type RotateKeyResponse = { accessLink: string };
 /** POST /auth/logout → 204 */
 
 /** GET /me → 200 | 401 */
-export type MeResponse = { user: UserPublic; totals: Totals };
+export type MeResponse = { user: UserPublic; totals: Totals; unreadNotifications: number };
 
 /** PATCH /me → 200 | 409 username_taken */
 export type UpdateMeRequest = { username: string };
@@ -53,7 +53,15 @@ export type UserSearchResponse = { users: UserPublic[] };
 export type ShareInput = { userId: number; kind: ShareKind; value: number };
 
 /** POST /products, PATCH /products/:id (solo propietario) */
-export type ProductInput = { name: string; monthlyCostCents: number; shares: ShareInput[] };
+export type ProductInput = {
+  name: string;
+  monthlyCostCents: number;
+  /** 1–31; en meses más cortos se usa el último día. */
+  billingDay: number;
+  /** Grupo del que el propietario es miembro, o null. */
+  groupId: number | null;
+  shares: ShareInput[];
+};
 
 export type Charge = { id: number; period: Period; amountCents: number; paidAt: string | null };
 
@@ -61,6 +69,8 @@ export type ProductSummary = {
   id: number;
   name: string;
   monthlyCostCents: number;
+  billingDay: number;
+  group: GroupRef | null;
   imageVersion: string | null;
   owner: UserPublic;
   isOwner: boolean;
@@ -100,3 +110,64 @@ export type ChargeResponse = { charge: Charge };
 
 /** POST /shares/:id/pay-all (deudor o propietario) */
 export type PayAllResponse = { paid: number };
+
+// ---- Grupos ----
+
+export type GroupRef = { id: number; name: string };
+
+/** POST /groups, PATCH /groups/:id (solo name) */
+export type GroupInput = { name: string; memberIds: number[] };
+
+export type GroupSummary = GroupRef & {
+  admin: UserPublic;
+  isAdmin: boolean;
+  members: UserPublic[];
+  /** Saldos en los productos del grupo visibles para mí. */
+  totals: Totals;
+};
+
+/** GET /groups */
+export type GroupListResponse = { groups: GroupSummary[] };
+
+/** GET /groups/:id → 404 si no soy miembro. Productos: los del grupo en que soy propietario o participante. */
+export type GroupDetail = GroupSummary & { products: ProductSummary[] };
+
+/** PUT /groups/:id/members {userIds} (admin; el admin siempre se mantiene) → GroupDetail. POST /groups/:id/leave → 204. DELETE /groups/:id → 204. */
+export type GroupMembersInput = { userIds: number[] };
+
+// ---- Notificaciones ----
+
+export type NotificationKind =
+  | 'billing_due'
+  | 'payment_marked'
+  | 'payment_confirmed'
+  | 'payment_unmarked'
+  | 'share_added'
+  | 'share_changed'
+  | 'share_removed'
+  | 'product_archived'
+  | 'group_added'
+  | 'group_removed';
+
+export type AppNotification = {
+  id: number;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  /** Ruta de la web a abrir, p. ej. /product?id=3 */
+  url: string;
+  createdAt: string;
+  read: boolean;
+};
+
+/** GET /notifications?before=<id> → 30 por página, de más reciente a más antigua. */
+export type NotificationListResponse = { notifications: AppNotification[]; unread: number; hasMore: boolean };
+/** POST /notifications/read → 204 (marca todas como leídas) */
+
+/** Payload JSON que recibe el Service Worker en el evento push. */
+export type PushPayload = { title: string; body: string; url: string; tag: string };
+
+/** GET /push/public-key → clave VAPID pública (base64url, punto P-256 sin comprimir) */
+export type PushPublicKeyResponse = { publicKey: string };
+/** POST /push/subscriptions → 204. DELETE /push/subscriptions {endpoint} → 204 */
+export type PushSubscriptionInput = { endpoint: string; keys: { p256dh: string; auth: string } };

@@ -85,3 +85,25 @@ test('validateProductInput: reglas', () => {
   );
   assert.ok(codes({ name: 'X', monthlyCostCents: 1000, shares: [{ userId: 2, kind: 'percent', value: 10001 }] }).includes('invalid_share'));
 });
+
+test('día de pago', async () => {
+  const { lastDuePeriod, firstPeriod, isDueToday, dueDay } = await import('./index.ts');
+  const d = (iso: string) => new Date(iso);
+  assert.equal(dueDay('2027-02', 31), 28);
+  assert.equal(dueDay('2028-02', 31), 29);
+  assert.equal(lastDuePeriod(d('2026-12-14T12:00:00Z'), 15), '2026-11');
+  assert.equal(lastDuePeriod(d('2026-12-15T12:00:00Z'), 15), '2026-12');
+  assert.equal(lastDuePeriod(d('2027-02-28T12:00:00Z'), 31), '2027-02');
+  assert.equal(firstPeriod(d('2026-12-15T12:00:00Z'), 15), '2026-12');
+  assert.equal(firstPeriod(d('2026-12-16T12:00:00Z'), 15), '2027-01');
+  assert.ok(isDueToday(d('2026-12-15T07:00:00Z'), 15));
+  assert.ok(!isDueToday(d('2026-12-16T07:00:00Z'), 15));
+});
+
+test('validateProductInput: billingDay y groupId', () => {
+  const ok = validateProductInput({ name: 'X', monthlyCostCents: 100, billingDay: 15, groupId: 3, shares: [] }, 1);
+  assert.ok(ok.ok && ok.value.billingDay === 15 && ok.value.groupId === 3);
+  const def = validateProductInput({ name: 'X', monthlyCostCents: 100, shares: [] }, 1);
+  assert.ok(def.ok && def.value.billingDay === 1 && def.value.groupId === null);
+  assert.ok(!validateProductInput({ name: 'X', monthlyCostCents: 100, billingDay: 32 }, 1).ok);
+});
