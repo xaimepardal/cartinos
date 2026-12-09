@@ -1,5 +1,6 @@
 import {
   billablePeriods,
+  lastDuePeriod,
   periodOf,
   shareAmountCents,
   type Charge,
@@ -13,7 +14,7 @@ import { first, stmt, type Db, type Stmt, type StmtResult } from './d1.ts';
 import { toUserPublic, type ProductRow } from './model.ts';
 
 /** Resultados de un batch sin los de las sentencias previas `pre`. */
-const after = (results: StmtResult[], pre: Stmt[]) => results.slice(pre.length).map((r) => r.results);
+export const after = (results: StmtResult[], pre: Stmt[]) => results.slice(pre.length).map((r) => r.results);
 
 /** Huella de lo que determina los cargos de una share; si cambia entre lectura y escritura, no se inserta. */
 const FINGERPRINT = `s.kind || ':' || s.value || ':' || s.start_period || ':' || coalesce(s.end_period, '') || ':' ||
@@ -21,30 +22,32 @@ const FINGERPRINT = `s.kind || ':' || s.value || ':' || s.start_period || ':' ||
 
 export type SyncRow = {
   id: number; product_id: number; user_id: number; kind: ShareKind; value: number;
-  start_period: string; end_period: string | null; cost: number; archived_at: string | null;
+  start_period: string; end_period: string | null; cost: number; archived_at: string | null; billing_day: number;
   last: string | null; fp: string;
 };
 
-/** Shares de todos los productos que ve el usuario (propios o en los que participa), con su último cargo. */
-export function readSync(db: Db, userId: number): Promise<SyncRow[]> {
+/**
+ * Shares de todos los productos que ve el usuario (propios o en los que participa), con su último cargo.
+ * Con `userId` null, las de todos los productos (cron).
+ */
+export function readSync(db: Db, userId: number | null): Promise<SyncRow[]> {
   return db.prepare(
     `SELECT s.id, s.product_id, s.user_id, s.kind, s.value, s.start_period, s.end_period,
-            p.monthly_cost_cents AS cost, p.archived_at,
+            p.monthly_cost_cents AS cost, p.archived_at, p.billing_day,
             (SELECT max(period) FROM charges c WHERE c.share_id = s.id) AS last, ${FINGERPRINT} AS fp
      FROM shares s JOIN products p ON p.id = s.product_id
-     WHERE p.owner_id = ?1 OR p.id IN (SELECT product_id FROM shares WHERE user_id = ?1)`,
+     WHERE ?1 IS NULL OR p.owner_id = ?1 OR p.id IN (SELECT product_id FROM shares WHERE user_id = ?1)`,
   ).bind(userId).all<SyncRow>().then((r) => r.results);
 }
 
 /**
- * Regla 5: todos los INSERT OR IGNORE de cargos que faltan hasta el mes actual, en una sola sentencia
- * (json_each), o null si no falta ninguno. Idempotente; para ejecutarla sola o al principio de un batch.
+ * Regla 5: todos los INSERT OR IGNORE de cargos que faltan hasta el último mes cuyo día de pago ya llegó,
+ * en una sola sentencia (json_each), o null si no falta ninguno. Idempotente; para ejecutarla sola o al principio de un batch.
  */
 export function chargesInsert(db: Db, rows: SyncRow[], now: Date): Stmt | null {
-  const current = periodOf(now);
   const pending = rows.flatMap((s) => {
     const archived = s.archived_at === null ? null : periodOf(new Date(s.archived_at));
-    const periods = billablePeriods(s.start_period, s.end_period, archived, current).filter((p) => s.last === null || p > s.last);
+    const periods = billablePeriods(s.start_period, s.end_period, archived, lastDuePeriod(now, s.billing_day)).filter((p) => s.last === null || p > s.last);
     return periods.length ? [{ id: s.id, fp: s.fp, amount: shareAmountCents(s.cost, s.kind, s.value), periods }] : [];
   });
   if (pending.length === 0) return null;
@@ -59,23 +62,35 @@ export function chargesInsert(db: Db, rows: SyncRow[], now: Date): Stmt | null {
   );
 }
 
-/** Totales del usuario; `pre` se ejecuta antes en el mismo batch (p. ej. el INSERT de cargos pendientes). */
-export async function totalsFor(db: Db, userId: number, pre: Stmt[] = []): Promise<Totals> {
+/** Totales del usuario y avisos sin leer; `pre` se ejecuta antes en el mismo batch (p. ej. el INSERT de cargos pendientes). */
+export async function totalsFor(db: Db, userId: number, pre: Stmt[] = []): Promise<{ totals: Totals; unread: number }> {
   const [r] = after(await db.batch([...pre, stmt(
     db,
     `SELECT
        (SELECT coalesce(sum(c.amount_cents), 0) FROM charges c JOIN shares s ON s.id = c.share_id
         WHERE s.user_id = ?1 AND c.paid_at IS NULL) AS owes,
        (SELECT coalesce(sum(c.amount_cents), 0) FROM charges c JOIN shares s ON s.id = c.share_id
-        JOIN products p ON p.id = s.product_id WHERE p.owner_id = ?1 AND c.paid_at IS NULL) AS owed`,
+        JOIN products p ON p.id = s.product_id WHERE p.owner_id = ?1 AND c.paid_at IS NULL) AS owed,
+       (SELECT count(*) FROM notifications WHERE user_id = ?1 AND read_at IS NULL) AS unread`,
     userId,
-  )]), pre) as [{ owes: number; owed: number }[]];
-  return { owesCents: r![0]!.owes, owedCents: r![0]!.owed };
+  )]), pre) as [{ owes: number; owed: number; unread: number }[]];
+  const row = r![0]!;
+  return { totals: { owesCents: row.owes, owedCents: row.owed }, unread: row.unread };
 }
+
+/** Regla 14: saldos por grupo (de los grupos del usuario) en los productos del grupo que ve. */
+export const groupTotalsSql = (where: string) =>
+  `SELECT p.group_id,
+          coalesce(sum(CASE WHEN s.user_id = ?1 THEN c.amount_cents END), 0) AS owes,
+          coalesce(sum(CASE WHEN p.owner_id = ?1 THEN c.amount_cents END), 0) AS owed
+   FROM charges c JOIN shares s ON s.id = c.share_id JOIN products p ON p.id = s.product_id
+   WHERE c.paid_at IS NULL AND (s.user_id = ?1 OR p.owner_id = ?1)
+     AND p.group_id IN (SELECT group_id FROM group_members WHERE user_id = ?1) ${where}
+   GROUP BY p.group_id`;
 
 // ---- Vistas (regla 9) ----
 
-type ProductJoinRow = ProductRow & { owner_username: string; owner_avatar: string | null };
+type ProductJoinRow = ProductRow & { owner_username: string; owner_avatar: string | null; group_name: string | null };
 type ShareJoinRow = {
   id: number; product_id: number; owner_id: number; user_id: number; kind: ShareKind; value: number;
   end_period: string | null; username: string; avatar_updated_at: string | null; unpaid_cents: number;
@@ -84,10 +99,12 @@ type ChargeJoinRow = { id: number; share_id: number; period: string; amount_cent
 
 const VISIBLE = '(p.owner_id = ?1 OR EXISTS (SELECT 1 FROM shares v WHERE v.product_id = p.id AND v.user_id = ?1))';
 
+/** El grupo solo se muestra a sus miembros (regla 13). */
 const productsSql = (where: string) =>
-  `SELECT p.id, p.owner_id, p.name, p.monthly_cost_cents, p.image_updated_at, p.start_period, p.archived_at,
-          o.username AS owner_username, o.avatar_updated_at AS owner_avatar
-   FROM products p JOIN users o ON o.id = p.owner_id WHERE ${VISIBLE} ${where}
+  `SELECT p.id, p.owner_id, p.name, p.monthly_cost_cents, p.billing_day, p.group_id, p.image_updated_at, p.start_period, p.archived_at,
+          o.username AS owner_username, o.avatar_updated_at AS owner_avatar,
+          CASE WHEN EXISTS (SELECT 1 FROM group_members gm WHERE gm.group_id = p.group_id AND gm.user_id = ?1) THEN g.name END AS group_name
+   FROM products p JOIN users o ON o.id = p.owner_id LEFT JOIN groups g ON g.id = p.group_id WHERE ${VISIBLE} ${where}
    ORDER BY p.name COLLATE NOCASE, p.id`;
 
 /** El propietario ve todas las shares; el participante, solo la suya. Saldo agregado con GROUP BY. */
@@ -128,6 +145,8 @@ function buildView(p: ProductJoinRow, shareRows: ShareJoinRow[], unpaidByShare: 
     id: p.id,
     name: p.name,
     monthlyCostCents: p.monthly_cost_cents,
+    billingDay: p.billing_day,
+    group: p.group_name !== null && p.group_id !== null ? { id: p.group_id, name: p.group_name } : null,
     imageVersion: p.image_updated_at,
     owner: toUserPublic({ id: p.owner_id, username: p.owner_username, avatar_updated_at: p.owner_avatar }),
     isOwner,
@@ -141,15 +160,16 @@ function buildView(p: ProductJoinRow, shareRows: ShareJoinRow[], unpaidByShare: 
   return { detail: { ...base, shares }, summary: { ...base, owedBy }, listed };
 }
 
-/**
- * GET /products: productos visibles con saldos y totales, en un único batch de lectura.
- * `pre` son escrituras que deben aplicarse en la misma transacción, justo antes de leer.
- */
-export async function listViews(db: Db, viewerId: number, pre: Stmt[] = []): Promise<{ views: ProductView[]; totals: Totals }> {
-  const [products, shares] = after(
-    await db.batch([...pre, stmt(db, productsSql(''), viewerId), stmt(db, sharesSql(''), viewerId)]),
-    pre,
-  ) as [ProductJoinRow[], ShareJoinRow[]];
+/** Lecturas de listViews, para añadirlas a un batch (`groupId`: solo los productos de ese grupo). */
+export function listStatements(db: Db, viewerId: number, groupId: number | null = null): Stmt[] {
+  const where = groupId === null ? '' : 'AND p.group_id = ?2';
+  const params = groupId === null ? [viewerId] : [viewerId, groupId];
+  return [stmt(db, productsSql(where), ...params), stmt(db, sharesSql(where), ...params)];
+}
+
+/** Vistas a partir de los resultados de listStatements. */
+export function buildList(results: unknown[][], viewerId: number): { views: ProductView[]; totals: Totals } {
+  const [products, shares] = results as [ProductJoinRow[], ShareJoinRow[]];
   const byProduct = Map.groupBy(shares, (s) => s.product_id);
   const totals: Totals = { owesCents: 0, owedCents: 0 };
   for (const s of shares) {
@@ -157,6 +177,14 @@ export async function listViews(db: Db, viewerId: number, pre: Stmt[] = []): Pro
     if (s.owner_id === viewerId) totals.owedCents += s.unpaid_cents;
   }
   return { views: products.map((p) => buildView(p, byProduct.get(p.id) ?? [], new Map(), viewerId)), totals };
+}
+
+/**
+ * GET /products: productos visibles con saldos y totales, en un único batch de lectura.
+ * `pre` son escrituras que deben aplicarse en la misma transacción, justo antes de leer.
+ */
+export async function listViews(db: Db, viewerId: number, pre: Stmt[] = []): Promise<{ views: ProductView[]; totals: Totals }> {
+  return buildList(after(await db.batch([...pre, ...listStatements(db, viewerId)]), pre), viewerId);
 }
 
 /** Detalle de un producto visible para el usuario, o null (→ 404). Un único batch (más `pre`). */
@@ -191,7 +219,7 @@ export async function detailView(db: Db, viewerId: number, productId: number, pr
 export function findVisibleProduct(db: Db, productId: number, userId: number): Promise<ProductRow | null> {
   return first<ProductRow>(
     db,
-    `SELECT p.id, p.owner_id, p.name, p.monthly_cost_cents, p.image_updated_at, p.start_period, p.archived_at
+    `SELECT p.id, p.owner_id, p.name, p.monthly_cost_cents, p.billing_day, p.group_id, p.image_updated_at, p.start_period, p.archived_at
      FROM products p WHERE p.id = ?2 AND ${VISIBLE}`,
     userId, productId,
   );

@@ -1,5 +1,9 @@
 import {
   addMonths,
+  comparePeriods,
+  firstPeriod,
+  formatCents,
+  lastDuePeriod,
   periodOf,
   shareAmountCents,
   validateProductInput,
@@ -8,26 +12,33 @@ import {
   type ProductListResponse,
 } from '@cartinos/shared';
 import { requireUser, type Ctx } from '../context.ts';
-import { all, first, stmt, type Stmt } from '../d1.ts';
+import { first, stmt, type Stmt } from '../d1.ts';
 import { badRequest, forbidden, HttpError, notFound, readJson, type Reply, type Router } from '../http.ts';
 import { imageReply, readWebp, type ImageRow } from '../images.ts';
 import { chargesInsert, detailView, findVisibleProduct, listViews, readSync, type ProductView } from '../ledger.ts';
-import { nextVersion, type ProductRow } from '../model.ts';
+import { nextVersion, type ProductRow, type UserRow } from '../model.ts';
+import { compact, monthLabel, notificationsInsert, productUrl, type NotificationItem } from '../notify.ts';
 
 const productNotFound = () => notFound('Producto no encontrado.');
 
 async function readProductInput(ctx: Ctx, ownerId: number): Promise<ProductInput> {
   const result = validateProductInput(await readJson(ctx.req), ownerId);
   if (!result.ok) throw badRequest(result.errors[0]!);
-  const ids = result.value.shares.map((s) => s.userId);
-  if (ids.length > 0) {
-    const found = new Set(
-      (await all<{ id: number }>(ctx.db, 'SELECT id FROM users WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(ids))).map((r) => r.id),
-    );
-    const missing = ids.findIndex((id) => !found.has(id));
-    if (missing >= 0) throw new HttpError(400, 'unknown_user', 'El usuario no existe.', `shares[${missing}]`);
+  const { value } = result;
+  const ids = value.shares.map((s) => s.userId);
+  if (ids.length === 0 && value.groupId === null) return value;
+  // Usuarios y pertenencia al grupo en una sola consulta.
+  const [users, member] = await ctx.db.batch([
+    stmt(ctx.db, 'SELECT id FROM users WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(ids)),
+    stmt(ctx.db, 'SELECT 1 AS ok FROM group_members WHERE group_id = ? AND user_id = ?', value.groupId ?? 0, ownerId),
+  ]);
+  const found = new Set((users!.results as { id: number }[]).map((r) => r.id));
+  const missing = ids.findIndex((id) => !found.has(id));
+  if (missing >= 0) throw new HttpError(400, 'unknown_user', 'El usuario no existe.', `shares[${missing}]`);
+  if (value.groupId !== null && member!.results.length === 0) {
+    throw new HttpError(400, 'invalid_group', 'No eres miembro de ese grupo.', 'groupId');
   }
-  return result.value;
+  return value;
 }
 
 /** Producto en el que el usuario puede escribir: 404 si no lo ve, 403 si no es el propietario. */
@@ -43,31 +54,67 @@ function detailReply(view: ProductView | null, status = 200): Reply {
   return { status, json: view.detail satisfies ProductDetail };
 }
 
+function addedNotice(owner: UserRow, productId: number, name: string, amount: number, billingDay: number, start: string): Omit<NotificationItem, 'userId'> {
+  return {
+    kind: 'share_added',
+    title: `${owner.username} te ha añadido a ${name}`,
+    body: `Tu parte es ${formatCents(amount)} al mes y se paga el día ${billingDay}. Primer cargo: ${monthLabel(start)}.`,
+    url: productUrl(productId),
+  };
+}
+
 /**
- * Escrituras de un PATCH, para un único batch (regla 6: solo se recalculan cargos no pagados del mes en curso).
- * Empieza por los cargos pendientes calculados con los datos de antes del cambio.
+ * Escrituras de un PATCH, para un único batch (regla 6: solo se recalculan cargos no pagados del mes en curso,
+ * es decir, el del último día de pago ya llegado). Empieza por los cargos pendientes con los datos de antes del cambio.
+ * Cambiar el día de pago no toca cargos existentes: solo afecta a los siguientes.
  */
-async function updateStatements(ctx: Ctx, p: ProductRow, input: ProductInput, now: Date): Promise<Stmt[]> {
+async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow, input: ProductInput, now: Date): Promise<Stmt[]> {
   const { db } = ctx;
-  const current = periodOf(now);
-  const startNew = current > p.start_period ? current : p.start_period;
+  const current = lastDuePeriod(now, p.billing_day);
+  const first = firstPeriod(now, input.billingDay);
+  const startNew = comparePeriods(first, p.start_period) > 0 ? first : p.start_period;
   const synced = await readSync(db, p.owner_id);
   const existing = new Map(synced.filter((s) => s.product_id === p.id).map((s) => [s.user_id, s]));
   const wanted = new Set(input.shares.map((s) => s.userId));
+  const amountOf = (cost: number, s: { kind: ProductInput['shares'][number]['kind']; value: number }) => shareAmountCents(cost, s.kind, s.value);
+  const url = productUrl(p.id);
+  const notices: NotificationItem[] = [];
+  const started: number[] = [];
 
   const writes: Stmt[] = [];
   const pending = chargesInsert(db, synced, now);
   if (pending) writes.push(pending);
-  writes.push(stmt(db, 'UPDATE products SET name = ?, monthly_cost_cents = ? WHERE id = ?', input.name, input.monthlyCostCents, p.id));
+  writes.push(stmt(db, 'UPDATE products SET name = ?, monthly_cost_cents = ?, billing_day = ?, group_id = ? WHERE id = ?',
+    input.name, input.monthlyCostCents, input.billingDay, input.groupId, p.id));
   for (const s of input.shares) {
     const row = existing.get(s.userId);
-    if (!row) {
-      writes.push(stmt(db, 'INSERT INTO shares (product_id, user_id, kind, value, start_period) VALUES (?, ?, ?, ?, ?)', p.id, s.userId, s.kind, s.value, startNew));
-    } else if (row.end_period !== null) {
-      // Reactivar: los meses en los que estuvo fuera no se facturan.
-      writes.push(stmt(db, 'UPDATE shares SET kind = ?, value = ?, start_period = ?, end_period = NULL WHERE id = ?', s.kind, s.value, startNew, row.id));
-    } else if (row.kind !== s.kind || row.value !== s.value) {
+    const amount = amountOf(input.monthlyCostCents, s);
+    if (!row || row.end_period !== null) {
+      writes.push(row
+        // Reactivar: los meses en los que estuvo fuera no se facturan.
+        ? stmt(db, 'UPDATE shares SET kind = ?, value = ?, start_period = ?, end_period = NULL WHERE id = ?', s.kind, s.value, startNew, row.id)
+        : stmt(db, 'INSERT INTO shares (product_id, user_id, kind, value, start_period) VALUES (?, ?, ?, ?, ?)', p.id, s.userId, s.kind, s.value, startNew));
+      started.push(s.userId);
+      notices.push({ userId: s.userId, ...addedNotice(owner, p.id, input.name, amount, input.billingDay, startNew) });
+      continue;
+    }
+    if (row.kind !== s.kind || row.value !== s.value) {
       writes.push(stmt(db, 'UPDATE shares SET kind = ?, value = ? WHERE id = ?', s.kind, s.value, row.id));
+    }
+    const before = amountOf(p.monthly_cost_cents, row);
+    if (p.monthly_cost_cents !== input.monthlyCostCents) {
+      notices.push({
+        userId: s.userId, kind: 'share_changed', url,
+        title: `${input.name} cambia de precio`,
+        body: `Pasa de ${formatCents(p.monthly_cost_cents)} a ${formatCents(input.monthlyCostCents)} al mes. ` +
+          (before === amount ? `Tu parte sigue siendo ${formatCents(amount)}.` : `Tu parte: ${formatCents(amount)} (antes ${formatCents(before)}).`),
+      });
+    } else if (before !== amount) {
+      notices.push({
+        userId: s.userId, kind: 'share_changed', url,
+        title: `Tu parte de ${input.name} ha cambiado`,
+        body: `Ahora pagas ${formatCents(amount)} al mes (antes ${formatCents(before)}).`,
+      });
     }
   }
   for (const row of existing.values()) {
@@ -76,21 +123,35 @@ async function updateStatements(ctx: Ctx, p: ProductRow, input: ProductInput, no
       stmt(db, 'UPDATE shares SET end_period = ? WHERE id = ?', addMonths(current, -1), row.id),
       stmt(db, 'DELETE FROM charges WHERE share_id = ? AND period >= ? AND paid_at IS NULL', row.id, current),
     );
+    notices.push({
+      userId: row.user_id, kind: 'share_removed', url,
+      title: `${owner.username} te ha quitado de ${input.name}`,
+      body: `Ya no se te cobrará a partir de ${monthLabel(current)}.`,
+    });
   }
-  // Cargo del mes en curso: se crea (shares nuevas o reactivadas) o se recalcula si no está pagado.
+  const amounts = JSON.stringify(input.shares.map((s) => ({ userId: s.userId, amount: amountOf(input.monthlyCostCents, s) })));
+  // Recalcula el cargo no pagado del mes en curso de las shares que siguen.
   if (input.shares.length > 0) {
     writes.push(stmt(
       db,
-      `INSERT INTO charges (share_id, period, amount_cents)
-       SELECT s.id, ?1, j.value ->> '$.amount' FROM json_each(?2) j
-       JOIN shares s ON s.product_id = ?3 AND s.user_id = j.value ->> '$.userId'
-       WHERE s.start_period <= ?1
-       ON CONFLICT (share_id, period) DO UPDATE SET amount_cents = excluded.amount_cents WHERE paid_at IS NULL`,
-      current,
-      JSON.stringify(input.shares.map((s) => ({ userId: s.userId, amount: shareAmountCents(input.monthlyCostCents, s.kind, s.value) }))),
-      p.id,
+      `UPDATE charges SET amount_cents = j.value ->> '$.amount'
+       FROM json_each(?2) j JOIN shares s ON s.product_id = ?3 AND s.user_id = j.value ->> '$.userId'
+       WHERE charges.share_id = s.id AND charges.period = ?1 AND charges.paid_at IS NULL`,
+      current, amounts, p.id,
     ));
   }
+  // Shares nuevas o reactivadas: si hoy es su día de pago, el primer cargo ya toca.
+  if (started.length > 0 && comparePeriods(lastDuePeriod(now, input.billingDay), startNew) >= 0) {
+    writes.push(stmt(
+      db,
+      `INSERT OR IGNORE INTO charges (share_id, period, amount_cents)
+       SELECT s.id, ?1, j.value ->> '$.amount' FROM json_each(?2) j
+       JOIN shares s ON s.product_id = ?3 AND s.user_id = j.value ->> '$.userId'
+       WHERE s.user_id IN (SELECT value FROM json_each(?4))`,
+      startNew, amounts, p.id, JSON.stringify(started),
+    ));
+  }
+  writes.push(...compact([notificationsInsert(ctx, owner.id, notices)]));
   return writes;
 }
 
@@ -108,21 +169,29 @@ export function productRoutes(router: Router<Ctx>): void {
     const input = await readProductInput(ctx, user.id);
     const { db } = ctx;
     const now = ctx.now();
-    const period = periodOf(now);
-    const shares = JSON.stringify(input.shares.map((s) => ({ ...s, amount: shareAmountCents(input.monthlyCostCents, s.kind, s.value) })));
+    const period = firstPeriod(now, input.billingDay);
+    const amounts = input.shares.map((s) => ({ ...s, amount: shareAmountCents(input.monthlyCostCents, s.kind, s.value) }));
+    const shares = JSON.stringify(amounts);
     // Dentro del batch (una transacción) el producto recién insertado es el de id máximo.
     const newId = '(SELECT max(id) FROM products)';
-    const [created] = await db.batch([
-      stmt(db, 'INSERT INTO products (owner_id, name, monthly_cost_cents, start_period, created_at) VALUES (?, ?, ?, ?, ?)',
-        user.id, input.name, input.monthlyCostCents, period, now.toISOString()),
+    // Solo hay cargo inmediato si hoy es el día de pago (firstPeriod = lastDuePeriod).
+    const dueNow = comparePeriods(lastDuePeriod(now, input.billingDay), period) >= 0;
+    const [created] = await db.batch(compact([
+      stmt(db, 'INSERT INTO products (owner_id, name, monthly_cost_cents, billing_day, group_id, start_period, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        user.id, input.name, input.monthlyCostCents, input.billingDay, input.groupId, period, now.toISOString()),
       stmt(db, `INSERT INTO shares (product_id, user_id, kind, value, start_period)
                 SELECT ${newId}, j.value ->> '$.userId', j.value ->> '$.kind', j.value ->> '$.value', ? FROM json_each(?) j`,
         period, shares),
-      stmt(db, `INSERT INTO charges (share_id, period, amount_cents)
+      dueNow && stmt(db, `INSERT INTO charges (share_id, period, amount_cents)
                 SELECT s.id, ?, j.value ->> '$.amount' FROM json_each(?) j
                 JOIN shares s ON s.product_id = ${newId} AND s.user_id = j.value ->> '$.userId'`,
         period, shares),
-    ]);
+      notificationsInsert(
+        ctx, user.id,
+        amounts.map((s) => ({ userId: s.userId, ...addedNotice(user, 0, input.name, s.amount, input.billingDay, period) })),
+        { urlSql: `'/product?id=' || ${newId}` },
+      ),
+    ]));
     return detailReply(await detailView(db, user.id, created!.meta.last_row_id), 201);
   });
 
@@ -137,7 +206,7 @@ export function productRoutes(router: Router<Ctx>): void {
     const p = await loadOwnedProduct(ctx, id!, user.id);
     if (p.archived_at !== null) throw new HttpError(409, 'archived', 'El producto está archivado.');
     const input = await readProductInput(ctx, user.id);
-    const writes = await updateStatements(ctx, p, input, ctx.now());
+    const writes = await updateStatements(ctx, user, p, input, ctx.now());
     return detailReply(await detailView(ctx.db, user.id, p.id, writes));
   });
 
@@ -147,14 +216,21 @@ export function productRoutes(router: Router<Ctx>): void {
     if (p.archived_at === null) {
       const { db } = ctx;
       const now = ctx.now();
-      const pending = chargesInsert(db, await readSync(db, user.id), now);
-      await db.batch([
-        ...(pending ? [pending] : []),
+      const synced = await readSync(db, user.id);
+      const month = periodOf(now);
+      const participants = synced.filter((s) => s.product_id === p.id && s.end_period === null);
+      await db.batch(compact([
+        chargesInsert(db, synced, now),
         stmt(db, 'UPDATE products SET archived_at = ? WHERE id = ?', now.toISOString(), p.id),
         // El mes del archivado ya no se factura (billablePeriods).
         stmt(db, 'DELETE FROM charges WHERE period >= ? AND paid_at IS NULL AND share_id IN (SELECT id FROM shares WHERE product_id = ?)',
-          periodOf(now), p.id),
-      ]);
+          month, p.id),
+        notificationsInsert(ctx, user.id, participants.map((s) => ({
+          userId: s.user_id, kind: 'product_archived', url: productUrl(p.id),
+          title: `${user.username} ha archivado ${p.name}`,
+          body: `No se generarán más cargos desde ${monthLabel(month)}.`,
+        }))),
+      ]));
     }
     return { status: 204 };
   });

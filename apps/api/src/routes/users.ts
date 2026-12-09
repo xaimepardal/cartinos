@@ -25,8 +25,8 @@ export function userRoutes(router: Router<Ctx>): void {
   router.add('GET', '/api/me', async (ctx) => {
     const user = requireUser(ctx);
     const pending = chargesInsert(ctx.db, await readSync(ctx.db, user.id), ctx.now());
-    const totals = await totalsFor(ctx.db, user.id, pending ? [pending] : []);
-    return { json: { user: toUserPublic(user), totals } satisfies MeResponse };
+    const { totals, unread } = await totalsFor(ctx.db, user.id, pending ? [pending] : []);
+    return { json: { user: toUserPublic(user), totals, unreadNotifications: unread } satisfies MeResponse };
   });
 
   router.add('PATCH', '/api/me', async (ctx) => {

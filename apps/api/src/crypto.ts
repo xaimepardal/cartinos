@@ -5,7 +5,7 @@ const te = new TextEncoder();
 
 export const toHex = (b: Uint8Array): string => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 
-function fromBase64(s: string): Uint8Array<ArrayBuffer> | null {
+export function fromBase64(s: string): Uint8Array<ArrayBuffer> | null {
   try {
     const bin = atob(s.replaceAll('-', '+').replaceAll('_', '/'));
     return Uint8Array.from(bin, (c) => c.charCodeAt(0));
@@ -14,8 +14,8 @@ function fromBase64(s: string): Uint8Array<ArrayBuffer> | null {
   }
 }
 
-const base64url = (b: Uint8Array): string =>
-  btoa(String.fromCharCode(...b)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+export const base64url = (b: Uint8Array): string =>
+  btoa(Array.from(b, (x) => String.fromCharCode(x)).join('')).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 
 /** CARTINOS_SECRET: 32 bytes en hex (64 caracteres) o base64/base64url. */
 export function parseSecret(raw: string | undefined): Uint8Array<ArrayBuffer> {

@@ -7,8 +7,9 @@ let env: TestEnv;
 let xaime: Client, andrea: Client, juan: Client;
 let ids: { xaime: number; andrea: number; juan: number };
 
+// Día 1: con billingDay 1 (por defecto) el primer cargo es inmediato.
 beforeEach(async () => {
-  env = startTestApp('2026-12-15T12:00:00Z');
+  env = startTestApp('2026-12-01T12:00:00Z');
   [xaime, andrea, juan] = [env.client(), env.client(), env.client()];
   ids = {
     xaime: (await xaime.register('xaime')).id,
@@ -113,7 +114,8 @@ test('quitar y volver a añadir un participante', async () => {
   assert.deepEqual(shareOf(d, ids.andrea).unpaid.map((c) => c.period), ['2026-12', '2027-01']);
   assert.equal(d.ownerPartCents, 700);
 
-  setMonth('2027-04-15T12:00:00Z');
+  // Día de pago (1): al reactivarla, el cargo de abril es inmediato.
+  setMonth('2027-04-01T12:00:00Z');
   const al: ProductListResponse = (await andrea.get('/api/products')).json;
   assert.equal(al.products[0]!.myDebtCents, 400, 'no se le facturan meses tras salir');
 
@@ -159,7 +161,7 @@ test('permisos: tercero 404, participante no edita ni desmarca, deudor o propiet
   assert.equal((await juan.post(`/api/charges/${chargeId}/pay`)).status, 404, 'otro participante no ve cargos ajenos');
   const paid = await andrea.post(`/api/charges/${chargeId}/pay`);
   assert.equal(paid.status, 200);
-  assert.equal(paid.json.charge.paidAt, '2026-12-15T12:00:00.000Z');
+  assert.equal(paid.json.charge.paidAt, '2026-12-01T12:00:00.000Z');
   assert.equal((await andrea.post(`/api/charges/${chargeId}/unpay`)).status, 403);
   const unpaid = await xaime.post(`/api/charges/${chargeId}/unpay`);
   assert.deepEqual(unpaid.json, { charge: { id: chargeId, period: '2026-12', amountCents: 200, paidAt: null } });

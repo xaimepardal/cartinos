@@ -2,6 +2,7 @@ import { createApp } from './app.ts';
 import { toHex } from './crypto.ts';
 import type { AppEnv } from './context.ts';
 import { openTestDb } from './test-d1.ts';
+import type { FetchFn } from './webpush.ts';
 
 export const BASE = 'http://localhost';
 
@@ -10,20 +11,42 @@ export type TestEnv = {
   clock: { now: Date };
   close: () => void;
   client: () => Client;
+  /** Espera a lo lanzado con waitUntil (envío push tras la respuesta). */
+  flush: () => Promise<void>;
+  /** Ejecuta el handler scheduled (cron). */
+  cron: () => Promise<void>;
+  db: ReturnType<typeof openTestDb>;
 };
 
+export type TestOptions = { vapid?: { publicKey: string; privateKey: string }; pushFetch?: FetchFn };
+
 /** La misma factoría que exporta worker.ts, con reloj inyectado, D1 sobre node:sqlite y ASSETS falso. */
-export function startTestApp(start = '2026-12-15T12:00:00Z', rateLimit = 1000): TestEnv {
+export function startTestApp(start = '2026-12-15T12:00:00Z', rateLimit = 1000, opts: TestOptions = {}): TestEnv {
   const db = openTestDb();
   const clock = { now: new Date(start) };
-  const worker = createApp({ now: () => clock.now, rateLimit });
+  const worker = createApp({ now: () => clock.now, rateLimit, ...(opts.pushFetch ? { pushFetch: opts.pushFetch } : {}) });
   const env: AppEnv = {
     DB: db,
     ASSETS: { fetch: async (req) => new Response(`asset ${new URL(req.url).pathname}`, { headers: { 'content-type': 'text/html' } }) },
     CARTINOS_SECRET: toHex(crypto.getRandomValues(new Uint8Array(32))),
   };
-  const fetch = (req: Request) => worker.fetch(req, env, {});
-  return { env, clock, client: () => new Client(fetch), close: () => db.close() };
+  if (opts.vapid) {
+    env.VAPID_PUBLIC_KEY = opts.vapid.publicKey;
+    env.VAPID_PRIVATE_KEY = opts.vapid.privateKey;
+    env.VAPID_SUBJECT = 'mailto:test@example.com';
+  }
+  const waiting: Promise<unknown>[] = [];
+  const exec = { waitUntil: (p: Promise<unknown>) => void waiting.push(p) };
+  const fetch = (req: Request) => worker.fetch(req, env, exec);
+  const flush = async () => {
+    while (waiting.length > 0) await waiting.shift();
+  };
+  return {
+    env, clock, db, flush,
+    client: () => new Client(fetch),
+    cron: () => worker.scheduled({}, env, exec).then(flush),
+    close: () => db.close(),
+  };
 }
 
 /** Cliente con su propia cookie de sesión que llama directamente a worker.fetch. */

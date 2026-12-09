@@ -4,6 +4,11 @@ import { authRoutes, loadSession, RateLimiter } from './auth.ts';
 import { userRoutes } from './routes/users.ts';
 import { productRoutes } from './routes/products.ts';
 import { chargeRoutes } from './routes/charges.ts';
+import { groupRoutes } from './routes/groups.ts';
+import { notificationRoutes } from './routes/notifications.ts';
+import { runCron } from './cron.ts';
+import { deliverPending, vapidLoader } from './push.ts';
+import type { FetchFn } from './webpush.ts';
 import type { AppEnv, Ctx } from './context.ts';
 
 export type AppOptions = {
@@ -11,7 +16,12 @@ export type AppOptions = {
   now?: () => Date;
   /** Intentos por minuto e IP en /auth/key y /auth/register. */
   rateLimit?: number;
+  /** fetch hacia los servicios push (tests). */
+  pushFetch?: FetchFn;
 };
+
+/** Lo que usa la app del ExecutionContext de Workers. */
+export type ExecCtx = { waitUntil?(promise: Promise<unknown>): void };
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -21,6 +31,8 @@ authRoutes(router);
 userRoutes(router);
 productRoutes(router);
 chargeRoutes(router);
+groupRoutes(router);
+notificationRoutes(router);
 
 function checkCsrf(req: Request, url: URL): void {
   if (!MUTATING.has(req.method)) return;
@@ -37,6 +49,8 @@ export function createApp(opts: AppOptions = {}) {
   // Estado por isolate: el rate limit es best-effort y las claves derivadas se cachean.
   const limiter = new RateLimiter(opts.rateLimit ?? 10, 60_000, now);
   let cachedKeys: { secret: string; keys: Promise<Keys> } | null = null;
+  const loadVapid = vapidLoader();
+  const pushFetch: FetchFn = opts.pushFetch ?? ((req) => fetch(req));
 
   function keysFor(secret: string | undefined): Promise<Keys> {
     if (!cachedKeys || cachedKeys.secret !== secret) {
@@ -52,7 +66,7 @@ export function createApp(opts: AppOptions = {}) {
   }
 
   return {
-    async fetch(request: Request, env: AppEnv, _ctx?: unknown): Promise<Response> {
+    async fetch(request: Request, env: AppEnv, exec?: ExecCtx): Promise<Response> {
       const url = new URL(request.url);
       // Con run_worker_first: ["/api/*"] solo llegan aquí /api/* y lo que no es un asset.
       if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
@@ -61,14 +75,34 @@ export function createApp(opts: AppOptions = {}) {
         const match = router.match(request.method, url.pathname);
         if (!match) throw new HttpError(404, 'not_found', 'Ruta no encontrada.');
         checkCsrf(request, url);
-        const ctx: Ctx = { db: env.DB, keys: await keysFor(env.CARTINOS_SECRET), now, limiter, req: request, url, user: null, sessionHash: null };
+        const ctx: Ctx = {
+          db: env.DB, keys: await keysFor(env.CARTINOS_SECRET), now, limiter, req: request, url, user: null, sessionHash: null,
+          pushPending: false, vapid: () => loadVapid(env),
+        };
         Object.assign(ctx, await loadSession(env.DB, now(), request));
         reply = await match.handler(ctx, match.params);
+        // Los avisos ya están en el historial; el push sale después de responder (y si falla, lo reintenta el cron).
+        if (ctx.pushPending && exec?.waitUntil) {
+          exec.waitUntil((async () => {
+            const vapid = await loadVapid(env);
+            if (vapid) await deliverPending(env.DB, vapid, pushFetch, now());
+          })().catch((err) => console.error('push:', err)));
+        }
       } catch (err) {
         reply = errorReply(err);
       }
       reply.headers = { 'cache-control': 'no-store', ...reply.headers };
       return toResponse(request.method, reply);
+    },
+
+    /** Cron Trigger (wrangler.jsonc: cada hora). */
+    async scheduled(_controller: unknown, env: AppEnv, exec?: ExecCtx): Promise<void> {
+      const task = (async () => {
+        const result = await runCron(env.DB, now(), await loadVapid(env), pushFetch);
+        if (result.billingDue > 0 || (result.push?.notifications ?? 0) > 0) console.log('cron', JSON.stringify(result));
+      })();
+      exec?.waitUntil?.(task.catch(() => {}));
+      await task;
     },
   };
 }
