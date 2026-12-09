@@ -98,7 +98,9 @@ Organizan productos y usuarios; no cambian quién paga ni quién debe (eso sigue
 20. Usuarios: crear (devuelve enlace y QR), ver el enlace y QR de cualquiera, regenerarlo (cierra sus sesiones), renombrar, quitar foto, dar o quitar admin y **desactivar/reactivar**. No se borran usuarios: desactivar impide entrar, cierra sesiones y los quita del buscador; su historial de cargos se conserva.
 21. Ajuste **registro abierto** (por defecto sí). Cerrado: solo el admin crea cuentas y la pantalla de inicio sin sesión dice "Pide tu enlace al administrador".
 
-Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, y por usuario: enlace + copiar + QR, regenerar, renombrar, admin, desactivar), **Productos** y **Grupos** (listas globales que abren `/product?id=` y `/group?id=` con permisos de edición) y **Ajustes** (registro abierto).
+22. **Copias de seguridad** gestionadas desde `/admin`: crear ahora, listar, descargar (`.json.gz`), restaurar (con confirmación escribiendo RESTAURAR), subir un `.json.gz` y restaurarlo, y borrar. Se guardan en **Workers KV** (binding `BACKUPS`, gratis y sin tarjeta). Automática diaria a las 03:00 de Madrid desde el cron; se conservan 14 automáticas, 5 `pre-restore` y hasta 30 manuales. Restaurar crea antes una copia `pre-restore`, reemplaza todas las tablas salvo `sessions` en un único `batch` y cierra todas las sesiones. D1 Time Travel (7 días) queda como red de seguridad por CLI.
+
+Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, y por usuario: enlace + copiar + QR, regenerar, renombrar, admin, desactivar), **Productos** y **Grupos** (listas globales que abren `/product?id=` y `/group?id=` con permisos de edición), **Copias** (regla 22) y **Ajustes** (registro abierto).
 
 ## Notificaciones
 

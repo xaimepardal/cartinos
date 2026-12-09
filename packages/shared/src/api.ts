@@ -212,3 +212,18 @@ export type AdminSettings = { openRegistration: boolean };
 
 /** GET /settings/public (sin sesión) → para que la pantalla de inicio sepa si mostrar el registro. */
 export type PublicSettings = { openRegistration: boolean };
+
+// ---- Copias de seguridad (admin) ----
+// Formato: JSON gzip { format: 'cartinos-backup', version: 1, migration: '000N', createdAt, tables: { <tabla>: filas[] } },
+// BLOB en base64. No incluye `sessions`: tras restaurar, todos (también el admin) vuelven a entrar con su enlace.
+
+export type BackupKind = 'auto' | 'manual' | 'pre-restore';
+export type BackupInfo = { id: string; createdAt: string; kind: BackupKind; sizeBytes: number; rows: number };
+
+/** GET /admin/backups → de más reciente a más antigua */
+export type AdminBackupListResponse = { backups: BackupInfo[] };
+/** POST /admin/backups → 201 BackupInfo (kind manual) */
+/** GET /admin/backups/:id/download → application/gzip, Content-Disposition attachment cartinos-<fecha>.json.gz */
+/** DELETE /admin/backups/:id → 204 */
+/** POST /admin/backups/:id/restore → 204. Antes crea una copia 'pre-restore'. Cierra todas las sesiones. */
+/** POST /admin/backups/restore-upload (cuerpo application/gzip con un .json.gz descargado) → 204. Igual que restore. */
