@@ -1,18 +1,22 @@
-import type { Charge, ChargeResponse, PayAllResponse } from '@cartinos/shared';
+import { formatCents, type Charge, type ChargeResponse, type PayAllResponse } from '@cartinos/shared';
 import { requireUser, type Ctx } from '../context.ts';
 import { first, stmt } from '../d1.ts';
 import { forbidden, notFound, type Router } from '../http.ts';
-import { chargesInsert, readSync } from '../ledger.ts';
+import { after, chargesInsert, readSync } from '../ledger.ts';
+import { compact, monthLabel, notificationsInsert, productUrl, type NotificationItem } from '../notify.ts';
 
 type ChargeRow = { id: number; period: string; amount_cents: number; paid_at: string | null };
+type ChargeInfo = ChargeRow & { debtor_id: number; debtor: string; owner_id: number; owner: string; product_id: number; product: string };
 const CHARGE_COLS = 'id, period, amount_cents, paid_at';
 
 /** Cargo visible para el deudor o el propietario; 404 para cualquier otro. */
-async function loadCharge(ctx: Ctx, id: number, userId: number): Promise<ChargeRow & { debtor_id: number; owner_id: number }> {
-  const c = await first<ChargeRow & { debtor_id: number; owner_id: number }>(
+async function loadCharge(ctx: Ctx, id: number, userId: number): Promise<ChargeInfo> {
+  const c = await first<ChargeInfo>(
     ctx.db,
-    `SELECT c.id, c.period, c.amount_cents, c.paid_at, s.user_id AS debtor_id, p.owner_id
-     FROM charges c JOIN shares s ON s.id = c.share_id JOIN products p ON p.id = s.product_id WHERE c.id = ?`,
+    `SELECT c.id, c.period, c.amount_cents, c.paid_at, s.user_id AS debtor_id, d.username AS debtor,
+            p.owner_id, o.username AS owner, p.id AS product_id, p.name AS product
+     FROM charges c JOIN shares s ON s.id = c.share_id JOIN products p ON p.id = s.product_id
+     JOIN users d ON d.id = s.user_id JOIN users o ON o.id = p.owner_id WHERE c.id = ?`,
     id,
   );
   if (!c || (c.debtor_id !== userId && c.owner_id !== userId)) throw notFound('Cargo no encontrado.');
@@ -21,14 +25,29 @@ async function loadCharge(ctx: Ctx, id: number, userId: number): Promise<ChargeR
 
 const toCharge = (c: ChargeRow): Charge => ({ id: c.id, period: c.period, amountCents: c.amount_cents, paidAt: c.paid_at });
 
+/** Regla 16: deudor marca → propietario; propietario marca → deudor. `what` describe lo pagado. */
+function paidNotice(actorId: number, c: { debtor_id: number; debtor: string; owner_id: number; owner: string; product_id: number; product: string }, what: string): NotificationItem {
+  const url = productUrl(c.product_id);
+  return actorId === c.debtor_id
+    ? { userId: c.owner_id, kind: 'payment_marked', url, title: `${c.debtor} ha pagado ${c.product}`, body: `Ha marcado como pagado ${what}.` }
+    : { userId: c.debtor_id, kind: 'payment_confirmed', url, title: `${c.owner} ha confirmado tu pago de ${c.product}`, body: `Marcado como pagado: ${what}.` };
+}
+
 export function chargeRoutes(router: Router<Ctx>): void {
   router.add('POST', '/api/charges/:id/pay', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const c = await loadCharge(ctx, id!, user.id);
-    const updated = await first<ChargeRow>(
-      ctx.db, `UPDATE charges SET paid_at = ?, paid_marked_by = ? WHERE id = ? AND paid_at IS NULL RETURNING ${CHARGE_COLS}`,
-      ctx.now().toISOString(), user.id, id!,
-    );
+    const { db } = ctx;
+    const what = `${formatCents(c.amount_cents)} de ${monthLabel(c.period)}`;
+    // El aviso va antes del UPDATE en el mismo batch y solo se inserta si el cargo seguía pendiente.
+    const results = await db.batch(compact([
+      notificationsInsert(ctx, user.id, [paidNotice(user.id, c, what)], {
+        where: 'EXISTS (SELECT 1 FROM charges WHERE id = ?3 AND paid_at IS NULL)', params: [id!],
+      }),
+      stmt(db, `UPDATE charges SET paid_at = ?, paid_marked_by = ? WHERE id = ? AND paid_at IS NULL RETURNING ${CHARGE_COLS}`,
+        ctx.now().toISOString(), user.id, id!),
+    ]));
+    const updated = results.at(-1)!.results[0] as ChargeRow | undefined;
     return { json: { charge: toCharge(updated ?? c) } satisfies ChargeResponse };
   });
 
@@ -36,25 +55,49 @@ export function chargeRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const c = await loadCharge(ctx, id!, user.id);
     if (c.owner_id !== user.id) throw forbidden('Solo el propietario puede desmarcar un pago.');
-    const updated = await first<ChargeRow>(
-      ctx.db, `UPDATE charges SET paid_at = NULL, paid_marked_by = NULL WHERE id = ? RETURNING ${CHARGE_COLS}`, id!,
-    );
-    return { json: { charge: toCharge(updated!) } satisfies ChargeResponse };
+    const { db } = ctx;
+    const results = await db.batch(compact([
+      notificationsInsert(ctx, user.id, [{
+        userId: c.debtor_id, kind: 'payment_unmarked', url: productUrl(c.product_id),
+        title: `${c.owner} ha desmarcado tu pago de ${c.product}`,
+        body: `${monthLabel(c.period)} vuelve a estar pendiente: ${formatCents(c.amount_cents)}.`,
+      }], { where: 'EXISTS (SELECT 1 FROM charges WHERE id = ?3 AND paid_at IS NOT NULL)', params: [id!] }),
+      stmt(db, `UPDATE charges SET paid_at = NULL, paid_marked_by = NULL WHERE id = ? RETURNING ${CHARGE_COLS}`, id!),
+    ]));
+    return { json: { charge: toCharge(results.at(-1)!.results[0] as ChargeRow) } satisfies ChargeResponse };
   });
 
   router.add('POST', '/api/shares/:id/pay-all', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const { db } = ctx;
-    const s = await first<{ user_id: number; owner_id: number }>(
-      db, 'SELECT s.user_id, p.owner_id FROM shares s JOIN products p ON p.id = s.product_id WHERE s.id = ?', id!,
+    const s = await first<{ user_id: number; debtor: string; owner_id: number; owner: string; product_id: number; product: string }>(
+      db,
+      `SELECT s.user_id, d.username AS debtor, p.owner_id, o.username AS owner, p.id AS product_id, p.name AS product
+       FROM shares s JOIN products p ON p.id = s.product_id JOIN users d ON d.id = s.user_id JOIN users o ON o.id = p.owner_id
+       WHERE s.id = ?`,
+      id!,
     );
     if (!s || (s.user_id !== user.id && s.owner_id !== user.id)) throw notFound('Participación no encontrada.');
     const now = ctx.now();
-    const pending = chargesInsert(db, await readSync(db, user.id), now);
-    const results = await db.batch([
-      ...(pending ? [pending] : []),
-      stmt(db, 'UPDATE charges SET paid_at = ?, paid_marked_by = ? WHERE share_id = ? AND paid_at IS NULL', now.toISOString(), user.id, id!),
-    ]);
+    // 1) Cargos pendientes al día y lista de lo que se va a pagar; 2) pago + aviso con ese detalle.
+    const pre = compact([chargesInsert(db, await readSync(db, user.id), now)]);
+    const [unpaid] = after(await db.batch([
+      ...pre,
+      stmt(db, 'SELECT id, period, amount_cents FROM charges WHERE share_id = ? AND paid_at IS NULL ORDER BY period', id!),
+    ]), pre) as [{ id: number; period: string; amount_cents: number }[]];
+    if (unpaid.length === 0) return { json: { paid: 0 } satisfies PayAllResponse };
+    const ids = JSON.stringify(unpaid.map((c) => c.id));
+    const total = unpaid.reduce((n, c) => n + c.amount_cents, 0);
+    const what = unpaid.length === 1
+      ? `${formatCents(total)} de ${monthLabel(unpaid[0]!.period)}`
+      : `${formatCents(total)} de ${unpaid.length} meses (${monthLabel(unpaid[0]!.period)} a ${monthLabel(unpaid.at(-1)!.period)})`;
+    const results = await db.batch(compact([
+      notificationsInsert(ctx, user.id, [{ ...paidNotice(user.id, { ...s, debtor_id: s.user_id }, what) }], {
+        where: 'EXISTS (SELECT 1 FROM charges WHERE id IN (SELECT value FROM json_each(?3)) AND paid_at IS NULL)', params: [ids],
+      }),
+      stmt(db, 'UPDATE charges SET paid_at = ?, paid_marked_by = ? WHERE id IN (SELECT value FROM json_each(?)) AND paid_at IS NULL',
+        now.toISOString(), user.id, ids),
+    ]));
     return { json: { paid: results.at(-1)!.meta.changes } satisfies PayAllResponse };
   });
 }

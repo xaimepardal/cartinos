@@ -28,7 +28,7 @@ test('registro, cookie de sesión y canje de clave en otro dispositivo', async (
 
   const me = await a.get('/api/me');
   assert.equal(me.status, 200);
-  assert.deepEqual(me.json, { user: r.json.user, totals: { owesCents: 0, owedCents: 0 } });
+  assert.deepEqual(me.json, { user: r.json.user, totals: { owesCents: 0, owedCents: 0 }, unreadNotifications: 0 });
 
   const link = await a.get('/api/me/access-link');
   assert.equal(link.json.accessLink, r.json.accessLink);

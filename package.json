@@ -16,6 +16,7 @@
     "db:migrate:local": "wrangler d1 migrations apply cartinos --local --config apps/api/wrangler.jsonc",
     "db:migrate:remote": "wrangler d1 migrations apply cartinos --remote --config apps/api/wrangler.jsonc",
     "admin": "node scripts/admin.ts",
+    "vapid": "node scripts/vapid.ts",
     "typecheck": "tsc -p packages/shared && tsc -p apps/api && tsc -p apps/api/tsconfig.node.json && tsc -p apps/web",
     "test": "node --test \"packages/**/*.test.ts\" \"apps/api/**/*.test.ts\"",
     "check": "npm run typecheck && npm test"

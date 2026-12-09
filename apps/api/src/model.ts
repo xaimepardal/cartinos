@@ -7,6 +7,8 @@ export type ProductRow = {
   owner_id: number;
   name: string;
   monthly_cost_cents: number;
+  billing_day: number;
+  group_id: number | null;
   image_updated_at: string | null;
   start_period: string;
   archived_at: string | null;
