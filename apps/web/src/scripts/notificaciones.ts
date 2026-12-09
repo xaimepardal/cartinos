@@ -1,0 +1,90 @@
+import type { AppNotification, NotificationKind, NotificationListResponse } from '@cartinos/shared';
+import { iconSvg, type IconName } from '../lib/icons.ts';
+import { $, api, h, handleError, loadMe, parseServerDate, relativeTime, setUnreadCount, svg } from '../lib/ui.ts';
+
+const KIND_ICON: Record<NotificationKind, IconName> = {
+  billing_due: 'event',
+  payment_marked: 'paid',
+  payment_confirmed: 'paid',
+  payment_unmarked: 'undo',
+  share_added: 'personAdd',
+  share_changed: 'euro',
+  share_removed: 'personRemove',
+  product_archived: 'archive',
+  group_added: 'groups',
+  group_removed: 'personRemove',
+};
+
+const list = $('#notification-list');
+const more = $<HTMLButtonElement>('#more');
+const dateFmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeStyle: 'short' });
+let lastId: number | null = null;
+
+/** Solo rutas internas: evita abrir URLs externas o "javascript:". */
+function safeUrl(url: string): string {
+  return url.startsWith('/') && !url.startsWith('//') ? url : '/';
+}
+
+function item(n: AppNotification): HTMLLIElement {
+  const date = parseServerDate(n.createdAt);
+  const valid = !Number.isNaN(date.getTime());
+  return h(
+    'li',
+    null,
+    h(
+      'a',
+      { class: `list-item notification${n.read ? '' : ' notification--unread'}`, href: safeUrl(n.url) },
+      h('span', { class: 'notification__icon' }, svg(iconSvg(KIND_ICON[n.kind] ?? 'notifications'))),
+      h(
+        'span',
+        { class: 'list-item__content' },
+        h('span', { class: 'list-item__headline' }, n.read ? null : h('span', { class: 'visually-hidden' }, 'Sin leer: '), n.title),
+        h('span', { class: 'list-item__supporting' }, n.body),
+        valid ? h('time', { class: 'notification__time', datetime: date.toISOString(), title: dateFmt.format(date) }, relativeTime(date)) : null,
+      ),
+      n.read ? null : h('span', { class: 'notification__dot', 'aria-hidden': 'true' }),
+    ),
+  );
+}
+
+async function load(): Promise<NotificationListResponse> {
+  const res = await api<NotificationListResponse>('GET', `/notifications${lastId === null ? '' : `?before=${lastId}`}`);
+  list.append(...res.notifications.map(item));
+  lastId = res.notifications.at(-1)?.id ?? lastId;
+  more.hidden = !res.hasMore;
+  list.hidden = list.childElementCount === 0;
+  $('#empty').hidden = list.childElementCount > 0;
+  return res;
+}
+
+async function init(): Promise<void> {
+  let first: NotificationListResponse;
+  try {
+    [, first] = await Promise.all([loadMe(), load()]);
+  } catch (err) {
+    return handleError(err);
+  } finally {
+    $('#loading').hidden = true;
+  }
+  $('#notifications').hidden = false;
+  if (first.unread === 0) return;
+  // Tras pintar (las no leídas siguen resaltadas en esta visita), se marcan todas como leídas.
+  requestAnimationFrame(() => {
+    api<void>('POST', '/notifications/read')
+      .then(() => setUnreadCount(0))
+      .catch(handleError);
+  });
+}
+
+more.addEventListener('click', async () => {
+  more.disabled = true;
+  try {
+    await load();
+  } catch (err) {
+    handleError(err);
+  } finally {
+    more.disabled = false;
+  }
+});
+
+void init();

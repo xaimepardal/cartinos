@@ -6,6 +6,7 @@ import {
   type UpdateMeResponse,
   type UserPublic,
 } from '@cartinos/shared';
+import { disablePush, initPush } from './push.ts';
 import { $, api, confirmDialog, copyText, handleError, HttpError, loadMe, processImage, renderQr, setAppBarUser, setFieldError, toast, userAvatar } from '../lib/ui.ts';
 
 const usernameInput = $<HTMLInputElement>('#username');
@@ -25,6 +26,7 @@ async function init(): Promise<void> {
   }
   $('#loading').hidden = true;
   $('#profile').hidden = false;
+  void initPush();
 }
 
 function setUser(u: UserPublic): void {
@@ -103,6 +105,8 @@ $('#rotate').addEventListener('click', async () => {
 });
 
 $('#logout').addEventListener('click', async () => {
+  // Sin sesión este dispositivo no debe seguir recibiendo avisos del usuario.
+  await disablePush().catch((err: unknown) => console.warn('No se pudo dar de baja la suscripción push', err));
   try {
     await api<void>('POST', '/auth/logout');
   } catch (err) {

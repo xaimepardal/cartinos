@@ -236,3 +236,4 @@ Cada fase termina con `npm run check` (type-check + tests) en verde y un PR pequ
 ## Fuera de alcance
 
 - Descartado: pagos parciales, multimoneda (siempre EUR), pagos reales (Bizum, transferencias), reparto no mensual.
+- Más adelante: marcar pagos automáticamente leyendo los Bizum recibidos del banco (PSD2 vía agregador, p. ej. Enable Banking). Antes, comprobar qué llega en la descripción de un Bizum de Santander.

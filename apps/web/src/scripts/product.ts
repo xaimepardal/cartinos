@@ -40,6 +40,13 @@ function renderHeader(): void {
   $('#p-thumb').replaceChildren(productThumb(p, 'avatar--lg'));
   $('#p-name').textContent = p.name;
   $('#p-price').textContent = `${formatCents(p.monthlyCostCents)} al mes${p.archived ? ' · Archivado' : ''}`;
+  $('#p-billing').textContent = `Se paga el día ${p.billingDay}`;
+  if (p.group) {
+    const g = $<HTMLAnchorElement>('#p-group');
+    g.textContent = `Grupo: ${p.group.name}`;
+    g.href = `/group?id=${p.group.id}`;
+    g.hidden = false;
+  }
   $('#p-owner').textContent =
     p.isOwner && p.ownerPartCents !== null ? `Tu parte: ${formatCents(p.ownerPartCents)}` : `De ${p.owner.username}`;
 

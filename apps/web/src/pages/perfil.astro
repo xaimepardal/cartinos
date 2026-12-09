@@ -54,6 +54,26 @@ import Icon from '../components/Icon.astro';
       <button id="rotate" class="btn btn--outlined" type="button"><Icon name="refresh" />Regenerar enlace</button>
     </section>
 
+    <section id="push" class="card stack" aria-labelledby="push-title">
+      <h2 id="push-title" class="section-title">Avisos</h2>
+      <label id="push-row" class="switch-row" hidden>
+        <span class="list-item__content">
+          <span class="list-item__headline">Avisos en este dispositivo</span>
+          <span class="list-item__supporting">Días de pago, pagos marcados y cambios en tus productos y grupos.</span>
+        </span>
+        <input id="push-toggle" class="switch" type="checkbox" role="switch" disabled />
+      </label>
+      <p id="push-status" class="body-medium" aria-live="polite" hidden></p>
+      <div id="push-ios" class="stack" hidden>
+        <p class="body-medium">En iPhone y iPad los avisos solo funcionan con Cartiños instalada en la pantalla de inicio:</p>
+        <ol class="steps">
+          <li>Abre esta página en Safari y pulsa <strong>Compartir</strong> <Icon name="share" />.</li>
+          <li>Elige <strong>Añadir a pantalla de inicio</strong>.</li>
+          <li>Abre Cartiños desde el icono nuevo y vuelve a esta sección.</li>
+        </ol>
+      </div>
+    </section>
+
     <button id="logout" class="btn btn--text btn--danger" type="button"><Icon name="logout" />Cerrar sesión</button>
   </div>
 

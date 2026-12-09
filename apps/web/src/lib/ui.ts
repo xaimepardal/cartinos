@@ -74,12 +74,32 @@ export function setAppBarUser(user: UserPublic): void {
   link.replaceChildren(userAvatar(user, 'avatar--sm'));
   link.setAttribute('aria-label', `Perfil de ${user.username}`);
   link.hidden = false;
+  for (const id of ['appbar-groups', 'appbar-notifications']) {
+    const el = document.getElementById(id);
+    if (el) el.hidden = false;
+  }
 }
 
-/** GET /me y pinta el avatar de la barra superior. */
+/** Contador de notificaciones no leídas en la campana de la barra superior. */
+export function setUnreadCount(n: number): void {
+  const bell = document.getElementById('appbar-notifications');
+  const badge = bell?.querySelector<HTMLElement>('.badge');
+  if (!bell || !badge) return;
+  badge.textContent = n > 99 ? '99+' : String(n);
+  badge.hidden = n <= 0;
+  bell.setAttribute('aria-label', n > 0 ? `Notificaciones: ${n} sin leer` : 'Notificaciones');
+}
+
+/** Pinta avatar, accesos y contador de la barra superior a partir de GET /me. */
+export function setAppBarMe(me: MeResponse): void {
+  setAppBarUser(me.user);
+  setUnreadCount(me.unreadNotifications);
+}
+
+/** GET /me y pinta la barra superior. */
 export async function loadMe(): Promise<MeResponse> {
   const me = await api<MeResponse>('GET', '/me');
-  setAppBarUser(me.user);
+  setAppBarMe(me);
   return me;
 }
 
@@ -149,6 +169,31 @@ export function monthLabel(period: Period): string {
   const month = parts.find((p) => p.type === 'month')?.value ?? '';
   const year = parts.find((p) => p.type === 'year')?.value ?? String(y);
   return `${month} ${year}`;
+}
+
+/** Fecha del servidor: ISO o 'YYYY-MM-DD HH:MM:SS' de SQLite (UTC sin zona). */
+export function parseServerDate(s: string): Date {
+  const iso = s.includes('T') ? s : s.replace(' ', 'T');
+  return new Date(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}Z`);
+}
+
+const relFmt = new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
+const REL_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ['year', 31_536_000],
+  ['month', 2_592_000],
+  ['week', 604_800],
+  ['day', 86_400],
+  ['hour', 3_600],
+  ['minute', 60],
+];
+
+/** "hace 5 minutos", "ayer", "hace 2 semanas"… */
+export function relativeTime(date: Date, now = Date.now()): string {
+  const secs = Math.round((date.getTime() - now) / 1000);
+  for (const [unit, size] of REL_UNITS) {
+    if (Math.abs(secs) >= size) return relFmt.format(Math.trunc(secs / size), unit);
+  }
+  return 'ahora';
 }
 
 /** Céntimos o puntos básicos → texto editable ("12,5", "10"). */

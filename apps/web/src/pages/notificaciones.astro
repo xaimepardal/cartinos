@@ -1,0 +1,23 @@
+---
+import App from '../layouts/App.astro';
+import Icon from '../components/Icon.astro';
+---
+
+<App title="Notificaciones" back="/">
+  <p id="loading" class="loading">Cargando…</p>
+
+  <section id="notifications" class="stack" hidden aria-labelledby="notifications-title">
+    <h2 id="notifications-title" class="headline">Notificaciones</h2>
+    <ul id="notification-list" class="list"></ul>
+    <button id="more" class="btn btn--tonal" type="button" hidden>Cargar más</button>
+    <div id="empty" class="empty-state" hidden>
+      <Icon name="notifications" />
+      <p class="headline">Sin notificaciones</p>
+      <p class="body-medium">Aquí verás los días de pago, los pagos marcados y los cambios en tus productos y grupos.</p>
+    </div>
+  </section>
+</App>
+
+<script>
+  import '../scripts/notificaciones.ts';
+</script>
