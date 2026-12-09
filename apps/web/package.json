@@ -1,0 +1,14 @@
+{
+  "name": "@cartinos/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build"
+  },
+  "dependencies": {
+    "@cartinos/shared": "*",
+    "astro": "7.4.14",
+    "uqr": "0.1.3"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "cartinos",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.ts",
+    "build": "npm run build -w @cartinos/web",
+    "start": "node apps/api/src/main.ts",
+    "admin": "node apps/api/src/admin.ts",
+    "typecheck": "tsc -p packages/shared && tsc -p apps/api && tsc -p apps/web",
+    "test": "node --test \"packages/**/*.test.ts\" \"apps/api/**/*.test.ts\"",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2"
+  }
+}
