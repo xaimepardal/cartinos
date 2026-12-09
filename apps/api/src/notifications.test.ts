@@ -94,27 +94,39 @@ test('eventos de producto y pago: aviso correcto y nunca al actor; push tras la 
   const unpushed = env.db.prepare('SELECT count(*) AS n FROM notifications WHERE pushed_at IS NULL');
   assert.equal(((await unpushed.first()) as { n: number }).n, 0, 'también las de Juan (sin suscripción)');
 
-  // Pagos.
+  // Pagos: sin aviso inmediato; el cron los agrupa y avisa cuando pasan 5 min (regla 16, payment-events.test.ts).
+  const after = async (iso: string) => {
+    env.clock.now = new Date(iso);
+    await env.cron();
+  };
   const charge = p.shares.find((s) => s.user.id === ids.andrea)!.unpaid[0]!;
   await andrea.post(`/api/charges/${charge.id}/pay`);
-  const marked = await latest(xaime);
-  assert.deepEqual([marked.kind, marked.title, marked.body], ['payment_marked', 'andrea ha pagado Spotify', `Ha marcado como pagado ${eur(200)} de diciembre 2026.`]);
   await andrea.post(`/api/charges/${charge.id}/pay`);
+  assert.deepEqual(await kinds(xaime), [], 'sin aviso inmediato');
+  await after('2026-12-01T12:06:00Z');
+  const marked = await latest(xaime);
+  assert.deepEqual([marked.kind, marked.title, marked.body, marked.url],
+    ['payment_marked', 'andrea ha pagado Spotify', `Ha marcado como pagado ${eur(200)} de diciembre 2026.`, `/product?id=${p.id}`]);
   assert.equal((await list(xaime)).notifications.length, 1, 'repetir el pago no avisa otra vez');
 
   await xaime.post(`/api/charges/${charge.id}/unpay`);
+  await after('2026-12-01T12:12:00Z');
   const unmarked = await latest(andrea);
   assert.deepEqual([unmarked.kind, unmarked.title, unmarked.body],
-    ['payment_unmarked', 'xaime ha desmarcado tu pago de Spotify', `diciembre 2026 vuelve a estar pendiente: ${eur(200)}.`]);
+    ['payment_unmarked', 'xaime ha desmarcado un pago de Spotify', `Diciembre 2026 (${eur(200)}) vuelve a estar pendiente.`]);
   await xaime.post(`/api/charges/${charge.id}/pay`);
-  assert.equal((await latest(andrea)).kind, 'payment_confirmed');
+  await after('2026-12-01T12:18:00Z');
+  assert.deepEqual([(await latest(andrea)).kind, (await latest(andrea)).title], ['payment_marked', 'xaime ha confirmado tu pago de Spotify']);
 
   env.clock.now = new Date('2027-02-01T12:00:00Z');
   const juanShare = p.shares.find((s) => s.user.id === ids.juan)!;
   await juan.post(`/api/shares/${juanShare.id}/pay-all`);
+  await after('2027-02-01T12:05:00Z');
   const all = await latest(xaime);
-  assert.deepEqual([all.kind, all.body], ['payment_marked', `Ha marcado como pagado ${eur(900)} de 3 meses (diciembre 2026 a febrero 2027).`]);
-  assert.deepEqual(await kinds(juan), ['share_added']);
+  assert.deepEqual([all.kind, all.title, all.body, all.url],
+    ['payment_marked', 'juan ha marcado 3 pagos', `Total ${eur(900)}: Spotify (diciembre 2026, enero y febrero 2027).`, `/product?id=${p.id}`]);
+  // Juan tuvo el aviso de día de pago de diciembre (el cron corrió antes de que pagara); nunca uno de sus pagos.
+  assert.deepEqual(await kinds(juan), ['billing_due', 'share_added']);
 
   // Cambio de precio y de parte, y quitar a Juan.
   const r = await xaime.patch(`/api/products/${p.id}`, {

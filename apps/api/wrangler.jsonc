@@ -22,8 +22,9 @@
     // Astro no genera 404.html: el asset que no existe pasa al Worker, que lo delega en ASSETS (404).
     "not_found_handling": "none"
   },
-  // Cada hora: cargos, avisos de día de pago (desde las 08:00 de Madrid), push pendientes y copia diaria (03:00).
-  "triggers": { "crons": ["0 * * * *"] },
+  // Cada 5 min: cargos, avisos de día de pago (desde las 08:00 de Madrid), avisos de pagos agrupados (regla 16),
+  // push pendientes y copia diaria (03:00). Todo idempotente.
+  "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     // `npm run vapid` genera el par. Vacía = sin push (solo historial en la web).
     "VAPID_PUBLIC_KEY": "",

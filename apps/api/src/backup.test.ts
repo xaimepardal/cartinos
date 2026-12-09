@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { BackupInfo } from '@cartinos/shared';
-import { base64ToHex, gzip, hexToBase64, RETENTION, SCHEMA_MIGRATION, TABLES } from './backup.ts';
+import { base64ToHex, gzip, hexToBase64, NOT_BACKED_UP, RETENTION, SCHEMA_MIGRATION, TABLES } from './backup.ts';
 import { fakeWebp, startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;
@@ -49,8 +49,11 @@ test('TABLES y SCHEMA_MIGRATION coinciden con las migraciones', () => {
   assert.equal(files.at(-1)!.slice(0, 4), SCHEMA_MIGRATION);
   const db = new DatabaseSync(':memory:');
   for (const f of files) db.exec(readFileSync(join(MIGRATIONS, f), 'utf8'));
-  const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name != 'sessions' ORDER BY name").all() as { name: string }[]).map((r) => r.name);
-  assert.deepEqual(TABLES.map((t) => t.name).sort(), tables);
+  const all = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[]).map((r) => r.name);
+  // Fuera de la copia solo sessions y la cola de avisos de pagos (payment_events), de forma explícita.
+  assert.deepEqual([...NOT_BACKED_UP].sort(), ['payment_events', 'sessions']);
+  for (const t of NOT_BACKED_UP) assert.ok(all.includes(t), t);
+  assert.deepEqual(TABLES.map((t) => t.name).sort(), all.filter((t) => !(NOT_BACKED_UP as readonly string[]).includes(t)));
   for (const t of TABLES) {
     const cols = db.prepare('SELECT name, type FROM pragma_table_info(?)').all(t.name) as { name: string; type: string }[];
     // Las columnas de imagen no van en la copia (se conservan al restaurar).
@@ -168,6 +171,17 @@ test('subir un .json.gz descargado; incompatible_backup e invalid_backup', async
     assert.equal(r.json.error.code, code, JSON.stringify(patch));
   }
   assert.equal((await upload(admin, new TextEncoder().encode('no es gzip'))).json.error.code, 'invalid_backup');
+
+  // Una copia de 0003 (mismas tablas en la copia) se restaura; la cola de avisos de pagos se vacía al restaurar.
+  const p = (await admin.post('/api/products', {
+    name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, groupId: null, shares: [{ userId: ids.ana, kind: 'fixed', value: 400 }],
+  })).json;
+  assert.equal((await admin.post(`/api/charges/${p.shares[0].unpaid[0].id}/pay`)).status, 200);
+  const queued = () => env.db.prepare('SELECT count(*) AS n FROM payment_events').first<{ n: number }>().then((r) => r!.n);
+  assert.equal(await queued(), 1);
+  assert.equal((await upload(admin, await gzip(JSON.stringify({ ...file, migration: '0003' })))).status, 204);
+  assert.equal(await queued(), 0);
+  await relogin();
   // Content-Type distinto → 415 (CSRF).
   assert.equal((await admin.req('POST', '/api/admin/backups/restore-upload', data, { 'content-type': 'application/json' })).status, 415);
   // Nada ha cambiado y la sesión sigue (los fallos no llegan a restaurar).

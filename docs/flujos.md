@@ -98,15 +98,22 @@ sequenceDiagram
   actor Q as Deudor (Andrea)
   participant A as Worker
   participant D as D1
+  participant C as Cron (cada 5 min)
   actor O as Propietario (Xaime)
   Q->>A: POST /charges/:id/pay {}
   A->>D: ¿soy el deudor, el propietario o admin?
-  A->>D: batch[UPDATE charges SET paid_at … WHERE paid_at IS NULL,<br/>INSERT notification payment_marked → propietario]
-  A-->>Q: 200 {charge}
-  A--)O: push "andrea ha pagado Netflix"
+  A->>D: batch[INSERT payment_events (→ propietario) WHERE paid_at IS NULL,<br/>UPDATE charges SET paid_at, paid_marked_by … WHERE paid_at IS NULL,<br/>SELECT cargo + quién lo marcó]
+  A-->>Q: 200 {charge: {…, paidBy, canUnpay}}
+  Note over Q,D: más marcas/desmarcas de Andrea → más eventos en la cola
+  C->>D: grupos (destinatario, actor) con el último evento ≥ 5 min
+  C->>D: batch[INSERT 1 aviso por grupo, DELETE sus eventos]<br/>(solo si el grupo sigue intacto)
+  C--)O: push "andrea ha marcado 3 pagos" · "Total 12,00 €: Netflix (noviembre y diciembre 2026), Spotify (diciembre 2026)."
 ```
 
-Si quien marca es el propietario, el aviso es `payment_confirmed` y va al deudor. Desmarcar (`unpay`) solo puede hacerlo el propietario o un admin, y genera `payment_unmarked`.
+- Los eventos van al **deudor y al propietario, salvo al que actúa** (un admin ajeno avisa a los dos). `pay-all` mete un evento por cargo.
+- **Desmarcar** (`unpay`, con confirmación en la web): el propietario y el admin siempre; el deudor solo los pagos que marcó él (`paid_marked_by`), si no 403. El `UPDATE` y el evento llevan la misma condición, por si otro lo vuelve a marcar entre medias.
+- En el cron, dentro de un grupo, un `pay` y un `unpay` del mismo cargo se anulan; si todo se anula, no hay aviso (los eventos se borran igual). `payment_marked` para marcas y `payment_unmarked` para desmarcas; con un solo pago el texto nombra producto, mes e importe, con varios da el nº y el total. `url`: el producto si es uno solo, o `/`.
+- El detalle del producto (`GET /products/:id`) trae en cada share los 12 últimos pagados (`paid`), con `paidBy` y `canUnpay`, en una sola consulta más (`row_number() OVER (PARTITION BY share_id)`).
 
 ## 6. Avisos push: suscripción y entrega
 
@@ -141,15 +148,18 @@ sequenceDiagram
 
 En iOS, el push solo funciona con la PWA añadida a la pantalla de inicio.
 
-## 7. Cron horario
+## 7. Cron cada 5 minutos
 
 ```mermaid
 flowchart TD
-  T([scheduled cada hora]) --> S[syncCharges global<br/>1 batch]
+  T([scheduled cada 5 min]) --> S[syncCharges global +<br/>leer avisos de pagos listos<br/>1 batch]
   S --> H8{hora Madrid ≥ 8?}
   H8 -- sí --> BD[cargos del último día de pago<br/>sin pagar ni avisar →<br/>INSERT billing_due + notified_at<br/>mismo batch]
-  H8 -- no --> PU
-  BD --> PU{¿claves VAPID?}
+  H8 -- no --> PE
+  BD --> PE{¿grupos de payment_events<br/>con el último evento ≥ 5 min?}
+  PE -- sí --> PG[agrupar por destinatario y actor,<br/>anular pay+unpay del mismo cargo →<br/>INSERT avisos + DELETE eventos<br/>mismo batch, si el grupo sigue intacto]
+  PE -- no --> PU
+  PG --> PU{¿claves VAPID?}
   PU -- sí --> DP[deliverPending ≤ 40 fetch]
   PU -- no --> MK[marcar como procesados<br/>solo historial]
   DP --> H3{hora Madrid = 3<br/>y sin copia hoy?}
@@ -158,6 +168,8 @@ flowchart TD
   H3 -- no --> F([fin])
   BK --> F
 ```
+
+Doce ejecuciones por hora no duplican nada: los cargos usan `INSERT OR IGNORE`, el día de pago `notified_at`, los avisos de pagos borran sus eventos en el mismo batch (y no hacen nada si otra ejecución ya los consumió), el push reclama con un token y la copia automática solo se crea si no hay una `auto` de hoy.
 
 Texto del aviso del día de pago: *"Hoy se paga Netflix — Envíale 4,00 € a xaime. Además debes 8,00 € de meses anteriores (total 12,00 €)."*
 

@@ -116,7 +116,7 @@ export type ProductDetail = Omit<ProductSummary, 'owedBy'> & { shares: ShareDeta
 
 // ---- Cargos ----
 
-/** POST /charges/:id/pay (deudor o propietario), POST /charges/:id/unpay (solo propietario) */
+/** POST /charges/:id/pay (deudor o propietario), POST /charges/:id/unpay (propietario, admin o el deudor si lo marcó él) */
 export type ChargeResponse = { charge: Charge };
 
 /** POST /shares/:id/pay-all (deudor o propietario) */
