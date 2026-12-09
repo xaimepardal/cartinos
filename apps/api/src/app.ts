@@ -1,91 +1,74 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Db } from './db.ts';
-import { deriveKeys } from './crypto.ts';
-import { errorReply, HttpError, mediaType, Router, send, type Reply } from './http.ts';
+import { deriveKeys, parseSecret, type Keys } from './crypto.ts';
+import { errorReply, HttpError, mediaType, Router, toResponse, type Reply } from './http.ts';
 import { authRoutes, loadSession, RateLimiter } from './auth.ts';
 import { userRoutes } from './routes/users.ts';
 import { productRoutes } from './routes/products.ts';
 import { chargeRoutes } from './routes/charges.ts';
-import { serveStatic } from './static.ts';
-import type { AppState, Ctx } from './context.ts';
+import type { AppEnv, Ctx } from './context.ts';
 
 export type AppOptions = {
-  db: Db;
+  /** Reloj inyectable (tests). */
   now?: () => Date;
-  secret: Buffer;
-  publicUrl?: string;
-  staticDir?: string;
-  /** Usar X-Forwarded-For para el rate limit (detrás de un proxy de confianza). */
-  trustProxy?: boolean;
   /** Intentos por minuto e IP en /auth/key y /auth/register. */
   rateLimit?: number;
 };
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-export function createApp(opts: AppOptions): (req: IncomingMessage, res: ServerResponse) => void {
+const router = new Router<Ctx>();
+router.add('GET', '/api/health', async () => ({ json: { ok: true } }));
+authRoutes(router);
+userRoutes(router);
+productRoutes(router);
+chargeRoutes(router);
+
+function checkCsrf(req: Request, url: URL): void {
+  if (!MUTATING.has(req.method)) return;
+  const origin = req.headers.get('origin');
+  if (origin !== null && origin !== url.origin) throw new HttpError(403, 'bad_origin', 'Origen no permitido.');
+  // DELETE no lleva cuerpo y un DELETE entre orígenes siempre requiere preflight CORS.
+  if (req.method === 'DELETE') return;
+  const expected = /\/(avatar|image)$/.test(url.pathname) && req.method === 'PUT' ? 'image/webp' : 'application/json';
+  if (mediaType(req) !== expected) throw new HttpError(415, 'unsupported_media_type', `Se esperaba Content-Type ${expected}.`);
+}
+
+export function createApp(opts: AppOptions = {}) {
   const now = opts.now ?? (() => new Date());
-  const publicUrl = (opts.publicUrl ?? 'http://localhost:4321').replace(/\/+$/, '');
-  const app: AppState = {
-    db: opts.db,
-    now,
-    keys: deriveKeys(opts.secret),
-    publicUrl,
-    secureCookies: publicUrl.startsWith('https:'),
-    trustProxy: opts.trustProxy ?? false,
-    limiter: new RateLimiter(opts.rateLimit ?? 10, 60_000, now),
-  };
-  const publicOrigin = new URL(publicUrl).origin;
+  // Estado por isolate: el rate limit es best-effort y las claves derivadas se cachean.
+  const limiter = new RateLimiter(opts.rateLimit ?? 10, 60_000, now);
+  let cachedKeys: { secret: string; keys: Promise<Keys> } | null = null;
 
-  const router = new Router<Ctx>();
-  router.add('GET', '/api/health', () => ({ json: { ok: true } }));
-  authRoutes(router);
-  userRoutes(router);
-  productRoutes(router);
-  chargeRoutes(router);
-
-  function checkCsrf(req: IncomingMessage, path: string): void {
-    if (!MUTATING.has(req.method ?? '')) return;
-    const origin = req.headers.origin;
-    if (origin !== undefined) {
-      let host: string | null = null;
+  function keysFor(secret: string | undefined): Promise<Keys> {
+    if (!cachedKeys || cachedKeys.secret !== secret) {
+      let raw;
       try {
-        host = new URL(origin).host;
-      } catch {}
-      if (origin !== publicOrigin && host !== req.headers.host) throw new HttpError(403, 'bad_origin', 'Origen no permitido.');
+        raw = parseSecret(secret);
+      } catch (err) {
+        throw new HttpError(500, 'misconfigured', (err as Error).message);
+      }
+      cachedKeys = { secret: secret!, keys: deriveKeys(raw) };
     }
-    // DELETE no lleva cuerpo y un DELETE entre orígenes siempre requiere preflight CORS.
-    if (req.method === 'DELETE') return;
-    const expected = /\/(avatar|image)$/.test(path) && req.method === 'PUT' ? 'image/webp' : 'application/json';
-    if (mediaType(req) !== expected) throw new HttpError(415, 'unsupported_media_type', `Se esperaba Content-Type ${expected}.`);
+    return cachedKeys.keys;
   }
 
-  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const url = new URL(req.url ?? '/', 'http://localhost');
-    if (!url.pathname.startsWith('/api/') && url.pathname !== '/api') {
-      if (opts.staticDir) return serveStatic(opts.staticDir, req, res, url.pathname);
-      return send(req, res, { status: 404, body: Buffer.from('Not found'), headers: { 'content-type': 'text/plain' } });
-    }
-    let reply: Reply;
-    try {
-      const match = router.match(req.method ?? 'GET', url.pathname);
-      if (!match) throw new HttpError(404, 'not_found', 'Ruta no encontrada.');
-      checkCsrf(req, url.pathname);
-      const ctx: Ctx = { app, req, res, url, user: null, sessionHash: null };
-      const session = loadSession(app, req);
-      if (session) Object.assign(ctx, session);
-      reply = await match.handler(ctx, match.params);
-    } catch (err) {
-      reply = errorReply(err);
-    }
-    reply.headers = { 'cache-control': 'no-store', ...reply.headers };
-    if (!res.headersSent) send(req, res, reply);
-  }
-
-  return (req, res) => {
-    handle(req, res).catch((err) => {
-      console.error(err);
-      if (!res.headersSent) res.writeHead(500).end();
-    });
+  return {
+    async fetch(request: Request, env: AppEnv, _ctx?: unknown): Promise<Response> {
+      const url = new URL(request.url);
+      // Con run_worker_first: ["/api/*"] solo llegan aquí /api/* y lo que no es un asset.
+      if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+      let reply: Reply;
+      try {
+        const match = router.match(request.method, url.pathname);
+        if (!match) throw new HttpError(404, 'not_found', 'Ruta no encontrada.');
+        checkCsrf(request, url);
+        const ctx: Ctx = { db: env.DB, keys: await keysFor(env.CARTINOS_SECRET), now, limiter, req: request, url, user: null, sessionHash: null };
+        Object.assign(ctx, await loadSession(env.DB, now(), request));
+        reply = await match.handler(ctx, match.params);
+      } catch (err) {
+        reply = errorReply(err);
+      }
+      reply.headers = { 'cache-control': 'no-store', ...reply.headers };
+      return toResponse(request.method, reply);
+    },
   };
 }

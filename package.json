@@ -12,9 +12,11 @@
   "scripts": {
     "dev": "node scripts/dev.ts",
     "build": "npm run build -w @cartinos/web",
-    "start": "node apps/api/src/main.ts",
-    "admin": "node apps/api/src/admin.ts",
-    "typecheck": "tsc -p packages/shared && tsc -p apps/api && tsc -p apps/web",
+    "deploy": "npm run build && wrangler deploy --config apps/api/wrangler.jsonc",
+    "db:migrate:local": "wrangler d1 migrations apply cartinos --local --config apps/api/wrangler.jsonc",
+    "db:migrate:remote": "wrangler d1 migrations apply cartinos --remote --config apps/api/wrangler.jsonc",
+    "admin": "node scripts/admin.ts",
+    "typecheck": "tsc -p packages/shared && tsc -p apps/api && tsc -p apps/api/tsconfig.node.json && tsc -p apps/web",
     "test": "node --test \"packages/**/*.test.ts\" \"apps/api/**/*.test.ts\"",
     "check": "npm run typecheck && npm test"
   },

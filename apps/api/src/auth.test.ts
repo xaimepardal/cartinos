@@ -1,11 +1,12 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_IMAGE_BYTES } from '@cartinos/shared';
-import { fakeWebp, startTestServer, type TestEnv } from './test-helpers.ts';
+import { createApp } from './app.ts';
+import { fakeWebp, startTestApp, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;
-before(async () => {
-  env = await startTestServer();
+before(() => {
+  env = startTestApp();
 });
 after(() => env.close());
 
@@ -21,7 +22,7 @@ test('registro, cookie de sesión y canje de clave en otro dispositivo', async (
   assert.equal(r.status, 201);
   assert.equal(r.json.user.username, 'xaime');
   assert.equal(r.json.user.avatarVersion, null);
-  assert.match(r.json.accessLink, /^http:\/\/localhost:4321\/acceso#k=[A-Za-z0-9_-]{43}$/);
+  assert.match(r.json.accessLink, /^http:\/\/localhost\/acceso#k=[A-Za-z0-9_-]{43}$/);
   const cookie = r.res.headers.get('set-cookie')!;
   assert.match(cookie, /^cartinos_session=[^;]+; HttpOnly; SameSite=Lax; Path=\/; Max-Age=31536000$/);
 
@@ -90,7 +91,7 @@ test('CSRF: Content-Type obligatorio y Origin ajeno rechazado', async () => {
   assert.equal(text.status, 415);
   const evil = await a.req('PATCH', '/api/me', { username: 'csrf2' }, { origin: 'https://evil.example' });
   assert.equal(evil.status, 403);
-  const good = await a.req('PATCH', '/api/me', { username: 'csrf2' }, { origin: 'http://localhost:4321' });
+  const good = await a.req('PATCH', '/api/me', { username: 'csrf2' }, { origin: 'http://localhost' });
   assert.equal(good.status, 200);
 });
 
@@ -133,7 +134,7 @@ test('búsqueda de usuarios por prefijo, excluye al actual', async () => {
 });
 
 test('rate limit en /auth/key: 10 por minuto e IP', async () => {
-  const limited = await startTestServer(undefined, 10);
+  const limited = startTestApp(undefined, 10);
   try {
     const c = limited.client();
     const statuses: number[] = [];
@@ -143,6 +144,51 @@ test('rate limit en /auth/key: 10 por minuto e IP', async () => {
     limited.clock.now = new Date(limited.clock.now.getTime() + 61_000);
     assert.equal((await c.post('/api/auth/key', { key: 'x' })).status, 401);
   } finally {
-    await limited.close();
+    limited.close();
+  }
+});
+
+test('Worker: fuera de /api delega en ASSETS; /api desconocida → 404 JSON', async () => {
+  const c = env.client();
+  const page = await c.get('/perfil');
+  assert.equal(page.json, 'asset /perfil');
+  const missing = await c.get('/api/nada');
+  assert.equal(missing.status, 404);
+  assert.equal(missing.json.error.code, 'not_found');
+});
+
+test('Worker: CARTINOS_SECRET ausente o de longitud incorrecta → 500 claro', async () => {
+  for (const secret of [undefined, 'abcd']) {
+    const broken = startTestApp();
+    broken.env.CARTINOS_SECRET = secret;
+    const r = await broken.client().get('/api/health');
+    assert.equal(r.status, 500);
+    assert.equal(r.json.error.code, 'misconfigured');
+    assert.match(r.json.error.message, /CARTINOS_SECRET/);
+    broken.close();
+  }
+});
+
+test('Worker: https → cookie Secure y enlace con el origin de la petición; IP de CF-Connecting-IP', async () => {
+  const t = startTestApp();
+  try {
+    const app = createApp({ now: () => t.clock.now, rateLimit: 1 });
+    const register = (ip: string, username: string) =>
+      app.fetch(
+        new Request('https://cartinos.example.workers.dev/api/auth/register', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip, origin: 'https://cartinos.example.workers.dev' },
+          body: JSON.stringify({ username }),
+        }),
+        t.env,
+      );
+    const r = await register('1.1.1.1', 'segura');
+    assert.equal(r.status, 201);
+    assert.match(r.headers.get('set-cookie')!, /; Secure$/);
+    assert.match(((await r.json()) as { accessLink: string }).accessLink, /^https:\/\/cartinos\.example\.workers\.dev\/acceso#k=/);
+    assert.equal((await register('1.1.1.1', 'segura2')).status, 429);
+    assert.equal((await register('2.2.2.2', 'segura3')).status, 201, 'otra IP, otro contador');
+  } finally {
+    t.close();
   }
 });

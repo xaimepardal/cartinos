@@ -1,9 +1,8 @@
-import type { IncomingMessage } from 'node:http';
 import { normalizeUsername, validateUsername, type KeyLoginResponse, type RegisterResponse, type RotateKeyResponse } from '@cartinos/shared';
-import { requireUser, type AppState, type Ctx } from './context.ts';
-import { get, run, tx } from './db.ts';
+import { requireUser, type Ctx } from './context.ts';
+import { first, run, stmt, type Db, type Stmt } from './d1.ts';
 import { accessLink, keyLookup, newAccessKey, randomToken, sha256 } from './crypto.ts';
-import { badRequest, HttpError, parseCookies, readJson, type Reply, type Router } from './http.ts';
+import { badRequest, HttpError, isUniqueViolation, parseCookies, readJson, type Reply, type Router } from './http.ts';
 import { toUserPublic, USER_COLS, type UserRow } from './model.ts';
 
 export const SESSION_COOKIE = 'cartinos_session';
@@ -35,94 +34,96 @@ export class RateLimiter {
   }
 }
 
-function clientIp(app: AppState, req: IncomingMessage): string {
-  const fwd = req.headers['x-forwarded-for'];
-  if (app.trustProxy && typeof fwd === 'string') return fwd.split(',')[0]!.trim();
-  return req.socket.remoteAddress ?? 'unknown';
-}
+// Best-effort: el contador vive en memoria de cada isolate, no es global entre ubicaciones.
+const clientIp = (req: Request): string => req.headers.get('cf-connecting-ip') ?? 'unknown';
 
-export function loadSession(app: AppState, req: IncomingMessage): { user: UserRow; sessionHash: string } | null {
-  const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+export async function loadSession(db: Db, now: Date, req: Request): Promise<{ user: UserRow; sessionHash: string } | null> {
+  const token = parseCookies(req.headers.get('cookie'))[SESSION_COOKIE];
   if (!token) return null;
-  const hash = sha256(token);
-  const row = get<UserRow & { last_seen_at: string }>(
-    app.db,
+  const hash = await sha256(token);
+  const row = await first<UserRow & { last_seen_at: string }>(
+    db,
     `SELECT u.id, u.username, u.avatar_updated_at, s.last_seen_at
      FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`,
     hash,
   );
   if (!row) return null;
-  const now = app.now();
   if (now.getTime() - Date.parse(row.last_seen_at) > TOUCH_INTERVAL_MS) {
-    run(app.db, 'UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?', now.toISOString(), hash);
+    await run(db, 'UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?', now.toISOString(), hash);
   }
   const { last_seen_at: _, ...user } = row;
   return { user, sessionHash: hash };
 }
 
-function sessionCookie(app: AppState, token: string, maxAge: number): string {
-  return `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${app.secureCookies ? '; Secure' : ''}`;
-}
+const sessionCookie = (ctx: Ctx, token: string, maxAge: number): string =>
+  `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${ctx.url.protocol === 'https:' ? '; Secure' : ''}`;
 
-function createSession(ctx: Ctx, userId: number): string {
+/** INSERT de la sesión (para ejecutarlo solo o dentro de un batch) y su cookie. */
+async function newSession(ctx: Ctx, userIdSql: string, ...userIdParams: unknown[]): Promise<{ insert: Stmt; cookie: string }> {
   const token = randomToken();
-  const ts = ctx.app.now().toISOString();
-  const ua = (ctx.req.headers['user-agent'] ?? '').slice(0, 200) || null;
-  run(ctx.app.db, 'INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, user_agent) VALUES (?, ?, ?, ?, ?)', sha256(token), userId, ts, ts, ua);
-  return sessionCookie(ctx.app, token, SESSION_MAX_AGE);
+  const ts = ctx.now().toISOString();
+  const ua = (ctx.req.headers.get('user-agent') ?? '').slice(0, 200) || null;
+  const insert = stmt(
+    ctx.db,
+    `INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, user_agent) VALUES (?, ${userIdSql}, ?, ?, ?)`,
+    await sha256(token), ...userIdParams, ts, ts, ua,
+  );
+  return { insert, cookie: sessionCookie(ctx, token, SESSION_MAX_AGE) };
 }
-
-export const isUniqueViolation = (err: unknown): boolean => err instanceof Error && /UNIQUE constraint failed/.test(err.message);
 
 export const usernameTaken = (): HttpError => new HttpError(409, 'username_taken', 'Ese nombre de usuario ya existe.', 'username');
 
 export function authRoutes(router: Router<Ctx>): void {
-  router.add('POST', '/api/auth/register', async (ctx): Promise<Reply> => {
-    ctx.app.limiter.check(`register:${clientIp(ctx.app, ctx.req)}`);
+  router.add('POST', '/api/auth/register', async (ctx) => {
+    ctx.limiter.check(`register:${clientIp(ctx.req)}`);
     const body = await readJson(ctx.req);
     const invalid = validateUsername(body.username);
     if (invalid) throw badRequest(invalid);
     const username = normalizeUsername(body.username as string);
-    const { db } = ctx.app;
-    const key = newAccessKey(ctx.app.keys);
+    const key = await newAccessKey(ctx.keys);
+    const session = await newSession(ctx, '(SELECT id FROM users WHERE username = ?)', username);
+    let id: number;
     try {
-      const { user, cookie } = tx(db, () => {
-        const { lastId } = run(db, 'INSERT INTO users (username, access_key_lookup, access_key_enc, created_at) VALUES (?, ?, ?, ?)', username, key.lookup, key.enc, ctx.app.now().toISOString());
-        return { user: get<UserRow>(db, `SELECT ${USER_COLS} FROM users WHERE id = ?`, lastId)!, cookie: createSession(ctx, lastId) };
-      });
-      const json: RegisterResponse = { user: toUserPublic(user), accessLink: accessLink(ctx.app.publicUrl, key.key) };
-      return { status: 201, json, headers: { 'set-cookie': cookie } };
+      const [created] = await ctx.db.batch([
+        stmt(ctx.db, 'INSERT INTO users (username, access_key_lookup, access_key_enc, created_at) VALUES (?, ?, ?, ?)',
+          username, key.lookup, key.enc, ctx.now().toISOString()),
+        session.insert,
+      ]);
+      id = created!.meta.last_row_id;
     } catch (err) {
       if (isUniqueViolation(err)) throw usernameTaken();
       throw err;
     }
+    const json: RegisterResponse = { user: toUserPublic({ id, username, avatar_updated_at: null }), accessLink: accessLink(ctx.url.origin, key.key) };
+    return { status: 201, json, headers: { 'set-cookie': session.cookie } };
   });
 
-  router.add('POST', '/api/auth/key', async (ctx): Promise<Reply> => {
-    ctx.app.limiter.check(`key:${clientIp(ctx.app, ctx.req)}`);
+  router.add('POST', '/api/auth/key', async (ctx) => {
+    ctx.limiter.check(`key:${clientIp(ctx.req)}`);
     const { key } = await readJson(ctx.req);
     const user = typeof key === 'string' && key.length > 0 && key.length <= 100
-      ? get<UserRow>(ctx.app.db, `SELECT ${USER_COLS} FROM users WHERE access_key_lookup = ?`, keyLookup(ctx.app.keys, key))
-      : undefined;
+      ? await first<UserRow>(ctx.db, `SELECT ${USER_COLS} FROM users WHERE access_key_lookup = ?`, await keyLookup(ctx.keys, key))
+      : null;
     if (!user) throw new HttpError(401, 'invalid_key', 'Enlace de acceso no válido.');
+    const session = await newSession(ctx, '?', user.id);
+    await session.insert.run();
     const json: KeyLoginResponse = { user: toUserPublic(user) };
-    return { json, headers: { 'set-cookie': createSession(ctx, user.id) } };
+    return { json, headers: { 'set-cookie': session.cookie } };
   });
 
-  router.add('POST', '/api/auth/key/rotate', (ctx): Reply => {
+  router.add('POST', '/api/auth/key/rotate', async (ctx) => {
     const user = requireUser(ctx);
-    const { db } = ctx.app;
-    const key = newAccessKey(ctx.app.keys);
-    tx(db, () => {
-      run(db, 'UPDATE users SET access_key_lookup = ?, access_key_enc = ? WHERE id = ?', key.lookup, key.enc, user.id);
-      run(db, 'DELETE FROM sessions WHERE user_id = ? AND token_hash != ?', user.id, ctx.sessionHash!);
-    });
-    const json: RotateKeyResponse = { accessLink: accessLink(ctx.app.publicUrl, key.key) };
+    const key = await newAccessKey(ctx.keys);
+    await ctx.db.batch([
+      stmt(ctx.db, 'UPDATE users SET access_key_lookup = ?, access_key_enc = ? WHERE id = ?', key.lookup, key.enc, user.id),
+      stmt(ctx.db, 'DELETE FROM sessions WHERE user_id = ? AND token_hash != ?', user.id, ctx.sessionHash),
+    ]);
+    const json: RotateKeyResponse = { accessLink: accessLink(ctx.url.origin, key.key) };
     return { json };
   });
 
-  router.add('POST', '/api/auth/logout', (ctx): Reply => {
-    if (ctx.sessionHash) run(ctx.app.db, 'DELETE FROM sessions WHERE token_hash = ?', ctx.sessionHash);
-    return { status: 204, headers: { 'set-cookie': sessionCookie(ctx.app, '', 0) } };
+  router.add('POST', '/api/auth/logout', async (ctx): Promise<Reply> => {
+    if (ctx.sessionHash) await run(ctx.db, 'DELETE FROM sessions WHERE token_hash = ?', ctx.sessionHash);
+    return { status: 204, headers: { 'set-cookie': sessionCookie(ctx, '', 0) } };
   });
 }

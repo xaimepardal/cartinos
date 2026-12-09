@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ProductDetail, ProductListResponse, ProductSummary, ShareDetail } from '@cartinos/shared';
-import { fakeWebp, startTestServer, type Client, type TestEnv } from './test-helpers.ts';
+import { fakeWebp, startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;
 let xaime: Client, andrea: Client, juan: Client;
 let ids: { xaime: number; andrea: number; juan: number };
 
 beforeEach(async () => {
-  env = await startTestServer('2026-12-15T12:00:00Z');
+  env = startTestApp('2026-12-15T12:00:00Z');
   [xaime, andrea, juan] = [env.client(), env.client(), env.client()];
   ids = {
     xaime: (await xaime.register('xaime')).id,

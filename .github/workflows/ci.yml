@@ -14,3 +14,5 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
+      # Solo comprueba que el Worker compila; no despliega.
+      - run: npx wrangler deploy --dry-run --config apps/api/wrangler.jsonc --outdir /tmp/wrangler-dry-run

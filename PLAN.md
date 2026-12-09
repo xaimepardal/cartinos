@@ -7,11 +7,11 @@ Repo: `xaimepardal/cartinos` (privado).
 ## Restricciones
 
 - HTML + CSS + TypeScript puro. Sin frameworks de UI ni de servidor. Astro solo como generador estático (sin islas React/Vue/Svelte).
-- Backend con `node:http` y `node:sqlite` (sin Express/Hono/ORM).
+- Backend en **Cloudflare Workers** (handler `fetch` propio, sin Hono/ORM) + **D1**; la web se sirve con Workers Static Assets. Despliegue gratis en `*.workers.dev`: ver [docs/cloudflare.md](docs/cloudflare.md).
 - Diseño Material You minimalista hecho **solo con CSS** (custom properties). Sin `@material/web` ni librerías de componentes.
 - Últimas versiones LTS/estables de todo. Al hacer scaffold, resolver con `npm view <pkg> version` y fijar versión exacta (sin `^`).
-  - Node **26 LTS** (`.nvmrc`, `engines`, imagen Docker `node:26-slim`).
-  - TypeScript **7.0.2**, Astro **7.4.14**, `@types/node` **26.6.11**, `uqr` **0.1.3** (fijadas en F0).
+  - Node **26 LTS** (`.nvmrc`, `engines`) para tooling y tests.
+  - TypeScript **7.0.2**, Astro **7.4.14**, `@types/node` **26.6.11**, `uqr` **0.1.3**, `wrangler` **4.172.1**, `@cloudflare/workers-types` **5.20261207.1**.
   - TS 7 no expone API de compilador, así que `@astrojs/check` no se usa: la lógica de cliente vive en `.ts` (no inline en `.astro`) y se comprueba con `tsc`.
 - Dependencias mínimas. Cualquier dependencia de runtime nueva requiere justificación en el PR.
 
@@ -22,15 +22,16 @@ cartinos/
 ├─ package.json            # npm workspaces, scripts raíz
 ├─ tsconfig.base.json      # strict, erasableSyntaxOnly, verbatimModuleSyntax
 ├─ packages/shared/        # tipos de la API + lógica de dominio pura (dinero, reparto, periodos)
-├─ apps/api/               # node:http + node:sqlite; sirve /api/* y el build estático de web
-│  ├─ src/db/migrations/   # 001_init.sql, ...  (aplicadas al arrancar, tabla schema_migrations)
+├─ apps/api/               # Worker: /api/*; el resto lo sirve Static Assets desde apps/web/dist
+│  ├─ wrangler.jsonc
+│  ├─ migrations/          # migraciones D1 (0001_init.sql, ...)
 │  └─ src/routes/
 └─ apps/web/               # Astro (output: static) + <script> TS + CSS
 ```
 
-- La API se ejecuta como `.ts` directamente con Node 26 (type stripping); `tsc --noEmit` solo para type-check.
-- Dev: `astro dev` con proxy de Vite `/api → http://localhost:3000`. Prod: un único proceso Node sirve API + `apps/web/dist`.
-- Tests: `node --test`. Nada de Jest/Vitest.
+- Dev: `wrangler dev` (:8787, D1 local) + `astro dev` (:4321) con proxy `/api`. `tsc --noEmit` solo para type-check.
+- Tests: `node --test` llamando a `createApp().fetch()` con un adaptador D1 sobre `node:sqlite` en memoria. Nada de Jest/Vitest.
+- Todo el acceso a D1 es asíncrono; lo que deba ser atómico va en un `db.batch()` (D1 no tiene transacciones interactivas). Máx. 50 consultas por invocación en el plan gratuito.
 
 ## Modelo de datos (SQLite, tablas `STRICT`)
 
@@ -45,6 +46,7 @@ users        (id INTEGER PK, username TEXT UNIQUE NOT NULL COLLATE NOCASE,
 sessions     (token_hash TEXT PK, user_id → users, created_at, last_seen_at, user_agent)
 
 products     (id PK, owner_id → users, name, monthly_cost_cents INTEGER CHECK > 0,
+              billing_day INTEGER CHECK BETWEEN 1 AND 31 DEFAULT 1,
               image BLOB NULL, image_mime TEXT NULL, image_updated_at TEXT NULL,
               start_period TEXT, archived_at NULL, created_at)
 shares       (id PK, product_id → products, user_id → users,
@@ -53,8 +55,27 @@ shares       (id PK, product_id → products, user_id → users,
               UNIQUE(product_id, user_id))
 charges      (id PK, share_id → shares, period TEXT, amount_cents INTEGER,
               paid_at NULL, paid_marked_by NULL → users,
+              notified_at NULL,
               UNIQUE(share_id, period))
+
+push_subscriptions (id PK, user_id → users, endpoint TEXT UNIQUE, p256dh, auth, created_at)
+notifications(id PK, user_id → users, kind, title, body, url, created_at, read_at NULL)
+
+groups       (id PK, owner_id → users, name, created_at)
+group_members(group_id → groups ON DELETE CASCADE, user_id → users, added_at,
+              PRIMARY KEY(group_id, user_id))
+-- products.group_id NULL → groups ON DELETE SET NULL
 ```
+
+## Grupos
+
+Organizan productos y usuarios; no cambian quién paga ni quién debe (eso siguen siendo las shares).
+
+10. Un grupo tiene nombre (1–40) y miembros. Quien lo crea es su administrador y siempre es miembro. Solo él renombra, añade o quita miembros y borra el grupo. Cualquier miembro puede salir (el administrador no: antes debe borrarlo).
+11. Un producto puede pertenecer a **un** grupo o a ninguno. Solo el propietario del producto lo asigna, y solo a grupos de los que es miembro.
+12. Al elegir grupo en el formulario de producto, se **precargan** como participantes los demás miembros (sin importe; el usuario lo rellena o quita filas). Después las shares son independientes: añadir o quitar miembros del grupo **no** toca shares existentes.
+13. Visibilidad: un grupo lo ven sus miembros. Dentro del grupo, cada miembro ve los productos del grupo en los que es propietario o participante (regla 9 intacta). Borrar un grupo deja sus productos sin grupo.
+14. Saldos por grupo: lo que debo y me deben en los productos de ese grupo. El total general no cambia.
 
 ## Reglas de dominio (en `packages/shared`, 100 % testeadas)
 
@@ -62,11 +83,31 @@ charges      (id PK, share_id → shares, period TEXT, amount_cents INTEGER,
 2. El propietario paga el producto y **nunca tiene deuda consigo mismo**: no puede tener `share` ni `charge` en su propio producto.
 3. La suma de shares **puede ser menor** que el coste. No puede superarlo: validar `Σ importe_mes ≤ monthly_cost_cents`. La parte del propietario (`coste − Σ shares`) se calcula al vuelo y se muestra solo como dato informativo ("tu parte"); no entra en saldos ni totales.
 4. Importe mensual de una share: `fixed → value`; `percent → round_half_up(cost * value / 10000)`.
-5. **Cargos perezosos**, sin cron: antes de leer saldos, `syncCharges(now)` hace `INSERT OR IGNORE` de un `charge` por share y periodo desde `max(start_period)` hasta el mes actual (sin pasar `end_period` ni `archived_at`). Idempotente.
+5. **Cargos perezosos**: antes de leer saldos, `syncCharges(now)` hace `INSERT OR IGNORE` de un `charge` por share y periodo desde `start_period` hasta el último mes cuyo **día de pago** ya llegó (sin pasar `end_period` ni `archived_at`). Idempotente.
+   - Día de pago del producto (`billing_day`, 1–31; en meses más cortos, el último día del mes). Fechas en hora de Madrid.
+   - `start_period` de un producto o share nueva = mes actual si hoy ≤ día de pago; si no, el mes siguiente.
 6. El importe se congela en el `charge`. Editar coste o share solo recalcula cargos **no pagados del mes en curso**; los meses anteriores no se tocan.
 7. Deuda = Σ `charges` no pagados. Se acumula mes a mes (Andrea no paga → debe 2, 4, 6…).
 8. Marcar pagado: lo puede hacer el deudor o el propietario (se guarda `paid_marked_by`). Desmarcar: solo el propietario. Opción "pagar todo lo pendiente" por share.
 9. Visibilidad: un producto lo ven su propietario y sus participantes. Cada participante ve solo su share; el propietario ve todas.
+
+## Notificaciones
+
+Web Push estándar (VAPID + cifrado `aes128gcm`, RFC 8291/8292) implementado con WebCrypto, sin librerías. Cada aviso se guarda además en `notifications` (historial en la web) y se envía a todas las suscripciones del usuario. Nunca se notifica a quien provoca el cambio.
+
+15. **Día de pago** (Cron Trigger diario, 08:00 Madrid): a cada participante con el cargo del mes sin pagar, p. ej. *"Hoy se paga Netflix a xaime. Envíale 4,00 €. Además debes 8,00 € de meses anteriores (total 12,00 €)."* (la segunda frase solo si hay deuda previa). Marca `charges.notified_at` para no repetir. El cron también genera los cargos (`syncCharges`).
+16. **Por cada cambio**:
+    - Pago marcado por el deudor → al propietario. Marcado o desmarcado por el propietario → al deudor.
+    - Te añaden a un producto, cambia tu parte o el precio, te quitan, o se archiva → al participante afectado.
+    - Te añaden o quitan de un grupo → al miembro.
+17. Si el servicio push responde 404/410, se borra esa suscripción.
+
+Frontend:
+- **PWA**: `manifest.webmanifest` (`display: standalone`, iconos 192/512 y maskable, `theme_color`), `apple-touch-icon` y metas de iOS. En iOS, push solo funciona con la app añadida a la pantalla de inicio: `/perfil` lo detecta (`navigator.standalone`) y muestra cómo hacerlo.
+- **Service Worker** (`/sw.js`, compilado desde TS): recibe `push`, muestra la notificación y al pulsarla abre su `url`. Sin caché offline.
+- `/perfil`: interruptor "Avisos en este dispositivo" (pide permiso, suscribe/desuscribe).
+- Campana en la top app bar con contador de no leídas → `/notificaciones`: historial, de más reciente a más antiguo; al abrirlo se marcan como leídas.
+- Formulario de producto: campo **día de pago** (1–31).
 
 ## Autenticación: enlace personal
 
@@ -74,12 +115,12 @@ Sin contraseñas que recordar, códigos, SMS ni notificaciones. Cada usuario tie
 
 - Formato: `https://<host>/acceso#k=<access_key>`. La clave va en el **fragmento**, que el navegador no envía al servidor, así que no aparece en logs, proxies ni `Referer`.
 - `access_key`: 32 bytes aleatorios en base64url. No incluye el username, así que cambiar de username no afecta al enlace.
-- Almacenamiento: como el usuario debe poder volver a verlo, se guarda **cifrado** (AES-256-GCM, `node:crypto`) y se busca por HMAC. El secreto va en `CARTINOS_SECRET` (env, 32 bytes); sin él la API no arranca. Si se pierde el secreto, todos los enlaces quedan inválidos y hay que regenerarlos con el CLI.
+- Almacenamiento: como el usuario debe poder volver a verlo, se guarda **cifrado** (AES-256-GCM con WebCrypto; subclaves por HKDF) y se busca por HMAC. El secreto va en `CARTINOS_SECRET` (secret de Workers, 32 bytes); sin él la API responde 500. Si se pierde el secreto, todos los enlaces quedan inválidos y hay que regenerarlos con el CLI.
 - **Alta**: elegir `username`; tras crearse la cuenta se muestra el enlace con copiar y QR, y un aviso de que hay que guardarlo. Después se puede consultar siempre desde el perfil.
 - `/acceso`: el script lee `location.hash`, hace `POST /api/auth/key {key}`, el servidor responde con una cookie de sesión y el cliente limpia la URL con `history.replaceState`.
 - Sesión: cookie `HttpOnly; Secure; SameSite=Lax`, 1 año. Tabla `sessions` con hash del token. Abrir el enlace en cualquier dispositivo crea una sesión nueva.
 - **Regenerar enlace** (si se filtra): invalida la clave anterior y cierra todas las sesiones del usuario.
-- **Recuperación** (enlace perdido): CLI de admin `npm run admin -- reset-key <username>`, que imprime un enlace nuevo.
+- **Recuperación** (enlace perdido): `npm run admin -- reset-key <username> --url <url>` (vía `wrangler d1 execute`), que imprime un enlace nuevo.
 - Rate limit en `/auth/key` por IP (en memoria, p. ej. 10/min).
 - CSRF: `SameSite=Lax` + exigir `Content-Type: application/json` + comprobar `Origin` en peticiones mutantes.
 - Todo en un módulo `auth/` aislado, por si más adelante se añaden passkeys.
@@ -105,6 +146,17 @@ Los tipos de request/response viven en `packages/shared/src/api.ts` y son el con
 | PUT / DELETE / GET | `/products/:id/image` | igual que el avatar (WebP, 256 px, máx. 100 KB, `ETag`); solo el propietario escribe |
 | POST | `/charges/:id/pay` · `/charges/:id/unpay` | reglas 8 |
 | POST | `/shares/:id/pay-all` | paga todo lo pendiente |
+| GET/POST | `/groups` | mis grupos con nº de miembros y saldos / crear `{name, memberIds}` |
+| GET/PATCH/DELETE | `/groups/:id` | detalle (miembros, productos visibles, saldos del grupo) / renombrar / borrar (admin) |
+| PUT | `/groups/:id/members` | reemplaza miembros `{userIds}` (admin; él siempre se mantiene) |
+| POST | `/groups/:id/leave` | salir del grupo (no admin) |
+
+| GET | `/push/public-key` | clave pública VAPID |
+| POST / DELETE | `/push/subscriptions` | alta `{endpoint, keys:{p256dh, auth}}` / baja `{endpoint}` |
+| GET | `/notifications?before=` | historial paginado (30) + `unread` |
+| POST | `/notifications/read` | marca todas como leídas |
+
+`ProductInput` y los productos devueltos incluyen `groupId` / `group: {id, name} | null` y `billingDay`. `MeResponse` incluye `unreadNotifications`.
 
 Errores: `{error: {code, message}}` con el status HTTP correcto. Validación manual en `packages/shared/validate.ts`.
 
@@ -112,7 +164,7 @@ Errores: `{error: {code, message}}` con el status HTTP correcto. Validación man
 
 Páginas Astro estáticas, y los datos se piden por `fetch` desde `<script>` TS:
 
-Interfaz deliberadamente simple: tres pantallas principales más el perfil.
+Interfaz deliberadamente simple: tres pantallas principales, grupos y el perfil.
 
 - `/`: sin sesión, registro. Con sesión:
   - Lista de productos (propios y en los que participo), cada uno en una fila con imagen, nombre y deuda pendiente:
@@ -134,6 +186,12 @@ Interfaz deliberadamente simple: tres pantallas principales más el perfil.
   - Enlace de acceso: el enlace visible, botón **copiar** (`navigator.clipboard`) y debajo el **QR** en SVG.
   - Regenerar enlace (con diálogo de confirmación) y cerrar sesión.
 - `/acceso#k=` → canjea la clave por sesión y redirige a `/`.
+- **Grupos** (icono en la top app bar → `/groups`):
+  - `/groups`: lista de mis grupos (nombre, avatares apilados de miembros, "Debes X · Te deben Y" del grupo). FAB "+" para crear.
+  - `/group?id=`: miembros, productos del grupo (mismas filas que la home) y saldo del grupo. El administrador ve editar y borrar; el resto, "Salir del grupo".
+  - `/group/new` y `/group/edit?id=`: nombre y miembros (mismo buscador por username que el formulario de producto).
+- **Home con grupos**: productos agrupados en secciones por grupo, con subtotal en la cabecera de cada sección; "Sin grupo" al final. El total inferior sigue siendo el general.
+- **Formulario de producto**: selector de grupo opcional (solo grupos donde soy miembro). Al elegirlo, precarga como participantes a los demás miembros que no estén ya en la lista.
 
 Diseño:
 - `styles/tokens.css`: tokens Material You (`--md-sys-color-*`, `--md-sys-shape-corner-*`, `--md-sys-typescale-*`). Paleta derivada de un color semilla con `oklch()` + `color-mix()`; claro/oscuro con `light-dark()` y `color-scheme`.
@@ -161,21 +219,20 @@ Cada fase termina con `npm run check` (type-check + tests) en verde y un PR pequ
 - **B, páginas**: todas las vistas consumiendo el contrato (con mocks si la API aún no está lista).
 
 **F3. Integración (1 agente)**
-- Sustituir mocks, flujo completo manual: Xaime crea Spotify 10 €, Andrea 2 €, Juan 3 €; avanzar el reloj (inyectar `now`) 3 meses; Andrea debe 6 €; paga; queda 0.
-- Test e2e de ese flujo en `node --test` contra el servidor real.
+- Flujo completo: Xaime crea Spotify 10 €, Andrea 2 €, Juan 3 €; avanzar el reloj (inyectar `now`) 3 meses; Andrea debe 6 €; paga; queda 0. Test de ese flujo en `node --test`.
 
-**F4. Despliegue**
-- `Dockerfile` multi-stage `node:26-slim`, volumen `/data` para `cartinos.db`, `CARTINOS_SECRET` por env/secret, `docker-compose.yml` + Caddy.
-- Backup: `sqlite.backup()` diario a `/data/backups` (timer en proceso, rotación de 7).
+**F4. Despliegue** ✅ Cloudflare Workers + D1 (ver docs/cloudflare.md).
+
+**F5. Grupos y notificaciones** (reglas 10–17).
 
 ## Convenciones para agentes
 
-- No añadir dependencias de runtime sin justificarlo en el PR. Dev deps permitidas: `typescript`, `astro`, `@types/node`. Única excepción en el frontend: un generador de QR a SVG sin dependencias (p. ej. `uqr`).
+- No añadir dependencias de runtime sin justificarlo en el PR. Dev deps permitidas: `typescript`, `astro`, `@types/node`, `wrangler`, `@cloudflare/workers-types`. Única excepción en el frontend: un generador de QR a SVG sin dependencias (p. ej. `uqr`).
 - `now` siempre inyectado (nunca `new Date()` dentro del dominio) para poder testear meses.
-- SQL siempre con statements preparados. Transacción en toda escritura que toque más de una tabla.
+- SQL siempre con statements preparados. `db.batch()` en toda escritura que toque más de una tabla. Nuevas tablas o columnas: nueva migración `migrations/000N_*.sql`, nunca editar las aplicadas.
 - Comentarios solo donde la intención no sea obvia. Sin documentación extra salvo este plan y el README mínimo.
 - Commits pequeños, Conventional Commits.
 
-## Fuera de alcance (MVP)
+## Fuera de alcance
 
-Pagos parciales, multimoneda, notificaciones, pagos reales (Bizum), grupos, reparto no mensual.
+- Descartado: pagos parciales, multimoneda (siempre EUR), pagos reales (Bizum, transferencias), reparto no mensual.
