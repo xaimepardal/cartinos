@@ -63,7 +63,16 @@ export type ProductInput = {
   shares: ShareInput[];
 };
 
-export type Charge = { id: number; period: Period; amountCents: number; paidAt: string | null };
+export type Charge = {
+  id: number;
+  period: Period;
+  amountCents: number;
+  paidAt: string | null;
+  /** Quién lo marcó como pagado (null si no está pagado). */
+  paidBy: UserPublic | null;
+  /** ¿Puedo desmarcarlo? (propietario/admin, o el deudor si lo marcó él). */
+  canUnpay: boolean;
+};
 
 export type ProductSummary = {
   id: number;
@@ -95,6 +104,8 @@ export type ShareDetail = {
   unpaidCents: number;
   /** Cargos no pagados, del más antiguo al más reciente. */
   unpaid: Charge[];
+  /** Últimos 12 cargos pagados, del más reciente al más antiguo. */
+  paid: Charge[];
 };
 
 /** GET /products/:id → 404 si no soy propietario ni participante. El participante solo ve su share. */

@@ -88,7 +88,7 @@ Organizan productos y usuarios; no cambian quién paga ni quién debe (eso sigue
    - `start_period` de un producto o share nueva = mes actual si hoy ≤ día de pago; si no, el mes siguiente.
 6. El importe se congela en el `charge`. Editar coste o share solo recalcula cargos **no pagados del mes en curso**; los meses anteriores no se tocan.
 7. Deuda = Σ `charges` no pagados. Se acumula mes a mes (Andrea no paga → debe 2, 4, 6…).
-8. Marcar pagado: lo puede hacer el deudor o el propietario (se guarda `paid_marked_by`). Desmarcar: solo el propietario. Opción "pagar todo lo pendiente" por share.
+8. Marcar pagado: lo puede hacer el deudor o el propietario (se guarda `paid_marked_by`). Opción "pagar todo lo pendiente" por share. **Desmarcar** (con confirmación en la web): el propietario y el admin siempre; el deudor solo los pagos que marcó él mismo. El detalle muestra los últimos 12 pagos de cada share con quién los marcó.
 9. Visibilidad: un producto lo ven su propietario y sus participantes. Cada participante ve solo su share; el propietario ve todas.
 
 ## Administración
@@ -108,7 +108,7 @@ Web Push estándar (VAPID + cifrado `aes128gcm`, RFC 8291/8292) implementado con
 
 15. **Día de pago** (Cron Trigger diario, 08:00 Madrid): a cada participante con el cargo del mes sin pagar, p. ej. *"Hoy se paga Netflix a xaime. Envíale 4,00 €. Además debes 8,00 € de meses anteriores (total 12,00 €)."* (la segunda frase solo si hay deuda previa). Marca `charges.notified_at` para no repetir. El cron también genera los cargos (`syncCharges`).
 16. **Por cada cambio**:
-    - Pago marcado por el deudor → al propietario. Marcado o desmarcado por el propietario → al deudor.
+    - **Pagos marcados o desmarcados** → al deudor y al propietario (salvo al que actúa). **Agrupados**: se acumulan y se envían cuando pasan 5 min sin más cambios del mismo actor hacia el mismo destinatario, en un solo aviso con el nº de pagos y el total (p. ej. *"andrea ha marcado 3 pagos · 12,00 €: Netflix (nov, dic), Spotify (dic)"*). Marcar y desmarcar el mismo cargo dentro de la ventana se anulan. Cron cada 5 min.
     - Te añaden a un producto, cambia tu parte o el precio, te quitan, o se archiva → al participante afectado.
     - Te añaden o quitan de un grupo → al miembro.
 17. Si el servicio push responde 404/410, se borra esa suscripción.
