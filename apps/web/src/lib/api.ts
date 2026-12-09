@@ -21,6 +21,10 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   } else if (body !== undefined) {
     init.body = JSON.stringify(body);
     (init.headers as Record<string, string>)['content-type'] = 'application/json';
+  } else if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
+    // El backend exige Content-Type JSON en mutaciones (CSRF; si no, 415), aunque no haya datos.
+    init.body = '{}';
+    (init.headers as Record<string, string>)['content-type'] = 'application/json';
   }
   const res = await fetch(`/api${path}`, init);
   if (res.status === 204) return undefined as T;

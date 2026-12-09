@@ -1,0 +1,48 @@
+---
+import App from '../layouts/App.astro';
+import Icon from '../components/Icon.astro';
+---
+
+<App title="Producto" back="/">
+  <p id="loading" class="loading">Cargando…</p>
+  <div id="not-found" class="empty-state" hidden>
+    <p class="headline">Producto no encontrado</p>
+    <a class="btn btn--tonal" href="/">Volver al inicio</a>
+  </div>
+
+  <section id="product" class="stack" hidden>
+    <div class="card stack">
+      <div class="product-header">
+        <span id="p-thumb"></span>
+        <div class="stack" style="gap: 4px; min-width: 0">
+          <h2 id="p-name" class="product-header__name"></h2>
+          <p id="p-price" class="body-medium"></p>
+          <p id="p-owner" class="body-medium"></p>
+        </div>
+      </div>
+      <div id="owner-actions" class="row" hidden>
+        <a id="edit-link" class="btn btn--tonal" href="#"><Icon name="edit" />Editar</a>
+        <button id="archive-btn" class="btn btn--text btn--danger" type="button"><Icon name="archive" />Archivar</button>
+      </div>
+    </div>
+
+    <h3 id="shares-title" class="section-title">Meses pendientes</h3>
+    <div id="shares" class="stack"></div>
+    <p id="no-shares" class="body-medium" hidden>Aún no hay nadie más en este producto. Edítalo para añadir participantes.</p>
+  </section>
+
+  <dialog id="archive-dialog" class="dialog" aria-labelledby="archive-title">
+    <form method="dialog">
+      <h2 id="archive-title" class="dialog__title">¿Archivar producto?</h2>
+      <p class="dialog__body">Dejarán de generarse cargos nuevos. Lo que ya se debe seguirá pendiente hasta que se pague.</p>
+      <div class="dialog__actions">
+        <button class="btn btn--text" value="cancel">Cancelar</button>
+        <button class="btn btn--text btn--danger" value="confirm">Archivar</button>
+      </div>
+    </form>
+  </dialog>
+</App>
+
+<script>
+  import '../scripts/product.ts';
+</script>

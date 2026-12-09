@@ -1,10 +1,68 @@
-<!doctype html>
-<html lang="es">
-  <head>
-    <meta charset="utf-8" />
-    <title>Cartiños</title>
-  </head>
-  <body>
-    <h1>Cartiños</h1>
-  </body>
-</html>
+---
+import App from '../layouts/App.astro';
+import Icon from '../components/Icon.astro';
+---
+
+<App>
+  <p id="loading" class="loading">Cargando…</p>
+
+  <section id="register" class="stack" hidden aria-labelledby="register-title">
+    <h2 id="register-title" class="headline">Bienvenido a Cartiños</h2>
+    <p class="body-medium">Reparte suscripciones y gastos mensuales y lleva la cuenta de quién debe qué. Solo necesitas un nombre de usuario.</p>
+    <form id="register-form" class="stack" novalidate>
+      <div class="text-field">
+        <input
+          id="username"
+          class="text-field__input"
+          name="username"
+          placeholder=" "
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          maxlength="24"
+          required
+          aria-describedby="username-support"
+        />
+        <label class="text-field__label" for="username">Nombre de usuario</label>
+        <span id="username-support" class="text-field__supporting">Letras minúsculas, números, «_», «.» o «-».</span>
+      </div>
+      <button class="btn btn--filled" type="submit" disabled>Crear cuenta</button>
+    </form>
+  </section>
+
+  <section id="welcome" class="stack" hidden aria-labelledby="welcome-title">
+    <h2 id="welcome-title" class="headline">Tu enlace personal</h2>
+    <p class="notice">
+      <strong>Guárdalo ahora</strong> (marcadores, gestor de contraseñas o notas). Es tu llave: con él entras desde cualquier
+      dispositivo. Podrás volver a verlo en tu perfil.
+    </p>
+    <div class="row">
+      <div class="text-field" style="flex: 1">
+        <input id="welcome-link" class="text-field__input" placeholder=" " readonly />
+        <label class="text-field__label" for="welcome-link">Enlace de acceso</label>
+      </div>
+      <button id="welcome-copy" class="icon-button" type="button" aria-label="Copiar enlace"><Icon name="copy" /></button>
+    </div>
+    <div id="welcome-qr" class="qr"></div>
+    <button id="welcome-continue" class="btn btn--filled" type="button">Continuar</button>
+  </section>
+
+  <section id="home" class="stack" hidden aria-label="Tus productos">
+    <ul id="product-list" class="list"></ul>
+    <div id="empty" class="empty-state" hidden>
+      <Icon name="receipt" />
+      <p class="headline">Nada que repartir todavía</p>
+      <p class="body-medium">Crea un producto con el botón + (Spotify, Netflix, la luz…) y añade a quien comparte el gasto contigo.</p>
+    </div>
+    <a class="fab" href="/product/new" aria-label="Nuevo producto"><Icon name="add" /></a>
+    <div class="bottom-bar" aria-live="polite">
+      <span>Debes <span id="total-owes" class="amount-owe">–</span></span>
+      <span class="bottom-bar__sep" aria-hidden="true">·</span>
+      <span>Te deben <span id="total-owed" class="amount-owed">–</span></span>
+    </div>
+  </section>
+</App>
+
+<script>
+  import '../scripts/home.ts';
+</script>

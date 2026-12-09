@@ -1,0 +1,76 @@
+---
+import App from '../layouts/App.astro';
+import Icon from '../components/Icon.astro';
+---
+
+<App title="Perfil" back="/">
+  <p id="loading" class="loading">Cargando…</p>
+
+  <div id="profile" class="stack" hidden>
+    <section class="card stack" aria-labelledby="photo-title">
+      <h2 id="photo-title" class="section-title">Foto</h2>
+      <div class="image-picker">
+        <span id="avatar-preview"></span>
+        <div class="row">
+          <button id="avatar-pick" class="btn btn--tonal" type="button"><Icon name="image" />Cambiar foto</button>
+          <button id="avatar-remove" class="btn btn--text" type="button" hidden>Quitar</button>
+          <input id="avatar-input" type="file" accept="image/*" hidden />
+        </div>
+      </div>
+    </section>
+
+    <form id="username-form" class="card stack" novalidate aria-labelledby="username-title">
+      <h2 id="username-title" class="section-title">Nombre de usuario</h2>
+      <div class="text-field">
+        <input
+          id="username"
+          class="text-field__input"
+          placeholder=" "
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          maxlength="24"
+          required
+        />
+        <label class="text-field__label" for="username">Usuario</label>
+        <span class="text-field__supporting">Cambiarlo no afecta a tu enlace de acceso.</span>
+      </div>
+      <div class="row" style="justify-content: flex-end">
+        <button id="username-save" class="btn btn--filled" type="submit" disabled>Guardar</button>
+      </div>
+    </form>
+
+    <section class="card stack" aria-labelledby="link-title">
+      <h2 id="link-title" class="section-title">Tu enlace de acceso</h2>
+      <p class="body-medium">Es tu llave para entrar desde cualquier dispositivo. No lo compartas.</p>
+      <div class="row" style="flex-wrap: nowrap">
+        <div class="text-field" style="flex: 1; min-width: 0">
+          <input id="access-link" class="text-field__input" placeholder=" " readonly />
+          <label class="text-field__label" for="access-link">Enlace</label>
+        </div>
+        <button id="link-copy" class="icon-button" type="button" aria-label="Copiar enlace"><Icon name="copy" /></button>
+      </div>
+      <div id="link-qr" class="qr"></div>
+      <button id="rotate" class="btn btn--outlined" type="button"><Icon name="refresh" />Regenerar enlace</button>
+    </section>
+
+    <button id="logout" class="btn btn--text btn--danger" type="button"><Icon name="logout" />Cerrar sesión</button>
+  </div>
+
+  <dialog id="rotate-dialog" class="dialog" aria-labelledby="rotate-title">
+    <form method="dialog">
+      <h2 id="rotate-title" class="dialog__title">¿Regenerar enlace?</h2>
+      <p class="dialog__body">
+        El enlace actual dejará de funcionar y se cerrará la sesión en tus otros dispositivos. Tendrás que guardar el nuevo.
+      </p>
+      <div class="dialog__actions">
+        <button class="btn btn--text" value="cancel">Cancelar</button>
+        <button class="btn btn--text btn--danger" value="confirm">Regenerar</button>
+      </div>
+    </form>
+  </dialog>
+</App>
+
+<script>
+  import '../scripts/perfil.ts';
+</script>

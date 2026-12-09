@@ -1,0 +1,80 @@
+/* Tokens Material You derivados de un color semilla. Claro/oscuro con light-dark(). */
+:root {
+  color-scheme: light dark;
+
+  --md-ref-seed: oklch(55% 0.13 160);
+  --md-ref-neutral-light: oklch(99% 0.004 160);
+  --md-ref-neutral-dark: oklch(15% 0.006 160);
+  --md-ref-typeface: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+
+  /* Primario y secundario: mismo tono que la semilla, luminosidad/croma fijados por rol */
+  --md-sys-color-primary: light-dark(oklch(from var(--md-ref-seed) 44% c h), oklch(from var(--md-ref-seed) 82% calc(c * 0.8) h));
+  --md-sys-color-on-primary: light-dark(oklch(100% 0 0), oklch(from var(--md-ref-seed) 24% calc(c * 0.6) h));
+  --md-sys-color-primary-container: light-dark(oklch(from var(--md-ref-seed) 91% calc(c * 0.5) h), oklch(from var(--md-ref-seed) 34% calc(c * 0.7) h));
+  --md-sys-color-on-primary-container: light-dark(oklch(from var(--md-ref-seed) 24% calc(c * 0.6) h), oklch(from var(--md-ref-seed) 92% calc(c * 0.4) h));
+  --md-sys-color-secondary: light-dark(oklch(from var(--md-ref-seed) 45% calc(c * 0.3) h), oklch(from var(--md-ref-seed) 82% calc(c * 0.3) h));
+  --md-sys-color-secondary-container: light-dark(oklch(from var(--md-ref-seed) 92% calc(c * 0.25) h), oklch(from var(--md-ref-seed) 32% calc(c * 0.25) h));
+  --md-sys-color-on-secondary-container: light-dark(oklch(from var(--md-ref-seed) 24% calc(c * 0.3) h), oklch(from var(--md-ref-seed) 91% calc(c * 0.25) h));
+  --md-sys-color-inverse-primary: light-dark(oklch(from var(--md-ref-seed) 82% calc(c * 0.8) h), oklch(from var(--md-ref-seed) 44% c h));
+
+  /* Superficies: neutro teñido con un poco de semilla */
+  --md-sys-color-surface: light-dark(color-mix(in oklch, var(--md-ref-seed) 3%, var(--md-ref-neutral-light)), color-mix(in oklch, var(--md-ref-seed) 4%, var(--md-ref-neutral-dark)));
+  --md-sys-color-surface-container-low: light-dark(color-mix(in oklch, var(--md-ref-seed) 5%, oklch(97% 0 160)), color-mix(in oklch, var(--md-ref-seed) 6%, oklch(19% 0 160)));
+  --md-sys-color-surface-container: light-dark(color-mix(in oklch, var(--md-ref-seed) 7%, oklch(95.5% 0 160)), color-mix(in oklch, var(--md-ref-seed) 7%, oklch(21% 0 160)));
+  --md-sys-color-surface-container-high: light-dark(color-mix(in oklch, var(--md-ref-seed) 8%, oklch(93.5% 0 160)), color-mix(in oklch, var(--md-ref-seed) 8%, oklch(25% 0 160)));
+  --md-sys-color-surface-container-highest: light-dark(color-mix(in oklch, var(--md-ref-seed) 9%, oklch(91% 0 160)), color-mix(in oklch, var(--md-ref-seed) 9%, oklch(29% 0 160)));
+  --md-sys-color-on-surface: light-dark(oklch(from var(--md-ref-seed) 21% 0.01 h), oklch(from var(--md-ref-seed) 92% 0.01 h));
+  --md-sys-color-on-surface-variant: light-dark(oklch(from var(--md-ref-seed) 40% 0.02 h), oklch(from var(--md-ref-seed) 80% 0.02 h));
+  --md-sys-color-outline: light-dark(oklch(from var(--md-ref-seed) 55% 0.02 h), oklch(from var(--md-ref-seed) 64% 0.02 h));
+  --md-sys-color-outline-variant: light-dark(oklch(from var(--md-ref-seed) 84% 0.015 h), oklch(from var(--md-ref-seed) 35% 0.015 h));
+  --md-sys-color-inverse-surface: light-dark(oklch(from var(--md-ref-seed) 27% 0.01 h), oklch(from var(--md-ref-seed) 91% 0.01 h));
+  --md-sys-color-inverse-on-surface: light-dark(oklch(from var(--md-ref-seed) 95% 0.008 h), oklch(from var(--md-ref-seed) 25% 0.01 h));
+  --md-sys-color-scrim: oklch(0% 0 0);
+
+  --md-sys-color-error: light-dark(oklch(50% 0.19 27), oklch(80% 0.11 27));
+  --md-sys-color-on-error: light-dark(oklch(100% 0 0), oklch(28% 0.1 27));
+  --md-sys-color-error-container: light-dark(oklch(92% 0.05 27), oklch(38% 0.13 27));
+  --md-sys-color-on-error-container: light-dark(oklch(30% 0.12 27), oklch(92% 0.04 27));
+
+  /* Capas de estado (hover/focus/pressed) sobre el color del contenido */
+  --md-sys-state-hover: 8%;
+  --md-sys-state-focus: 10%;
+  --md-sys-state-pressed: 12%;
+
+  --md-sys-shape-corner-none: 0;
+  --md-sys-shape-corner-extra-small: 4px;
+  --md-sys-shape-corner-small: 8px;
+  --md-sys-shape-corner-medium: 12px;
+  --md-sys-shape-corner-large: 16px;
+  --md-sys-shape-corner-extra-large: 28px;
+  --md-sys-shape-corner-full: 9999px;
+
+  /* font shorthand: peso tamaño/interlineado familia */
+  --md-sys-typescale-display-small: 400 2.25rem/2.75rem var(--md-ref-typeface);
+  --md-sys-typescale-headline-small: 400 1.5rem/2rem var(--md-ref-typeface);
+  --md-sys-typescale-title-large: 400 1.375rem/1.75rem var(--md-ref-typeface);
+  --md-sys-typescale-title-medium: 500 1rem/1.5rem var(--md-ref-typeface);
+  --md-sys-typescale-title-small: 500 0.875rem/1.25rem var(--md-ref-typeface);
+  --md-sys-typescale-body-large: 400 1rem/1.5rem var(--md-ref-typeface);
+  --md-sys-typescale-body-medium: 400 0.875rem/1.25rem var(--md-ref-typeface);
+  --md-sys-typescale-body-small: 400 0.75rem/1rem var(--md-ref-typeface);
+  --md-sys-typescale-label-large: 500 0.875rem/1.25rem var(--md-ref-typeface);
+  --md-sys-typescale-label-medium: 500 0.75rem/1rem var(--md-ref-typeface);
+  --md-sys-typescale-label-small: 500 0.6875rem/1rem var(--md-ref-typeface);
+
+  --md-sys-elevation-1: 0 1px 2px oklch(0% 0 0 / 0.18), 0 1px 3px 1px oklch(0% 0 0 / 0.08);
+  --md-sys-elevation-2: 0 1px 2px oklch(0% 0 0 / 0.18), 0 2px 6px 2px oklch(0% 0 0 / 0.08);
+  --md-sys-elevation-3: 0 4px 8px 3px oklch(0% 0 0 / 0.1), 0 1px 3px oklch(0% 0 0 / 0.18);
+
+  --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --md-sys-motion-duration-short: 150ms;
+  --md-sys-motion-duration-medium: 300ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --md-sys-motion-duration-short: 0ms;
+    --md-sys-motion-duration-medium: 0ms;
+  }
+}
