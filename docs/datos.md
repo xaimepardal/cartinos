@@ -97,7 +97,7 @@ Fuera de D1:
 
 | Almacén | Contenido |
 |---|---|
-| KV `BACKUPS` | Copias `.json.gz`. Los metadatos (tipo, fecha, tamaño, filas) permiten listarlas sin leerlas. |
+| KV `BACKUPS` | Copias `.json.gz` (sin imágenes). Los metadatos (tipo, fecha, tamaño, filas) permiten listarlas sin leerlas. |
 | Secrets del Worker | `CARTINOS_SECRET`, `VAPID_PRIVATE_KEY` |
 | Vars del Worker | `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` |
 

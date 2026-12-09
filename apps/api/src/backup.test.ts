@@ -28,7 +28,8 @@ const MIGRATIONS = join(import.meta.dirname, '..', 'migrations');
 /** Todas las tablas salvo sessions, tal cual (BLOB incluidos). */
 async function snapshot(): Promise<Record<string, unknown[]>> {
   const out: Record<string, unknown[]> = {};
-  for (const t of TABLES) out[t.name] = (await env.db.prepare(`SELECT * FROM ${t.name} ORDER BY 1, 2`).all()).results;
+  // Las imágenes no van en la copia (se conservan las actuales): fuera de la comparación.
+  for (const t of TABLES) out[t.name] = (await env.db.prepare(`SELECT ${t.cols.join(', ')} FROM ${t.name} ORDER BY 1, 2`).all()).results;
   return out;
 }
 
@@ -52,8 +53,10 @@ test('TABLES y SCHEMA_MIGRATION coinciden con las migraciones', () => {
   assert.deepEqual(TABLES.map((t) => t.name).sort(), tables);
   for (const t of TABLES) {
     const cols = db.prepare('SELECT name, type FROM pragma_table_info(?)').all(t.name) as { name: string; type: string }[];
-    assert.deepEqual(t.cols, cols.map((c) => c.name), t.name);
-    assert.deepEqual(t.blobs ?? [], cols.filter((c) => c.type === 'BLOB').map((c) => c.name), t.name);
+    // Las columnas de imagen no van en la copia (se conservan al restaurar).
+    const backed = cols.filter((c) => !/^(avatar|image)(_mime|_updated_at)?$/.test(c.name));
+    assert.deepEqual(t.cols, backed.map((c) => c.name), t.name);
+    assert.deepEqual(t.blobs ?? [], backed.filter((c) => c.type === 'BLOB').map((c) => c.name), t.name);
   }
   db.close();
 });
@@ -106,7 +109,7 @@ test('crear, listar, descargar y borrar; no admin 403', async () => {
   assert.equal((await admin.get(`/api/admin/backups/${info.id}/download`)).status, 404);
 });
 
-test('ida y vuelta: copia → cambios → restaurar deja los datos iguales (BLOB incluidos) y cierra sesiones', async () => {
+test('ida y vuelta: copia → cambios → restaurar deja los datos iguales, conserva las imágenes actuales y cierra sesiones', async () => {
   await admin.put('/api/me/avatar', fakeWebp(300));
   const p = (await ana.post('/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, groupId: null, shares: [{ userId: ids.admin, kind: 'fixed', value: 400 }],
@@ -119,7 +122,7 @@ test('ida y vuelta: copia → cambios → restaurar deja los datos iguales (BLOB
   const backup: BackupInfo = (await admin.post('/api/admin/backups')).json;
 
   env.clock.now = new Date('2026-12-16T12:00:00Z');
-  await admin.del('/api/me/avatar');
+  await admin.put('/api/me/avatar', fakeWebp(301));
   await ana.del(`/api/products/${p.id}`);
   await admin.post('/api/admin/users', { username: 'nuevo' });
   await admin.patch('/api/admin/settings', { openRegistration: true });
@@ -131,8 +134,14 @@ test('ida y vuelta: copia → cambios → restaurar deja los datos iguales (BLOB
   assert.deepEqual(await snapshot(), before);
   assert.equal((await env.db.prepare('SELECT count(*) AS n FROM sessions').first<{ n: number }>())!.n, 0);
   assert.equal((await ana.get('/api/me')).status, 401, 'todas las sesiones cerradas');
+  const img = await env.db.prepare(
+    `SELECT (SELECT length(avatar) FROM users WHERE id = ?) AS avatar, (SELECT length(image) FROM products WHERE id = ?) AS image`,
+  ).bind(ids.admin, p.id).first<{ avatar: number; image: number }>();
+  assert.deepEqual(img, { avatar: 301, image: 200 }, 'imágenes actuales conservadas');
 
   await relogin();
+  const file = await gunzipJson(await download(backup.id));
+  assert.ok(!('avatar' in file.tables.users[0]) && !('image' in file.tables.products[0]), 'la copia no lleva imágenes');
   assert.equal((await admin.get(`/api/products/${p.id}`)).json.archived, false);
   assert.deepEqual((await list()).map((b) => b.kind), ['pre-restore', 'manual']);
 });
@@ -152,7 +161,7 @@ test('subir un .json.gz descargado; incompatible_backup e invalid_backup', async
     [{ format: 'otra' }, 'incompatible_backup'],
     [{ tables: { ...file.tables, extra: [] } }, 'incompatible_backup'],
     [{ tables: { ...file.tables, users: [{ id: 1 }] } }, 'invalid_backup'],
-    [{ tables: { ...file.tables, users: [{ ...file.tables.users[0], avatar: '%%%' }] } }, 'invalid_backup'],
+    [{ tables: { ...file.tables, users: [{ ...file.tables.users[0], access_key_enc: '%%%' }] } }, 'invalid_backup'],
   ] as const) {
     const r = await upload(admin, await gzip(JSON.stringify({ ...file, ...patch })));
     assert.equal(r.status, 400, JSON.stringify(patch));

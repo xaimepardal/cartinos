@@ -67,7 +67,7 @@ Si no puedes ver un recurso, la respuesta es **404**, no 403, para no revelar qu
 
 ## Copias de seguridad
 
-- Contienen toda la BD salvo las sesiones, incluidas las claves de acceso **cifradas**. Sin `CARTINOS_SECRET` no permiten entrar.
+- Contienen toda la BD salvo las sesiones y las imágenes, incluidas las claves de acceso **cifradas**. Sin `CARTINOS_SECRET` no permiten entrar.
 - Se guardan en KV dentro de la cuenta de Cloudflare. Un `.json.gz` descargado hay que tratarlo como dato sensible.
 - Solo el admin puede crearlas, descargarlas o restaurarlas. Restaurar exige escribir RESTAURAR y antes guarda automáticamente el estado actual.
 
