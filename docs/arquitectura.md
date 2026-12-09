@@ -1,0 +1,180 @@
+# Arquitectura
+
+## Visión general
+
+Una sola aplicación desplegada como **un Worker de Cloudflare**:
+
+- **Web estática** (Astro → HTML/CSS/JS) servida por *Workers Static Assets*.
+- **API JSON** en `/api/*`, ejecutada por el Worker (`apps/api/src/worker.ts`).
+- **D1** (SQLite gestionado) como base de datos.
+- **Workers KV** para las copias de seguridad.
+- **Cron Trigger** cada hora para cargos, avisos y copias.
+- **Web Push** saliente hacia los servicios push de cada navegador.
+
+No hay servidores propios, contenedores ni puertos abiertos en tu red.
+
+```mermaid
+flowchart LR
+  subgraph Cliente["Navegador / PWA"]
+    UI["Páginas Astro + TS"]
+    SW["Service Worker /sw.js"]
+  end
+
+  subgraph CF["Cloudflare (cartinos.&lt;sub&gt;.workers.dev)"]
+    EDGE["Edge HTTPS :443"]
+    ASSETS["Static Assets<br/>apps/web/dist"]
+    W["Worker<br/>fetch() · scheduled()"]
+    D1[("D1<br/>SQLite")]
+    KV[("KV BACKUPS")]
+    CRON(["Cron 0 * * * *"])
+  end
+
+  PUSH["Servicios push<br/>FCM · Mozilla · Apple"]
+
+  UI -- "GET /, /perfil…" --> EDGE --> ASSETS
+  UI -- "fetch /api/* (cookie)" --> EDGE --> W
+  W --> D1
+  W --> KV
+  CRON --> W
+  W -- "HTTPS POST cifrado (VAPID)" --> PUSH -- "push" --> SW
+```
+
+Reparto de peticiones (`wrangler.jsonc` → `assets.run_worker_first: ["/api/*"]`):
+
+| Ruta | Quién responde |
+|---|---|
+| `/api/*` | Worker (router propio) |
+| Cualquier otra con archivo en `dist` | Static Assets, sin ejecutar el Worker (`/perfil` → `perfil.html`) |
+| Otra sin archivo | Worker → delega en `ASSETS` → 404 |
+
+## Puertos y red
+
+| Entorno | Puerto | Proceso | Notas |
+|---|---|---|---|
+| Producción | 443 (HTTPS) | Edge de Cloudflare | TLS gestionado por Cloudflare. HTTP se redirige a HTTPS. |
+| Producción, saliente | 443 | Worker → servicios push | Única conexión saliente: `fetch` a la URL de cada suscripción. |
+| Desarrollo | 4321 | `astro dev` | Web con recarga en caliente; proxy de `/api` → 8787 (conserva `Host`). |
+| Desarrollo | 8787 | `wrangler dev` | Worker + D1 y KV locales (`apps/api/.wrangler/`). Sirve también `dist` si existe. |
+
+En desarrollo se abre **:4321**. Para probar como en producción (un solo origen, Service Worker incluido): `npm run build` y `wrangler dev` en :8787.
+
+## Estructura del repositorio
+
+```
+cartinos/
+├─ packages/shared/      Contrato HTTP (api.ts) y dominio puro: dinero, periodos, validación
+├─ apps/api/             Worker
+│  ├─ wrangler.jsonc     Bindings (DB, ASSETS, BACKUPS), cron, vars
+│  ├─ migrations/        0001 base · 0002 grupos y avisos · 0003 admin
+│  └─ src/
+│     ├─ worker.ts       Punto de entrada (export default)
+│     ├─ app.ts          createApp(): fetch + scheduled, CSRF, sesión, despacho
+│     ├─ http.ts         Router, errores, lectura de cuerpos, cookies
+│     ├─ auth.ts         Registro, canje de clave, sesiones, rate limit
+│     ├─ crypto.ts       HKDF, HMAC, AES-GCM, SHA-256 (WebCrypto)
+│     ├─ ledger.ts       Sincronización perezosa de cargos y saldos
+│     ├─ notify.ts       Inserción de avisos en el historial
+│     ├─ push.ts         Entrega de push con presupuesto de subpeticiones
+│     ├─ webpush.ts      VAPID (RFC 8292) y cifrado aes128gcm (RFC 8291)
+│     ├─ cron.ts         Tarea horaria
+│     ├─ backup.ts       Copias en KV
+│     └─ routes/         users, products, charges, groups, notifications, admin
+├─ apps/web/             Astro estático
+│  ├─ src/pages/         Una página por pantalla
+│  ├─ src/scripts/       Lógica de cada página (TS)
+│  ├─ src/lib/           api(), UI común, buscador, filas de producto
+│  ├─ src/sw/sw.ts       Service Worker (compilado a public/sw.js)
+│  └─ public/            manifest, iconos
+├─ scripts/              dev, admin (CLI), vapid
+└─ docs/
+```
+
+## Módulos del backend
+
+```mermaid
+classDiagram
+  direction LR
+  class worker_ts { +default: ExportedHandler~Env~ }
+  class App {
+    +fetch(Request, Env, ExecCtx) Response
+    +scheduled(Controller, Env, ExecCtx)
+    -checkCsrf()
+    -keysFor(secret) Keys
+  }
+  class Router { +add(method, pattern, handler) +match(method, path) }
+  class Ctx {
+    db: Db
+    keys: Keys
+    now(): Date
+    user: UserRow?
+    isAdmin: boolean
+    sessionHash: string?
+    pushPending: boolean
+    vapid(): Vapid?
+  }
+  class RateLimiter { +check(key) }
+  class Ledger { +readSync() +chargesInsert() +saldos }
+  class Notify { +notificationsInsert(actor, items) Stmt }
+  class Push { +deliverPending(budget=40) +vapidLoader() }
+  class WebPush { +vapidAuthorization() +encrypt aes128gcm +sendPush() }
+  class Cron { +runCron() }
+  class Backup { +create() +list() +restore() }
+  class Routes { auth · users · products · charges · groups · notifications · admin }
+
+  worker_ts --> App
+  App --> Router
+  App --> RateLimiter
+  App ..> Ctx : crea por petición
+  Router --> Routes
+  Routes --> Ledger
+  Routes --> Notify
+  Notify ..> Push : pushPending → waitUntil
+  Push --> WebPush
+  App --> Cron : scheduled()
+  Cron --> Ledger
+  Cron --> Push
+  Cron --> Backup
+```
+
+Principios:
+
+- **Sin estado en memoria que importe.** Cada petición crea su `Ctx`. Lo único por isolate es la caché de claves derivadas y el rate limit (best-effort).
+- **D1 es asíncrono y sin transacciones interactivas.** Toda escritura que toca varias tablas va en un único `db.batch()`, que es atómico. Las lecturas de validación van antes del batch.
+- **Límites del plan gratuito.** Como máximo 50 consultas y 50 subpeticiones por invocación. La API usa unas 8 consultas en el peor caso, y el push tiene un presupuesto de 40 `fetch`.
+- **Reloj inyectable** (`createApp({ now })`) para que los tests simulen meses.
+
+## Frontend
+
+```mermaid
+flowchart TB
+  L["layouts/App.astro<br/>top bar · campana · registro del SW"] --> P
+  subgraph P["Páginas"]
+    H["/ inicio"]
+    PR["/product · /product/new · /product/edit"]
+    G["/groups · /group · /group/new · /group/edit"]
+    N["/notificaciones"]
+    PF["/perfil"]
+    A["/admin"]
+    AC["/acceso#k="]
+  end
+  P --> S["scripts/*.ts"]
+  S --> LIB["lib/api.ts · lib/ui.ts · lib/products.ts · lib/user-search.ts"]
+  LIB --> SH["@cartinos/shared<br/>tipos + formatCents + validación"]
+  LIB -- "fetch /api" --> API[(API)]
+```
+
+- **Páginas estáticas.** Los datos se cargan con `fetch` al abrir cada página. Si la API responde 401, se redirige a `/`.
+- **Diseño Material You con CSS propio** (`styles/tokens.css` y `styles/components.css`), con claro/oscuro mediante `light-dark()`.
+- **Imágenes** (avatar y producto): el navegador las recorta y convierte a WebP de 256 px antes de subirlas.
+- **PWA instalable:** manifest, iconos y metas de iOS. El Service Worker solo gestiona los avisos push; no cachea ni funciona offline.
+
+## Tareas programadas
+
+Un único cron cada hora (`0 * * * *`, en UTC) que decide qué hacer según la hora local de Madrid:
+
+| Paso | Cuándo | Qué |
+|---|---|---|
+| Cargos | Siempre | Genera los cargos pendientes de todos los productos. |
+| Avisos de día de pago | A partir de las 08:00 de Madrid | Avisa a cada participante con el cargo del mes sin pagar y lo marca como avisado. |
+| Push pendientes | Siempre | Reintenta los avisos de las últimas 48 h, hasta 40 envíos. |
+| Copia automática | A las 03:00 de Madrid, una al día | Guarda una copia en KV y aplica la retención. |
