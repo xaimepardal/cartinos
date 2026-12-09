@@ -1,0 +1,114 @@
+import {
+  normalizeUsername,
+  validateUsername,
+  type AccessLinkResponse,
+  type RotateKeyResponse,
+  type UpdateMeResponse,
+  type UserPublic,
+} from '@cartinos/shared';
+import { $, api, confirmDialog, copyText, handleError, HttpError, loadMe, processImage, renderQr, setAppBarUser, setFieldError, toast, userAvatar } from '../lib/ui.ts';
+
+const usernameInput = $<HTMLInputElement>('#username');
+const usernameSave = $<HTMLButtonElement>('#username-save');
+const linkInput = $<HTMLInputElement>('#access-link');
+const avatarInput = $<HTMLInputElement>('#avatar-input');
+let user: UserPublic;
+
+async function init(): Promise<void> {
+  try {
+    const [me, link] = await Promise.all([loadMe(), api<AccessLinkResponse>('GET', '/me/access-link')]);
+    setUser(me.user);
+    usernameInput.value = me.user.username;
+    showLink(link.accessLink);
+  } catch (err) {
+    return handleError(err);
+  }
+  $('#loading').hidden = true;
+  $('#profile').hidden = false;
+}
+
+function setUser(u: UserPublic): void {
+  user = u;
+  setAppBarUser(u);
+  $('#avatar-preview').replaceChildren(userAvatar(u, 'avatar--lg'));
+  $('#avatar-remove').hidden = u.avatarVersion === null;
+}
+
+function showLink(link: string): void {
+  linkInput.value = link;
+  renderQr($('#link-qr'), link);
+}
+
+// ---- Foto ----
+
+$('#avatar-pick').addEventListener('click', () => avatarInput.click());
+avatarInput.addEventListener('change', async () => {
+  const file = avatarInput.files?.[0];
+  avatarInput.value = '';
+  if (!file) return;
+  try {
+    const blob = await processImage(file);
+    setUser((await api<UpdateMeResponse>('PUT', '/me/avatar', blob)).user);
+    toast('Foto actualizada');
+  } catch (err) {
+    handleError(err);
+  }
+});
+$('#avatar-remove').addEventListener('click', async () => {
+  try {
+    setUser((await api<UpdateMeResponse>('DELETE', '/me/avatar')).user);
+    toast('Foto eliminada');
+  } catch (err) {
+    handleError(err);
+  }
+});
+
+// ---- Username ----
+
+usernameInput.addEventListener('input', () => {
+  const err = validateUsername(usernameInput.value);
+  setFieldError(usernameInput, usernameInput.value && err ? err.message : null);
+  usernameSave.disabled = err !== null || normalizeUsername(usernameInput.value) === user.username;
+});
+
+$('#username-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (usernameSave.disabled) return;
+  usernameSave.disabled = true;
+  try {
+    const res = await api<UpdateMeResponse>('PATCH', '/me', { username: normalizeUsername(usernameInput.value) });
+    setUser(res.user);
+    usernameInput.value = res.user.username;
+    toast('Nombre actualizado');
+  } catch (err) {
+    usernameSave.disabled = false;
+    if (err instanceof HttpError && err.status === 409) setFieldError(usernameInput, 'Ese nombre ya existe.');
+    else if (err instanceof HttpError && err.field === 'username') setFieldError(usernameInput, err.message);
+    else handleError(err);
+  }
+});
+
+// ---- Enlace ----
+
+$('#link-copy').addEventListener('click', () => copyText(linkInput.value, linkInput));
+
+$('#rotate').addEventListener('click', async () => {
+  if (!(await confirmDialog($<HTMLDialogElement>('#rotate-dialog')))) return;
+  try {
+    showLink((await api<RotateKeyResponse>('POST', '/auth/key/rotate')).accessLink);
+    toast('Enlace regenerado: guarda el nuevo');
+  } catch (err) {
+    handleError(err);
+  }
+});
+
+$('#logout').addEventListener('click', async () => {
+  try {
+    await api<void>('POST', '/auth/logout');
+  } catch (err) {
+    if (!(err instanceof HttpError && err.status === 401)) return handleError(err);
+  }
+  location.href = '/';
+});
+
+void init();

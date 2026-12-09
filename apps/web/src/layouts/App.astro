@@ -1,0 +1,52 @@
+---
+import '../styles/tokens.css';
+import '../styles/components.css';
+import Icon from '../components/Icon.astro';
+
+interface Props {
+  /** Título de la pestaña (además de "Cartiños"). */
+  title?: string;
+  /** Si se indica, muestra flecha atrás hacia esta URL. */
+  back?: string;
+  /** Oculta el hueco del avatar (p. ej. en /acceso). */
+  noAvatar?: boolean;
+}
+const { title, back, noAvatar = false } = Astro.props;
+const favicon =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#1f6b4a"/><text x="16" y="22.5" font-family="system-ui,sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#fff">€</text></svg>',
+  );
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f6faf7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)" />
+    <meta name="description" content="Gastos recurrentes compartidos" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href={favicon} />
+    <title>{title ? `${title} · Cartiños` : 'Cartiños'}</title>
+  </head>
+  <body>
+    <header class="top-app-bar">
+      {
+        back ? (
+          <a class="icon-button" href={back} aria-label="Volver">
+            <Icon name="back" />
+          </a>
+        ) : null
+      }
+      <h1 class="top-app-bar__title">Cartiños</h1>
+      {!noAvatar && <a id="appbar-avatar" class="top-app-bar__avatar" href="/perfil" aria-label="Perfil" hidden></a>}
+    </header>
+    <main class="page">
+      <slot />
+    </main>
+    <div id="snackbar" class="snackbar" role="status" aria-live="polite"></div>
+  </body>
+</html>

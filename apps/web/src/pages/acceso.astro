@@ -1,0 +1,16 @@
+---
+import App from '../layouts/App.astro';
+---
+
+<App title="Acceso" noAvatar>
+  <p id="status" class="loading" aria-live="polite">Entrando…</p>
+  <div id="failed" class="empty-state" hidden>
+    <p class="headline">Enlace no válido</p>
+    <p class="body-medium">Puede que lo hayas regenerado o que esté incompleto.</p>
+    <a class="btn btn--tonal" href="/">Ir al inicio</a>
+  </div>
+</App>
+
+<script>
+  import '../scripts/acceso.ts';
+</script>

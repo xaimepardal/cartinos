@@ -1,0 +1,62 @@
+---
+import Icon from './Icon.astro';
+---
+
+<p id="loading" class="loading">Cargando…</p>
+
+<form id="product-form" class="stack" novalidate hidden>
+  <h2 id="form-title" class="headline">Nuevo producto</h2>
+
+  <div class="image-picker">
+    <span id="image-preview"></span>
+    <div class="row">
+      <button id="image-pick" class="btn btn--tonal" type="button"><Icon name="image" />Elegir imagen</button>
+      <button id="image-remove" class="btn btn--text" type="button" hidden>Quitar</button>
+      <input id="image-input" type="file" accept="image/*" hidden />
+    </div>
+  </div>
+
+  <div class="text-field">
+    <input id="name" class="text-field__input" name="name" placeholder=" " maxlength="60" required autocomplete="off" />
+    <label class="text-field__label" for="name">Nombre</label>
+    <span class="text-field__supporting">Por ejemplo: Spotify, Netflix, la luz…</span>
+  </div>
+
+  <div class="text-field">
+    <input id="price" class="text-field__input" name="price" placeholder=" " inputmode="decimal" required autocomplete="off" />
+    <label class="text-field__label" for="price">Precio mensual</label>
+    <span class="text-field__suffix" aria-hidden="true">€</span>
+    <span class="text-field__supporting"></span>
+  </div>
+
+  <h3 class="section-title">Participantes</h3>
+  <ul id="participants" class="list" aria-label="Participantes" hidden></ul>
+
+  <div class="text-field">
+    <input
+      id="search"
+      class="text-field__input"
+      type="search"
+      placeholder=" "
+      autocomplete="off"
+      autocapitalize="none"
+      spellcheck="false"
+      aria-controls="search-results"
+    />
+    <label class="text-field__label" for="search">Añadir persona por usuario</label>
+    <span class="text-field__supporting">Escribe el principio de su nombre de usuario.</span>
+  </div>
+  <ul id="search-results" class="list search-results" aria-label="Resultados de búsqueda" hidden></ul>
+
+  <p id="summary" class="summary" aria-live="polite"></p>
+  <p id="shares-error" class="error-text" role="alert" hidden></p>
+
+  <div class="row" style="justify-content: flex-end">
+    <a id="cancel" class="btn btn--text" href="/">Cancelar</a>
+    <button id="save" class="btn btn--filled" type="submit" disabled>Guardar</button>
+  </div>
+</form>
+
+<script>
+  import '../scripts/product-form.ts';
+</script>

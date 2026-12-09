@@ -1,0 +1,328 @@
+import {
+  formatCents,
+  parseEuros,
+  parsePercent,
+  PERCENT_SCALE,
+  shareAmountCents,
+  type ProductDetail,
+  type ProductInput,
+  type ShareKind,
+  type UserPublic,
+  type UserSearchResponse,
+} from '@cartinos/shared';
+import { iconSvg } from '../lib/icons.ts';
+import {
+  $,
+  api,
+  debounce,
+  h,
+  handleError,
+  HttpError,
+  hundredthsToInput,
+  loadMe,
+  processImage,
+  productThumb,
+  setFieldError,
+  svg,
+  toast,
+  userAvatar,
+} from '../lib/ui.ts';
+
+type Row = { user: UserPublic; kind: ShareKind; el: HTMLLIElement; input: HTMLInputElement };
+
+const form = $<HTMLFormElement>('#product-form');
+const nameInput = $<HTMLInputElement>('#name');
+const priceInput = $<HTMLInputElement>('#price');
+const searchInput = $<HTMLInputElement>('#search');
+const results = $('#search-results');
+const participants = $('#participants');
+const summary = $('#summary');
+const sharesError = $('#shares-error');
+const saveBtn = $<HTMLButtonElement>('#save');
+const fileInput = $<HTMLInputElement>('#image-input');
+const removeBtn = $('#image-remove');
+
+let productId: number | null = location.pathname.includes('/edit') ? Number(new URLSearchParams(location.search).get('id')) : null;
+let existing: ProductDetail | null = null;
+let myId = 0;
+let rows: Row[] = [];
+let newImage: { blob: Blob; url: string } | null = null;
+let imageRemoved = false;
+
+async function init(): Promise<void> {
+  try {
+    const me = await loadMe();
+    myId = me.user.id;
+    if (productId !== null) {
+      if (!Number.isSafeInteger(productId) || productId <= 0) return location.replace('/');
+      existing = await api<ProductDetail>('GET', `/products/${productId}`);
+      if (!existing.isOwner || existing.archived) return location.replace(`/product?id=${productId}`);
+      fill(existing);
+    }
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 404) return location.replace('/');
+    return handleError(err);
+  }
+  $('#loading').hidden = true;
+  form.hidden = false;
+  renderPreview();
+  update();
+  if (!existing) nameInput.focus();
+}
+
+function setEditMode(id: number): void {
+  productId = id;
+  $('#form-title').textContent = 'Editar producto';
+  document.title = 'Editar producto · Cartiños';
+  const back = `/product?id=${id}`;
+  $<HTMLAnchorElement>('#cancel').href = back;
+  document.querySelector<HTMLAnchorElement>('.top-app-bar a.icon-button')?.setAttribute('href', back);
+}
+
+function fill(p: ProductDetail): void {
+  setEditMode(p.id);
+  nameInput.value = p.name;
+  priceInput.value = hundredthsToInput(p.monthlyCostCents);
+  for (const s of p.shares) addRow(s.user, s.kind, hundredthsToInput(s.value));
+}
+
+// ---- Imagen ----
+
+function renderPreview(): void {
+  let el: HTMLElement;
+  if (newImage) {
+    el = h('span', { class: 'avatar avatar--lg avatar--square' }, h('img', { src: newImage.url, alt: '' }));
+  } else if (existing?.imageVersion && !imageRemoved) {
+    el = productThumb(existing, 'avatar--lg');
+  } else {
+    el = productThumb({ id: existing?.id ?? 0, name: nameInput.value || '?', imageVersion: null }, 'avatar--lg');
+  }
+  $('#image-preview').replaceChildren(el);
+  removeBtn.hidden = !newImage && !(existing?.imageVersion && !imageRemoved);
+}
+
+function clearNewImage(): void {
+  if (newImage) URL.revokeObjectURL(newImage.url);
+  newImage = null;
+}
+
+$('#image-pick').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', async () => {
+  const file = fileInput.files?.[0];
+  fileInput.value = '';
+  if (!file) return;
+  try {
+    const blob = await processImage(file);
+    clearNewImage();
+    newImage = { blob, url: URL.createObjectURL(blob) };
+    renderPreview();
+  } catch (err) {
+    handleError(err);
+  }
+});
+removeBtn.addEventListener('click', () => {
+  clearNewImage();
+  imageRemoved = true;
+  renderPreview();
+});
+
+// ---- Participantes ----
+
+function rowValue(r: Row): number | null {
+  if (r.kind === 'fixed') {
+    const v = parseEuros(r.input.value);
+    return v !== null && v > 0 ? v : null;
+  }
+  const v = parsePercent(r.input.value);
+  return v !== null && v > 0 && v <= PERCENT_SCALE ? v : null;
+}
+
+function addRow(user: UserPublic, kind: ShareKind, value: string): Row {
+  const n = user.id;
+  const input = h('input', {
+    id: `value-${n}`,
+    class: 'text-field__input',
+    placeholder: ' ',
+    inputmode: 'decimal',
+    autocomplete: 'off',
+    value,
+  });
+  const suffix = h('span', { class: 'text-field__suffix', 'aria-hidden': 'true' }, kind === 'fixed' ? '€' : '%');
+  const radio = (k: ShareKind, text: string, label: string) => {
+    const r = h('input', { type: 'radio', name: `kind-${n}`, value: k, checked: kind === k, 'aria-label': label });
+    return h('label', null, r, text);
+  };
+  const segmented = h('span', { class: 'segmented', role: 'radiogroup', 'aria-label': `Tipo de parte de ${user.username}` }, radio('fixed', '€', 'Importe fijo'), radio('percent', '%', 'Porcentaje'));
+  const remove = h('button', { class: 'icon-button', type: 'button', 'aria-label': `Quitar a ${user.username}` }, svg(iconSvg('close')));
+
+  const el = h(
+    'li',
+    { class: 'participant' },
+    userAvatar(user),
+    h('span', { class: 'list-item__headline' }, user.username),
+    remove,
+    h(
+      'span',
+      { class: 'participant__value' },
+      segmented,
+      h(
+        'span',
+        { class: 'text-field text-field--dense' },
+        input,
+        h('label', { class: 'text-field__label', for: input.id }, `Parte de ${user.username}`),
+        suffix,
+        h('span', { class: 'text-field__supporting' }),
+      ),
+    ),
+  );
+  const row: Row = { user, kind, el, input };
+
+  segmented.addEventListener('change', (e) => {
+    row.kind = (e.target as HTMLInputElement).value as ShareKind;
+    suffix.textContent = row.kind === 'fixed' ? '€' : '%';
+    update();
+  });
+  input.addEventListener('input', update);
+  remove.addEventListener('click', () => {
+    rows = rows.filter((r) => r !== row);
+    el.remove();
+    update();
+    searchInput.focus();
+  });
+
+  rows.push(row);
+  participants.append(el);
+  return row;
+}
+
+let searchSeq = 0;
+const search = debounce(async (q: string) => {
+  const seq = ++searchSeq;
+  if (!q) return void (results.hidden = true);
+  try {
+    const { users } = await api<UserSearchResponse>('GET', `/users?q=${encodeURIComponent(q)}`);
+    if (seq !== searchSeq) return; // respuesta obsoleta
+    const added = new Set(rows.map((r) => r.user.id));
+    const candidates = users.filter((u) => u.id !== myId && !added.has(u.id));
+    results.replaceChildren(
+      ...(candidates.length
+        ? candidates.map((u) => {
+            const btn = h('button', { class: 'list-item', type: 'button' }, userAvatar(u, 'avatar--sm'), h('span', { class: 'list-item__headline' }, u.username));
+            btn.addEventListener('click', () => {
+              const row = addRow(u, 'fixed', '');
+              searchInput.value = '';
+              results.hidden = true;
+              update();
+              row.input.focus();
+            });
+            return h('li', null, btn);
+          })
+        : [h('li', { class: 'list-item list-item__supporting' }, 'Nadie con ese nombre')]),
+    );
+    results.hidden = false;
+  } catch (err) {
+    handleError(err);
+  }
+}, 250);
+
+searchInput.addEventListener('input', () => search(searchInput.value.trim().toLowerCase()));
+searchInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') results.hidden = true;
+  if (e.key === 'Enter') e.preventDefault(); // no enviar el formulario desde el buscador
+});
+
+// ---- Validación y resumen en vivo ----
+
+function update(): boolean {
+  participants.hidden = rows.length === 0;
+  const cost = parseEuros(priceInput.value);
+  setFieldError(priceInput, priceInput.value && (cost === null || cost === 0) ? 'Importe no válido (p. ej. 9,99).' : null);
+
+  let valid = nameInput.value.trim().length > 0 && cost !== null && cost > 0;
+  let assigned = 0;
+  for (const r of rows) {
+    const v = rowValue(r);
+    setFieldError(r.input, r.input.value && v === null ? (r.kind === 'percent' ? 'Entre 0 y 100.' : 'Importe no válido.') : null);
+    if (v === null) valid = false;
+    else if (cost) assigned += shareAmountCents(cost, r.kind, v);
+  }
+
+  sharesError.hidden = true;
+  if (!cost) {
+    summary.textContent = rows.length ? 'Indica el precio para ver el reparto.' : '';
+    summary.classList.remove('summary--error');
+  } else {
+    const over = assigned > cost;
+    summary.textContent = over
+      ? `Asignado ${formatCents(assigned)} de ${formatCents(cost)}: supera el precio en ${formatCents(assigned - cost)}`
+      : `Asignado ${formatCents(assigned)} de ${formatCents(cost)} · Tu parte ${formatCents(cost - assigned)}`;
+    summary.classList.toggle('summary--error', over);
+    if (over) valid = false;
+  }
+  saveBtn.disabled = !valid;
+  return valid;
+}
+
+nameInput.addEventListener('input', () => {
+  setFieldError(nameInput, null);
+  if (!newImage && !(existing?.imageVersion && !imageRemoved)) renderPreview();
+  update();
+});
+priceInput.addEventListener('input', update);
+
+// ---- Guardar ----
+
+function showServerError(err: HttpError): boolean {
+  const f = err.field;
+  if (f === 'name') setFieldError(nameInput, err.message);
+  else if (f === 'monthlyCostCents') setFieldError(priceInput, err.message);
+  else if (f?.startsWith('shares[')) {
+    const row = rows[Number(f.slice(7, -1))];
+    if (!row) return false;
+    setFieldError(row.input, err.message);
+  } else if (f === 'shares') {
+    sharesError.textContent = err.message;
+    sharesError.hidden = false;
+  } else return false;
+  return true;
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!update()) return;
+  const input: ProductInput = {
+    name: nameInput.value.trim(),
+    monthlyCostCents: parseEuros(priceInput.value) as number,
+    shares: rows.map((r) => ({ userId: r.user.id, kind: r.kind, value: rowValue(r) as number })),
+  };
+  saveBtn.disabled = true;
+
+  let saved: ProductDetail;
+  try {
+    saved =
+      productId === null
+        ? await api<ProductDetail>('POST', '/products', input)
+        : await api<ProductDetail>('PATCH', `/products/${productId}`, input);
+  } catch (err) {
+    saveBtn.disabled = false;
+    if (!(err instanceof HttpError && err.status === 400 && showServerError(err))) handleError(err);
+    return;
+  }
+
+  try {
+    if (newImage) await api<ProductDetail>('PUT', `/products/${saved.id}/image`, newImage.blob);
+    else if (imageRemoved && existing?.imageVersion) await api<ProductDetail>('DELETE', `/products/${saved.id}/image`);
+  } catch (err) {
+    // El producto ya existe: pasamos a modo edición para que reintentar haga PATCH.
+    existing = saved;
+    history.replaceState(null, '', `/product/edit?id=${saved.id}`);
+    setEditMode(saved.id);
+    saveBtn.disabled = false;
+    handleError(err);
+    toast('Producto guardado, pero la imagen no se pudo subir. Vuelve a intentarlo.');
+    return;
+  }
+  location.href = `/product?id=${saved.id}`;
+});
+
+void init();
