@@ -159,13 +159,34 @@ test('permisos: tercero 404, participante no edita ni desmarca, deudor o propiet
   const chargeId = ad.shares[0]!.unpaid[0]!.id;
   assert.equal((await outsider.post(`/api/charges/${chargeId}/pay`)).status, 404);
   assert.equal((await juan.post(`/api/charges/${chargeId}/pay`)).status, 404, 'otro participante no ve cargos ajenos');
+  const userA = { id: ids.andrea, username: 'andrea', avatarVersion: null };
+  const userX = { id: ids.xaime, username: 'xaime', avatarVersion: null };
   const paid = await andrea.post(`/api/charges/${chargeId}/pay`);
   assert.equal(paid.status, 200);
-  assert.equal(paid.json.charge.paidAt, '2026-12-01T12:00:00.000Z');
-  assert.equal((await andrea.post(`/api/charges/${chargeId}/unpay`)).status, 403);
+  assert.deepEqual(paid.json.charge,
+    { id: chargeId, period: '2026-12', amountCents: 200, paidAt: '2026-12-01T12:00:00.000Z', paidBy: userA, canUnpay: true });
+
+  // Regla 8: el deudor desmarca lo que marcó él; un tercero ni lo ve.
+  assert.equal((await outsider.post(`/api/charges/${chargeId}/unpay`)).status, 404);
+  assert.equal((await juan.post(`/api/charges/${chargeId}/unpay`)).status, 404);
+  const own = await andrea.post(`/api/charges/${chargeId}/unpay`);
+  assert.equal(own.status, 200);
+  assert.deepEqual(own.json.charge, { id: chargeId, period: '2026-12', amountCents: 200, paidAt: null, paidBy: null, canUnpay: false });
+  assert.equal((await andrea.post(`/api/charges/${chargeId}/unpay`)).status, 200, 'desmarcar algo pendiente no cambia nada');
+
+  // Marcado por el propietario: el deudor no lo desmarca (403); el propietario sí.
+  const byOwner = await xaime.post(`/api/charges/${chargeId}/pay`);
+  assert.equal(byOwner.status, 200, 'el propietario también puede marcar');
+  assert.deepEqual([byOwner.json.charge.paidBy, byOwner.json.charge.canUnpay], [userX, true]);
+  assert.equal((await andrea.post(`/api/charges/${chargeId}/pay`)).json.charge.canUnpay, false, 'ya pagado: lo marcó xaime');
+  const forbidden = await andrea.post(`/api/charges/${chargeId}/unpay`);
+  assert.deepEqual([forbidden.status, forbidden.json.error.code], [403, 'forbidden']);
+  const seen: ProductDetail = (await andrea.get(`/api/products/${p.id}`)).json;
+  assert.deepEqual(seen.shares[0]!.paid.map((c) => [c.id, c.paidBy?.username, c.canUnpay]), [[chargeId, 'xaime', false]]);
+  assert.deepEqual(seen.shares[0]!.unpaid, []);
   const unpaid = await xaime.post(`/api/charges/${chargeId}/unpay`);
-  assert.deepEqual(unpaid.json, { charge: { id: chargeId, period: '2026-12', amountCents: 200, paidAt: null } });
-  assert.equal((await xaime.post(`/api/charges/${chargeId}/pay`)).status, 200, 'el propietario también puede marcar');
+  assert.deepEqual(unpaid.json, { charge: { id: chargeId, period: '2026-12', amountCents: 200, paidAt: null, paidBy: null, canUnpay: false } });
+  assert.equal((await xaime.post(`/api/charges/${chargeId}/pay`)).status, 200);
 
   const juanShare = shareOf((await xaime.get(`/api/products/${p.id}`)).json, ids.juan);
   assert.equal((await andrea.post(`/api/shares/${juanShare.id}/pay-all`)).status, 404);

@@ -1,5 +1,5 @@
 // Copias de seguridad en Workers KV (regla 22). Un valor por copia: JSON gzip con todas las tablas salvo `sessions`
-// y sin imágenes (avatares y productos): son lo que más CPU cuesta y el plan gratuito da 10 ms por invocación.
+// y `payment_events` (cola de avisos efímera, ver NOT_BACKED_UP) y sin imágenes (avatares y productos): son lo que más CPU cuesta y el plan gratuito da 10 ms por invocación.
 // Al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo (mismo id).
 // Los metadatos de KV (BackupMeta) permiten listar sin leer los valores.
 import { TIME_ZONE, type BackupInfo, type BackupKind } from '@cartinos/shared';
@@ -21,7 +21,11 @@ export interface Kv {
 export const BACKUP_FORMAT = 'cartinos-backup';
 export const BACKUP_VERSION = 1;
 /** Última migración: una copia solo se restaura sobre el mismo esquema (backup.test.ts comprueba que coincide). */
-export const SCHEMA_MIGRATION = '0003';
+export const SCHEMA_MIGRATION = '0004';
+/** Migraciones anteriores cuyas copias tienen las mismas tablas y columnas (0004 solo añade payment_events, que no va en la copia). */
+export const COMPATIBLE_MIGRATIONS = new Set(['0003', SCHEMA_MIGRATION]);
+/** Tablas que no van en la copia: se vacían al restaurar (antes que las demás, por las FK). */
+export const NOT_BACKED_UP = ['sessions', 'payment_events'] as const;
 export const RETENTION: Record<BackupKind, number> = { auto: 14, 'pre-restore': 5, manual: 30 };
 export const AUTO_BACKUP_HOUR = 3;
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
@@ -166,7 +170,9 @@ export async function parseBackup(data: Uint8Array): Promise<BackupFile> {
   const f = value as Partial<BackupFile> | null;
   if (typeof f !== 'object' || f === null || f.format !== BACKUP_FORMAT) throw incompatible('formato desconocido');
   if (f.version !== BACKUP_VERSION) throw incompatible(`versión ${String(f.version)}`);
-  if (f.migration !== SCHEMA_MIGRATION) throw incompatible(`esquema ${String(f.migration)}, se esperaba ${SCHEMA_MIGRATION}`);
+  if (typeof f.migration !== 'string' || !COMPATIBLE_MIGRATIONS.has(f.migration)) {
+    throw incompatible(`esquema ${String(f.migration)}, se esperaba ${SCHEMA_MIGRATION}`);
+  }
   const tables = f.tables;
   if (typeof tables !== 'object' || tables === null) throw incompatible('sin tablas');
   const known = new Set(TABLES.map((t) => t.name));
@@ -192,7 +198,7 @@ const KEEP = '_restore_images';
 
 export function restoreStatements(db: Db, file: BackupFile): Stmt[] {
   const out: Stmt[] = [
-    stmt(db, 'DELETE FROM sessions'),
+    ...NOT_BACKED_UP.map((t) => stmt(db, `DELETE FROM ${t}`)),
     stmt(db, `DROP TABLE IF EXISTS ${KEEP}`),
     stmt(db, `CREATE TABLE ${KEEP} (tbl TEXT NOT NULL, id INTEGER NOT NULL, data BLOB, mime TEXT, at TEXT)`),
     ...IMAGES.map((i) => stmt(db, `INSERT INTO ${KEEP} SELECT '${i.table}', id, ${i.data}, ${i.mime}, ${i.at} FROM ${i.table} WHERE ${i.data} IS NOT NULL`)),

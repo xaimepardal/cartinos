@@ -13,6 +13,8 @@ erDiagram
   users ||--o{ groups : "administra"
   users ||--o{ notifications : "recibe"
   users ||--o{ push_subscriptions : "dispositivos"
+  users ||--o{ payment_events : "recibe / provoca"
+  products ||--o{ payment_events : ""
   groups ||--o{ group_members : ""
   groups |o--o{ products : "agrupa"
   products ||--o{ shares : "se reparte en"
@@ -87,11 +89,24 @@ erDiagram
     text p256dh
     text auth
   }
+  payment_events {
+    int id PK
+    int recipient_id FK
+    int actor_id FK
+    int product_id FK
+    int charge_id "sin FK"
+    text action "pay | unpay"
+    int amount_cents
+    text period
+    text created_at
+  }
   settings {
     text key PK "open_registration"
     text value
   }
 ```
+
+`payment_events` es la cola de avisos de pagos agrupados (regla 16): cada marca/desmarca inserta una fila por destinatario en el mismo batch, y el cron las convierte en avisos y las borra. `charge_id` no tiene FK para que el aviso no se pierda si un cargo pendiente se borra al editar el producto; el evento ya guarda importe y mes. No va en las copias de seguridad (como `sessions`) y se vacía al restaurar.
 
 Fuera de D1:
 
@@ -176,7 +191,7 @@ stateDiagram-v2
   Pendiente --> Avisado : cron ≥ 08:00 Madrid\nnotified_at + aviso billing_due
   Avisado --> Pagado : deudor o propietario marca\npaid_at, paid_marked_by
   Pendiente --> Pagado : marcado antes del aviso
-  Pagado --> Pendiente : propietario desmarca
+  Pagado --> Pendiente : desmarca el propietario o un admin\n(o el deudor si lo marcó él)
   Pendiente --> [*] : se quita al participante\n(solo el cargo del mes en curso se borra)
 ```
 

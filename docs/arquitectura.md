@@ -8,7 +8,7 @@ Una sola aplicación desplegada como **un Worker de Cloudflare**:
 - **API JSON** en `/api/*`, ejecutada por el Worker (`apps/api/src/worker.ts`).
 - **D1** (SQLite gestionado) como base de datos.
 - **Workers KV** para las copias de seguridad.
-- **Cron Trigger** cada hora para cargos, avisos y copias.
+- **Cron Trigger** cada 5 minutos para cargos, avisos (incluidos los de pagos agrupados) y copias.
 - **Web Push** saliente hacia los servicios push de cada navegador.
 
 No hay servidores propios, contenedores ni puertos abiertos en tu red.
@@ -26,7 +26,7 @@ flowchart LR
     W["Worker<br/>fetch() · scheduled()"]
     D1[("D1<br/>SQLite")]
     KV[("KV BACKUPS")]
-    CRON(["Cron 0 * * * *"])
+    CRON(["Cron */5 * * * *"])
   end
 
   PUSH["Servicios push<br/>FCM · Mozilla · Apple"]
@@ -76,7 +76,8 @@ cartinos/
 │     ├─ notify.ts       Inserción de avisos en el historial
 │     ├─ push.ts         Entrega de push con presupuesto de subpeticiones
 │     ├─ webpush.ts      VAPID (RFC 8292) y cifrado aes128gcm (RFC 8291)
-│     ├─ cron.ts         Tarea horaria
+│     ├─ payment-events.ts Cola y agrupación de avisos de pagos
+│     ├─ cron.ts         Tarea programada (cada 5 min)
 │     ├─ backup.ts       Copias en KV
 │     └─ routes/         users, products, charges, groups, notifications, admin
 ├─ apps/web/             Astro estático
@@ -118,6 +119,7 @@ classDiagram
   class Push { +deliverPending(budget=40) +vapidLoader() }
   class WebPush { +vapidAuthorization() +encrypt aes128gcm +sendPush() }
   class Cron { +runCron() }
+  class PaymentEvents { +paymentEventsInsert() +digestRead() +sendDigests() }
   class Backup { +create() +list() +restore() }
   class Routes { auth · users · products · charges · groups · notifications · admin }
 
@@ -131,7 +133,9 @@ classDiagram
   Notify ..> Push : pushPending → waitUntil
   Push --> WebPush
   App --> Cron : scheduled()
+  Routes --> PaymentEvents
   Cron --> Ledger
+  Cron --> PaymentEvents
   Cron --> Push
   Cron --> Backup
 ```
@@ -170,11 +174,12 @@ flowchart TB
 
 ## Tareas programadas
 
-Un único cron cada hora (`0 * * * *`, en UTC) que decide qué hacer según la hora local de Madrid:
+Un único cron cada 5 minutos (`*/5 * * * *`, en UTC) que decide qué hacer según la hora local de Madrid. Cada paso es idempotente, así que repetirlo 12 veces por hora (o dos ejecuciones a la vez) no duplica nada:
 
 | Paso | Cuándo | Qué |
 |---|---|---|
 | Cargos | Siempre | Genera los cargos pendientes de todos los productos. |
 | Avisos de día de pago | A partir de las 08:00 de Madrid | Avisa a cada participante con el cargo del mes sin pagar y lo marca como avisado. |
-| Push pendientes | Siempre | Reintenta los avisos de las últimas 48 h, hasta 40 envíos. |
-| Copia automática | A las 03:00 de Madrid, una al día | Guarda una copia en KV y aplica la retención. |
+| Avisos de pagos | Siempre | Agrupa la cola `payment_events` por destinatario y actor; si el último evento del grupo tiene ≥ 5 min, crea un aviso y borra los eventos (regla 16). |
+| Push pendientes | Siempre | Envía los avisos nuevos y reintenta los de las últimas 48 h, hasta 40 envíos. |
+| Copia automática | En la hora de las 03:00 de Madrid, una al día | Guarda una copia en KV y aplica la retención. |

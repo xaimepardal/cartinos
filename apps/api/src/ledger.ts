@@ -95,7 +95,30 @@ type ShareJoinRow = {
   id: number; product_id: number; owner_id: number; user_id: number; kind: ShareKind; value: number;
   end_period: string | null; username: string; avatar_updated_at: string | null; unpaid_cents: number;
 };
-type ChargeJoinRow = { id: number; share_id: number; period: string; amount_cents: number };
+/** Cargo con quién lo marcó (LEFT JOIN users m ON m.id = c.paid_marked_by). */
+export type ChargeViewRow = {
+  id: number; period: string; amount_cents: number; paid_at: string | null;
+  paid_marked_by: number | null; marker: string | null; marker_avatar: string | null;
+};
+type ChargeJoinRow = ChargeViewRow & { share_id: number };
+
+/** Regla 8: `any` = el que mira es propietario o admin (desmarca cualquiera); si no, solo lo que marcó él. */
+export function toCharge(c: ChargeViewRow, any: boolean, viewerId: number): Charge {
+  const paid = c.paid_at !== null;
+  return {
+    id: c.id,
+    period: c.period,
+    amountCents: c.amount_cents,
+    paidAt: c.paid_at,
+    paidBy: paid && c.paid_marked_by !== null && c.marker !== null
+      ? toUserPublic({ id: c.paid_marked_by, username: c.marker, avatar_updated_at: c.marker_avatar })
+      : null,
+    canUnpay: paid && (any || c.paid_marked_by === viewerId),
+  };
+}
+
+/** Pagados que se muestran por share en el detalle (regla 8). */
+export const PAID_SHOWN = 12;
 
 const VISIBLE = '(p.owner_id = ?1 OR EXISTS (SELECT 1 FROM shares v WHERE v.product_id = p.id AND v.user_id = ?1))';
 /**
@@ -130,7 +153,10 @@ export type ProductView = { detail: ProductDetail; summary: ProductSummary; list
  * `asOwner` (admin, regla 19): vista de propietario con todas las shares e isOwner true aunque no lo sea;
  * myDebtCents sigue siendo la deuda propia si además participa. Sin `asOwner`, `shareRows` ya viene filtrado (sharesSql).
  */
-function buildView(p: ProductJoinRow, shareRows: ShareJoinRow[], unpaidByShare: Map<number, Charge[]>, viewerId: number, asOwner = false): ProductView {
+type ChargesByShare = { unpaid: Map<number, Charge[]>; paid: Map<number, Charge[]> };
+const NO_CHARGES: ChargesByShare = { unpaid: new Map(), paid: new Map() };
+
+function buildView(p: ProductJoinRow, shareRows: ShareJoinRow[], charges: ChargesByShare, viewerId: number, asOwner = false): ProductView {
   const owns = p.owner_id === viewerId;
   const isOwner = owns || asOwner;
   const shares: ShareDetail[] = [];
@@ -150,7 +176,8 @@ function buildView(p: ProductJoinRow, shareRows: ShareJoinRow[], unpaidByShare: 
       value: s.value,
       monthlyCents,
       unpaidCents: s.unpaid_cents,
-      unpaid: unpaidByShare.get(s.id) ?? [],
+      unpaid: charges.unpaid.get(s.id) ?? [],
+      paid: charges.paid.get(s.id) ?? [],
     });
   }
 
@@ -200,9 +227,9 @@ export function buildList(results: unknown[][], viewerId: number, admin = false)
   }
   const views = products.map((p) => {
     const rows = byProduct.get(p.id) ?? [];
-    if (!admin || p.owner_id === viewerId) return buildView(p, rows, new Map(), viewerId);
+    if (!admin || p.owner_id === viewerId) return buildView(p, rows, NO_CHARGES, viewerId);
     const mine = rows.filter((s) => s.user_id === viewerId);
-    return mine.length > 0 ? buildView(p, mine, new Map(), viewerId) : buildView(p, rows, new Map(), viewerId, true);
+    return mine.length > 0 ? buildView(p, mine, NO_CHARGES, viewerId) : buildView(p, rows, NO_CHARGES, viewerId, true);
   });
   return { views, totals };
 }
@@ -220,30 +247,33 @@ export async function listViews(db: Db, viewerId: number, pre: Stmt[] = []): Pro
  * `admin`: cualquier producto, en vista de propietario (asOwner).
  */
 export async function detailView(db: Db, viewerId: number, productId: number, pre: Stmt[] = [], admin = false): Promise<ProductView | null> {
-  const [products, shares, charges] = after(
+  const chargeCols = `c.id, c.share_id, c.period, c.amount_cents, c.paid_at, c.paid_marked_by, m.username AS marker, m.avatar_updated_at AS marker_avatar`;
+  const chargeFrom = `FROM charges c JOIN shares s ON s.id = c.share_id JOIN products p ON p.id = s.product_id LEFT JOIN users m ON m.id = c.paid_marked_by
+         WHERE s.product_id = ?2 AND ${admin ? '(?1 = ?1)' : '(p.owner_id = ?1 OR s.user_id = ?1)'}`;
+  const [products, shares, unpaidRows, paidRows] = after(
     await db.batch([
       ...pre,
       stmt(db, productsSql('AND p.id = ?2', admin), viewerId, productId),
       stmt(db, sharesSql('AND s.product_id = ?2', admin), viewerId, productId),
+      stmt(db, `SELECT ${chargeCols} ${chargeFrom} AND c.paid_at IS NULL ORDER BY c.period`, viewerId, productId),
+      // Últimos pagados de cada share (del más reciente al más antiguo), en la misma consulta para todas.
       stmt(
         db,
-        `SELECT c.id, c.share_id, c.period, c.amount_cents FROM charges c
-         JOIN shares s ON s.id = c.share_id JOIN products p ON p.id = s.product_id
-         WHERE s.product_id = ?2 AND ${admin ? '(?1 = ?1)' : '(p.owner_id = ?1 OR s.user_id = ?1)'} AND c.paid_at IS NULL ORDER BY c.period`,
-        viewerId, productId,
+        `SELECT * FROM (
+           SELECT ${chargeCols}, row_number() OVER (PARTITION BY c.share_id ORDER BY c.period DESC, c.id DESC) AS rn
+           ${chargeFrom} AND c.paid_at IS NOT NULL
+         ) WHERE rn <= ?3 ORDER BY share_id, rn`,
+        viewerId, productId, PAID_SHOWN,
       ),
     ]),
     pre,
-  ) as [ProductJoinRow[], ShareJoinRow[], ChargeJoinRow[]];
+  ) as [ProductJoinRow[], ShareJoinRow[], ChargeJoinRow[], ChargeJoinRow[]];
   const p = products[0];
   if (!p) return null;
-  const unpaid = new Map<number, Charge[]>();
-  for (const c of charges) {
-    const list = unpaid.get(c.share_id) ?? [];
-    list.push({ id: c.id, period: c.period, amountCents: c.amount_cents, paidAt: null });
-    unpaid.set(c.share_id, list);
-  }
-  return buildView(p, shares, unpaid, viewerId, admin);
+  const any = admin || p.owner_id === viewerId;
+  const byShare = (rows: ChargeJoinRow[]) =>
+    new Map([...Map.groupBy(rows, (c) => c.share_id)].map(([k, list]) => [k, list.map((c) => toCharge(c, any, viewerId))]));
+  return buildView(p, shares, { unpaid: byShare(unpaidRows), paid: byShare(paidRows) }, viewerId, admin);
 }
 
 /** Producto visible (propietario o participante, actual o pasado; cualquiera para el admin), sin vistas; null si no. */
@@ -263,7 +293,7 @@ export function buildAdminList(results: unknown[][], viewerId: number): (Product
   return products.map((p) => {
     const rows = byProduct.get(p.id) ?? [];
     return {
-      ...buildView(p, rows, new Map(), viewerId, true).summary,
+      ...buildView(p, rows, NO_CHARGES, viewerId, true).summary,
       participants: rows.filter((s) => s.end_period === null).length,
       debtCents: rows.reduce((n, s) => n + s.unpaid_cents, 0),
     };

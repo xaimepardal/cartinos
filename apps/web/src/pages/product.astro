@@ -29,8 +29,7 @@ import Icon from '../components/Icon.astro';
       </div>
     </div>
 
-    <h3 id="shares-title" class="section-title">Meses pendientes</h3>
-    <div id="shares" class="stack"></div>
+    <h3 id="shares-title" class="section-title">Meses pendientes</h3>    <div id="shares" class="stack"></div>
     <p id="no-shares" class="body-medium" hidden>Aún no hay nadie más en este producto. Edítalo para añadir participantes.</p>
   </section>
 
@@ -41,6 +40,17 @@ import Icon from '../components/Icon.astro';
       <div class="dialog__actions">
         <button class="btn btn--text" value="cancel">Cancelar</button>
         <button class="btn btn--text btn--danger" value="confirm">Archivar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="unpay-dialog" class="dialog" aria-labelledby="unpay-title" aria-describedby="unpay-body">
+    <form method="dialog">
+      <h2 id="unpay-title" class="dialog__title">¿Desmarcar pago?</h2>
+      <p id="unpay-body" class="dialog__body"></p>
+      <div class="dialog__actions">
+        <button class="btn btn--text" value="cancel">Cancelar</button>
+        <button class="btn btn--text btn--danger" value="confirm">Desmarcar</button>
       </div>
     </form>
   </dialog>

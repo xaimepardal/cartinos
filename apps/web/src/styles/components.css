@@ -804,6 +804,65 @@ button.list-item:active {
   flex: 1;
 }
 
+/* Pagados de una share (plegable, al final de su lista) */
+.paid-history > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 16px;
+  font: var(--md-sys-typescale-label-large);
+  color: var(--md-sys-color-primary);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.paid-history > summary::-webkit-details-marker {
+  display: none;
+}
+
+.paid-history > summary:hover {
+  background: color-mix(in oklch, var(--md-sys-color-on-surface) var(--md-sys-state-hover), transparent);
+}
+
+.paid-history > summary:focus-visible {
+  outline-offset: -3px;
+}
+
+.paid-history > summary .icon {
+  transition: transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.paid-history[open] > summary .icon {
+  transform: rotate(90deg);
+}
+
+.paid-history__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.paid-history__list > li + li {
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.paid-item {
+  gap: 12px;
+  padding-block: 6px;
+  padding-inline-end: 4px;
+}
+
+.paid-item .list-item__headline {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.paid-item .btn {
+  padding-inline: 8px;
+}
+
 .participant {
   display: grid;
   grid-template-columns: auto 1fr auto;

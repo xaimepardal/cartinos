@@ -99,15 +99,16 @@ export function createApp(opts: AppOptions = {}) {
       return toResponse(request.method, reply);
     },
 
-    /** Cron Trigger (wrangler.jsonc: cada hora). */
+    /** Cron Trigger (wrangler.jsonc: cada 5 min). */
     async scheduled(_controller: unknown, env: AppEnv, exec?: ExecCtx): Promise<void> {
       const task = (async () => {
         const t = now();
         try {
           const result = await runCron(env.DB, t, await loadVapid(env), pushFetch);
-          if (result.billingDue > 0 || (result.push?.notifications ?? 0) > 0) console.log('cron', JSON.stringify(result));
+          if (result.billingDue > 0 || result.paymentDigests > 0 || (result.push?.notifications ?? 0) > 0) console.log('cron', JSON.stringify(result));
         } finally {
-          // Regla 22: copia diaria a las 03:00 de Madrid (el cron es horario), aunque falle lo anterior.
+          // Regla 22: copia diaria en la hora de las 03:00 de Madrid, aunque falle lo anterior. Corre cada 5 min:
+          // autoBackup no hace nada fuera de esa hora ni si ya hay copia automática de hoy.
           if (env.BACKUPS) {
             const backup = await autoBackup(env.DB, env.BACKUPS, t, madridHour(t));
             if (backup) console.log('backup', JSON.stringify(backup));
