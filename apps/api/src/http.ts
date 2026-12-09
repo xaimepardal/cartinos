@@ -1,4 +1,3 @@
-import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:http';
 import type { ApiError, ValidationError } from '@cartinos/shared';
 
 export class HttpError extends Error {
@@ -17,22 +16,23 @@ export const badRequest = (e: ValidationError): HttpError => new HttpError(400, 
 export const notFound = (message = 'No encontrado.'): HttpError => new HttpError(404, 'not_found', message);
 export const forbidden = (message = 'No tienes permiso.'): HttpError => new HttpError(403, 'forbidden', message);
 
-export type Reply = { status?: number; json?: unknown; body?: Uint8Array; headers?: OutgoingHttpHeaders };
+export type Reply = { status?: number; json?: unknown; body?: Uint8Array; headers?: Record<string, string> };
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-type Route<C> = { method: Method; parts: string[]; handler: (ctx: C, params: Record<string, number>) => Reply | Promise<Reply> };
+type Handler<C> = (ctx: C, params: Record<string, number>) => Promise<Reply>;
+type Route<C> = { method: Method; parts: string[]; handler: Handler<C> };
 
 /** Router mínimo. Los segmentos `:x` solo aceptan enteros positivos (ids). */
 export class Router<C> {
   #routes: Route<C>[] = [];
 
-  add(method: Method, pattern: string, handler: Route<C>['handler']): this {
+  add(method: Method, pattern: string, handler: Handler<C>): this {
     this.#routes.push({ method, parts: pattern.split('/').filter(Boolean), handler });
     return this;
   }
 
   /** null si ninguna ruta coincide con la ruta; 405 si coincide la ruta pero no el método. */
-  match(method: string, path: string): { handler: Route<C>['handler']; params: Record<string, number> } | null {
+  match(method: string, path: string): { handler: Handler<C>; params: Record<string, number> } | null {
     const segs = path.split('/').filter(Boolean);
     let pathMatched = false;
     for (const route of this.#routes) {
@@ -56,43 +56,53 @@ export class Router<C> {
 
 export const MAX_JSON_BYTES = 64 * 1024;
 
-export async function readBody(req: IncomingMessage, limit: number, tooLarge: HttpError): Promise<Buffer> {
-  const declared = Number(req.headers['content-length']);
-  if (Number.isFinite(declared) && declared > limit) throw tooLarge;
-  const chunks: Buffer[] = [];
+export async function readBody(req: Request, limit: number, tooLarge: HttpError): Promise<Uint8Array> {
+  if (Number(req.headers.get('content-length')) > limit) throw tooLarge;
+  if (!req.body) return new Uint8Array(0);
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
   let size = 0;
-  for await (const chunk of req as AsyncIterable<Buffer>) {
-    size += chunk.length;
-    if (size > limit) throw tooLarge;
-    chunks.push(chunk);
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      throw tooLarge;
+    }
+    chunks.push(value);
   }
-  return Buffer.concat(chunks);
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.byteLength;
+  }
+  return out;
 }
 
-export async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+export async function readJson(req: Request): Promise<Record<string, unknown>> {
   const buf = await readBody(req, MAX_JSON_BYTES, new HttpError(413, 'body_too_large', 'Cuerpo demasiado grande.'));
   if (buf.length === 0) return {};
   try {
-    const value: unknown = JSON.parse(buf.toString('utf8'));
+    const value: unknown = JSON.parse(new TextDecoder().decode(buf));
     if (typeof value === 'object' && value !== null && !Array.isArray(value)) return value as Record<string, unknown>;
   } catch {}
   throw new HttpError(400, 'invalid_json', 'JSON no válido.');
 }
 
-export function mediaType(req: IncomingMessage): string {
-  return (req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase();
-}
+export const mediaType = (req: Request): string => (req.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
 
-export function send(req: IncomingMessage, res: ServerResponse, reply: Reply): void {
-  const headers: OutgoingHttpHeaders = { ...reply.headers };
-  let body: Uint8Array | undefined = reply.body;
+export function toResponse(method: string, reply: Reply): Response {
+  const headers = new Headers(reply.headers);
+  let body: string | Uint8Array | null = reply.body ?? null;
   if (reply.json !== undefined) {
-    body = Buffer.from(JSON.stringify(reply.json));
-    headers['content-type'] = 'application/json; charset=utf-8';
+    body = JSON.stringify(reply.json);
+    headers.set('content-type', 'application/json; charset=utf-8');
   }
-  if (body) headers['content-length'] = body.length;
-  res.writeHead(reply.status ?? 200, headers);
-  res.end(req.method === 'HEAD' ? undefined : body);
+  const status = reply.status ?? 200;
+  const empty = method === 'HEAD' || status === 204 || status === 304;
+  return new Response(empty ? null : body, { status, headers });
 }
 
 export function errorReply(err: unknown): Reply {
@@ -105,7 +115,7 @@ export function errorReply(err: unknown): Reply {
   return { status: 500, json: { error: { code: 'internal', message: 'Error interno.' } } satisfies ApiError };
 }
 
-export function parseCookies(header: string | undefined): Record<string, string> {
+export function parseCookies(header: string | null): Record<string, string> {
   const out: Record<string, string> = {};
   for (const part of (header ?? '').split(';')) {
     const i = part.indexOf('=');
@@ -113,3 +123,5 @@ export function parseCookies(header: string | undefined): Record<string, string>
   }
   return out;
 }
+
+export const isUniqueViolation = (err: unknown): boolean => err instanceof Error && /UNIQUE constraint failed/.test(err.message);

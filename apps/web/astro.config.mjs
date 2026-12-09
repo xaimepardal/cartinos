@@ -5,6 +5,7 @@ export default defineConfig({
   trailingSlash: 'never',
   build: { format: 'file' },
   vite: {
-    server: { proxy: { '/api': 'http://localhost:3000' } },
+    // changeOrigin: false conserva Host (localhost:4321): el Worker valida Origin y construye enlaces con él.
+    server: { proxy: { '/api': { target: 'http://localhost:8787', changeOrigin: false } } },
   },
 });

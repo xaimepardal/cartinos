@@ -1,0 +1,1 @@
+CARTINOS_SECRET=<64 caracteres hex: openssl rand -hex 32>

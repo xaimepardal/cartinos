@@ -1,8 +1,18 @@
-// Arranca API (con --watch) y Astro dev en paralelo; Ctrl+C para ambos.
-import { spawn } from 'node:child_process';
+// Migraciones D1 locales y luego wrangler dev (API + assets, :8787) y astro dev (:4321, proxy /api → :8787).
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync } from 'node:fs';
+
+const config = ['--config', 'apps/api/wrangler.jsonc'];
+if (!existsSync('apps/api/.dev.vars')) {
+  console.error('Falta apps/api/.dev.vars: cp apps/api/.dev.vars.example apps/api/.dev.vars y pon CARTINOS_SECRET (openssl rand -hex 32).');
+  process.exit(1);
+}
+// wrangler exige que exista el directorio de assets; en desarrollo las páginas las sirve astro dev.
+mkdirSync('apps/web/dist', { recursive: true });
+execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'cartinos', '--local', ...config], { stdio: 'inherit' });
 
 const procs = [
-  spawn(process.execPath, ['--watch', 'apps/api/src/main.ts'], { stdio: 'inherit' }),
+  spawn('npx', ['wrangler', 'dev', '--port', '8787', ...config], { stdio: 'inherit' }),
   spawn('npm', ['run', 'dev', '-w', '@cartinos/web'], { stdio: 'inherit' }),
 ];
 

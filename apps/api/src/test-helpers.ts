@@ -1,59 +1,51 @@
-import { randomBytes } from 'node:crypto';
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { createApp } from './app.ts';
-import { openDb, type Db } from './db.ts';
+import { toHex } from './crypto.ts';
+import type { AppEnv } from './context.ts';
+import { openTestDb } from './test-d1.ts';
+
+export const BASE = 'http://localhost';
 
 export type TestEnv = {
-  base: string;
-  db: Db;
+  env: AppEnv;
   clock: { now: Date };
-  close: () => Promise<void>;
+  close: () => void;
   client: () => Client;
 };
 
-export async function startTestServer(start = '2026-12-15T12:00:00Z', rateLimit = 1000): Promise<TestEnv> {
-  const db = openDb(':memory:');
+/** La misma factoría que exporta worker.ts, con reloj inyectado, D1 sobre node:sqlite y ASSETS falso. */
+export function startTestApp(start = '2026-12-15T12:00:00Z', rateLimit = 1000): TestEnv {
+  const db = openTestDb();
   const clock = { now: new Date(start) };
-  const server: Server = createServer(createApp({ db, now: () => clock.now, secret: randomBytes(32), publicUrl: 'http://localhost:4321', rateLimit }));
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  return {
-    base,
-    db,
-    clock,
-    client: () => new Client(base),
-    close: () =>
-      new Promise((r) => {
-        server.closeAllConnections();
-        server.close(() => {
-          db.close();
-          r();
-        });
-      }),
+  const worker = createApp({ now: () => clock.now, rateLimit });
+  const env: AppEnv = {
+    DB: db,
+    ASSETS: { fetch: async (req) => new Response(`asset ${new URL(req.url).pathname}`, { headers: { 'content-type': 'text/html' } }) },
+    CARTINOS_SECRET: toHex(crypto.getRandomValues(new Uint8Array(32))),
   };
+  const fetch = (req: Request) => worker.fetch(req, env, {});
+  return { env, clock, client: () => new Client(fetch), close: () => db.close() };
 }
 
-/** Cliente fetch con su propia cookie de sesión. */
+/** Cliente con su propia cookie de sesión que llama directamente a worker.fetch. */
 export class Client {
-  base: string;
+  #fetch: (req: Request) => Promise<Response>;
   cookie = '';
-  constructor(base: string) {
-    this.base = base;
+  constructor(fetch: (req: Request) => Promise<Response>) {
+    this.#fetch = fetch;
   }
 
   async req(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number; json: any; res: Response }> {
-    const init: RequestInit = { method, headers: { ...headers } };
-    const h = init.headers as Record<string, string>;
+    const h: Record<string, string> = { ...headers };
+    let payload: string | Uint8Array | undefined;
     if (this.cookie) h.cookie = this.cookie;
     if (body instanceof Uint8Array) {
       h['content-type'] ??= 'image/webp';
-      init.body = body;
+      payload = body;
     } else if (body !== undefined || method === 'POST' || method === 'PATCH' || method === 'PUT') {
       h['content-type'] ??= 'application/json';
-      if (body !== undefined) init.body = JSON.stringify(body);
+      if (body !== undefined) payload = typeof body === 'string' ? body : JSON.stringify(body);
     }
-    const res = await fetch(this.base + path, init);
+    const res = await this.#fetch(new Request(BASE + path, { method, headers: h, body: payload }));
     const setCookie = res.headers.get('set-cookie');
     if (setCookie) {
       const value = setCookie.split(';')[0]!;
@@ -79,9 +71,10 @@ export class Client {
 
 /** WebP mínimo válido para las cabeceras que comprobamos. */
 export function fakeWebp(size = 64): Uint8Array {
-  const buf = Buffer.alloc(size);
-  buf.write('RIFF', 0, 'latin1');
-  buf.writeUInt32LE(size - 8, 4);
-  buf.write('WEBP', 8, 'latin1');
+  const buf = new Uint8Array(size);
+  const ascii = (s: string, at: number) => buf.set(Array.from(s, (c) => c.charCodeAt(0)), at);
+  ascii('RIFF', 0);
+  new DataView(buf.buffer).setUint32(4, size - 8, true);
+  ascii('WEBP', 8);
   return buf;
 }
