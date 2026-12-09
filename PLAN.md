@@ -91,6 +91,15 @@ Organizan productos y usuarios; no cambian quién paga ni quién debe (eso sigue
 8. Marcar pagado: lo puede hacer el deudor o el propietario (se guarda `paid_marked_by`). Desmarcar: solo el propietario. Opción "pagar todo lo pendiente" por share.
 9. Visibilidad: un producto lo ven su propietario y sus participantes. Cada participante ve solo su share; el propietario ve todas.
 
+## Administración
+
+18. Usuarios con `is_admin`. El **primer usuario registrado** es admin; más admins desde el panel o con `npm run admin -- make-admin <username>`. Siempre debe quedar al menos un admin activo, y un admin no puede desactivarse ni quitarse el rol a sí mismo.
+19. El admin **controla todo**: pasa los permisos de productos, grupos y cargos como si fuera propietario o administrador del grupo. Los avisos de esos cambios llegan a los afectados como siempre (el actor es el admin).
+20. Usuarios: crear (devuelve enlace y QR), ver el enlace y QR de cualquiera, regenerarlo (cierra sus sesiones), renombrar, quitar foto, dar o quitar admin y **desactivar/reactivar**. No se borran usuarios: desactivar impide entrar, cierra sesiones y los quita del buscador; su historial de cargos se conserva.
+21. Ajuste **registro abierto** (por defecto sí). Cerrado: solo el admin crea cuentas y la pantalla de inicio sin sesión dice "Pide tu enlace al administrador".
+
+Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, y por usuario: enlace + copiar + QR, regenerar, renombrar, admin, desactivar), **Productos** y **Grupos** (listas globales que abren `/product?id=` y `/group?id=` con permisos de edición) y **Ajustes** (registro abierto).
+
 ## Notificaciones
 
 Web Push estándar (VAPID + cifrado `aes128gcm`, RFC 8291/8292) implementado con WebCrypto, sin librerías. Cada aviso se guarda además en `notifications` (historial en la web) y se envía a todas las suscripciones del usuario. Nunca se notifica a quien provoca el cambio.

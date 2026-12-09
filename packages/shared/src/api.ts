@@ -33,7 +33,7 @@ export type RotateKeyResponse = { accessLink: string };
 /** POST /auth/logout → 204 */
 
 /** GET /me → 200 | 401 */
-export type MeResponse = { user: UserPublic; totals: Totals; unreadNotifications: number };
+export type MeResponse = { user: UserPublic; totals: Totals; unreadNotifications: number; isAdmin: boolean };
 
 /** PATCH /me → 200 | 409 username_taken */
 export type UpdateMeRequest = { username: string };
@@ -171,3 +171,44 @@ export type PushPayload = { title: string; body: string; url: string; tag: strin
 export type PushPublicKeyResponse = { publicKey: string };
 /** POST /push/subscriptions → 204. DELETE /push/subscriptions {endpoint} → 204 */
 export type PushSubscriptionInput = { endpoint: string; keys: { p256dh: string; auth: string } };
+
+// ---- Administración (todas bajo /admin, 403 not_admin si el usuario no es admin) ----
+// Además, un admin pasa todas las comprobaciones de permisos de /products, /groups, /charges y /shares
+// como si fuera el propietario o el administrador del grupo.
+
+export type AdminUser = UserPublic & {
+  isAdmin: boolean;
+  disabled: boolean;
+  createdAt: string;
+  /** Última actividad de cualquiera de sus sesiones, o null. */
+  lastSeenAt: string | null;
+  ownedProducts: number;
+  participations: number;
+  totals: Totals;
+};
+
+/** GET /admin/users?q= → todos (incluidos desactivados), ordenados por username */
+export type AdminUserListResponse = { users: AdminUser[] };
+
+/** POST /admin/users → 201. Crea el usuario y devuelve su enlace. */
+export type AdminCreateUserRequest = { username: string; isAdmin?: boolean };
+
+/** POST /admin/users, GET /admin/users/:id/access-link, POST /admin/users/:id/rotate-key (cierra sus sesiones) */
+export type AdminUserLinkResponse = { user: AdminUser; accessLink: string };
+
+/**
+ * PATCH /admin/users/:id → { user: AdminUser }. Desactivar cierra sus sesiones y lo saca del buscador.
+ * 409 last_admin si dejaría el sistema sin admins activos; 409 self si un admin intenta desactivarse o quitarse el rol a sí mismo.
+ */
+export type AdminUpdateUserRequest = { username?: string; isAdmin?: boolean; disabled?: boolean };
+/** DELETE /admin/users/:id/avatar → { user: AdminUser } */
+
+/** GET /admin/products → todos, incluidos archivados. GET /admin/groups → todos. */
+export type AdminProductListResponse = { products: (ProductSummary & { participants: number; debtCents: number })[] };
+export type AdminGroupListResponse = { groups: (GroupRef & { admin: UserPublic; memberCount: number; productCount: number })[] };
+
+/** GET/PATCH /admin/settings. Con registro cerrado, POST /auth/register → 403 registration_closed. */
+export type AdminSettings = { openRegistration: boolean };
+
+/** GET /settings/public (sin sesión) → para que la pantalla de inicio sepa si mostrar el registro. */
+export type PublicSettings = { openRegistration: boolean };
