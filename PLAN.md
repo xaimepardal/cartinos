@@ -101,10 +101,8 @@ Los tipos de request/response viven en `packages/shared/src/api.ts` y son el con
 | GET | `/users/:id/avatar` | imagen con `ETag` = `avatar_updated_at`; 404 si no tiene |
 | GET | `/users?q=` | búsqueda por prefijo de username (para añadir participantes) |
 | GET/POST | `/products` | listar con saldos ya calculados para la home (`myDebtCents` o `owedBy: [{user, cents}]`) / crear |
-| GET/PATCH/DELETE | `/products/:id` | detalle con shares y saldos / editar / archivar |
-| PUT | `/products/:id/shares` | reemplaza el conjunto de shares (validación regla 3) |
+| GET/PATCH/DELETE | `/products/:id` | detalle con shares y saldos / editar (nombre, coste y shares en un `ProductInput`) / archivar |
 | PUT / DELETE / GET | `/products/:id/image` | igual que el avatar (WebP, 256 px, máx. 100 KB, `ETag`); solo el propietario escribe |
-| GET | `/charges?status=unpaid` | mis cargos pendientes (como deudor) |
 | POST | `/charges/:id/pay` · `/charges/:id/unpay` | reglas 8 |
 | POST | `/shares/:id/pay-all` | paga todo lo pendiente |
 
