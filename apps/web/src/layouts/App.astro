@@ -31,6 +31,8 @@ const { title, back, noAvatar = false } = Astro.props;
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Cartiños" />
+    <!-- Bloqueante y externo (la CSP no permite inline): aplica el tema guardado antes de pintar. -->
+    <script is:inline src="/theme.js"></script>
     <title>{title ? `${title} · Cartiños` : 'Cartiños'}</title>
   </head>
   <body>
@@ -43,6 +45,10 @@ const { title, back, noAvatar = false } = Astro.props;
         ) : null
       }
       <h1 class="top-app-bar__title">Cartiños</h1>
+      <button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Cambiar tema">
+        <Icon name="darkMode" />
+        <Icon name="lightMode" />
+      </button>
       {
         !noAvatar && (
           <>
@@ -64,6 +70,7 @@ const { title, back, noAvatar = false } = Astro.props;
     <div id="snackbar" class="snackbar" role="status" aria-live="polite"></div>
     <script>
       import '../scripts/sw-register.ts';
+      import '../scripts/theme.ts';
     </script>
   </body>
 </html>
