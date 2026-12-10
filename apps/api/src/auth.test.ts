@@ -192,3 +192,9 @@ test('Worker: https → cookie Secure y enlace con el origin de la petición; IP
     t.close();
   }
 });
+
+test('cabeceras de seguridad en /api', async () => {
+  const res = await createApp().fetch(new Request('http://localhost/api/health'), { DB: null as never, ASSETS: { fetch: async () => new Response() }, CARTINOS_SECRET: 'a'.repeat(64) });
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  assert.match(res.headers.get('content-security-policy')!, /frame-ancestors 'none'/);
+});

@@ -55,6 +55,14 @@ Si no puedes ver un recurso, la respuesta es **404**, no 403, para no revelar qu
 - **Cuerpos JSON:** límite de 64 KB. Copias subidas: límite propio.
 - **Suscripciones push:** el endpoint tiene que ser `https`, y cada usuario tiene como máximo 10.
 
+## Cabeceras HTTP
+
+- **Estáticos** (`apps/web/public/_headers`):
+  - CSP solo `'self'`: sin scripts ni hojas de estilo inline (Astro está configurado para no generarlos). Se permiten los atributos `style=` sueltos, y en imágenes `data:`/`blob:` para la vista previa del recorte.
+  - `frame-ancestors 'none'` y `X-Frame-Options: DENY`: ninguna web puede incrustar la app.
+  - Además: `nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` restrictiva y `COOP same-origin`.
+- **API** (`app.ts`): `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `nosniff`, `no-referrer` y `Cache-Control: no-store`, salvo las imágenes, que usan `ETag`.
+
 ## Rate limiting
 
 `/auth/register` y `/auth/key` admiten 10 intentos por minuto e IP (`CF-Connecting-IP`). El contador vive en memoria de cada isolate, así que es una protección **best-effort**: frena abusos, no ataques distribuidos. Adivinar una clave de 256 bits por fuerza bruta no es viable de todos modos.
@@ -76,7 +84,6 @@ Si no puedes ver un recurso, la respuesta es **404**, no 403, para no revelar qu
 | Riesgo | Estado |
 |---|---|
 | Un enlace filtrado da acceso hasta que se regenera | Aceptado por diseño. Se mitiga regenerándolo desde el perfil o el admin. |
-| Sin cabeceras de seguridad en los estáticos (CSP, `X-Frame-Options`, `Referrer-Policy`) | **Pendiente.** Se pueden añadir con `apps/web/public/_headers`. |
 | Rate limit no global | Aceptado. Si hiciera falta, usar el binding de Rate Limiting de Workers. |
 | El admin ve los enlaces de todos | Por diseño (regla 20). |
 | Sin registro de auditoría de acciones del admin | Pendiente. Los afectados reciben aviso de los cambios en sus productos y grupos. |

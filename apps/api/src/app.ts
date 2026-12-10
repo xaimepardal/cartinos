@@ -27,6 +27,13 @@ export type ExecCtx = { waitUntil?(promise: Promise<unknown>): void };
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
+/** Respuestas de /api: nunca se interpretan como documento ni se incrustan (imágenes y JSON incluidos). */
+const API_SECURITY_HEADERS = {
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+};
+
 const router = new Router<Ctx>();
 router.add('GET', '/api/health', async () => ({ json: { ok: true } }));
 authRoutes(router);
@@ -95,7 +102,7 @@ export function createApp(opts: AppOptions = {}) {
       } catch (err) {
         reply = errorReply(err);
       }
-      reply.headers = { 'cache-control': 'no-store', ...reply.headers };
+      reply.headers = { 'cache-control': 'no-store', ...reply.headers, ...API_SECURITY_HEADERS };
       return toResponse(request.method, reply);
     },
 
