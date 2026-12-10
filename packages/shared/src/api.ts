@@ -114,10 +114,31 @@ export type ProductDetail = Omit<ProductSummary, 'owedBy'> & { shares: ShareDeta
 /** POST /products → 201 ProductDetail; PATCH /products/:id → ProductDetail; DELETE /products/:id → 204 (archiva) */
 /** PUT /products/:id/image (image/webp, máx. 100 KB) → ProductDetail; DELETE → ProductDetail; GET → imagen | 404 */
 
+/**
+ * Archivados (regla 24, propietario o admin):
+ * POST /products/:id/unarchive → ProductDetail (409 not_archived). Vuelve a cobrar desde firstPeriod(hoy).
+ * POST /products/:id/purge {name} → 204. Borrado definitivo: 409 not_archived, 409 has_debt, 400 name_mismatch.
+ */
+export type PurgeProductRequest = { name: string };
+
 // ---- Cargos ----
 
 /** POST /charges/:id/pay (deudor o propietario), POST /charges/:id/unpay (propietario, admin o el deudor si lo marcó él) */
 export type ChargeResponse = { charge: Charge };
+
+/**
+ * POST /shares/:id/charges (propietario o admin): da de alta meses anteriores sin pagar, de `from` a `to` ambos incluidos.
+ * `to` ≤ mes en curso; como mucho 36 meses por petición. Los meses que ya tienen cargo se omiten (no se sobrescriben).
+ * Un único aviso al deudor ('charges_added'). 400 invalid_period, 404/403 como el resto.
+ */
+export type AddChargesRequest = { from: Period; to: Period; amountCents: number };
+export type AddChargesResponse = { created: Charge[]; skipped: Period[] };
+
+/**
+ * PATCH /charges/:id (propietario o admin): corrige el importe de un cargo NO pagado (409 already_paid si está pagado).
+ * 0 = condonado: deja de contar como deuda. Aviso al deudor ('charge_changed').
+ */
+export type UpdateChargeRequest = { amountCents: number };
 
 /** POST /shares/:id/pay-all (deudor o propietario) */
 export type PayAllResponse = { paid: number };
@@ -158,7 +179,10 @@ export type NotificationKind =
   | 'share_removed'
   | 'product_archived'
   | 'group_added'
-  | 'group_removed';
+  | 'group_removed'
+  | 'charges_added'
+  | 'charge_changed'
+  | 'product_unarchived';
 
 export type AppNotification = {
   id: number;
