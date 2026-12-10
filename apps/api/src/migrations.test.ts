@@ -81,3 +81,32 @@ test('0009 quita los grupos sin perder productos, cargos, precios, pausas, event
   assert.deepEqual(['shares', 'charges', 'product_prices', 'payment_events'].map(count), [2, 2, 3, 0], 'la cascada sigue apuntando a products');
   db.close();
 });
+
+test('0010 conserva todo: pagados con paid_cents = amount_cents, saldo 0 y payment_events con el CHECK ampliado', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON');
+  for (const f of FILES.filter((f) => f < '0009')) db.exec(sql(f));
+  db.exec(SEED);
+  db.exec(sql('0009_drop_groups.sql'));
+  const before = snapshot(db);
+  db.exec('BEGIN');
+  db.exec(sql('0010_advance_payments.sql'));
+  db.exec('COMMIT');
+  const after = snapshot(db);
+  type Ch = { paid_at: string | null; amount_cents: number };
+  assert.deepEqual(after, {
+    ...before,
+    shares: before.shares!.map((r) => ({ ...(r as object), credit_cents: 0 })),
+    charges: before.charges!.map((r) => ({ ...(r as object), paid_cents: (r as Ch).paid_at === null ? 0 : (r as Ch).amount_cents, from_credit_cents: 0 })),
+  });
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+  assert.equal((db.prepare('PRAGMA integrity_check').get() as { integrity_check: string }).integrity_check, 'ok');
+  db.exec("INSERT INTO payment_events (recipient_id, actor_id, product_id, charge_id, action, amount_cents, period, created_at) VALUES (1, 2, 1, 0, 'credit', 5, '2026-12', 'x')");
+  assert.throws(() => db.exec("INSERT INTO payment_events (recipient_id, actor_id, product_id, charge_id, action, amount_cents, period, created_at) VALUES (1, 2, 1, 0, 'nope', 5, '2026-12', 'x')"), /CHECK/);
+  assert.throws(() => db.exec('UPDATE shares SET credit_cents = -1 WHERE id = 1'), /CHECK/);
+  assert.ok((db.prepare("SELECT name FROM sqlite_schema WHERE name = 'payment_events_group'").get()), 'índice recreado');
+  // La cascada desde products sigue llegando a payment_events.
+  db.exec('DELETE FROM products WHERE id = 1');
+  assert.equal((db.prepare('SELECT count(*) AS n FROM payment_events').get() as { n: number }).n, 0);
+  db.close();
+});

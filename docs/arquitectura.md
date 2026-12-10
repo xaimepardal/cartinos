@@ -136,7 +136,7 @@ classDiagram
   }
   class Ledger {
     +readSync()
-    +chargesInsert()
+    +syncWrites()
     +parsePrices()
     +currentPrice()
     +totalsFor()

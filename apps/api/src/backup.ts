@@ -22,7 +22,7 @@ export interface Kv {
 export const BACKUP_FORMAT = 'cartinos-backup';
 export const BACKUP_VERSION = 1;
 /** Última migración: una copia solo se restaura sobre el mismo esquema (backup.test.ts comprueba que coincide). */
-export const SCHEMA_MIGRATION = '0009';
+export const SCHEMA_MIGRATION = '0010';
 /**
  * Migraciones anteriores cuyas copias se restauran sin pérdida: 0004 solo añade payment_events (no va en la copia),
  * 0005 solo cambia un ajuste y añade un índice, y en las de antes de 0006 (sin historial de precios) cada producto
@@ -30,11 +30,14 @@ export const SCHEMA_MIGRATION = '0009';
  * ajustados (adjusted_at queda NULL). 0007 solo añade el índice de copias, que no va en la copia. Las anteriores a 0008
  * no tienen vpn_configs: se restauran sin VPN (la tabla queda vacía). Las anteriores a 0009 traen las tablas y la
  * columna de grupos, ya retirados: se ignoran, igual que sus avisos de grupo (lo mismo que borra la migración 0009).
+ * Las anteriores a 0010 no tienen lo pagado ni el saldo a favor (regla 31): los cargos pagados quedan con
+ * paid_cents = amount_cents y el saldo a 0, como en la migración.
  */
-export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', '0006', '0007', '0008', SCHEMA_MIGRATION]);
+export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', '0006', '0007', '0008', '0009', SCHEMA_MIGRATION]);
 const BEFORE_PRICES = new Set(['0003', '0004', '0005']);
 const BEFORE_VPN = new Set(['0003', '0004', '0005', '0006', '0007']);
 const BEFORE_DROP_GROUPS = new Set(['0003', '0004', '0005', '0006', '0007', '0008']);
+const BEFORE_ADVANCE = new Set([...BEFORE_DROP_GROUPS, '0009']);
 /** Tablas de 0002 retiradas en 0009: en copias anteriores se descartan. */
 const DROPPED_TABLES = ['groups', 'group_members'] as const;
 /** Avisos de los grupos retirados (0009 los borra): en copias anteriores se descartan. */
@@ -68,8 +71,11 @@ export const TABLES: { name: string; cols: string[]; blobs?: string[]; order?: s
   { name: 'products', cols: ['id', 'owner_id', 'name', 'monthly_cost_cents', 'start_period', 'archived_at', 'created_at', 'billing_day'] },
   { name: 'product_prices', cols: ['product_id', 'from_period', 'monthly_cost_cents'], order: 'product_id, from_period' },
   { name: 'product_pauses', cols: ['product_id', 'from_period', 'to_period'], order: 'product_id, from_period' },
-  { name: 'shares', cols: ['id', 'product_id', 'user_id', 'kind', 'value', 'start_period', 'end_period'] },
-  { name: 'charges', cols: ['id', 'share_id', 'period', 'amount_cents', 'paid_at', 'paid_marked_by', 'notified_at', 'adjusted_at'] },
+  { name: 'shares', cols: ['id', 'product_id', 'user_id', 'kind', 'value', 'start_period', 'end_period', 'credit_cents'] },
+  {
+    name: 'charges',
+    cols: ['id', 'share_id', 'period', 'amount_cents', 'paid_at', 'paid_marked_by', 'notified_at', 'adjusted_at', 'paid_cents', 'from_credit_cents'],
+  },
   { name: 'push_subscriptions', cols: ['id', 'user_id', 'endpoint', 'p256dh', 'auth', 'created_at'] },
   { name: 'notifications', cols: ['id', 'user_id', 'kind', 'title', 'body', 'url', 'created_at', 'read_at', 'pushed_at'] },
   // Regla 29: el .conf y las notas y enlaces van cifrados (subclave de CARTINOS_SECRET); solo sirven con el mismo secreto.
@@ -224,6 +230,13 @@ export async function parseBackup(data: Uint8Array): Promise<BackupFile> {
   for (const t of TABLES) {
     const rows = tables[t.name];
     if (!Array.isArray(rows) || !rows.every((r) => typeof r === 'object' && r !== null && !Array.isArray(r))) throw incompatible(`táboa ${t.name}`);
+  }
+  if (BEFORE_ADVANCE.has(f.migration)) {
+    for (const s of tables.shares!) s.credit_cents = 0;
+    for (const c of tables.charges!) {
+      c.paid_cents = c.paid_at === null || c.paid_at === undefined ? 0 : c.amount_cents;
+      c.from_credit_cents = 0;
+    }
   }
   // Las columnas que no están en TABLES (p. ej. products.group_id de antes de 0009) no se leen al restaurar.
   if (legacyGroups) tables.notifications = tables.notifications!.filter((n) => !isDroppedNotice(n));

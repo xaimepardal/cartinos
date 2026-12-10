@@ -56,6 +56,7 @@ export async function purgeProduct(p: Archived): Promise<boolean> {
     return true;
   } catch (err) {
     if (err instanceof HttpError && err.code === 'has_debt') toast('Non se pode eliminar: queda débeda pendente');
+    else if (err instanceof HttpError && err.code === 'has_refund') toast('Non se pode eliminar: queda saldo a favor por devolver');
     else if (err instanceof HttpError && err.code === 'not_archived') toast('Só se poden eliminar produtos arquivados');
     else if (err instanceof HttpError && err.code === 'name_mismatch') toast('O nome non coincide');
     else handleError(err);

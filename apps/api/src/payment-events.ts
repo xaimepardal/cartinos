@@ -12,32 +12,39 @@ export const DIGEST_MAX_WAIT_MS = 30 * 60 * 1000;
 /** Productos que se nombran en el cuerpo de un aviso agrupado; el resto, "y N más". */
 const MAX_ITEMS = 4;
 
-export type PaymentAction = 'pay' | 'unpay';
+/** Regla 31: 'advance'/'unadvance' = meses futuros pagados por adelantado o desmarcados; 'credit' = resto a favor (charge_id 0). */
+export type PaymentAction = 'pay' | 'unpay' | 'advance' | 'unadvance' | 'credit';
+
+/** Destinatarios de los avisos de un pago: deudor y propietario, menos el actor. */
+export const paymentRecipients = (actorId: number, parties: { debtorId: number; ownerId: number }): number[] =>
+  [...new Set([parties.debtorId, parties.ownerId])].filter((u) => u !== actorId);
 
 /**
  * INSERT de un evento por cargo y destinatario (deudor y propietario menos el actor), o null si no hay a quién avisar.
  * Se evalúa dentro del batch, antes del UPDATE, con la misma condición que este: solo cuenta lo que de verdad cambia.
- * `unpay`: con `anyMarker` false (deudor), solo si la marca es suya.
+ * Importe: lo que se paga (importe − pagado) o lo que deja de estar pagado a mano (pagado − parte del saldo a favor).
+ * `unpay`/`unadvance`: con `anyMarker` false (deudor), solo si la marca es suya.
  */
 export function paymentEventsInsert(
   db: Db,
   actorId: number,
-  action: PaymentAction,
+  action: 'pay' | 'unpay' | 'unadvance',
   chargeIds: number[],
   parties: { debtorId: number; ownerId: number },
   now: Date,
   anyMarker = true,
 ): Stmt | null {
-  const recipients = [...new Set([parties.debtorId, parties.ownerId])].filter((u) => u !== actorId);
+  const recipients = paymentRecipients(actorId, parties);
   if (recipients.length === 0 || chargeIds.length === 0) return null;
-  const cond = action === 'pay' ? 'c.paid_at IS NULL' : 'c.paid_at IS NOT NULL AND (?6 OR c.paid_marked_by = ?1)';
+  const pay = action === 'pay';
+  const cond = pay ? 'c.paid_at IS NULL' : 'c.paid_at IS NOT NULL AND (?6 OR c.paid_marked_by = ?1)';
   return stmt(
     db,
     `INSERT INTO payment_events (recipient_id, actor_id, product_id, charge_id, action, amount_cents, period, created_at)
-     SELECT r.value, ?1, s.product_id, c.id, ?2, c.amount_cents, c.period, ?3
+     SELECT r.value, ?1, s.product_id, c.id, ?2, ${pay ? 'c.amount_cents - c.paid_cents' : 'c.paid_cents - c.from_credit_cents'}, c.period, ?3
      FROM json_each(?4) ids JOIN charges c ON c.id = ids.value JOIN shares s ON s.id = c.share_id JOIN json_each(?5) r
      WHERE ${cond}`,
-    actorId, action, now.toISOString(), JSON.stringify(chargeIds), JSON.stringify(recipients), ...(action === 'unpay' ? [anyMarker ? 1 : 0] : []),
+    actorId, action, now.toISOString(), JSON.stringify(chargeIds), JSON.stringify(recipients), ...(pay ? [] : [anyMarker ? 1 : 0]),
   );
 }
 
@@ -81,6 +88,32 @@ export function monthsLabel(periods: Period[]): string {
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 type Net = EventRow & { sign: 1 | -1 };
+type Credit = Pick<EventRow, 'product_id' | 'product' | 'amount_cents'>;
+
+/** Regla 31: pagos por adelantado (y resto a favor) o adelantos desmarcados, en un aviso propio. */
+function advanceNote(list: Net[], credits: Credit[], recipientIsOwner: boolean, actor: string): Note {
+  const pay = credits.length > 0 || list[0]!.sign === 1;
+  const credit = credits.reduce((n, e) => n + e.amount_cents, 0);
+  const total = list.reduce((n, e) => n + e.amount_cents, 0) + credit;
+  const products = new Map([...list, ...credits].map((e) => [e.product_id, e.product]));
+  const url = products.size === 1 ? productUrl([...products.keys()][0]!) : '/';
+  const where = products.size === 1 ? ` de ${[...products.values()][0]}` : '';
+  const groups = Map.groupBy(list, (e) => e.product);
+  const detail = listJoin([...groups].sort(([a], [b]) => a.localeCompare(b, 'gl'))
+    .map(([product, g]) => `${product} (${monthsLabel(g.map((e) => e.period))})`));
+  const favor = credit > 0 ? ` A favor: ${formatCents(credit)}.` : '';
+  const n = list.length;
+  const months = n === 1 ? 'un mes' : `${n} meses`;
+  if (!pay) {
+    return {
+      k: 'payment_unmarked', l: url, t: `${actor} desmarcou ${n === 1 ? 'un mes pagado' : `${n} meses pagados`} por adiantado${where}`,
+      b: `Xa non contan como pagados ${formatCents(total)}: ${detail}.`,
+    };
+  }
+  const t = recipientIsOwner ? `${actor} pagou por adiantado${where}` : `${actor} rexistrou o teu pagamento por adiantado${where}`;
+  const b = n > 0 ? `Total ${formatCents(total)} (${months}): ${detail}.${favor}` : `Total ${formatCents(total)}, que queda a favor.`;
+  return { k: 'payment_marked', l: url, t, b };
+}
 
 /** Un aviso para un destinatario con un único papel (propietario o deudor) y un único sentido (marcas o desmarcas). */
 function note(list: Net[], recipientIsOwner: boolean): Note {
@@ -129,19 +162,27 @@ export function buildDigests(rows: EventRow[]): Digest[] {
   const out: Digest[] = [];
   for (const group of Map.groupBy(rows, (r) => `${r.recipient_id}:${r.actor_id}`).values()) {
     const net: Net[] = [];
-    for (const byCharge of Map.groupBy(group, (r) => r.charge_id).values()) {
-      const sum = byCharge.reduce((n, r) => n + (r.action === 'pay' ? 1 : -1), 0);
+    const credits = group.filter((r) => r.action === 'credit');
+    for (const byCharge of Map.groupBy(group.filter((r) => r.action !== 'credit'), (r) => r.charge_id).values()) {
+      const sum = byCharge.reduce((n, r) => n + (r.action === 'pay' || r.action === 'advance' ? 1 : -1), 0);
       // Importe y periodo del último evento (un pendiente puede recalcularse entre medias).
       if (sum !== 0) net.push({ ...byCharge.at(-1)!, sign: sum > 0 ? 1 : -1 });
     }
+    const isAdvance = (e: EventRow) => e.action === 'advance' || e.action === 'unadvance';
+    const byPeriod = (a: Net, b: Net) => a.period.localeCompare(b.period) || a.id - b.id;
     const notes: Note[] = [];
+    const push = (n: Note) => {
+      const text = clampNotice(n.t, n.b);
+      notes.push({ ...n, t: text.title, b: text.body });
+    };
     for (const recipientIsOwner of [true, false]) {
+      const mine = (e: { owner_id: number; recipient_id: number }) => (e.owner_id === e.recipient_id) === recipientIsOwner;
       for (const sign of [1, -1]) {
-        const list = net.filter((e) => (e.owner_id === e.recipient_id) === recipientIsOwner && e.sign === sign);
-        if (list.length === 0) continue;
-        const n = note(list.sort((a, b) => a.period.localeCompare(b.period) || a.id - b.id), recipientIsOwner);
-        const text = clampNotice(n.t, n.b);
-        notes.push({ ...n, t: text.title, b: text.body });
+        const list = net.filter((e) => mine(e) && e.sign === sign && !isAdvance(e));
+        if (list.length > 0) push(note(list.sort(byPeriod), recipientIsOwner));
+        const ahead = net.filter((e) => mine(e) && e.sign === sign && isAdvance(e)).sort(byPeriod);
+        const credit = sign === 1 ? credits.filter(mine) : [];
+        if (ahead.length > 0 || credit.length > 0) push(advanceNote(ahead, credit, recipientIsOwner, group[0]!.actor));
       }
     }
     const first = group[0]!;

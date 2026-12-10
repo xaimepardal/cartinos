@@ -21,7 +21,7 @@ import { accessLink, decryptKey, newAccessKey } from '../crypto.ts';
 import { badRequest, HttpError, isUniqueViolation, notFound, readBody, readJson, type Reply, type Router } from '../http.ts';
 import { lockedUntil, putSetting, SETTINGS_STATE_SQL, sessionCookie, usernameTaken, type SettingsState } from '../auth.ts';
 import { pinHash } from '../crypto.ts';
-import { after, buildAdminList, chargesInsert, listStatements, readSync } from '../ledger.ts';
+import { after, buildAdminList, listStatements, readSync, syncWrites } from '../ledger.ts';
 import { toUserPublic } from '../model.ts';
 import {
   backupFilename,
@@ -49,9 +49,9 @@ const adminUsersSql = (where: string) =>
           (SELECT count(*) FROM products WHERE owner_id = u.id AND archived_at IS NULL) AS owned_products,
           (SELECT count(*) FROM shares s JOIN products p ON p.id = s.product_id
            WHERE s.user_id = u.id AND s.end_period IS NULL AND p.archived_at IS NULL) AS participations,
-          (SELECT coalesce(sum(c.amount_cents), 0) FROM charges c JOIN shares s ON s.id = c.share_id
+          (SELECT coalesce(sum(c.amount_cents - c.paid_cents), 0) FROM charges c JOIN shares s ON s.id = c.share_id
            WHERE s.user_id = u.id AND c.paid_at IS NULL) AS owes,
-          (SELECT coalesce(sum(c.amount_cents), 0) FROM charges c JOIN shares s ON s.id = c.share_id JOIN products p ON p.id = s.product_id
+          (SELECT coalesce(sum(c.amount_cents - c.paid_cents), 0) FROM charges c JOIN shares s ON s.id = c.share_id JOIN products p ON p.id = s.product_id
            WHERE p.owner_id = u.id AND c.paid_at IS NULL) AS owed
    FROM users u WHERE ${where} ORDER BY u.username`;
 
@@ -162,7 +162,7 @@ export function adminRoutes(router: Router<Ctx>): void {
     const q = normalizeUsername(ctx.url.searchParams.get('q') ?? '');
     const { db } = ctx;
     // Saldos al día de todos: cargos pendientes en el mismo batch, justo antes de leer.
-    const pre = [chargesInsert(db, await readSync(db, null), ctx.now())].filter((s) => s !== null);
+    const pre = syncWrites(db, await readSync(db, null, ctx.now()), ctx.now());
     const where = q === '' ? '?1 = ?1' : "u.username LIKE ?1 ESCAPE '\\'";
     const param = q === '' ? '' : `${q.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%`;
     const [rows] = after(await db.batch([...pre, stmt(db, adminUsersSql(where), param)]), pre) as [AdminUserRow[]];
@@ -303,8 +303,8 @@ export function adminRoutes(router: Router<Ctx>): void {
   router.add('GET', '/api/admin/products', async (ctx) => {
     const admin = requireAdmin(ctx);
     const { db } = ctx;
-    const pre = [chargesInsert(db, await readSync(db, null), ctx.now())].filter((s) => s !== null);
-    const results = after(await db.batch([...pre, ...listStatements(db, admin.id, true)]), pre);
+    const pre = syncWrites(db, await readSync(db, null, ctx.now()), ctx.now());
+    const results = after(await db.batch([...pre, ...listStatements(db, admin.id, ctx.now(), true)]), pre);
     return { json: { products: buildAdminList(results, admin.id, ctx.now()) } satisfies AdminProductListResponse };
   });
 

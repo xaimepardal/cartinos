@@ -3,7 +3,7 @@
 // varias ejecuciones (o dos a la vez) no duplican cargos ni avisos.
 import { addMonths, formatCents, lastDuePeriod, localDate, TIME_ZONE } from '@cartinos/shared';
 import { stmt, type Db } from './d1.ts';
-import { chargesInsert, readSync } from './ledger.ts';
+import { readSync, syncWrites } from './ledger.ts';
 import { clampNotice, productUrl } from './notify.ts';
 import { sessionCutoff } from './auth.ts';
 import { digestRead, sendDigests, type EventRow } from './payment-events.ts';
@@ -19,10 +19,13 @@ export function madridHour(now: Date): number {
 type DueRow = {
   id: number; period: string; amount_cents: number; user_id: number;
   product_id: number; product: string; billing_day: number; owner: string; previous: number;
+  /** Regla 31: mes pagado por adelantado cuyo precio subió; amount_cents es solo la diferencia. */
+  diff?: number;
 };
 
-export function billingDueText(r: Pick<DueRow, 'product' | 'owner' | 'amount_cents' | 'previous'>): { title: string; body: string } {
-  let body = `Envíalle ${formatCents(r.amount_cents)} a ${r.owner}.`;
+/** `amount_cents` y `previous` son lo que falta por pagar (importe − pagado). */
+export function billingDueText(r: Pick<DueRow, 'product' | 'owner' | 'amount_cents' | 'previous' | 'diff'>): { title: string; body: string } {
+  let body = `Envíalle ${formatCents(r.amount_cents)} a ${r.owner}${r.diff ? ' (diferenza por cambio de prezo)' : ''}.`;
   if (r.previous > 0) {
     body += ` Ademais debes ${formatCents(r.previous)} de meses anteriores (total ${formatCents(r.previous + r.amount_cents)}).`;
   }
@@ -54,16 +57,17 @@ export async function purge(db: Db, now: Date): Promise<number> {
 
 export async function runCron(db: Db, now: Date, vapid: Vapid | null, fetchFn: FetchFn, timeoutMs?: number): Promise<CronResult> {
   const nowIso = now.toISOString();
-  const pending = chargesInsert(db, await readSync(db, null), now);
+  const pending = syncWrites(db, await readSync(db, null, now), now);
   const notify = madridHour(now) >= BILLING_NOTICE_HOUR;
   // El día de pago de cualquier producto cae en este mes o en el anterior.
   const minPeriod = addMonths(localDate(now).period, -1);
   const reads = [
-    ...(pending ? [pending] : []),
+    ...pending,
     ...(notify ? [stmt(
       db,
-      `SELECT c.id, c.period, c.amount_cents, s.user_id, p.id AS product_id, p.name AS product, p.billing_day, o.username AS owner,
-              (SELECT coalesce(sum(c2.amount_cents), 0) FROM charges c2
+      `SELECT c.id, c.period, c.amount_cents - c.paid_cents AS amount_cents, s.user_id, p.id AS product_id, p.name AS product,
+              p.billing_day, o.username AS owner, c.paid_cents > c.from_credit_cents AS diff,
+              (SELECT coalesce(sum(c2.amount_cents - c2.paid_cents), 0) FROM charges c2
                WHERE c2.share_id = c.share_id AND c2.paid_at IS NULL AND c2.period < c.period) AS previous
        FROM charges c JOIN shares s ON s.id = c.share_id JOIN products p ON p.id = s.product_id JOIN users o ON o.id = p.owner_id
        WHERE c.notified_at IS NULL AND c.paid_at IS NULL AND c.period >= ?`,

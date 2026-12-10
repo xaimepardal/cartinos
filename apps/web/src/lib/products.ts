@@ -1,6 +1,6 @@
 import { formatCents, type AdminProductListResponse, type ProductSummary } from '@cartinos/shared';
 import { iconSvg } from './icons.ts';
-import { h, monthLabel, monthsText, productThumb, svg, userAvatar } from './ui.ts';
+import { h, monthLabel, monthName, monthsText, productThumb, svg, userAvatar } from './ui.ts';
 
 /** Tarjeta de producto de la home: miniatura grande, nombre, importe destacado y quién debe. */
 export function productCard(p: ProductSummary): HTMLLIElement {
@@ -47,12 +47,27 @@ export function productCard(p: ProductSummary): HTMLLIElement {
     );
   }
   if (settled) body.push(h('span', { class: 'product-card__settled' }, svg(iconSvg('check')), 'Ao día'));
+  body.push(advanceChips(p));
 
   return h(
     'li',
     null,
     h('a', { class: `product-card${settled ? ' product-card--settled' : ''}`, href: `/product?id=${p.id}` }, header, ...body),
   );
+}
+
+/** Regla 31: "Pagado ata marzo 2027" y "A favor: 1,00 €" (o "A devolver"); el propietario, de cada participante. */
+function advanceChips(p: ProductSummary): HTMLElement | null {
+  const chip = (text: string) => h('span', { class: 'chip chip--plain chip--small chip--info' }, text);
+  const until = (period: string) => `${monthName(period)} ${period.slice(0, 4)}`;
+  const chips: HTMLElement[] = [];
+  if (p.myAheadUntil) chips.push(chip(`Pagado ata ${until(p.myAheadUntil)}`));
+  if (p.myCreditCents > 0) chips.push(chip(`${p.myCreditToRefund ? 'A devolver' : 'A favor'}: ${formatCents(p.myCreditCents)}`));
+  for (const o of p.isOwner ? p.owedBy : []) {
+    if (o.aheadUntil) chips.push(chip(`${o.user.username}: pagado ata ${until(o.aheadUntil)}`));
+    if (o.creditCents > 0) chips.push(chip(`${o.user.username}: ${o.creditToRefund ? 'a devolver' : 'a favor'} ${formatCents(o.creditCents)}`));
+  }
+  return chips.length > 0 ? h('span', { class: 'product-card__chips product-card__advance' }, ...chips) : null;
 }
 
 function amountBlock(label: string, cents: number, cls: string, since: string | null): HTMLElement {

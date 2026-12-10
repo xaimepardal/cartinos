@@ -321,7 +321,37 @@ sequenceDiagram
   Note over A,P: el resto lo envía el cron cada 5 min
 ```
 
-## 14. Despliegue
+## 14. Pago por adelantado y cambio de precio (regla 31)
+
+```mermaid
+sequenceDiagram
+  actor Q as Deudor, propietario o admin
+  participant A as Worker
+  participant D as D1
+  Q->>A: POST /shares/:id/advance {months | to | amountCents}
+  A->>D: ¿deudor, propietario o admin? (si no, 404) · ¿activa y sin archivar? (409)
+  A->>D: batch[sincronizar, SELECT deuda pendiente, SELECT meses futuros ya pagados]
+  A->>A: planAdvance (shared): deuda completa más antigua → meses futuros completos (≤ 24) → resto a favor
+  A->>D: batch[SELECT resto real, evento credit + shares.credit_cents += resto,<br/>eventos pay + UPDATE deuda, INSERT meses pagados (sin OR IGNORE) + eventos advance,<br/>saldo sobre lo pendiente]
+  A-->>Q: 200 {debtPeriods, months, creditCents} (409 conflict si otro pagó esos meses)
+```
+
+```mermaid
+sequenceDiagram
+  actor X as Propietario
+  participant A as Worker
+  participant D as D1
+  participant C as Sincronización (lectura o cron)
+  X->>A: PATCH /products/:id {precio nuevo desde M}
+  A->>D: batch[… , importe nuevo de los meses adelantados ≥ M conservando paid_cents<br/>(exceso pagado → shares.credit_cents), saldo sobre las diferencias, price_changed con la diferencia o el saldo]
+  Note over D: sube: paid_cents < amount_cents, "pendente de axuste", no es deuda
+  C->>D: al llegar su día de pago: paid_at = NULL → la diferencia es deuda
+```
+
+- Desmarcar un mes futuro lo borra (`unadvance`); lo que cubrió el saldo vuelve a él y el hueco se cobra al vencer.
+- Archivar o quitar al participante: `refundAheadStatements` pasa lo adelantado al saldo y borra esos cargos; el saldo cubre la deuda y el resto queda a devolver hasta `POST /shares/:id/refund`.
+
+## 15. Despliegue
 
 ```mermaid
 flowchart LR

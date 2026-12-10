@@ -18,6 +18,8 @@ async function init(): Promise<void> {
   setAmount($('#t-paid'), data.totals.paidCents, '');
   setAmount($('#t-owed'), data.totals.owedCents, 'amount-owe');
   setAmount($('#t-receivable'), data.totals.receivableCents, 'amount-owed');
+  setAmount($('#t-credit'), data.totals.creditCents, 'amount-owed');
+  $('#t-credit-row').hidden = data.totals.creditCents <= 0;
   $('#summary').hidden = false;
 }
 
@@ -42,6 +44,10 @@ function item(it: SummaryItem): HTMLLIElement {
     : it.owedCents > 0
       ? h('span', null, 'Debes ', h('span', { class: 'amount-owe' }, formatCents(it.owedCents)))
       : null;
+  // Regla 31: saldo a favor propio o, como propietario, el de mis participantes (lo que les debo).
+  const credit = it.creditCents > 0
+    ? h('span', { class: 'list-item__supporting' }, owner ? 'Saldo a favor dos participantes: ' : 'A favor: ', h('strong', null, formatCents(it.creditCents)))
+    : null;
 
   const spend = Math.max(0, Math.min(10_000, it.spendBasisPoints));
   const bar = h('span', { class: 'spend-bar', 'aria-hidden': 'true' }, h('span', { class: 'spend-bar__fill' }));
@@ -79,6 +85,7 @@ function item(it: SummaryItem): HTMLLIElement {
           bar,
           h('span', { class: 'spend-row__label' }, `${formatPercent(spend)} do teu gasto`),
         ),
+        credit,
         h('span', { class: 'list-item__supporting' }, since),
       ),
     ),

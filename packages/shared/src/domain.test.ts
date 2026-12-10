@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  freeMonths,
+  planAdvance,
+  validateAdvance,
   addMonths,
   billablePeriods,
   formatCents,
@@ -185,4 +188,25 @@ test('formato gl-ES propio (sin depender del ICU)', () => {
   assert.equal(formatDecimal(1234.5, 2, false), '1234,5');
   assert.equal(monthLabel('2026-12'), 'decembro de 2026');
   assert.equal(monthLabel('2027-06'), 'xuño de 2027');
+});
+
+test('regla 31: planAdvance por meses, ata un mes e por importe (débeda, meses enteiros e resto a favor)', () => {
+  const state = {
+    current: '2026-12', start: '2026-03', taken: ['2027-02'],
+    debts: [{ id: 1, period: '2026-11', cents: 400 }, { id: 2, period: '2026-12', cents: 200 }],
+    monthly: (p: string) => (p >= '2027-03' ? 500 : 400),
+  };
+  assert.deepEqual(freeMonths(state).slice(0, 3), ['2027-01', '2027-03', '2027-04'], 'sáltase o xa pagado');
+  assert.equal(freeMonths(state).at(-1), '2028-12', 'ata 24 meses despois do mes en curso');
+  assert.deepEqual(planAdvance(state, { months: 2 })!.months, [{ period: '2027-01', cents: 400 }, { period: '2027-03', cents: 500 }]);
+  assert.equal(planAdvance(state, { to: '2027-04' })!.monthsCents, 400 + 500 + 500);
+  const p = planAdvance(state, { amountCents: 1600 })!;
+  assert.deepEqual([p.debtIds, p.debtCents, p.months.map((m) => m.period), p.creditCents], [[1, 2], 600, ['2027-01', '2027-03'], 100]);
+  const short = planAdvance(state, { amountCents: 300 })!;
+  assert.deepEqual([short.debtIds, short.months, short.creditCents], [[], [], 300], 'non chega para a débeda máis antiga: todo a favor');
+  assert.equal(planAdvance({ ...state, taken: periodRange('2027-01', '2028-12') }, { months: 1 }), null);
+  assert.equal(validateAdvance({ months: 24 }, '2026-12').ok, true);
+  for (const bad of [{ months: 25 }, { to: '2029-01' }, { to: '2026-12' }, { amountCents: -1 }, { months: 1, amountCents: 1 }, null]) {
+    assert.equal(validateAdvance(bad, '2026-12').ok, false, JSON.stringify(bad));
+  }
 });

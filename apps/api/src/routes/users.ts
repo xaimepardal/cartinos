@@ -24,9 +24,8 @@ import { accessLink, decryptKey } from '../crypto.ts';
 import { badRequest, isUniqueViolation, readJson, type Reply, type Router } from '../http.ts';
 import { usernameTaken } from '../auth.ts';
 import { imageReply, readWebp, type ImageRow } from '../images.ts';
-import { after, chargesInsert, currentPrice, parsePrices, pricesSql, readSync, totalsFor } from '../ledger.ts';
+import { after, creditSql, currentPrice, parsePrices, pricesSql, readSync, syncWrites, totalsFor } from '../ledger.ts';
 import { nextVersion, toUserPublic, USER_COLS, type UserRow } from '../model.ts';
-import { compact } from '../notify.ts';
 
 /** UPDATE … RETURNING del usuario actual. */
 async function updateMe(ctx: Ctx, set: string, ...params: unknown[]): Promise<Reply> {
@@ -36,10 +35,10 @@ async function updateMe(ctx: Ctx, set: string, ...params: unknown[]): Promise<Re
 
 type ProductCols = { id: number; name: string; image_updated_at: string | null; archived_at: string | null; billing_day: number; prices: string };
 type ParticipantRow = ProductCols & {
-  kind: ShareKind; value: number; end_period: string | null; paid: number; owed: number; months: number; since: string | null;
+  kind: ShareKind; value: number; end_period: string | null; paid: number; owed: number; months: number; since: string | null; credit: number;
 };
 type OwnerRow = ProductCols & {
-  start_period: string; pauses: string; active: string; receivable: number; charged: string;
+  start_period: string; pauses: string; active: string; receivable: number; charged: string; credit: number;
 };
 
 /** Parte en puntos básicos de `cents` sobre `total` (0 si total ≤ 0). */
@@ -61,7 +60,8 @@ function ownerItem(r: OwnerRow, now: Date): SummaryItem {
   const pauses = JSON.parse(r.pauses) as [string, string][];
   const charged = new Map(JSON.parse(r.charged) as [string, number][]);
   const months = new Set<Period>(periodRange(r.start_period, last).filter((m) => !pauses.some(([a, b]) => m >= a && m <= b)));
-  for (const m of charged.keys()) months.add(m);
+  // Los meses futuros pagados por adelantado (regla 31) aún no son coste.
+  for (const m of charged.keys()) if (comparePeriods(m, last) <= 0) months.add(m);
   let paid = 0;
   for (const m of months) paid += priceAt(prices, m) - (charged.get(m) ?? 0);
   const active = r.archived_at === null ? (JSON.parse(r.active) as [ShareKind, number][]) : [];
@@ -78,6 +78,7 @@ function ownerItem(r: OwnerRow, now: Date): SummaryItem {
     spendBasisPoints: 0,
     months: sorted.length,
     since: sorted[0] ?? null,
+    creditCents: r.credit,
   };
 }
 
@@ -94,6 +95,7 @@ function participantItem(r: ParticipantRow, now: Date): SummaryItem {
     spendBasisPoints: 0,
     months: r.months,
     since: r.since,
+    creditCents: r.credit,
   };
 }
 
@@ -109,12 +111,15 @@ export function userRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const { db } = ctx;
     const now = ctx.now();
-    const pre = compact([chargesInsert(db, await readSync(db, user.id), now)]);
+    const pre = syncWrites(db, await readSync(db, user.id, now), now);
     const [parts, owned] = after(await db.batch([
       ...pre,
+      // Pagado (regla 31): lo pagado a mano en cada cargo + lo abonado a favor (resto de adelantos, bajadas de precio,
+      // adelantos anulados) menos lo devuelto. Lo cubierto con saldo ya está en el abono: no se cuenta dos veces.
       stmt(db, `SELECT ${PRODUCT_COLS}, s.kind, s.value, s.end_period,
-                       coalesce(sum(CASE WHEN c.paid_at IS NOT NULL THEN c.amount_cents END), 0) AS paid,
-                       coalesce(sum(CASE WHEN c.paid_at IS NULL THEN c.amount_cents END), 0) AS owed,
+                       coalesce(sum(c.paid_cents - c.from_credit_cents), 0) + s.credit_cents AS paid,
+                       coalesce(sum(CASE WHEN c.paid_at IS NULL THEN c.amount_cents - c.paid_cents END), 0) AS owed,
+                       ${creditSql('s')} AS credit,
                        count(CASE WHEN c.amount_cents > 0 THEN 1 END) AS months,
                        min(CASE WHEN c.amount_cents > 0 THEN c.period END) AS since
                 FROM shares s JOIN products p ON p.id = s.product_id LEFT JOIN charges c ON c.share_id = s.id
@@ -122,8 +127,9 @@ export function userRoutes(router: Router<Ctx>): void {
       stmt(db, `SELECT ${PRODUCT_COLS}, p.start_period,
                        (SELECT json_group_array(json_array(from_period, to_period)) FROM product_pauses pz WHERE pz.product_id = p.id) AS pauses,
                        (SELECT json_group_array(json_array(kind, value)) FROM shares sa WHERE sa.product_id = p.id AND sa.end_period IS NULL) AS active,
-                       (SELECT coalesce(sum(c.amount_cents), 0) FROM charges c JOIN shares s ON s.id = c.share_id
+                       (SELECT coalesce(sum(c.amount_cents - c.paid_cents), 0) FROM charges c JOIN shares s ON s.id = c.share_id
                         WHERE s.product_id = p.id AND c.paid_at IS NULL) AS receivable,
+                       (SELECT coalesce(sum(${creditSql('s')}), 0) FROM shares s WHERE s.product_id = p.id) AS credit,
                        (SELECT json_group_array(json_array(period, total)) FROM (
                           SELECT c.period, sum(c.amount_cents) AS total FROM charges c JOIN shares s ON s.id = c.share_id
                           WHERE s.product_id = p.id GROUP BY c.period)) AS charged
@@ -135,14 +141,16 @@ export function userRoutes(router: Router<Ctx>): void {
     items.sort((a, b) => b.paidCents - a.paidCents || a.product.name.localeCompare(b.product.name, 'gl'));
     const totals = items.reduce((t, i) => ({
       paidCents: t.paidCents + i.paidCents, owedCents: t.owedCents + i.owedCents, receivableCents: t.receivableCents + i.receivableCents,
-    }), { paidCents: 0, owedCents: 0, receivableCents: 0 });
+      // Solo el saldo a favor propio (el de los participantes de mis productos es lo que debo yo).
+      creditCents: t.creditCents + (i.role === 'participant' ? i.creditCents : 0),
+    }), { paidCents: 0, owedCents: 0, receivableCents: 0, creditCents: 0 });
     return { json: { items, totals } satisfies SummaryResponse };
   });
 
   router.add('GET', '/api/me', async (ctx) => {
     const user = requireUser(ctx);
-    const pending = chargesInsert(ctx.db, await readSync(ctx.db, user.id), ctx.now());
-    const { totals, unread } = await totalsFor(ctx.db, user.id, pending ? [pending] : []);
+    const pending = syncWrites(ctx.db, await readSync(ctx.db, user.id, ctx.now()), ctx.now());
+    const { totals, unread } = await totalsFor(ctx.db, user.id, pending);
     return { json: { user: toUserPublic(user), totals, unreadNotifications: unread, isAdmin: ctx.isAdmin } satisfies MeResponse };
   });
 

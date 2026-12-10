@@ -2,6 +2,7 @@
 import '../styles/tokens.css';
 import '../styles/components.css';
 import Icon from '../components/Icon.astro';
+import Logo from '../components/Logo.astro';
 
 interface Props {
   /** Título de la pestaña (además de "Cartiños"). */
@@ -57,7 +58,7 @@ const showHome = !noAvatar && !noHome;
           </a>
         )
       }
-      <h1 class:list={['top-app-bar__title', { 'top-app-bar__title--compact': showHome }]}><span>Cartiños</span></h1>
+      <h1 class:list={['top-app-bar__title', { 'top-app-bar__title--compact': showHome }]}><a class="top-app-bar__brand" href="/"><Logo /></a></h1>
       <button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Cambiar o tema">
         <Icon name="darkMode" />
         <Icon name="lightMode" />

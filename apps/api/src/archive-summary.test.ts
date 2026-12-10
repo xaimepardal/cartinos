@@ -102,14 +102,14 @@ test('resumen personal: pagado, debido, coste del propietario con historial de p
     {
       product: { id: p.id, name: 'Spotify', imageVersion: null, archived: false }, role: 'owner',
       // 1000 + 1000 + 2000 − (200+300 + 200+300 + 200+600)
-      paidCents: 2200, owedCents: 0, receivableCents: 400 + 1200, shareBasisPoints: 6000, spendBasisPoints: 8462, months: 3, since: '2026-12',
+      paidCents: 2200, owedCents: 0, receivableCents: 400 + 1200, shareBasisPoints: 6000, spendBasisPoints: 8462, months: 3, since: '2026-12', creditCents: 0,
     },
     {
       product: { id: netflix.id, name: 'Netflix', imageVersion: null, archived: false }, role: 'participant',
-      paidCents: 400, owedCents: 800, receivableCents: 0, shareBasisPoints: 3333, spendBasisPoints: 1538, months: 3, since: '2026-12',
+      paidCents: 400, owedCents: 800, receivableCents: 0, shareBasisPoints: 3333, spendBasisPoints: 1538, months: 3, since: '2026-12', creditCents: 0,
     },
   ]);
-  assert.deepEqual(x.totals, { paidCents: 2600, owedCents: 800, receivableCents: 1600 });
+  assert.deepEqual(x.totals, { paidCents: 2600, owedCents: 800, receivableCents: 1600, creditCents: 0 });
 
   const a = await summary(andrea);
   assert.deepEqual(a.items.map((i) => [i.product.name, i.role, i.paidCents, i.owedCents, i.receivableCents, i.shareBasisPoints]),
@@ -122,6 +122,6 @@ test('resumen personal: pagado, debido, coste del propietario con historial de p
 
   const nobody = env.client();
   await nobody.register('nadie');
-  assert.deepEqual(await summary(nobody), { items: [], totals: { paidCents: 0, owedCents: 0, receivableCents: 0 } });
+  assert.deepEqual(await summary(nobody), { items: [], totals: { paidCents: 0, owedCents: 0, receivableCents: 0, creditCents: 0 } });
   assert.equal((await env.client().get('/api/me/summary')).status, 401);
 });

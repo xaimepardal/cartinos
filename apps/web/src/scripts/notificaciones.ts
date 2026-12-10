@@ -19,6 +19,7 @@ const KIND_ICON: Record<NotificationKind, IconName> = {
   vpn_updated: 'vpnKey',
   vpn_removed: 'vpnKey',
   admin_message: 'campaign',
+  credit_refunded: 'savings',
 };
 
 const list = $('#notification-list');

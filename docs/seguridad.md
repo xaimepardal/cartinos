@@ -70,7 +70,8 @@ Para POST, PUT, PATCH y DELETE:
 |---|---|---|
 | Producto | Propietario, participantes actuales y pasados, y admin | Propietario y admin |
 | Share de otro | Solo el propietario y el admin; el participante solo ve la suya | — |
-| Cargo | Deudor, propietario y admin | Marcar: deudor, propietario y admin. Desmarcar: propietario y admin siempre; el deudor, solo lo que marcó él. Corregir importe y dar de alta meses atrasados: propietario y admin |
+| Cargo | Deudor, propietario y admin | Marcar: deudor, propietario y admin. Desmarcar: propietario y admin siempre; el deudor, solo lo que marcó él (nadie, si lo pagó el saldo a favor). Corregir importe y dar de alta meses atrasados: propietario y admin |
+| Adelantos y saldo a favor (regla 31) | Los de una share: su deudor, el propietario y el admin; nunca otro participante | Pagar por adelantado: deudor, propietario y admin (cualquier otro, incluido otro participante, recibe el mismo 404 que una share que no existe). Marcar el saldo como devuelto: propietario y admin (el deudor, 403) |
 | Avisos | Su destinatario | Su destinatario (marcar como leídos) |
 | Avatares | Cualquier usuario con sesión, salvo los de usuarios desactivados (404) | El propio usuario; quitarlo, también el admin |
 | VPN (regla 29) | `.conf`: solo su usuario (`/me/vpn/config`). Metadatos, notas y enlaces: su usuario y el admin | Solo el admin (subir, sustituir, eliminar, notas y enlaces). **El admin no puede leer el `.conf` de otro usuario**: no existe esa ruta |

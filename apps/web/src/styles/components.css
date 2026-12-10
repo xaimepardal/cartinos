@@ -1577,7 +1577,7 @@ textarea.text-field__input {
 
 .summary-totals__grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(5.5em, 1fr));
   gap: 8px;
   margin: 0;
 }
@@ -1603,7 +1603,7 @@ textarea.text-field__input {
 }
 
 @media (max-width: 359px) {
-  .top-app-bar__title--compact > span {
+  .top-app-bar__title--compact > * {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1810,4 +1810,142 @@ textarea.text-field__input {
   width: 20px;
   height: 20px;
   color: var(--md-sys-color-primary);
+}
+
+/* ---- Pagos por adelantado y saldo a favor (regla 31) ---- */
+
+fieldset.segmented {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.dialog .segmented {
+  display: flex;
+}
+
+.dialog .segmented label {
+  flex: 1;
+}
+
+.choice-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.choice-chips legend {
+  padding: 0 4px 8px;
+}
+
+.choice-chip {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 48px;
+  height: 40px;
+  padding-inline: 16px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-small);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-label-large);
+  cursor: pointer;
+}
+
+.choice-chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.choice-chip:hover {
+  background: color-mix(in oklch, var(--md-sys-color-on-surface) 8%, transparent);
+}
+
+.choice-chip:has(:checked) {
+  border-color: transparent;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.choice-chip:has(:focus-visible) {
+  outline: 3px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.ahead-info,
+.credit-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 16px 8px;
+  font: var(--md-sys-typescale-body-medium);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.ahead-info {
+  flex-direction: column;
+  align-items: flex-start;
+  color: var(--md-sys-color-on-surface);
+}
+
+.ahead-info__adjust {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.credit-info__help {
+  flex: 1 1 12em;
+}
+
+.list > li.ahead-info,
+.list > li.credit-info {
+  border-top: 0;
+}
+
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.product-card__advance {
+  margin-top: 0;
+}
+
+/* Logotipo (Logo.astro): texto real; a moeda fai de til do ñ. */
+.top-app-bar__brand {
+  color: var(--md-sys-color-primary);
+  text-decoration: none;
+  border-radius: 8px;
+}
+.top-app-bar__brand:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+.logo {
+  display: inline-block;
+  padding-top: 0.25em;
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.logo--large {
+  font-size: 3rem;
+}
+.logo__n {
+  position: relative;
+  display: inline-block;
+}
+.logo__coin {
+  position: absolute;
+  bottom: 0.68em;
+  left: 56%;
+  width: 0.82em;
+  transform: translateX(-50%) rotate(-8deg);
 }

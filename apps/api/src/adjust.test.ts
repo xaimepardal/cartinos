@@ -110,7 +110,7 @@ test('corregir y condonar: no cuenta como deuda ni sale como pendiente; desde cu
   // Sale en `paid` como liquidado (importe 0, sin pagar, no se puede desmarcar), para el participante y el propietario.
   for (const c of [andrea, xaime]) {
     const entry = shareOf(await detail(c), ids.andrea).paid.find((x) => x.period === '2026-09');
-    assert.deepEqual(entry, { id: sep!.id, period: '2026-09', amountCents: 0, paidAt: null, paidBy: null, canUnpay: false });
+    assert.deepEqual(entry, { id: sep!.id, period: '2026-09', amountCents: 0, paidCents: 0, fromCreditCents: 0, paidAt: null, paidBy: null, canUnpay: false });
   }
   // Se puede revertir (sigue sin pagar) y volver a condonar.
   await xaime.patch(`/api/charges/${sep!.id}`, { amountCents: 100 });

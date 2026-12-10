@@ -240,6 +240,48 @@ test('copias 0003–0008 con grupos: se restauran sin las tablas, la columna ni 
   assert.equal((await upload(admin, await gzip(JSON.stringify(withGroups(SCHEMA_MIGRATION))))).json.error.code, 'incompatible_backup');
 });
 
+test('regla 31: lo pagado y el saldo a favor van en la copia; las copias 0003–0009 quedan con pagado = importe y saldo 0', async () => {
+  // ana es propietaria; root (admin) participa con 4 €, debe noviembre (atrasado), paga diciembre y adelanta por importe.
+  const p = (await ana.post('/api/products', {
+    name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.admin, kind: 'fixed', value: 400 }],
+  })).json;
+  const share = p.shares[0].id;
+  await ana.post(`/api/shares/${share}/charges`, { from: '2026-11', to: '2026-11', amountCents: 400 });
+  await admin.post(`/api/shares/${share}/pay-all`);
+  assert.equal((await admin.post(`/api/shares/${share}/advance`, { amountCents: 900 })).json.creditCents, 100);
+  const before = await snapshot();
+  const file = await gunzipJson(await download(((await admin.post('/api/admin/backups')).json as BackupInfo).id));
+  assert.equal(file.migration, '0010');
+  assert.deepEqual(file.tables.shares.map((r: { credit_cents: number }) => r.credit_cents), [100]);
+
+  // Ida y vuelta 0010: igual.
+  assert.equal((await upload(admin, await gzip(JSON.stringify(file)))).status, 204);
+  await relogin();
+  assert.deepEqual(await snapshot(), before);
+
+  // 0009 (sin las columnas nuevas): pagados con paid_cents = amount_cents, nada desde el saldo, saldo 0.
+  const strip = (r: Record<string, unknown>, ...cols: string[]) => Object.fromEntries(Object.entries(r).filter(([k]) => !cols.includes(k)));
+  const legacy = {
+    ...file, migration: '0009',
+    tables: {
+      ...file.tables,
+      shares: file.tables.shares.map((r: Record<string, unknown>) => strip(r, 'credit_cents')),
+      charges: file.tables.charges.map((r: Record<string, unknown>) => strip(r, 'paid_cents', 'from_credit_cents')),
+    },
+  };
+  const r = await upload(admin, await gzip(JSON.stringify(legacy)));
+  assert.equal(r.status, 204, JSON.stringify(r.json));
+  await relogin();
+  const after = await snapshot();
+  assert.deepEqual(after.shares!.map((x) => (x as { credit_cents: number }).credit_cents), [0]);
+  assert.deepEqual(
+    after.charges!.map((x) => { const c = x as { period: string; amount_cents: number; paid_at: string | null; paid_cents: number; from_credit_cents: number }; return [c.period, c.paid_cents, c.from_credit_cents]; }),
+    (before.charges as { period: string; amount_cents: number; paid_at: string | null }[]).map((c) => [c.period, c.paid_at ? c.amount_cents : 0, 0]),
+  );
+  const detail = (await admin.get(`/api/products/${p.id}`)).json;
+  assert.deepEqual([detail.shares[0].creditCents, detail.shares[0].unpaidCents], [0, 0]);
+});
+
 test('retención por tipo', async () => {
   for (let i = 0; i < RETENTION.manual + 2; i++) {
     env.clock.now = new Date(Date.parse('2026-12-15T12:00:00Z') + i * 60_000);

@@ -89,11 +89,20 @@ export type ProductInput = {
 export type Charge = {
   id: number;
   period: Period;
+  /** Importe debido (con el precio vigente en su mes). */
   amountCents: number;
+  /**
+   * Lo pagado (regla 31): igual a amountCents si está liquidado. Menor en un mes pagado por adelantado cuyo precio subió
+   * (diferencia "pendente de axuste" mientras es futuro; al llegar su día de pago pasa a deuda: paidAt null) o en uno
+   * cubierto en parte con saldo a favor. Deuda de un cargo = amountCents − paidCents.
+   */
+  paidCents: number;
+  /** Parte de paidCents que salió del saldo a favor. */
+  fromCreditCents: number;
   paidAt: string | null;
   /** Quién lo marcó como pagado (null si no está pagado). */
   paidBy: UserPublic | null;
-  /** ¿Puedo desmarcarlo? (propietario/admin, o el deudor si lo marcó él). */
+  /** ¿Puedo desmarcarlo? (propietario/admin, o el deudor si lo marcó él; nunca uno pagado solo con saldo a favor). */
   canUnpay: boolean;
 };
 
@@ -113,8 +122,20 @@ export type ProductSummary = {
   /** Solo si participo y debo: mes del cargo pendiente más antiguo y nº de meses pendientes. */
   myDebtSince: Period | null;
   myDebtMonths: number;
-  /** Solo si isOwner: lo que me debe cada participante (incluye los que deben 0). */
-  owedBy: { user: UserPublic; cents: number; since: Period | null; months: number }[];
+  /** Solo si participo (regla 31): saldo a favor; `myCreditToRefund` si es "a devolver" (archivado o ya no participo). */
+  myCreditCents: number;
+  myCreditToRefund: boolean;
+  /** Solo si participo: último mes pagado por adelantado (null si no hay) y nº de meses futuros pagados. */
+  myAheadUntil: Period | null;
+  myAheadMonths: number;
+  /**
+   * Solo si isOwner: lo que me debe cada participante (incluye los que deben 0 y los que ya no participan pero deben algo
+   * o tienen saldo), con su saldo a favor y lo pagado por adelantado (regla 31).
+   */
+  owedBy: {
+    user: UserPublic; cents: number; since: Period | null; months: number;
+    creditCents: number; creditToRefund: boolean; aheadUntil: Period | null; aheadMonths: number;
+  }[];
 };
 
 /** GET /products → productos propios y en los que participo. Los archivados solo si tienen deuda pendiente. */
@@ -125,10 +146,21 @@ export type ShareDetail = {
   user: UserPublic;
   kind: ShareKind;
   value: number;
+  /** false si ya no participa (se le muestra al propietario mientras deba algo o tenga saldo). */
+  active: boolean;
   monthlyCents: number;
+  /** Deuda: Σ (importe − pagado) de los cargos pendientes. */
   unpaidCents: number;
-  /** Cargos no pagados con importe > 0, del más antiguo al más reciente (los condonados no son deuda). */
+  /** Cargos pendientes (importe > pagado), del más antiguo al más reciente (los condonados no son deuda). */
   unpaid: Charge[];
+  /** Regla 31: saldo a favor; `creditToRefund` si es "a devolver" (archivado o ya no participa). */
+  creditCents: number;
+  creditToRefund: boolean;
+  /** Meses futuros pagados por adelantado, del más antiguo al más reciente. */
+  ahead: Charge[];
+  /** Σ pagado en `ahead` y Σ diferencias por subida de precio aún no vencidas (no son deuda). */
+  aheadCents: number;
+  adjustCents: number;
   /** Mes del cargo pendiente más antiguo ("no paga desde"), o null si está al día. */
   unpaidSince: Period | null;
   /**
@@ -156,7 +188,8 @@ export type ProductDetail = Omit<ProductSummary, 'owedBy'> & { shares: ShareDeta
  * POST /products/:id/unarchive → ProductDetail (409 not_archived). Vuelve a cobrar desde firstPeriod(hoy); los meses
  *   archivados no se cobran (ni cuentan como coste del propietario en /me/summary).
  * POST /products/:id/purge {name} → 204. Borrado definitivo con shares, cargos, precios y avisos del producto:
- *   409 not_archived, 409 has_debt (cargos no pagados con importe > 0), 400 name_mismatch (nombre exacto).
+ *   409 not_archived, 409 has_debt (cargos con importe > pagado), 409 has_refund (saldo a favor por devolver, regla 31),
+ *   400 name_mismatch (nombre exacto).
  * En un archivado no se añaden meses ni se corrigen importes (409 archived); pagar y desmarcar sí.
  */
 export type PurgeProductRequest = { name: string };
@@ -164,7 +197,11 @@ export type PurgeProductRequest = { name: string };
 // ---- Cargos ----
 
 /** POST /charges/:id/pay (deudor o propietario), POST /charges/:id/unpay (propietario, admin o el deudor si lo marcó él) */
-export type ChargeResponse = { charge: Charge };
+export type ChargeResponse = {
+  charge: Charge;
+  /** Regla 31: desmarcar un mes futuro (pagado por adelantado) lo borra: no hay cargos futuros sin pagar. */
+  removed?: boolean;
+};
 
 /**
  * POST /shares/:id/charges (propietario o admin): da de alta meses anteriores sin pagar, de `from` a `to` ambos incluidos.
@@ -188,14 +225,33 @@ export type UpdateChargeRequest = { amountCents: number };
 /** POST /shares/:id/pay-all (deudor o propietario) */
 export type PayAllResponse = { paid: number };
 
+/**
+ * POST /shares/:id/advance (regla 31; deudor, propietario o admin; 404 a cualquier otro). Exactamente uno de:
+ * - `months` (1–24): los N primeros meses futuros sin pagar, consecutivos;
+ * - `to`: todos los meses futuros sin pagar hasta ese mes (como mucho 24 después del mes en curso);
+ * - `amountCents`: cubre la deuda más antigua (cargos completos, en orden), después meses futuros completos, y el resto
+ *   queda como saldo a favor.
+ * 400 invalid_advance / invalid_period / invalid_amount, 409 archived, 409 share_ended, 409 nothing_to_pay (no queda mes
+ * libre), 409 conflict (carrera: reintentar). Un único batch; los avisos van en la agrupación de pagos (regla 16).
+ */
+export type AdvanceRequest = { months: number } | { to: Period } | { amountCents: number };
+export type AdvanceResponse = { debtPeriods: Period[]; debtCents: number; months: Period[]; monthsCents: number; creditCents: number };
+
+/** POST /shares/:id/refund (propietario o admin): marca como devuelto el saldo a favor de la share → { refundedCents }. */
+export type RefundResponse = { refundedCents: number };
+
 // ---- Resumen personal (regla 26) ----
 
 export type SummaryItem = {
   product: { id: number; name: string; imageVersion: string | null; archived: boolean };
   role: 'participant' | 'owner';
-  /** Participante: Σ cargos pagados. Propietario: lo que le ha costado a él (Σ por mes de precio − partes de los demás). */
+  /**
+   * Participante: lo que ha pagado (Σ pagado de sus cargos sin la parte de saldo a favor + saldo abonado, menos lo
+   * devuelto; incluye lo pagado por adelantado). Propietario: lo que le ha costado a él (Σ por mes de precio − partes de
+   * los demás, hasta el último día de pago).
+   */
   paidCents: number;
-  /** Participante: Σ cargos no pagados. Propietario: 0. */
+  /** Participante: Σ (importe − pagado) de sus cargos pendientes. Propietario: 0. */
   owedCents: number;
   /** Solo propietario: lo que le deben en este producto. */
   receivableCents: number;
@@ -206,6 +262,8 @@ export type SummaryItem = {
   /** Meses facturados contados y desde cuándo. */
   months: number;
   since: Period | null;
+  /** Regla 31. Participante: su saldo a favor. Propietario: Σ saldos a favor de sus participantes (lo que les debe). */
+  creditCents: number;
 };
 
 /**
@@ -217,7 +275,8 @@ export type SummaryItem = {
  */
 export type SummaryResponse = {
   items: SummaryItem[];
-  totals: { paidCents: number; owedCents: number; receivableCents: number };
+  /** `creditCents`: solo el saldo a favor propio como participante. */
+  totals: { paidCents: number; owedCents: number; receivableCents: number; creditCents: number };
 };
 
 // ---- VPN WireGuard (regla 29) ----
@@ -277,7 +336,8 @@ export type NotificationKind =
   | 'registration_locked'
   | 'vpn_updated'
   | 'vpn_removed'
-  | 'admin_message';
+  | 'admin_message'
+  | 'credit_refunded';
 
 export type AppNotification = {
   id: number;

@@ -110,6 +110,55 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
     </form>
   </dialog>
 
+  <!-- Regla 31: pagar por adelantado (meses o importe) -->
+  <dialog id="advance-dialog" class="dialog dialog--wide" aria-labelledby="advance-title" aria-describedby="advance-intro">
+    <form id="advance-form" novalidate>
+      <h2 id="advance-title" class="dialog__title">Pagar por adiantado</h2>
+      <div class="stack">
+        <p id="advance-intro" class="dialog__body"></p>
+        <fieldset class="segmented">
+          <legend class="visually-hidden">Como queres pagar</legend>
+          <label><input type="radio" name="advance-mode" value="months" checked /><span>Meses</span></label>
+          <label><input type="radio" name="advance-mode" value="amount" /><span>Importe</span></label>
+        </fieldset>
+        <fieldset id="advance-months" class="choice-chips">
+          <legend class="section-title">Cantos meses</legend>
+          <label class="choice-chip"><input type="radio" name="advance-n" value="1" checked /><span>1</span></label>
+          <label class="choice-chip"><input type="radio" name="advance-n" value="3" /><span>3</span></label>
+          <label class="choice-chip"><input type="radio" name="advance-n" value="6" /><span>6</span></label>
+          <label class="choice-chip"><input type="radio" name="advance-n" value="12" /><span>12</span></label>
+          <label class="choice-chip"><input type="radio" name="advance-n" value="to" /><span>ata…</span></label>
+        </fieldset>
+        <div id="advance-to-field" class="text-field" hidden>
+          <select id="advance-to" class="text-field__input text-field__select"></select>
+          <label class="text-field__label" for="advance-to">Ata o mes</label>
+        </div>
+        <div id="advance-amount-field" class="text-field" hidden>
+          <input id="advance-amount" class="text-field__input" placeholder=" " inputmode="decimal" autocomplete="off" aria-describedby="advance-amount-support" />
+          <label class="text-field__label" for="advance-amount">Importe</label>
+          <span class="text-field__suffix" aria-hidden="true">€</span>
+          <span id="advance-amount-support" class="text-field__supporting">Cobre primeiro a débeda, despois meses enteiros; o resto queda a favor.</span>
+        </div>
+        <p id="advance-preview" class="summary" aria-live="polite"></p>
+      </div>
+      <div class="dialog__actions">
+        <button id="advance-cancel" class="btn btn--text" type="button">Cancelar</button>
+        <button id="advance-ok" class="btn btn--text" type="submit" disabled>Rexistrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="refund-dialog" class="dialog" aria-labelledby="refund-title" aria-describedby="refund-body">
+    <form method="dialog">
+      <h2 id="refund-title" class="dialog__title">Marcar como devolto?</h2>
+      <p id="refund-body" class="dialog__body"></p>
+      <div class="dialog__actions">
+        <button class="btn btn--text" value="cancel">Cancelar</button>
+        <button class="btn btn--text" value="confirm">Marcar como devolto</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="archive-dialog" class="dialog" aria-labelledby="archive-title">
     <form method="dialog">
       <h2 id="archive-title" class="dialog__title">Arquivar o produto?</h2>

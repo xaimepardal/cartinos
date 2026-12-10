@@ -3,10 +3,20 @@ import {
   comparePeriods,
   formatCents,
   formatPercent,
+  freeMonths,
+  lastDuePeriod,
+  MAX_ADVANCE_MONTHS,
   parseEuros,
   periodRange,
+  planAdvance,
+  priceAt,
+  shareAmountCents,
   type AddChargesRequest,
   type AddChargesResponse,
+  type AdvancePlan,
+  type AdvanceRequest,
+  type AdvanceResponse,
+  type RefundResponse,
   type Charge,
   type ChargeResponse,
   type MeResponse,
@@ -131,7 +141,16 @@ function editAmountButton(s: ShareDetail, c: Charge): HTMLButtonElement {
 }
 
 /** Pendientes que cuentan como deuda (los condonados, importe 0, no; regla 28). */
-const owing = (s: ShareDetail): Charge[] => s.unpaid.filter((c) => c.amountCents > 0);
+const owing = (s: ShareDetail): Charge[] => s.unpaid.filter((c) => c.amountCents > c.paidCents);
+
+/** Lo que falta por pagar de un cargo (regla 31: puede estar pagado en parte). */
+const due = (c: Charge): number => c.amountCents - c.paidCents;
+
+/** Pagar por adelantado: el deudor, el propietario o un admin, con la share activa y el producto sin archivar. */
+const canAdvance = (s: ShareDetail): boolean => s.active && !product.archived && (s.user.id === me.user.id || canManage());
+
+/** Pagado solo con saldo a favor: nadie lo marcó (regla 31). */
+const byCredit = (c: Charge): boolean => c.paidBy === null && c.fromCreditCents > 0 && c.fromCreditCents >= c.paidCents;
 
 function shareCard(s: ShareDetail): HTMLElement {
   const isMe = s.user.id === me.user.id;
@@ -157,13 +176,21 @@ function shareCard(s: ShareDetail): HTMLElement {
     header.append(h('span', { class: 'share-header__trailing' }, h('span', { class: 'amount-owe' }, formatCents(s.unpaidCents)), payAll));
     items.push(debtSince(s, isMe), ...unpaidRows(s));
   }
+  items.push(aheadInfo(s), creditInfo(s, isMe));
 
+  const actions: HTMLButtonElement[] = [];
+  if (canAdvance(s)) {
+    const adv = h('button', { class: 'btn btn--tonal', type: 'button' }, svg(iconSvg('savings')), 'Pagar por adiantado');
+    adv.addEventListener('click', () => openAdvance(s));
+    actions.push(adv);
+  }
   if (canEditAmounts()) {
     const add = h('button', { class: 'btn btn--text', type: 'button' }, svg(iconSvg('history')), 'Engadir meses anteriores');
     add.addEventListener('click', () => void openAddCharges(s));
-    items.push(h('li', { class: 'share-actions' }, add));
+    actions.push(add);
   }
-  items.push(paidSection(s));
+  if (actions.length > 0) items.push(h('li', { class: 'share-actions' }, ...actions));
+  items.push(aheadSection(s), paidSection(s));
   return h('ul', { class: 'list', 'aria-label': isMe ? 'Os teus meses' : `Meses de ${s.user.username}` }, ...items);
 }
 
@@ -203,7 +230,12 @@ function chargeRow(s: ShareDetail, c: Charge): HTMLLIElement {
   const amount =
     c.amountCents === 0
       ? h('span', { class: 'chip chip--plain chip--small' }, 'Condonado')
-      : h('span', { class: 'list-item__trailing' }, formatCents(c.amountCents));
+      : h('span', { class: 'list-item__trailing' }, formatCents(due(c)));
+  // Regla 31: mes adelantado cuyo precio subió (diferencia ya vencida) o cubierto en parte con saldo a favor.
+  const manual = c.paidCents - c.fromCreditCents;
+  const partial = c.paidCents === 0 ? null
+    : manual > 0 ? `Diferenza por cambio de prezo: +${formatCents(due(c))} (pagado ${formatCents(c.paidCents)} de ${formatCents(c.amountCents)})`
+    : `${formatCents(c.fromCreditCents)} cubertos co saldo a favor`;
   let edit: HTMLButtonElement | null = null;
   if (canEditAmounts()) edit = editAmountButton(s, c);
   return h(
@@ -213,11 +245,87 @@ function chargeRow(s: ShareDetail, c: Charge): HTMLLIElement {
       'label',
       { class: 'list-item charge-row__main' },
       box,
-      h('span', { class: 'list-item__content' }, h('span', { class: 'list-item__headline charge-row__month' }, monthName(c.period))),
+      h(
+        'span',
+        { class: 'list-item__content' },
+        h('span', { class: 'list-item__headline charge-row__month' }, monthName(c.period)),
+        partial && h('span', { class: 'list-item__supporting' }, partial),
+      ),
       amount,
     ),
     edit,
   );
+}
+
+/** "Pagado ata xuño de 2027 · 6 meses · 24,00 €" y la diferencia pendiente de ajuste (regla 31); null si no hay adelantos. */
+function aheadInfo(s: ShareDetail): HTMLLIElement | null {
+  const last = s.ahead.at(-1);
+  if (!last) return null;
+  return h(
+    'li',
+    { class: 'ahead-info' },
+    h('span', null, `Pagado ata ${monthLabel(last.period)} · ${monthsText(s.ahead.length)} · ${formatCents(s.aheadCents)}`),
+    s.adjustCents > 0
+      ? h('span', { class: 'ahead-info__adjust' }, `Diferenza por cambio de prezo: +${formatCents(s.adjustCents)}, pendente de axuste (conta como débeda ao chegar o seu día de pago)`)
+      : null,
+  );
+}
+
+/** Saldo a favor o "a devolver" (regla 31); el propietario o el admin pueden marcarlo como devuelto. */
+function creditInfo(s: ShareDetail, isMe: boolean): HTMLLIElement | null {
+  if (s.creditCents <= 0) return null;
+  const label = s.creditToRefund ? 'A devolver' : 'A favor';
+  const help = s.creditToRefund
+    ? (isMe ? 'Pagaches por adiantado meses que xa non se cobrarán.' : 'Pagou por adiantado meses que xa non se cobrarán.')
+    : 'Cobre automaticamente o próximo pendente.';
+  let refund: HTMLButtonElement | null = null;
+  if (canManage()) {
+    refund = h('button', { class: 'btn btn--text', type: 'button' }, svg(iconSvg('check')), 'Marcar como devolto');
+    refund.addEventListener('click', () => void refundShare(s));
+  }
+  return h(
+    'li',
+    { class: 'credit-info' },
+    h('span', { class: 'chip chip--plain chip--small chip--info' }, `${label}: ${formatCents(s.creditCents)}`),
+    h('span', { class: 'credit-info__help' }, help),
+    refund,
+  );
+}
+
+/** Meses futuros pagados por adelantado, con su diferencia pendiente y desmarcar (regla 31). */
+function aheadSection(s: ShareDetail): HTMLLIElement | null {
+  if (s.ahead.length === 0) return null;
+  const rows = s.ahead.map((c) => {
+    let unpay: HTMLButtonElement | null = null;
+    if (c.canUnpay) {
+      unpay = h('button', { class: 'btn btn--text', type: 'button', 'aria-label': `Desmarcar ${monthLabel(c.period)}` }, svg(iconSvg('undo')), 'Desmarcar');
+      unpay.addEventListener('click', () => void unpayAhead(s, c));
+    }
+    const diff = due(c);
+    const who = c.paidBy === null ? null : c.paidBy.id === me.user.id ? 'ti' : c.paidBy.username;
+    return h(
+      'li',
+      { class: 'list-item paid-item' },
+      h(
+        'span',
+        { class: 'list-item__content' },
+        h('span', { class: 'list-item__headline' }, monthLabel(c.period)),
+        diff > 0 ? h('span', { class: 'list-item__supporting' }, `Diferenza por cambio de prezo: +${formatCents(diff)} (pendente de axuste)`) : null,
+        who ? h('span', { class: 'list-item__supporting' }, `Marcado por ${who}`) : null,
+      ),
+      h('span', { class: 'list-item__trailing' }, formatCents(c.paidCents)),
+      unpay,
+    );
+  });
+  const key = -s.id;
+  const details = h(
+    'details',
+    { class: 'paid-history', open: openPaid.has(key) },
+    h('summary', null, svg(iconSvg('chevronRight')), `Pagados por adiantado (${s.ahead.length})`),
+    h('ul', { class: 'paid-history__list', 'aria-label': `Pagados por adiantado de ${s.user.username}` }, ...rows),
+  );
+  details.addEventListener('toggle', () => (details.open ? openPaid.add(key) : openPaid.delete(key)));
+  return h('li', null, details);
 }
 
 /** Sección plegable con los últimos pagados de la share (regla 8); null si no hay ninguno. */
@@ -240,7 +348,7 @@ function paidSection(s: ShareDetail): HTMLLIElement | null {
     }
     const who = c.paidBy === null ? null : c.paidBy.id === me.user.id ? 'ti' : c.paidBy.username;
     const when = c.paidAt === null ? null : relativeTime(parseServerDate(c.paidAt));
-    const detail = [who && `Marcado por ${who}`, when].filter(Boolean).join(' · ');
+    const detail = [byCredit(c) ? 'Pagado co saldo a favor' : who && `Marcado por ${who}`, when].filter(Boolean).join(' · ');
     let unpay: HTMLButtonElement | null = null;
     if (c.canUnpay) {
       unpay = h('button', { class: 'btn btn--text', type: 'button', 'aria-label': `Desmarcar ${monthLabel(c.period)}` }, svg(iconSvg('undo')), 'Desmarcar');
@@ -271,7 +379,7 @@ function paidSection(s: ShareDetail): HTMLLIElement | null {
 }
 
 const byPeriodDesc = (a: Charge, b: Charge) => b.period.localeCompare(a.period);
-const sumCents = (cs: Charge[]) => cs.reduce((sum, c) => sum + c.amountCents, 0);
+const sumCents = (cs: Charge[]) => cs.reduce((sum, c) => sum + due(c), 0);
 
 /** Actualiza el estado local, re-renderiza y deshace si la petición falla. `done` aplica la respuesta. */
 async function optimistic<T>(s: ShareDetail, mutate: () => void, request: () => Promise<T>, ok: string, done?: (r: T) => void): Promise<void> {
@@ -327,14 +435,15 @@ function unpayRecipients(s: ShareDetail): string {
 async function unpayCharge(s: ShareDetail, charge: Charge): Promise<void> {
   const who = unpayRecipients(s);
   const month = monthLabel(charge.period);
-  $('#unpay-body').textContent = `${month.charAt(0).toUpperCase()}${month.slice(1)} (${formatCents(charge.amountCents)}) volverá contar como pendente`
+  $('#unpay-body').textContent = `${month.charAt(0).toUpperCase()}${month.slice(1)} (${formatCents(charge.paidCents - charge.fromCreditCents)}) volverá contar como pendente`
     + (who ? ` e avisarase a ${who}.` : '.');
   if (!(await confirmDialog($<HTMLDialogElement>('#unpay-dialog')))) return;
   return optimistic(
     s,
     () => {
       s.paid = s.paid.filter((c) => c.id !== charge.id);
-      s.unpaid = [...s.unpaid, { ...charge, paidAt: null, paidBy: null, canUnpay: false }].sort((a, b) => a.period.localeCompare(b.period));
+      s.unpaid = [...s.unpaid, { ...charge, paidAt: null, paidBy: null, canUnpay: false, paidCents: charge.fromCreditCents }]
+        .sort((a, b) => a.period.localeCompare(b.period));
     },
     () => api<ChargeResponse>('POST', `/charges/${charge.id}/unpay`),
     `${monthLabel(charge.period)} volve estar pendente`,
@@ -347,6 +456,37 @@ async function unpayCharge(s: ShareDetail, charge: Charge): Promise<void> {
       }
     },
   );
+}
+
+/** Regla 31: desmarcar un mes adelantado lo borra (y lo que cubrió el saldo vuelve a él). */
+async function unpayAhead(s: ShareDetail, charge: Charge): Promise<void> {
+  const who = unpayRecipients(s);
+  const month = monthLabel(charge.period);
+  const back = charge.fromCreditCents > 0 ? ` ${formatCents(charge.fromCreditCents)} volven ao saldo a favor.` : '';
+  $('#unpay-body').textContent = `${month.charAt(0).toUpperCase()}${month.slice(1)} deixará de estar pagado por adiantado.${back}`
+    + (who ? ` Avisarase a ${who}.` : '');
+  if (!(await confirmDialog($<HTMLDialogElement>('#unpay-dialog')))) return;
+  try {
+    await api<ChargeResponse>('POST', `/charges/${charge.id}/unpay`);
+    toast(`${month.charAt(0).toUpperCase()}${month.slice(1)} xa non está pagado`);
+    await reload();
+  } catch (err) {
+    handleError(err);
+  }
+}
+
+async function refundShare(s: ShareDetail): Promise<void> {
+  const who = s.user.id === me.user.id ? 'ti' : s.user.username;
+  $('#refund-body').textContent = `Confirmas que se lle devolveron ${formatCents(s.creditCents)} a ${who}? O seu saldo a favor neste produto quedará a 0`
+    + (s.user.id === me.user.id ? '.' : ' e avisaráselle.');
+  if (!(await confirmDialog($<HTMLDialogElement>('#refund-dialog')))) return;
+  try {
+    const r = await api<RefundResponse>('POST', `/shares/${s.id}/refund`);
+    toast(`Devolto: ${formatCents(r.refundedCents)}`);
+    await reload();
+  } catch (err) {
+    handleError(err);
+  }
 }
 
 $('#archive-btn').addEventListener('click', async () => {
@@ -572,3 +712,132 @@ $('#edit-charge-form').addEventListener('submit', async (e) => {
 });
 
 void init();
+
+// ---- Pagar por adelantado (regla 31) ----
+
+const advDialog = $<HTMLDialogElement>('#advance-dialog');
+const advForm = $<HTMLFormElement>('#advance-form');
+const advTo = $<HTMLSelectElement>('#advance-to');
+const advAmount = $<HTMLInputElement>('#advance-amount');
+const advPreview = $('#advance-preview');
+const advOk = $<HTMLButtonElement>('#advance-ok');
+let advShare: ShareDetail | null = null;
+
+const radioValue = (name: string): string => advForm.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value ?? '';
+
+/** Estado de la share para planAdvance (el mismo cálculo que hace el servidor). */
+function advanceState(s: ShareDetail) {
+  const current = lastDuePeriod(new Date(), product.billingDay);
+  return {
+    current,
+    start: addMonths(current, 1),
+    debts: owing(s).map((c) => ({ id: c.id, period: c.period, cents: due(c) })),
+    taken: s.ahead.map((c) => c.period),
+    monthly: (p: Period) => shareAmountCents(priceAt(product.prices, p), s.kind, s.value),
+  };
+}
+
+/** Petición según el modo elegido, o null si falta algo (p. ej. importe no válido). */
+function advanceRequest(): AdvanceRequest | null {
+  if (radioValue('advance-mode') === 'amount') {
+    const cents = parseEuros(advAmount.value);
+    setFieldError(advAmount, advAmount.value && (cents === null || cents === 0) ? 'Importe non válido (p. ex. 25 ou 12,50).' : null);
+    return cents ? { amountCents: cents } : null;
+  }
+  const n = radioValue('advance-n');
+  if (n === 'to') return advTo.value ? { to: advTo.value } : null;
+  return { months: Number(n) };
+}
+
+const until = (plan: AdvancePlan) => monthLabel(plan.months.at(-1)!.period);
+
+/** "Cubre: débeda de 2 meses + 3 meses ata marzo de 2027 · A favor: 1,50 €". */
+function previewText(plan: AdvancePlan, debts: number): string {
+  const parts: string[] = [];
+  if (plan.debtIds.length > 0) parts.push(`débeda de ${monthsText(plan.debtIds.length)} (${formatCents(plan.debtCents)})`);
+  if (plan.months.length > 0) parts.push(`${monthsText(plan.months.length)} ata ${until(plan)} (${formatCents(plan.monthsCents)})`);
+  let text = parts.length > 0 ? `Cubre: ${parts.join(' + ')}` : '';
+  if (plan.creditCents > 0) {
+    const rest = plan.debtIds.length < debts ? ' (cobre parte da débeda que queda)' : '';
+    text += `${text ? ' · ' : ''}A favor: ${formatCents(plan.creditCents)}${rest}`;
+  }
+  return `${text}.`;
+}
+
+function updateAdvance(): AdvanceRequest | null {
+  const s = advShare;
+  if (!s) return null;
+  const amountMode = radioValue('advance-mode') === 'amount';
+  $('#advance-months').hidden = amountMode;
+  $('#advance-amount-field').hidden = !amountMode;
+  $('#advance-to-field').hidden = amountMode || radioValue('advance-n') !== 'to';
+  const state = advanceState(s);
+  const req = advanceRequest();
+  const plan = req && planAdvance(state, req);
+  advPreview.classList.toggle('summary--error', false);
+  if (!req) {
+    advPreview.textContent = amountMode ? 'Escribe o importe que se pagou.' : '';
+  } else if (!plan) {
+    advPreview.textContent = `Xa están pagados todos os meses ata ${monthLabel(addMonths(state.current, MAX_ADVANCE_MONTHS))}.`;
+    advPreview.classList.add('summary--error');
+  } else {
+    advPreview.textContent = previewText(plan, state.debts.length);
+  }
+  const total = req && 'amountCents' in req ? req.amountCents : plan?.monthsCents ?? 0;
+  advOk.disabled = !plan;
+  advOk.textContent = plan ? `Rexistrar ${formatCents(total)}` : 'Rexistrar';
+  return plan ? req : null;
+}
+
+for (const el of advForm.querySelectorAll('input[type=radio]')) el.addEventListener('change', () => void updateAdvance());
+advTo.addEventListener('change', () => void updateAdvance());
+advAmount.addEventListener('input', () => void updateAdvance());
+$('#advance-cancel').addEventListener('click', () => advDialog.close());
+
+function openAdvance(s: ShareDetail): void {
+  advShare = s;
+  const state = advanceState(s);
+  const free = freeMonths(state);
+  advTo.replaceChildren(...free.map((p) => {
+    const label = monthLabel(p);
+    return h('option', { value: p }, label.charAt(0).toUpperCase() + label.slice(1));
+  }));
+  advTo.selectedIndex = Math.min(free.length - 1, 2);
+  advAmount.value = '';
+  setFieldError(advAmount, null);
+  const whose = s.user.id === me.user.id ? 'teu' : `de ${s.user.username}`;
+  $('#advance-intro').textContent = `Rexistra un pagamento ${whose} de meses seguintes (como moito ${MAX_ADVANCE_MONTHS} despois do mes en curso) ou dun importe. ` +
+    `A parte mensual é ${formatCents(s.monthlyCents)}${s.unpaidCents > 0 ? `; débense ${formatCents(s.unpaidCents)}` : ''}.`;
+  updateAdvance();
+  advDialog.showModal();
+  advForm.querySelector<HTMLInputElement>('input[name="advance-mode"]:checked')?.focus();
+}
+
+advForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const s = advShare;
+  const req = updateAdvance();
+  if (!s || !req) return;
+  advOk.disabled = true;
+  try {
+    const r = await api<AdvanceResponse>('POST', `/shares/${s.id}/advance`, req satisfies AdvanceRequest);
+    advDialog.close();
+    const parts = [
+      r.debtPeriods.length > 0 ? `débeda de ${monthsText(r.debtPeriods.length)}` : '',
+      r.months.length > 0 ? `pagado ata ${monthLabel(r.months.at(-1)!)}` : '',
+      r.creditCents > 0 ? `a favor ${formatCents(r.creditCents)}` : '',
+    ].filter(Boolean);
+    toast(`Rexistrado: ${parts.join(' · ')}`);
+    await reload();
+  } catch (err) {
+    advOk.disabled = false;
+    if (err instanceof HttpError && (err.code === 'conflict' || err.code === 'nothing_to_pay' || err.code === 'archived' || err.code === 'share_ended')) {
+      advDialog.close();
+      toast(err.message);
+      await reload();
+    } else if (err instanceof HttpError && err.status === 400) {
+      advPreview.textContent = err.message;
+      advPreview.classList.add('summary--error');
+    } else handleError(err);
+  }
+});

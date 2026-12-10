@@ -23,7 +23,22 @@ import { requireUser, type Ctx } from '../context.ts';
 import { first, stmt, type Stmt } from '../d1.ts';
 import { badRequest, forbidden, HttpError, notFound, readJson, type Reply, type Router } from '../http.ts';
 import { imageReply, readWebp, type ImageRow } from '../images.ts';
-import { chargesInsert, detailView, findVisibleProduct, listViews, parsePrices, readSync, type ProductView, type SyncRow } from '../ledger.ts';
+import {
+  creditApply,
+  creditSql,
+  detailView,
+  dueParams,
+  dueSql,
+  findVisibleProduct,
+  listViews,
+  parsePrices,
+  readSync,
+  refundAheadStatements,
+  repriceStatements,
+  syncWrites,
+  type ProductView,
+  type SyncRow,
+} from '../ledger.ts';
 import { nextVersion, type ProductRow, type UserRow } from '../model.ts';
 import { compact, monthLabel, notificationsInsert, productUrl, type NotificationItem } from '../notify.ts';
 
@@ -114,20 +129,44 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { pric
   const over = validateSharesWithinPrices(input.shares, pricesFrom(prices, current));
   if (over) throw badRequest(over);
 
-  const synced = await readSync(db, p.owner_id);
+  const synced = await readSync(db, p.owner_id, now);
   const existing = new Map(synced.filter((s) => s.product_id === p.id).map((s) => [s.user_id, s]));
+  // Regla 31: meses futuros pagados por adelantado (todos tienen cargo pagado), para recalcularlos con el precio o la
+  // parte nuevos conservando lo pagado.
+  const ahead = (await db.prepare(
+    `SELECT c.share_id, c.period, c.amount_cents, c.paid_cents FROM charges c JOIN shares s ON s.id = c.share_id
+     WHERE s.product_id = ? AND c.period > ? AND c.adjusted_at IS NULL ORDER BY c.period`,
+  ).bind(p.id, current).all<{ share_id: number; period: string; amount_cents: number; paid_cents: number }>()).results;
+  const aheadOf = Map.groupBy(ahead, (c) => c.share_id);
   const wanted = new Set(input.shares.map((s) => s.userId));
   type ShareLike = { kind: ProductInput['shares'][number]['kind']; value: number };
   const amountOf = (cost: number, s: ShareLike) => shareAmountCents(cost, s.kind, s.value);
   const costNow = priceAt(prices, current);
+  const costNowOf = (s: ShareLike) => shareAmountCents(costNow, s.kind, s.value);
   const costStart = priceAt(prices, startNew);
   const url = productUrl(p.id);
   const notices: NotificationItem[] = [];
   const started: number[] = [];
 
-  const writes: Stmt[] = [];
-  const pending = chargesInsert(db, synced, now);
-  if (pending) writes.push(pending);
+  const writes: Stmt[] = [...syncWrites(db, synced, now)];
+  const repriced: { s: number; p: Period; a: number }[] = [];
+  /** Texto del aviso sobre los meses ya pagados por adelantado de una share tras el cambio (regla 31). */
+  const aheadNote = (shareId: number, next: (period: Period) => number): string => {
+    let before = 0;
+    let after = 0;
+    let favor = 0;
+    for (const c of aheadOf.get(shareId) ?? []) {
+      const a = next(c.period);
+      before += Math.max(0, c.amount_cents - c.paid_cents);
+      after += Math.max(0, a - c.paid_cents);
+      favor += Math.max(0, c.paid_cents - a);
+    }
+    const parts: string[] = [];
+    if (after > before) parts.push(`Nos meses xa pagados por adiantado hai unha diferenza de +${formatCents(after - before)}.`);
+    else if (after < before) parts.push(after === 0 ? 'Xa non hai diferenza nos meses pagados por adiantado.' : `A diferenza nos meses pagados por adiantado queda en ${formatCents(after)}.`);
+    if (favor > 0) parts.push(`Pasan ao teu saldo a favor ${formatCents(favor)}.`);
+    return parts.length > 0 ? ` ${parts.join(' ')}` : '';
+  };
   writes.push(stmt(db, 'UPDATE products SET name = ?, monthly_cost_cents = ?, billing_day = ? WHERE id = ?',
     input.name, prices.at(-1)!.monthlyCostCents, input.billingDay, p.id));
   if (priceFrom !== null) {
@@ -150,14 +189,21 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { pric
     }
     const settingChanged = row.kind !== s.kind || row.value !== s.value;
     if (settingChanged) writes.push(stmt(db, 'UPDATE shares SET kind = ?, value = ? WHERE id = ?', s.kind, s.value, row.id));
+    // Regla 6 (pendiente del mes en curso) y regla 31 (meses adelantados): importe nuevo conservando lo pagado.
+    const next = (period: Period) => amountOf(priceAt(prices, period), s);
+    repriced.push({ s: row.id, p: current, a: costNowOf(s) });
+    for (const c of aheadOf.get(row.id) ?? []) repriced.push({ s: row.id, p: c.period, a: next(c.period) });
+    const note = aheadNote(row.id, next);
+    let noted = false;
     const before = amountOf(priceAt(oldPrices, current), row);
     const after = amountOf(costNow, s);
     if (settingChanged && before !== after) {
       notices.push({
         userId: s.userId, kind: 'share_changed', url,
         title: `A túa parte de ${input.name} cambiou`,
-        body: `Agora pagas ${formatCents(after)} ao mes (antes ${formatCents(before)}).`,
+        body: `Agora pagas ${formatCents(after)} ao mes (antes ${formatCents(before)}).${note}`,
       });
+      noted = true;
     }
     // Regla 25: solo a quien le cambia la parte en el mes del cambio (las fijas no cambian con el precio).
     if (priceFrom !== null) {
@@ -168,21 +214,29 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { pric
           userId: s.userId, kind: 'price_changed', url,
           title: `${input.name} cambia de prezo`,
           body: `Dende ${monthLabel(priceFrom)} custa ${formatCents(priceAt(prices, priceFrom))} ao mes. ` +
-            `A túa parte: ${formatCents(partAfter)} (antes ${formatCents(partBefore)}).`,
+            `A túa parte: ${formatCents(partAfter)} (antes ${formatCents(partBefore)}).${noted ? '' : note}`,
         });
+        noted = true;
       }
     }
+    // Cambio que solo afecta a meses ya adelantados (p. ej. cancelar un cambio de precio programado sin cambiar la parte
+    // del mes del cambio): aviso propio para que el participante sepa cómo queda su saldo.
+    if (!noted && note) notices.push({ userId: s.userId, kind: 'price_changed', url, title: `${input.name}: meses pagados por adiantado`, body: note.trim() });
   }
   for (const row of existing.values()) {
     if (row.end_period !== null || wanted.has(row.user_id)) continue;
+    // Regla 31: lo pagado por adelantado queda a favor ("a devolver"); lo que viniera del saldo vuelve a él.
+    const refund = (aheadOf.get(row.id) ?? []).reduce((n, c) => n + c.paid_cents, 0);
     writes.push(
+      ...refundAheadStatements(db, [row.id], now),
       stmt(db, 'UPDATE shares SET end_period = ? WHERE id = ?', addMonths(current, -1), row.id),
       stmt(db, 'DELETE FROM charges WHERE share_id = ? AND period >= ? AND paid_at IS NULL', row.id, current),
     );
     notices.push({
       userId: row.user_id, kind: 'share_removed', url,
       title: `${owner.username} quitoute de ${input.name}`,
-      body: `Xa non se che cobrará a partir de ${monthLabel(current)}.`,
+      body: `Xa non se che cobrará a partir de ${monthLabel(current)}.` +
+        (refund > 0 ? ` O que pagaches por adiantado (${formatCents(refund)}) queda a devolver.` : ''),
     });
   }
   if (owner.id !== p.owner_id) {
@@ -192,17 +246,11 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { pric
       body: 'Un administrador cambiou o teu produto. Revisa o prezo e as partes.',
     });
   }
-  // Recalcula el cargo no pagado del mes en curso de las shares que siguen (con el precio de ese mes tras el cambio),
-  // salvo los ajustados a mano (regla 23).
-  if (input.shares.length > 0) {
-    writes.push(stmt(
-      db,
-      `UPDATE charges SET amount_cents = j.value ->> '$.amount'
-       FROM json_each(?2) j JOIN shares s ON s.product_id = ?3 AND s.user_id = j.value ->> '$.userId'
-       WHERE charges.share_id = s.id AND charges.period = ?1 AND charges.paid_at IS NULL AND charges.adjusted_at IS NULL`,
-      current, JSON.stringify(input.shares.map((s) => ({ userId: s.userId, amount: amountOf(costNow, s) }))), p.id,
-    ));
-  }
+  // Recalcula, salvo los ajustados a mano (regla 23), el cargo no pagado del mes en curso de las shares que siguen y sus
+  // meses pagados por adelantado (con el precio de cada mes tras el cambio); después, el saldo a favor cubre lo pendiente.
+  writes.push(...repriceStatements(db, repriced, current, now));
+  const affected = [...existing.values()].map((r) => r.id);
+  if (affected.length > 0) writes.push(creditApply(db, affected, now));
   // Shares nuevas o reactivadas: si hoy es su día de pago, el primer cargo ya toca.
   if (started.length > 0 && comparePeriods(lastDuePeriod(now, input.billingDay), startNew) >= 0) {
     writes.push(stmt(
@@ -225,8 +273,8 @@ export function productRoutes(router: Router<Ctx>): void {
   router.add('GET', '/api/products', async (ctx) => {
     const user = requireUser(ctx);
     const now = ctx.now();
-    const pending = chargesInsert(ctx.db, await readSync(ctx.db, user.id), now);
-    const { views, totals } = await listViews(ctx.db, user.id, now, pending ? [pending] : []);
+    const pending = syncWrites(ctx.db, await readSync(ctx.db, user.id, now), now);
+    const { views, totals } = await listViews(ctx.db, user.id, now, pending);
     const products = views.filter((v) => v.listed).map((v) => v.summary);
     return { json: { products, totals } satisfies ProductListResponse };
   });
@@ -267,9 +315,8 @@ export function productRoutes(router: Router<Ctx>): void {
   router.add('GET', '/api/products/:id', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const now = ctx.now();
-    const sync = await readSync(ctx.db, user.id, ctx.isAdmin ? { productId: id! } : {});
-    const pending = chargesInsert(ctx.db, sync, now);
-    return detailReply(await detailView(ctx.db, user.id, id!, now, pending ? [pending] : [], ctx.isAdmin));
+    const sync = await readSync(ctx.db, user.id, now, ctx.isAdmin ? { productId: id! } : {});
+    return detailReply(await detailView(ctx.db, user.id, id!, now, syncWrites(ctx.db, sync, now), ctx.isAdmin));
   });
 
   router.add('PATCH', '/api/products/:id', async (ctx, { id }) => {
@@ -288,19 +335,29 @@ export function productRoutes(router: Router<Ctx>): void {
     if (p.archived_at === null) {
       const { db } = ctx;
       const now = ctx.now();
-      const synced = await readSync(db, p.owner_id);
+      const synced = await readSync(db, p.owner_id, now);
       const month = periodOf(now);
       const participants = activeParticipants(synced, p.id);
+      const shareIds = synced.filter((s) => s.product_id === p.id).map((s) => s.id);
+      // Regla 31: lo pagado por adelantado de cada participante pasa a su saldo a favor ("a devolver").
+      const ahead = new Map((await db.prepare(
+        `SELECT s.user_id, sum(c.paid_cents) AS cents FROM charges c JOIN shares s ON s.id = c.share_id
+         JOIN products p ON p.id = s.product_id WHERE s.product_id = ?1 AND c.period > ${dueSql('p', 2)} GROUP BY s.user_id`,
+      ).bind(p.id, ...dueParams(now)).all<{ user_id: number; cents: number }>()).results.map((r) => [r.user_id, r.cents]));
       await db.batch(compact([
-        chargesInsert(db, synced, now),
+        ...syncWrites(db, synced, now),
+        ...refundAheadStatements(db, shareIds, now),
         stmt(db, 'UPDATE products SET archived_at = ? WHERE id = ?', now.toISOString(), p.id),
         // El mes del archivado ya no se factura (billablePeriods).
         stmt(db, 'DELETE FROM charges WHERE period >= ? AND paid_at IS NULL AND share_id IN (SELECT id FROM shares WHERE product_id = ?)',
           month, p.id),
+        // El saldo a favor resultante cubre primero la deuda que quede (lo que sobre, a devolver).
+        shareIds.length > 0 && creditApply(db, shareIds, now),
         notificationsInsert(ctx, user.id, [...participants.map((s) => s.user_id), p.owner_id].map((userId) => ({
           userId, kind: 'product_archived', url: productUrl(p.id),
           title: `${user.username} arquivou ${p.name}`,
-          body: `Non se xerarán máis cargos dende ${monthLabel(month)}.`,
+          body: `Non se xerarán máis cargos dende ${monthLabel(month)}.` +
+            ((ahead.get(userId) ?? 0) > 0 ? ` O que pagaches por adiantado (${formatCents(ahead.get(userId)!)}) pasa ao teu saldo a favor, a devolver.` : ''),
         }))),
       ]));
     }
@@ -321,7 +378,7 @@ export function productRoutes(router: Router<Ctx>): void {
     const first = firstPeriod(now, p.billing_day);
     const pauseFrom = periodOf(new Date(p.archived_at));
     const pauseTo = addMonths(first, -1);
-    const synced = await readSync(db, p.owner_id);
+    const synced = await readSync(db, p.owner_id, now);
     const prices = parsePrices(p.prices);
     const cost = priceAt(prices, first);
     const participants = activeParticipants(synced, p.id);
@@ -347,8 +404,8 @@ export function productRoutes(router: Router<Ctx>): void {
     ]);
     const [done] = await db.batch(writes);
     if (done!.meta.changes === 0) throw new HttpError(409, 'not_archived', 'O produto non está arquivado.');
-    const sync = await readSync(db, user.id, ctx.isAdmin ? { productId: p.id } : {});
-    return detailReply(await detailView(db, user.id, p.id, now, compact([chargesInsert(db, sync, now)]), ctx.isAdmin));
+    const sync = await readSync(db, user.id, now, ctx.isAdmin ? { productId: p.id } : {});
+    return detailReply(await detailView(db, user.id, p.id, now, syncWrites(db, sync, now), ctx.isAdmin));
   });
 
   /** Regla 24: borrado definitivo de un archivado sin deuda (cargos no pagados con importe > 0), confirmando el nombre. */
@@ -358,18 +415,22 @@ export function productRoutes(router: Router<Ctx>): void {
     const body = (await readJson(ctx.req)) as Partial<PurgeProductRequest>;
     if (p.archived_at === null) throw new HttpError(409, 'not_archived', 'Só se poden eliminar produtos arquivados.');
     if (body.name !== p.name) throw new HttpError(400, 'name_mismatch', 'Escribe o nome exacto do produto para confirmalo.', 'name');
-    const debt = `EXISTS (SELECT 1 FROM charges c JOIN shares s ON s.id = c.share_id WHERE s.product_id = ?1 AND c.paid_at IS NULL AND c.amount_cents > 0)`;
+    const debt = `EXISTS (SELECT 1 FROM charges c JOIN shares s ON s.id = c.share_id WHERE s.product_id = ?1 AND c.paid_at IS NULL AND c.amount_cents > c.paid_cents)`;
+    // Regla 31: tampoco si queda saldo a favor por devolver a algún participante.
+    const refund = `EXISTS (SELECT 1 FROM shares s WHERE s.product_id = ?1 AND ${creditSql('s')} > 0)`;
     const { db } = ctx;
     // Todo depende del DELETE del producto (misma condición dentro de la transacción). Shares, cargos, tramos de precio,
     // pausas y eventos de pagos se borran en cascada (FK ON DELETE CASCADE); los avisos que apuntan al producto, aquí.
     const [deleted] = await db.batch([
-      stmt(db, `DELETE FROM products WHERE id = ?1 AND archived_at IS NOT NULL AND NOT ${debt}`, p.id),
+      stmt(db, `DELETE FROM products WHERE id = ?1 AND archived_at IS NOT NULL AND NOT ${debt} AND NOT ${refund}`, p.id),
       stmt(db, 'DELETE FROM notifications WHERE url = ?2 AND NOT EXISTS (SELECT 1 FROM products WHERE id = ?1)', p.id, productUrl(p.id)),
     ]);
     if (deleted!.meta.changes === 0) {
-      const still = await first<{ archived: number; debt: number }>(db, `SELECT archived_at IS NOT NULL AS archived, ${debt} AS debt FROM products WHERE id = ?1`, p.id);
+      const still = await first<{ archived: number; debt: number; refund: number }>(
+        db, `SELECT archived_at IS NOT NULL AS archived, ${debt} AS debt, ${refund} AS refund FROM products WHERE id = ?1`, p.id);
       if (still && !still.archived) throw new HttpError(409, 'not_archived', 'Só se poden eliminar produtos arquivados.');
       if (still?.debt) throw new HttpError(409, 'has_debt', 'Aínda hai débeda pendente neste produto.');
+      if (still?.refund) throw new HttpError(409, 'has_refund', 'Aínda hai saldo a favor por devolver neste produto.');
     }
     return { status: 204 };
   });

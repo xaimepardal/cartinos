@@ -165,14 +165,14 @@ test('permisos: tercero 404, participante no edita ni desmarca, deudor o propiet
   const paid = await andrea.post(`/api/charges/${chargeId}/pay`);
   assert.equal(paid.status, 200);
   assert.deepEqual(paid.json.charge,
-    { id: chargeId, period: '2026-12', amountCents: 200, paidAt: '2026-12-01T12:00:00.000Z', paidBy: userA, canUnpay: true });
+    { id: chargeId, period: '2026-12', amountCents: 200, paidCents: 200, fromCreditCents: 0, paidAt: '2026-12-01T12:00:00.000Z', paidBy: userA, canUnpay: true });
 
   // Regla 8: el deudor desmarca lo que marcó él; un tercero ni lo ve.
   assert.equal((await outsider.post(`/api/charges/${chargeId}/unpay`)).status, 404);
   assert.equal((await juan.post(`/api/charges/${chargeId}/unpay`)).status, 404);
   const own = await andrea.post(`/api/charges/${chargeId}/unpay`);
   assert.equal(own.status, 200);
-  assert.deepEqual(own.json.charge, { id: chargeId, period: '2026-12', amountCents: 200, paidAt: null, paidBy: null, canUnpay: false });
+  assert.deepEqual(own.json.charge, { id: chargeId, period: '2026-12', amountCents: 200, paidCents: 0, fromCreditCents: 0, paidAt: null, paidBy: null, canUnpay: false });
   assert.equal((await andrea.post(`/api/charges/${chargeId}/unpay`)).status, 200, 'desmarcar algo pendiente no cambia nada');
 
   // Marcado por el propietario: el deudor no lo desmarca (403); el propietario sí.
@@ -186,7 +186,7 @@ test('permisos: tercero 404, participante no edita ni desmarca, deudor o propiet
   assert.deepEqual(seen.shares[0]!.paid.map((c) => [c.id, c.paidBy?.username, c.canUnpay]), [[chargeId, 'xaime', false]]);
   assert.deepEqual(seen.shares[0]!.unpaid, []);
   const unpaid = await xaime.post(`/api/charges/${chargeId}/unpay`);
-  assert.deepEqual(unpaid.json, { charge: { id: chargeId, period: '2026-12', amountCents: 200, paidAt: null, paidBy: null, canUnpay: false } });
+  assert.deepEqual(unpaid.json, { charge: { id: chargeId, period: '2026-12', amountCents: 200, paidCents: 0, fromCreditCents: 0, paidAt: null, paidBy: null, canUnpay: false } });
   assert.equal((await xaime.post(`/api/charges/${chargeId}/pay`)).status, 200);
 
   const juanShare = shareOf((await xaime.get(`/api/products/${p.id}`)).json, ids.juan);
