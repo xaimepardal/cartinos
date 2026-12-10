@@ -1,0 +1,31 @@
+# Actualizaciones de dependencias: un PR semanal agrupado por ecosistema (las versiones están fijadas exactas).
+# Las alertas de seguridad y sus PR urgentes se activan aparte en Settings → Code security.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Madrid
+    versioning-strategy: increase
+    open-pull-requests-limit: 5
+    groups:
+      cloudflare:
+        patterns: ['wrangler', '@cloudflare/*']
+      dependencias:
+        patterns: ['*']
+        exclude-patterns: ['wrangler', '@cloudflare/*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Madrid
+    groups:
+      actions:
+        patterns: ['*']
