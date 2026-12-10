@@ -55,7 +55,13 @@ export type ShareInput = { userId: number; kind: ShareKind; value: number };
 /** POST /products, PATCH /products/:id (solo propietario) */
 export type ProductInput = {
   name: string;
+  /** Precio que entra en vigor en `priceFrom` (regla 25). */
   monthlyCostCents: number;
+  /**
+   * Mes desde el que rige `monthlyCostCents` si cambia: el mes en curso o uno futuro (nunca pasado).
+   * Por defecto, el próximo mes con día de pago pendiente. Se ignora si el precio no cambia.
+   */
+  priceFrom?: Period;
   /** 1–31; en meses más cortos se usa el último día. */
   billingDay: number;
   /** Grupo del que el propietario es miembro, o null. */
@@ -109,7 +115,14 @@ export type ShareDetail = {
 };
 
 /** GET /products/:id → 404 si no soy propietario ni participante. El participante solo ve su share. */
-export type ProductDetail = Omit<ProductSummary, 'owedBy'> & { shares: ShareDetail[] };
+/** Un tramo del historial de precios: rige desde `from` hasta el siguiente tramo. */
+export type PricePoint = { from: Period; monthlyCostCents: number };
+
+/**
+ * `monthlyCostCents` es el precio vigente hoy. `prices`: historial completo, del más antiguo al más reciente
+ * (puede incluir un tramo futuro ya programado). `ownerPartCents` se calcula con el precio vigente.
+ */
+export type ProductDetail = Omit<ProductSummary, 'owedBy'> & { shares: ShareDetail[]; prices: PricePoint[] };
 
 /** POST /products → 201 ProductDetail; PATCH /products/:id → ProductDetail; DELETE /products/:id → 204 (archiva) */
 /** PUT /products/:id/image (image/webp, máx. 100 KB) → ProductDetail; DELETE → ProductDetail; GET → imagen | 404 */
@@ -182,7 +195,8 @@ export type NotificationKind =
   | 'group_removed'
   | 'charges_added'
   | 'charge_changed'
-  | 'product_unarchived';
+  | 'product_unarchived'
+  | 'price_changed';
 
 export type AppNotification = {
   id: number;
