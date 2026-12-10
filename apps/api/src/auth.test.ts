@@ -2,7 +2,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_IMAGE_BYTES } from '@cartinos/shared';
 import { createApp } from './app.ts';
-import { fakeWebp, startTestApp, type TestEnv } from './test-helpers.ts';
+import { fakeWebp, startTestApp, TEST_PIN, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;
 before(() => {
@@ -179,7 +179,7 @@ test('Worker: https → cookie Secure y enlace con el origin de la petición; IP
         new Request('https://cartinos.example.workers.dev/api/auth/register', {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip, origin: 'https://cartinos.example.workers.dev' },
-          body: JSON.stringify({ username }),
+          body: JSON.stringify({ username, pin: TEST_PIN }),
         }),
         t.env,
       );

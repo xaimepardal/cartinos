@@ -1,6 +1,7 @@
 ---
 import App from '../layouts/App.astro';
 import Icon from '../components/Icon.astro';
+import ArchivedDialogs from '../components/ArchivedDialogs.astro';
 ---
 
 <App title="Administración" back="/perfil">
@@ -75,12 +76,37 @@ import Icon from '../components/Icon.astro';
           <span class="list-item__content">
             <span class="list-item__headline">Registro abierto</span>
             <span class="list-item__supporting">
-              Si está activado, cualquiera puede crear una cuenta desde la pantalla de inicio. Si no, solo los administradores crean
-              cuentas y la pantalla de inicio indica que se pida el enlace al administrador.
+              Si está activado, cualquiera con el PIN puede crear una cuenta desde la pantalla de inicio. Si no, solo los
+              administradores crean cuentas y la pantalla de inicio indica que se pida el enlace al administrador.
+            </span>
+            <span id="open-registration-hint" class="list-item__supporting settings-hint" hidden>
+              Fija un PIN de registro para poder abrirlo.
             </span>
           </span>
-          <input id="open-registration" class="switch" type="checkbox" role="switch" disabled />
+          <input id="open-registration" class="switch" type="checkbox" role="switch" disabled aria-describedby="open-registration-hint" />
         </label>
+      </section>
+
+      <section class="card stack" aria-labelledby="pin-settings-title">
+        <h3 id="pin-settings-title" class="list-item__headline">PIN de registro</h3>
+        <p class="body-medium">
+          Quien se registre desde la pantalla de inicio tendrá que escribirlo. Tras 3 fallos seguidos el registro se bloquea 72 h
+          y se avisa a los administradores. Crear usuarios desde aquí no lo pide.
+        </p>
+        <p id="pin-status" class="pin-status" aria-live="polite"></p>
+        <div id="pin-locked" class="notice stack" role="status" hidden>
+          <p id="pin-locked-text"></p>
+          <div class="row">
+            <button id="pin-unlock" class="btn btn--filled" type="button"><Icon name="lockOpen" />Desbloquear registro</button>
+          </div>
+        </div>
+        <form id="pin-settings-form" class="stack" novalidate>
+          <span id="pin-new-label" class="section-title">Nuevo PIN</span>
+          <div id="pin-new" role="group" aria-labelledby="pin-new-label"></div>
+          <div class="row pin-settings__actions">
+            <button id="pin-save" class="btn btn--tonal" type="submit" disabled>Guardar PIN</button>
+          </div>
+        </form>
       </section>
     </div>
   </section>
@@ -189,6 +215,8 @@ import Icon from '../components/Icon.astro';
       </div>
     </form>
   </dialog>
+
+  <ArchivedDialogs />
 
   <!-- Restaurar copia -->
   <dialog id="restore-dialog" class="dialog dialog--wide" aria-labelledby="restore-title">

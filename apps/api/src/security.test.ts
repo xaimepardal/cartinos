@@ -52,9 +52,11 @@ async function otherKeys(): Promise<{ p256dh: string; auth: string }> {
 test('H1: registro cerrado por defecto; solo el primero (admin) puede registrarse sin invitación', async () => {
   const t = startTestApp(START, 1000, { openRegistration: false });
   const anon = t.client();
-  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: false });
+  // Con la BD vacía el registro está abierto solo para el primero (será el admin); después, cerrado.
+  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: true, registrationLockedUntil: null });
   const first = await anon.post('/api/auth/register', { username: 'owner' });
   assert.equal(first.status, 201);
+  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: false, registrationLockedUntil: null });
   assert.equal((await anon.get('/api/me')).json.isAdmin, true);
   const stranger = await t.client().post('/api/auth/register', { username: 'stranger' });
   assert.equal(stranger.status, 403);

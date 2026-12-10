@@ -1,5 +1,5 @@
-// Copias de seguridad en Workers KV (regla 22). Un valor por copia: JSON gzip con todas las tablas salvo `sessions`
-// y `payment_events` (cola de avisos efímera, ver NOT_BACKED_UP) y sin imágenes (avatares y productos): son lo que más CPU cuesta y el plan gratuito da 10 ms por invocación.
+// Copias de seguridad en Workers KV (regla 22). Un valor por copia: JSON gzip con todas las tablas salvo `sessions`,
+// el estado del bloqueo del PIN (EPHEMERAL_SETTINGS) y `payment_events` (cola de avisos efímera, ver NOT_BACKED_UP) y sin imágenes (avatares y productos): son lo que más CPU cuesta y el plan gratuito da 10 ms por invocación.
 // Al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo (mismo id).
 // Los metadatos de KV (BackupMeta) permiten listar sin leer los valores.
 import { TIME_ZONE, type BackupInfo, type BackupKind } from '@cartinos/shared';
@@ -22,13 +22,21 @@ export interface Kv {
 export const BACKUP_FORMAT = 'cartinos-backup';
 export const BACKUP_VERSION = 1;
 /** Última migración: una copia solo se restaura sobre el mismo esquema (backup.test.ts comprueba que coincide). */
-export const SCHEMA_MIGRATION = '0005';
+export const SCHEMA_MIGRATION = '0006';
 /**
- * Migraciones anteriores cuyas copias tienen las mismas tablas y columnas: 0004 solo añade payment_events (no va en la
- * copia) y 0005 solo cambia un ajuste y añade un índice.
+ * Migraciones anteriores cuyas copias se restauran sin pérdida: 0004 solo añade payment_events (no va en la copia),
+ * 0005 solo cambia un ajuste y añade un índice, y en las de antes de 0006 (sin historial de precios) cada producto
+ * recibe su único tramo (start_period, monthly_cost_cents), lo mismo que hace la migración; no tenían pausas ni cargos
+ * ajustados (adjusted_at queda NULL).
  */
-export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', SCHEMA_MIGRATION]);
-/** Tablas que no van en la copia: se vacían al restaurar (antes que las demás, por las FK). */
+export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', SCHEMA_MIGRATION]);
+const BEFORE_PRICES = new Set(['0003', '0004', '0005']);
+/**
+ * Ajustes que no van en la copia ni se tocan al restaurar: el estado del bloqueo por PIN (regla 27). El HMAC del PIN sí
+ * va (solo vale con el mismo CARTINOS_SECRET, como los enlaces).
+ */
+export const EPHEMERAL_SETTINGS = ['pin_failures', 'registration_locked_until'] as const;
+const EPHEMERAL_SQL = EPHEMERAL_SETTINGS.map((k) => `'${k}'`).join(', ');
 export const NOT_BACKED_UP = ['sessions', 'payment_events'] as const;
 export const RETENTION: Record<BackupKind, number> = { auto: 14, 'pre-restore': 5, manual: 30 };
 export const AUTO_BACKUP_HOUR = 3;
@@ -43,14 +51,16 @@ const CHUNK_CHARS = 600_000;
 const PREFIX = 'backup:';
 
 /** Tablas en orden de inserción (padres antes que hijos); se borran en orden inverso. Columnas BLOB aparte. */
-export const TABLES: { name: string; cols: string[]; blobs?: string[] }[] = [
+export const TABLES: { name: string; cols: string[]; blobs?: string[]; order?: string; where?: string }[] = [
   { name: 'users', cols: ['id', 'username', 'access_key_lookup', 'access_key_enc', 'created_at', 'is_admin', 'disabled_at'], blobs: ['access_key_enc'] },
-  { name: 'settings', cols: ['key', 'value'] },
+  { name: 'settings', cols: ['key', 'value'], where: `key NOT IN (${EPHEMERAL_SQL})` },
   { name: 'groups', cols: ['id', 'owner_id', 'name', 'created_at'] },
-  { name: 'group_members', cols: ['group_id', 'user_id', 'added_at'] },
+  { name: 'group_members', cols: ['group_id', 'user_id', 'added_at'], order: 'group_id, user_id' },
   { name: 'products', cols: ['id', 'owner_id', 'name', 'monthly_cost_cents', 'start_period', 'archived_at', 'created_at', 'billing_day', 'group_id'] },
+  { name: 'product_prices', cols: ['product_id', 'from_period', 'monthly_cost_cents'], order: 'product_id, from_period' },
+  { name: 'product_pauses', cols: ['product_id', 'from_period', 'to_period'], order: 'product_id, from_period' },
   { name: 'shares', cols: ['id', 'product_id', 'user_id', 'kind', 'value', 'start_period', 'end_period'] },
-  { name: 'charges', cols: ['id', 'share_id', 'period', 'amount_cents', 'paid_at', 'paid_marked_by', 'notified_at'] },
+  { name: 'charges', cols: ['id', 'share_id', 'period', 'amount_cents', 'paid_at', 'paid_marked_by', 'notified_at', 'adjusted_at'] },
   { name: 'push_subscriptions', cols: ['id', 'user_id', 'endpoint', 'p256dh', 'auth', 'created_at'] },
   { name: 'notifications', cols: ['id', 'user_id', 'kind', 'title', 'body', 'url', 'created_at', 'read_at', 'pushed_at'] },
 ];
@@ -149,7 +159,7 @@ async function gunzip(data: Uint8Array): Promise<string> {
 
 const selectSql = (t: (typeof TABLES)[number]) =>
   `SELECT ${t.cols.map((c) => (t.blobs?.includes(c) ? `CASE WHEN ${c} IS NULL THEN NULL ELSE hex(${c}) END AS ${c}` : c)).join(', ')}
-   FROM ${t.name} ORDER BY ${t.cols[0]}${t.name === 'group_members' ? ', user_id' : ''}`;
+   FROM ${t.name}${t.where ? ` WHERE ${t.where}` : ''} ORDER BY ${t.order ?? t.cols[0]}`;
 
 /** Todas las tablas en un único batch de lectura (una consulta). */
 export async function dump(db: Db, now: Date): Promise<{ file: BackupFile; rows: number }> {
@@ -184,10 +194,17 @@ export async function parseBackup(data: Uint8Array): Promise<BackupFile> {
   if (typeof tables !== 'object' || tables === null) throw incompatible('sin tablas');
   const known = new Set(TABLES.map((t) => t.name));
   for (const name of Object.keys(tables)) if (!known.has(name)) throw incompatible(`tabla desconocida ${name}`);
+  if (BEFORE_PRICES.has(f.migration)) {
+    if ('product_prices' in tables || 'product_pauses' in tables) throw incompatible(`tablas de 0006 en una copia ${f.migration}`);
+    const products = Array.isArray(tables.products) ? tables.products : [];
+    tables.product_prices = products.map((p) => ({ product_id: p.id, from_period: p.start_period, monthly_cost_cents: p.monthly_cost_cents }));
+    tables.product_pauses = [];
+  }
   for (const t of TABLES) {
     const rows = tables[t.name];
     if (!Array.isArray(rows) || !rows.every((r) => typeof r === 'object' && r !== null && !Array.isArray(r))) throw incompatible(`tabla ${t.name}`);
   }
+  tables.settings = tables.settings!.filter((r) => !(EPHEMERAL_SETTINGS as readonly unknown[]).includes(r.key));
   // H7: la url de un aviso acaba en un enlace y en el clic de la notificación: solo rutas internas.
   if (!tables.notifications!.every((n) => isAppPath(n.url))) {
     throw new HttpError(400, 'invalid_backup', 'La copia tiene avisos con una url que no es una ruta de la app.');
@@ -214,7 +231,7 @@ export function restoreStatements(db: Db, file: BackupFile): Stmt[] {
     stmt(db, `CREATE TABLE ${KEEP} (tbl TEXT NOT NULL, id INTEGER NOT NULL, data BLOB, mime TEXT, at TEXT)`),
     ...IMAGES.map((i) => stmt(db, `INSERT INTO ${KEEP} SELECT '${i.table}', id, ${i.data}, ${i.mime}, ${i.at} FROM ${i.table} WHERE ${i.data} IS NOT NULL`)),
   ];
-  for (const t of [...TABLES].reverse()) out.push(stmt(db, `DELETE FROM ${t.name}`));
+  for (const t of [...TABLES].reverse()) out.push(stmt(db, `DELETE FROM ${t.name}${t.where ? ` WHERE ${t.where}` : ''}`));
   for (const t of TABLES) {
     const sql = `INSERT INTO ${t.name} (${t.cols.join(', ')}) SELECT ${t.cols
       .map((c) => (t.blobs?.includes(c) ? `unhex(j.value ->> '$.${c}')` : `j.value ->> '$.${c}'`)).join(', ')} FROM json_each(?) j`;

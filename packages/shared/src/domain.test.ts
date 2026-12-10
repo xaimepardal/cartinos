@@ -13,6 +13,17 @@ import {
   validateGroupInput,
   MAX_SHARES,
   MAX_GROUP_MEMBERS,
+  MAX_BACKFILL_MONTHS,
+  isPinMissing,
+  normalizePrices,
+  priceAt,
+  pricesFrom,
+  samePrices,
+  setPriceFrom,
+  validateAddCharges,
+  validateChargeAmount,
+  validatePin,
+  validateSharesWithinPrices,
 } from './index.ts';
 
 test('periodOf usa la zona horaria de Madrid', () => {
@@ -121,4 +132,48 @@ test('límites: como mucho MAX_SHARES participantes y MAX_GROUP_MEMBERS miembros
   assert.equal(validateGroupInput({ name: 'g', memberIds: ids(MAX_GROUP_MEMBERS) }).ok, true);
   const big = validateGroupInput({ name: 'g', memberIds: ids(MAX_GROUP_MEMBERS + 1) });
   assert.equal(!big.ok && big.errors[0]!.code, 'too_many_members');
+});
+
+test('historial de precios: priceAt, setPriceFrom (sustituye posteriores y fusiona) y pricesFrom', () => {
+  const base = [{ from: '2026-12', monthlyCostCents: 1000 }];
+  assert.equal(priceAt(base, '2026-01'), 1000, 'antes del primer tramo, el primero');
+  const up = setPriceFrom(base, '2027-03', 1500);
+  assert.deepEqual(up, [{ from: '2026-12', monthlyCostCents: 1000 }, { from: '2027-03', monthlyCostCents: 1500 }]);
+  assert.deepEqual([priceAt(up, '2027-02'), priceAt(up, '2027-03'), priceAt(up, '2030-01')], [1000, 1500, 1500]);
+  assert.deepEqual(setPriceFrom(up, '2027-03', 1000), base, 'cancelar un cambio programado');
+  assert.deepEqual(setPriceFrom(up, '2027-01', 1200), [{ from: '2026-12', monthlyCostCents: 1000 }, { from: '2027-01', monthlyCostCents: 1200 }]);
+  assert.deepEqual(setPriceFrom(up, '2026-12', 900), [{ from: '2026-12', monthlyCostCents: 900 }]);
+  assert.deepEqual(pricesFrom(up, '2027-01'), [1000, 1500]);
+  assert.deepEqual(normalizePrices([{ from: '2027-01', monthlyCostCents: 5 }, { from: '2026-01', monthlyCostCents: 5 }]), [{ from: '2026-01', monthlyCostCents: 5 }]);
+  assert.ok(samePrices(base, [{ from: '2026-12', monthlyCostCents: 1000 }]));
+});
+
+test('validación de reglas 23, 25 y 27', () => {
+  assert.equal(validateSharesWithinPrices([{ kind: 'fixed', value: 300 }, { kind: 'percent', value: 5000 }], [1000, 600]), null);
+  assert.equal(validateSharesWithinPrices([{ kind: 'fixed', value: 300 }, { kind: 'percent', value: 5000 }], [1000, 500])?.code, 'over_assigned');
+
+  const ok = validateAddCharges({ from: '2026-01', to: '2026-12', amountCents: 100 }, '2026-12');
+  assert.deepEqual(ok, { ok: true, value: { from: '2026-01', to: '2026-12', amountCents: 100 } });
+  const codes = (raw: unknown) => { const r = validateAddCharges(raw, '2026-12'); return r.ok ? [] : r.errors.map((e) => `${e.field}:${e.code}`); };
+  assert.deepEqual(codes({ from: '2027-01', to: '2027-01', amountCents: 1 }), ['to:invalid_period']);
+  assert.deepEqual(codes({ from: '2023-12', to: '2026-12', amountCents: 1 }), ['from:invalid_period']);
+  assert.deepEqual(codes({ from: '2024-01', to: '2026-12', amountCents: 1 }), [], `${MAX_BACKFILL_MONTHS} meses`);
+  assert.deepEqual(codes({ from: '2016-11', to: '2016-11', amountCents: 1 }), ['from:invalid_period']);
+  assert.deepEqual(codes({ from: '2026-11', to: '2026-10', amountCents: 1 }), ['from:invalid_period']);
+  assert.deepEqual(codes({ from: '2026-11', to: '2026-11', amountCents: 0 }), ['amountCents:invalid_amount']);
+  assert.deepEqual(codes({ from: 'x', to: '2026-11', amountCents: 1.5 }), ['from:invalid_period', 'amountCents:invalid_amount']);
+
+  assert.equal(validateChargeAmount({ amountCents: 0 }), null, '0 = condonado');
+  assert.equal(validateChargeAmount({ amountCents: -1 })?.code, 'invalid_amount');
+  assert.equal(validateChargeAmount({ amountCents: '5' })?.code, 'invalid_amount');
+
+  assert.equal(validatePin('0123'), null);
+  assert.equal(validatePin(undefined)?.code, 'pin_required');
+  assert.ok(isPinMissing(''));
+  for (const bad of ['123', '12345', '12a4', 1234, ' 123']) assert.equal(validatePin(bad)?.code, 'invalid_pin_format', String(bad));
+
+  const withFrom = validateProductInput({ name: 'X', monthlyCostCents: 100, shares: [], priceFrom: '2027-01' }, 1);
+  assert.ok(withFrom.ok && withFrom.value.priceFrom === '2027-01');
+  const badFrom = validateProductInput({ name: 'X', monthlyCostCents: 100, shares: [], priceFrom: '2027-1' }, 1);
+  assert.ok(!badFrom.ok && badFrom.errors[0]!.field === 'priceFrom');
 });

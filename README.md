@@ -16,14 +16,17 @@ npm run vapid        # opcional: claves para avisos push; pégalas en .dev.vars
 npm run dev          # D1/KV locales + API :8787 + web :4321
 ```
 
-Abre http://localhost:4321. El primer usuario que se registra es el administrador.
+Abre http://localhost:4321. El primer usuario que se registra es el administrador (sin PIN); para que se registren otros, fija un PIN en `/admin` → Ajustes y abre el registro, o crea las cuentas desde `/admin`.
+
+`npm run dev` arranca todo (API + D1/KV locales en :8787 y web con recarga en caliente en :4321): no hace falta `npm run build`. El build solo se usa para desplegar (`npm run deploy` ya lo hace) o para probar como en producción en un único puerto (con service worker y cabeceras de `_headers`).
 
 | Comando | Qué hace |
 |---|---|
+| `npm run dev` | Todo para desarrollar: API :8787 + web :4321 con recarga en caliente |
 | `npm run check` | Typecheck y tests |
-| `npm run build` + `npx wrangler dev --config apps/api/wrangler.jsonc` | Todo en :8787, como en producción |
 | `curl http://localhost:8787/cdn-cgi/local/scheduled` | Ejecuta el cron a mano |
 | `rm -rf apps/api/.wrangler` | Borra los datos locales |
+| Opcional — probar como en producción: `npm run build` + `npx wrangler dev --config apps/api/wrangler.jsonc` | Todo en :8787 en un único origen, con service worker y `_headers` |
 
 ## Despliegue en Cloudflare (gratis, sin dominio)
 
@@ -40,13 +43,14 @@ npm run db:migrate:remote
 npm run deploy
 ```
 
-La URL (`https://cartinos.<tu-subdominio>.workers.dev`) la imprime `wrangler deploy`. Entra y regístrate: serás el admin.
+La URL (`https://cartinos.<tu-subdominio>.workers.dev`) la imprime `wrangler deploy`. **Entra y regístrate en seguida**: el primero es el admin (quien se registre antes que tú se lo quedaría). El registro viene cerrado: crea las cuentas desde `/admin`, o fija un PIN de registro en `/admin` → Ajustes y abre el registro si quieres (3 fallos de PIN seguidos lo bloquean 72 h).
 
 ## Redesplegar
 
 ```sh
 git pull && npm ci && npm run check
 npm run db:migrate:remote    # siempre antes del deploy (no hace nada si no hay migraciones nuevas)
+                             # 0005 cierra el registro; 0006 crea el historial de precios
 npm run deploy
 ```
 
@@ -63,6 +67,8 @@ Volver a la versión anterior del código: `npx wrangler rollback --config apps/
   ```sh
   npx wrangler d1 time-travel restore cartinos --timestamp=2026-12-09T10:00:00Z --config apps/api/wrangler.jsonc
   ```
+
+El cron también purga cada hora las sesiones sin uso en 180 días y los avisos antiguos (leídos de más de 180 días, o más de 500 por usuario).
 
 Guarda `CARTINOS_SECRET` (y la clave privada VAPID) junto a las copias. Sin el secreto, los enlaces de acceso de una copia no sirven.
 

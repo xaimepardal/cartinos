@@ -99,7 +99,7 @@ En cada hallazgo, **Antes** es el resultado de la prueba de concepto contra `f73
   - En `/auth/register`, el valor por defecto pasa a `'0'` y `/admin/settings` solo lo da por abierto con `'1'`.
   - Se mantiene la excepción "BD vacía → el primer registro se permite y es admin".
 - **Después:** test `H1`. Con la configuración real de la migración, el primero se registra y es admin; el segundo recibe **403 `registration_closed`**.
-- **Riesgo residual (aceptado):** quien se registre justo tras el despliegue, antes que el dueño, se queda el admin. Documentado en `seguridad.md` (hay que registrarse nada más desplegar); falta añadirlo a la guía de despliegue (`cloudflare.md` y README).
+- **Riesgo residual (aceptado):** quien se registre justo tras el despliegue, antes que el dueño, se queda el admin. Documentado en `seguridad.md`, `cloudflare.md` y el README (hay que registrarse nada más desplegar).
 
 ### H2 · Media · SSRF a ciegas mediante el endpoint de la suscripción push
 

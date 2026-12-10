@@ -4,11 +4,14 @@ export class HttpError extends Error {
   status: number;
   code: string;
   field: string | undefined;
-  constructor(status: number, code: string, message: string, field?: string) {
+  /** Campos adicionales del objeto `error` (p. ej. remainingAttempts, lockedUntil). */
+  extra: Record<string, unknown> | undefined;
+  constructor(status: number, code: string, message: string, field?: string, extra?: Record<string, unknown>) {
     super(message);
     this.status = status;
     this.code = code;
     this.field = field;
+    this.extra = extra;
   }
 }
 
@@ -107,7 +110,7 @@ export function toResponse(method: string, reply: Reply): Response {
 
 export function errorReply(err: unknown): Reply {
   if (err instanceof HttpError) {
-    const error: ApiError['error'] = { code: err.code, message: err.message };
+    const error: ApiError['error'] = { ...err.extra, code: err.code, message: err.message };
     if (err.field !== undefined) error.field = err.field;
     return { status: err.status, json: { error } satisfies ApiError };
   }

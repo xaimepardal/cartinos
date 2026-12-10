@@ -1,5 +1,6 @@
 import { PERCENT_SCALE, shareAmountCents } from './money.ts';
-import type { GroupInput, ProductInput, ShareInput } from './api.ts';
+import { addMonths, comparePeriods, isPeriod, type Period } from './period.ts';
+import type { AddChargesRequest, GroupInput, ProductInput, ShareInput } from './api.ts';
 
 export const USERNAME_RE = /^[a-z0-9_.-]{3,24}$/;
 export const MAX_COST_CENTS = 10_000_000;
@@ -9,6 +10,11 @@ export const MAX_IMAGE_BYTES = 100 * 1024;
 /** Participantes por producto y miembros por grupo (además del creador). Acotan avisos y cuerpos (auditoría H3). */
 export const MAX_SHARES = 50;
 export const MAX_GROUP_MEMBERS = 50;
+/** Regla 23: meses por petición de cargos atrasados y antigüedad máxima del primero (respecto al mes en curso). */
+export const MAX_BACKFILL_MONTHS = 36;
+export const MAX_BACKFILL_AGE_MONTHS = 120;
+/** Regla 27: PIN de registro. */
+export const PIN_RE = /^\d{4}$/;
 
 export type ValidationError = { field: string; code: string; message: string };
 
@@ -62,6 +68,11 @@ export function validateProductInput(
     errors.push({ field: 'billingDay', code: 'invalid_billing_day', message: 'Día de pago entre 1 y 31.' });
   }
 
+  const priceFrom = r.priceFrom;
+  if (priceFrom !== undefined && !isPeriod(priceFrom)) {
+    errors.push({ field: 'priceFrom', code: 'invalid_period', message: 'Mes no válido (AAAA-MM).' });
+  }
+
   const groupId = r.groupId ?? null;
   if (groupId !== null && !isPositiveInt(groupId)) {
     errors.push({ field: 'groupId', code: 'invalid_group', message: 'Grupo no válido.' });
@@ -99,8 +110,65 @@ export function validateProductInput(
       billingDay: billingDay as number,
       groupId,
       shares: shares.map(({ userId, kind, value }) => ({ userId, kind, value })),
+      ...(priceFrom !== undefined ? { priceFrom } : {}),
     },
   };
+}
+
+/** Regla 25: Σ partes ≤ precio en cada uno de los tramos indicados (el vigente y los futuros). */
+export function validateSharesWithinPrices(shares: readonly Pick<ShareInput, 'kind' | 'value'>[], prices: readonly number[]): ValidationError | null {
+  for (const cost of prices) {
+    const assigned = shares.reduce((sum, s) => sum + shareAmountCents(cost, s.kind, s.value), 0);
+    if (assigned > cost) {
+      return { field: 'shares', code: 'over_assigned', message: 'Las partes superan el precio mensual en algún mes vigente o programado.' };
+    }
+  }
+  return null;
+}
+
+/**
+ * Regla 23: alta de meses anteriores. `current` es el mes en curso (calendario de Madrid): `to` no puede pasarlo,
+ * el rango tiene como mucho MAX_BACKFILL_MONTHS meses y `from` no puede ser anterior a MAX_BACKFILL_AGE_MONTHS meses atrás.
+ */
+export function validateAddCharges(raw: unknown, current: Period): { ok: true; value: AddChargesRequest } | { ok: false; errors: ValidationError[] } {
+  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Partial<AddChargesRequest>;
+  const errors: ValidationError[] = [];
+  const { from, to, amountCents } = r;
+  if (!isPeriod(from)) errors.push({ field: 'from', code: 'invalid_period', message: 'Mes inicial no válido (AAAA-MM).' });
+  if (!isPeriod(to)) errors.push({ field: 'to', code: 'invalid_period', message: 'Mes final no válido (AAAA-MM).' });
+  if (isPeriod(from) && isPeriod(to)) {
+    if (comparePeriods(from, to) > 0) errors.push({ field: 'from', code: 'invalid_period', message: 'El mes inicial es posterior al final.' });
+    else if (comparePeriods(to, from) >= MAX_BACKFILL_MONTHS) {
+      errors.push({ field: 'from', code: 'invalid_period', message: `Como mucho ${MAX_BACKFILL_MONTHS} meses de una vez.` });
+    }
+    if (comparePeriods(to, current) > 0) errors.push({ field: 'to', code: 'invalid_period', message: 'No se pueden dar de alta meses futuros.' });
+    if (comparePeriods(from, addMonths(current, -MAX_BACKFILL_AGE_MONTHS)) < 0) {
+      errors.push({ field: 'from', code: 'invalid_period', message: `Como mucho ${MAX_BACKFILL_AGE_MONTHS / 12} años atrás.` });
+    }
+  }
+  if (!isPositiveInt(amountCents) || amountCents > MAX_COST_CENTS) {
+    errors.push({ field: 'amountCents', code: 'invalid_amount', message: 'Importe no válido.' });
+  }
+  if (errors.length > 0) return { ok: false, errors };
+  return { ok: true, value: { from: from as Period, to: to as Period, amountCents: amountCents as number } };
+}
+
+/** Regla 23: importe corregido de un cargo no pagado (0 = condonado). */
+export function validateChargeAmount(raw: unknown): ValidationError | null {
+  const v = (typeof raw === 'object' && raw !== null ? raw : {}) as { amountCents?: unknown };
+  const a = v.amountCents;
+  if (typeof a !== 'number' || !Number.isSafeInteger(a) || a < 0 || a > MAX_COST_CENTS) {
+    return { field: 'amountCents', code: 'invalid_amount', message: 'Importe no válido (0 = condonado).' };
+  }
+  return null;
+}
+
+/** Regla 27: PIN de 4 dígitos (formato; sin PIN lo decide el servidor: 403 pin_required). Ningún error de formato cuenta como fallo. */
+export const isPinMissing = (raw: unknown): boolean => raw === undefined || raw === null || raw === '';
+export function validatePin(raw: unknown): ValidationError | null {
+  if (isPinMissing(raw)) return { field: 'pin', code: 'pin_required', message: 'Hace falta el PIN de registro.' };
+  if (typeof raw !== 'string' || !PIN_RE.test(raw)) return { field: 'pin', code: 'invalid_pin_format', message: 'El PIN son 4 dígitos.' };
+  return null;
 }
 
 export function validateGroupName(raw: unknown): ValidationError | null {

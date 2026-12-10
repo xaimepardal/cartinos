@@ -133,9 +133,11 @@ test('eventos de producto y pago: aviso correcto y nunca al actor; push tras la 
     name: 'Spotify', monthlyCostCents: 2000, billingDay: 1, groupId: null, shares: [{ userId: ids.andrea, kind: 'percent', value: 2500 }],
   });
   assert.equal(r.status, 200);
-  const changed = await latest(andrea);
-  assert.deepEqual([changed.kind, changed.title, changed.body],
-    ['share_changed', 'Spotify cambia de precio', `Pasa de ${eur(1000)} a ${eur(2000)} al mes. Tu parte: ${eur(500)} (antes ${eur(200)}).`]);
+  // Sin priceFrom, el precio nuevo rige desde el próximo día de pago pendiente (marzo); la parte cambia ya.
+  const [changed, share] = (await list(andrea)).notifications;
+  assert.deepEqual([changed!.kind, changed!.title, changed!.body],
+    ['price_changed', 'Spotify cambia de precio', `Desde marzo 2027 cuesta ${eur(2000)} al mes. Tu parte: ${eur(500)} (antes ${eur(250)}).`]);
+  assert.deepEqual([share!.kind, share!.body], ['share_changed', `Ahora pagas ${eur(250)} al mes (antes ${eur(200)}).`]);
   const removed = await latest(juan);
   assert.deepEqual([removed.kind, removed.title, removed.body],
     ['share_removed', 'xaime te ha quitado de Spotify', 'Ya no se te cobrará a partir de febrero 2027.']);
@@ -143,7 +145,7 @@ test('eventos de producto y pago: aviso correcto y nunca al actor; push tras la 
     name: 'Spotify', monthlyCostCents: 2000, billingDay: 1, groupId: null, shares: [{ userId: ids.andrea, kind: 'fixed', value: 600 }],
   });
   assert.deepEqual([(await latest(andrea)).title, (await latest(andrea)).body],
-    ['Tu parte de Spotify ha cambiado', `Ahora pagas ${eur(600)} al mes (antes ${eur(500)}).`]);
+    ['Tu parte de Spotify ha cambiado', `Ahora pagas ${eur(600)} al mes (antes ${eur(250)}).`]);
   const before = (await list(andrea)).notifications.length;
   await xaime.patch(`/api/products/${p.id}`, {
     name: 'Spotify Duo', monthlyCostCents: 2000, billingDay: 1, groupId: null, shares: [{ userId: ids.andrea, kind: 'fixed', value: 600 }],

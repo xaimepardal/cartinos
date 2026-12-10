@@ -1,6 +1,7 @@
 ---
 import App from '../layouts/App.astro';
 import Icon from '../components/Icon.astro';
+import ArchivedDialogs from '../components/ArchivedDialogs.astro';
 ---
 
 <App title="Producto" back="/">
@@ -26,12 +27,89 @@ import Icon from '../components/Icon.astro';
       <div id="owner-actions" class="row" hidden>
         <a id="edit-link" class="btn btn--tonal" href="#"><Icon name="edit" />Editar</a>
         <button id="archive-btn" class="btn btn--text btn--danger" type="button"><Icon name="archive" />Archivar</button>
+        <button id="unarchive-btn" class="btn btn--tonal" type="button" hidden><Icon name="unarchive" />Desarchivar</button>
+        <button id="purge-btn" class="btn btn--text btn--danger" type="button" hidden><Icon name="deleteForever" />Borrar definitivamente</button>
       </div>
     </div>
 
-    <h3 id="shares-title" class="section-title">Meses pendientes</h3>    <div id="shares" class="stack"></div>
+    <h3 id="shares-title" class="section-title">Meses pendientes</h3>
+    <div id="shares" class="stack"></div>
     <p id="no-shares" class="body-medium" hidden>Aún no hay nadie más en este producto. Edítalo para añadir participantes.</p>
+
+    <section id="prices-section" class="stack" aria-labelledby="prices-title" hidden>
+      <h3 id="prices-title" class="section-title">Historial de precios</h3>
+      <ul id="prices" class="list" aria-labelledby="prices-title"></ul>
+    </section>
   </section>
+
+  <ArchivedDialogs />
+
+  <!-- Regla 23: meses anteriores -->
+  <dialog id="add-charges-dialog" class="dialog dialog--wide" aria-labelledby="add-charges-title">
+    <form id="add-charges-form" novalidate>
+      <h2 id="add-charges-title" class="dialog__title">Añadir meses anteriores</h2>
+      <div class="stack">
+        <p id="add-charges-intro" class="dialog__body"></p>
+        <fieldset class="month-range">
+          <legend class="section-title">Desde</legend>
+          <div class="month-range__row">
+            <div class="text-field">
+              <select id="from-month" class="text-field__input text-field__select" aria-label="Mes desde"></select>
+              <label class="text-field__label" for="from-month">Mes</label>
+            </div>
+            <div class="text-field">
+              <select id="from-year" class="text-field__input text-field__select" aria-label="Año desde"></select>
+              <label class="text-field__label" for="from-year">Año</label>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset class="month-range">
+          <legend class="section-title">Hasta</legend>
+          <div class="month-range__row">
+            <div class="text-field">
+              <select id="to-month" class="text-field__input text-field__select" aria-label="Mes hasta"></select>
+              <label class="text-field__label" for="to-month">Mes</label>
+            </div>
+            <div class="text-field">
+              <select id="to-year" class="text-field__input text-field__select" aria-label="Año hasta"></select>
+              <label class="text-field__label" for="to-year">Año</label>
+            </div>
+          </div>
+        </fieldset>
+        <div class="text-field">
+          <input id="add-amount" class="text-field__input" placeholder=" " inputmode="decimal" autocomplete="off" aria-describedby="add-amount-support" />
+          <label class="text-field__label" for="add-amount">Importe por mes</label>
+          <span class="text-field__suffix" aria-hidden="true">€</span>
+          <span id="add-amount-support" class="text-field__supporting">Por defecto, su parte mensual actual.</span>
+        </div>
+        <p id="add-charges-summary" class="summary" aria-live="polite"></p>
+      </div>
+      <div class="dialog__actions">
+        <button id="add-charges-cancel" class="btn btn--text" type="button">Cancelar</button>
+        <button id="add-charges-ok" class="btn btn--text" type="submit" disabled>Añadir</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Regla 23: corregir importe -->
+  <dialog id="edit-charge-dialog" class="dialog" aria-labelledby="edit-charge-title">
+    <form id="edit-charge-form" novalidate>
+      <h2 id="edit-charge-title" class="dialog__title">Editar importe</h2>
+      <div class="stack">
+        <p id="edit-charge-intro" class="dialog__body"></p>
+        <div class="text-field">
+          <input id="edit-amount" class="text-field__input" placeholder=" " inputmode="decimal" autocomplete="off" aria-describedby="edit-amount-support" />
+          <label class="text-field__label" for="edit-amount">Importe</label>
+          <span class="text-field__suffix" aria-hidden="true">€</span>
+          <span id="edit-amount-support" class="text-field__supporting">0 = condonar: el mes deja de contar como deuda.</span>
+        </div>
+      </div>
+      <div class="dialog__actions">
+        <button id="edit-charge-cancel" class="btn btn--text" type="button">Cancelar</button>
+        <button id="edit-charge-ok" class="btn btn--text" type="submit">Guardar</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="archive-dialog" class="dialog" aria-labelledby="archive-title">
     <form method="dialog">

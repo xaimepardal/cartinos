@@ -1,4 +1,4 @@
-import { MAX_IMAGE_BYTES, type MeResponse, type Period, type UserPublic } from '@cartinos/shared';
+import { MAX_IMAGE_BYTES, periodOf, type MeResponse, type Period, type UserPublic } from '@cartinos/shared';
 import { renderSVG } from 'uqr';
 import { api, HttpError } from './api.ts';
 
@@ -174,11 +174,38 @@ export function monthLabel(period: Period): string {
   return `${month} ${year}`;
 }
 
+const monthOnlyFmt = new Intl.DateTimeFormat('es-ES', { month: 'long', timeZone: 'UTC' });
+
+/** '2026-03' → 'marzo' (para listas agrupadas por año). */
+export function monthName(period: Period): string {
+  const [y, m] = period.split('-').map(Number) as [number, number];
+  return monthOnlyFmt.format(new Date(Date.UTC(y, m - 1, 1)));
+}
+
+/** "1 mes", "9 meses". */
+export const monthsText = (n: number): string => `${n} ${n === 1 ? 'mes' : 'meses'}`;
+
 /** Fecha del servidor: ISO o 'YYYY-MM-DD HH:MM:SS' de SQLite (UTC sin zona). */
 export function parseServerDate(s: string): Date {
   const iso = s.includes('T') ? s : s.replace(' ', 'T');
   return new Date(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}Z`);
 }
+
+const dayMonthFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long' });
+const hourFmt = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
+
+/** Fin de un bloqueo: "hoy a las 14:30", "mañana a las 09:05", "el 13 de diciembre a las 14:30" (hora local). */
+export function formatUntil(date: Date, now = new Date()): string {
+  const dayDiff = Math.round(
+    (new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
+      86_400_000,
+  );
+  const day = dayDiff === 0 ? 'hoy' : dayDiff === 1 ? 'mañana' : `el ${dayMonthFmt.format(date)}`;
+  return `${day} a las ${hourFmt.format(date)}`;
+}
+
+/** Mes en curso (hora de Madrid, como el servidor). */
+export const currentPeriod = (): Period => periodOf(new Date());
 
 const relFmt = new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
 const REL_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [

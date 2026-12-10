@@ -8,7 +8,7 @@ Una sola aplicación desplegada como **un Worker de Cloudflare**:
 - **API JSON** en `/api/*`, ejecutada por el Worker (`apps/api/src/worker.ts`).
 - **D1** (SQLite gestionado) como base de datos.
 - **Workers KV** para las copias de seguridad.
-- **Cron Trigger** cada 5 minutos para cargos, avisos (incluidos los de pagos agrupados) y copias.
+- **Cron Trigger** cada 5 minutos para cargos, avisos (incluidos los de pagos agrupados), purgas y copias.
 - **Web Push** saliente hacia los servicios push de cada navegador.
 
 No hay servidores propios, contenedores ni puertos abiertos en tu red.
@@ -62,10 +62,11 @@ En desarrollo se abre **:4321**. Para probar como en producción (un solo origen
 
 ```
 cartinos/
-├─ packages/shared/      Contrato HTTP (api.ts) y dominio puro: dinero, periodos, validación
+├─ packages/shared/      Contrato HTTP (api.ts) y dominio puro: dinero, periodos, historial de precios, validación
 ├─ apps/api/             Worker
 │  ├─ wrangler.jsonc     Bindings (DB, ASSETS, BACKUPS), cron, vars
-│  ├─ migrations/        0001 base · 0002 grupos y avisos · 0003 admin · 0004 cola de avisos de pagos
+│  ├─ migrations/        0001 base · 0002 grupos y avisos · 0003 admin · 0004 cola de avisos de pagos ·
+│  │                     0005 seguridad (registro cerrado, índice de sesiones) · 0006 precios, pausas y cargos ajustados
 │  └─ src/
 │     ├─ worker.ts       Punto de entrada (export default)
 │     ├─ app.ts          createApp(): fetch + scheduled, CSRF, sesión, despacho
@@ -74,16 +75,17 @@ cartinos/
 │     ├─ model.ts        Filas, USER_COLS, isWebp, nextVersion
 │     ├─ images.ts       Lectura WebP (≤100 KB) y respuesta con ETag
 │     ├─ http.ts         Router, errores, lectura de cuerpos, cookies
-│     ├─ auth.ts         Registro, canje de clave, sesiones, rate limit
-│     ├─ crypto.ts       HKDF, HMAC, AES-GCM, SHA-256 (WebCrypto)
-│     ├─ ledger.ts       Sincronización perezosa de cargos y saldos
+│     ├─ auth.ts         Registro (con PIN y bloqueo, regla 27), canje de clave, sesiones, rate limit
+│     ├─ crypto.ts       HKDF (subclaves: enlace enc/mac y PIN), HMAC, AES-GCM, SHA-256 (WebCrypto)
+│     ├─ ledger.ts       Sincronización perezosa de cargos (precio por tramos), saldos y vistas
 │     ├─ notify.ts       Inserción de avisos en el historial
 │     ├─ push.ts         Entrega de push con presupuesto de subpeticiones
 │     ├─ webpush.ts      VAPID (RFC 8292) y cifrado aes128gcm (RFC 8291)
 │     ├─ payment-events.ts Cola y agrupación de avisos de pagos
 │     ├─ cron.ts         Tarea programada (cada 5 min)
 │     ├─ backup.ts       Copias en KV
-│     └─ routes/         users, products, charges, groups, notifications, admin
+│     └─ routes/         users (+ /me/summary), products (+ unarchive/purge), charges (+ correcciones y atrasados),
+│                        groups, notifications, admin (+ ajustes del PIN)
 ├─ apps/web/             Astro estático
 │  ├─ src/pages/         Una página por pantalla
 │  ├─ src/scripts/       Lógica de cada página (TS)
@@ -134,6 +136,8 @@ classDiagram
   class Ledger {
     +readSync()
     +chargesInsert()
+    +parsePrices()
+    +currentPrice()
     +totalsFor()
     +listViews()
     +detailView()
@@ -190,7 +194,8 @@ Principios:
 
 - **Sin estado en memoria que importe.** Cada petición crea su `Ctx`. Lo único por isolate es la caché de claves derivadas, la de claves VAPID importadas y el rate limit (best-effort).
 - **D1 es asíncrono y sin transacciones interactivas.** Toda escritura que toca varias tablas va en un único `db.batch()`, que es atómico. Las lecturas de validación van antes del batch.
-- **Límites del plan gratuito.** Como máximo 50 consultas y 50 subpeticiones por invocación. La API usa unas 8 consultas en el peor caso, y el push tiene un presupuesto de 40 `fetch`.
+- **Límites del plan gratuito.** Como máximo 50 consultas y 50 subpeticiones por invocación. La API usa unas 8 consultas en el peor caso, y el push tiene un presupuesto de 40 `fetch`. Sin N+1: las listas viajan como JSON a `json_each` y los agregados (saldos, "desde cuándo", resumen) se calculan con `GROUP BY` o subconsultas en el mismo batch.
+- **Atomicidad.** Las decisiones que dependen del estado (PIN de registro, purgar, desarchivar, corregir un cargo) se repiten como condición en SQL dentro del batch, no solo en la lectura previa.
 - **Reloj inyectable** (`createApp({ now })`) para que los tests simulen meses.
 
 ## Frontend
@@ -227,5 +232,7 @@ Un único cron cada 5 minutos (`*/5 * * * *`, en UTC) que decide qué hacer seg�
 | Cargos | Siempre | Genera los cargos pendientes de todos los productos. |
 | Avisos de día de pago | A partir de las 08:00 de Madrid | Avisa a cada participante con el cargo del mes sin pagar y lo marca como avisado. |
 | Avisos de pagos | Siempre | Agrupa la cola `payment_events` por destinatario y actor; si el último evento del grupo tiene ≥ 5 min, crea un aviso y borra los eventos (regla 16). |
-| Push pendientes | Siempre | Envía los avisos nuevos y reintenta los de las últimas 48 h, hasta 40 envíos. |
-| Copia automática | En la hora de las 03:00 de Madrid, una al día | Guarda una copia en KV y aplica la retención. |
+| Avisos de pagos (límite) | Siempre | Un grupo cuyo primer evento tiene > 30 min se envía aunque siga habiendo cambios. |
+| Purgas | Primer pase de cada hora (minuto < 5 UTC) | Borra sesiones sin uso en 180 días, avisos leídos de más de 180 días y los que pasen de 500 por usuario. |
+| Push pendientes | Siempre | Libera las reclamaciones de más de 15 min (invocaciones que murieron), envía los avisos nuevos y reintenta los de las últimas 48 h, hasta 40 envíos con 10 s de tiempo máximo cada uno. |
+| Copia automática | En la hora de las 03:00 de Madrid, una al día | Guarda una copia en KV y aplica la retención. Corre en paralelo e independiente del resto: si el envío se cuelga o falla, la copia se hace igual. |

@@ -1,11 +1,13 @@
 import { createApp } from './app.ts';
-import { toHex } from './crypto.ts';
+import { deriveKeys, parseSecret, pinHash, toHex } from './crypto.ts';
 import type { AppEnv } from './context.ts';
 import type { Kv } from './backup.ts';
 import { openTestDb } from './test-d1.ts';
 import type { FetchFn } from './webpush.ts';
 
 export const BASE = 'http://localhost';
+/** PIN de registro de los tests (regla 27): startTestApp lo fija y Client lo añade a /auth/register si el cuerpo no trae `pin`. */
+export const TEST_PIN = '2468';
 
 export type TestEnv = {
   env: AppEnv;
@@ -24,14 +26,22 @@ export type TestOptions = {
   vapid?: { publicKey: string; privateKey: string };
   pushFetch?: FetchFn;
   pushTimeoutMs?: number;
-  /** El registro está cerrado por defecto (0005); los tests registran varios usuarios, así que se abre salvo `false`. */
+  /** El registro está cerrado por defecto (0005); los tests registran varios usuarios, así que se abre (con TEST_PIN) salvo `false`. */
   openRegistration?: boolean;
 };
 
 /** La misma factoría que exporta worker.ts, con reloj inyectado, D1 sobre node:sqlite y ASSETS falso. */
 export function startTestApp(start = '2026-12-15T12:00:00Z', rateLimit = 1000, opts: TestOptions = {}): TestEnv {
   const db = openTestDb();
-  if (opts.openRegistration !== false) void db.prepare("UPDATE settings SET value = '1' WHERE key = 'open_registration'").run();
+  const secret = toHex(crypto.getRandomValues(new Uint8Array(32)));
+  // node:sqlite es síncrono por debajo: el UPDATE ya está hecho al volver. El PIN depende de WebCrypto (asíncrono):
+  // cada petición espera a `ready`.
+  let ready: Promise<unknown> = Promise.resolve();
+  if (opts.openRegistration !== false) {
+    void db.prepare("UPDATE settings SET value = '1' WHERE key = 'open_registration'").run();
+    ready = deriveKeys(parseSecret(secret)).then((keys) => pinHash(keys, TEST_PIN))
+      .then((hash) => db.prepare("INSERT INTO settings (key, value) VALUES ('registration_pin', ?)").bind(hash).run());
+  }
   const clock = { now: new Date(start) };
   const worker = createApp({
     now: () => clock.now, rateLimit,
@@ -43,7 +53,7 @@ export function startTestApp(start = '2026-12-15T12:00:00Z', rateLimit = 1000, o
     DB: db,
     BACKUPS: kv,
     ASSETS: { fetch: async (req) => new Response(`asset ${new URL(req.url).pathname}`, { headers: { 'content-type': 'text/html' } }) },
-    CARTINOS_SECRET: toHex(crypto.getRandomValues(new Uint8Array(32))),
+    CARTINOS_SECRET: secret,
   };
   if (opts.vapid) {
     env.VAPID_PUBLIC_KEY = opts.vapid.publicKey;
@@ -52,7 +62,10 @@ export function startTestApp(start = '2026-12-15T12:00:00Z', rateLimit = 1000, o
   }
   const waiting: Promise<unknown>[] = [];
   const exec = { waitUntil: (p: Promise<unknown>) => void waiting.push(p) };
-  const fetch = (req: Request) => worker.fetch(req, env, exec);
+  const fetch = async (req: Request) => {
+    await ready;
+    return worker.fetch(req, env, exec);
+  };
   const flush = async () => {
     while (waiting.length > 0) await waiting.shift();
   };
@@ -81,6 +94,7 @@ export class Client {
       payload = body;
     } else if (body !== undefined || method === 'POST' || method === 'PATCH' || method === 'PUT') {
       h['content-type'] ??= 'application/json';
+      if (path === '/api/auth/register' && typeof body === 'object' && body !== null && !('pin' in body)) body = { ...body, pin: TEST_PIN };
       if (body !== undefined) payload = typeof body === 'string' ? body : JSON.stringify(body);
     }
     const res = await this.#fetch(new Request(BASE + path, { method, headers: h, body: payload }));

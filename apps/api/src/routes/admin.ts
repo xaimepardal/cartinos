@@ -1,6 +1,7 @@
 // Administración (reglas 18–22). Todo bajo /api/admin salvo /api/settings/public.
 import {
   normalizeUsername,
+  validatePin,
   validateUsername,
   type AdminBackupListResponse,
   type AdminGroupListResponse,
@@ -16,7 +17,8 @@ import { requireAdmin, type Ctx } from '../context.ts';
 import { all, first, stmt, toBytes, type Stmt } from '../d1.ts';
 import { accessLink, decryptKey, newAccessKey } from '../crypto.ts';
 import { badRequest, HttpError, isUniqueViolation, notFound, readBody, readJson, type Reply, type Router } from '../http.ts';
-import { sessionCookie, usernameTaken } from '../auth.ts';
+import { lockedUntil, putSetting, SETTINGS_STATE_SQL, sessionCookie, usernameTaken, type SettingsState } from '../auth.ts';
+import { pinHash } from '../crypto.ts';
 import { after, buildAdminList, chargesInsert, listStatements, readSync } from '../ledger.ts';
 import { toUserPublic } from '../model.ts';
 import {
@@ -83,8 +85,19 @@ const optionalBool = (body: Record<string, unknown>, field: string): boolean | u
   return v;
 };
 
-const openRegistration = async (ctx: Ctx): Promise<boolean> =>
-  (await first<{ value: string }>(ctx.db, "SELECT value FROM settings WHERE key = 'open_registration'"))?.value === '1';
+/** Regla 27: el registro solo cuenta como abierto con PIN (una copia antigua restaurada podría traer '1' sin PIN). */
+function toAdminSettings(s: SettingsState, now: Date): AdminSettings {
+  const until = lockedUntil(s, now);
+  return {
+    openRegistration: s.open === 1 && s.pin_set === 1,
+    registrationPinSet: s.pin_set === 1,
+    registrationLockedUntil: until,
+    failedPinAttempts: until ? 0 : s.failures,
+  };
+}
+
+const settingsState = async (ctx: Ctx, writes: Stmt[] = []): Promise<SettingsState> =>
+  (after(await ctx.db.batch([...writes, stmt(ctx.db, SETTINGS_STATE_SQL)]), writes)[0] as SettingsState[])[0]!;
 
 function backups(ctx: Ctx): Kv {
   if (!ctx.backups) throw backupsUnavailable();
@@ -95,21 +108,47 @@ function backups(ctx: Ctx): Kv {
 const restoredReply = (ctx: Ctx): Reply => ({ status: 204, headers: { 'set-cookie': sessionCookie(ctx, '', 0) } });
 
 export function adminRoutes(router: Router<Ctx>): void {
-  router.add('GET', '/api/settings/public', async (ctx) => ({ json: { openRegistration: await openRegistration(ctx) } satisfies PublicSettings }));
+  /** Sin usuarios, el registro está abierto para el primero (será el admin), con o sin ajustes. */
+  router.add('GET', '/api/settings/public', async (ctx) => {
+    const s = (await first<SettingsState & { empty: number }>(ctx.db, `${SETTINGS_STATE_SQL}, NOT EXISTS (SELECT 1 FROM users) AS empty`))!;
+    const now = ctx.now();
+    const json: PublicSettings = s.empty
+      ? { openRegistration: true, registrationLockedUntil: null }
+      : { openRegistration: toAdminSettings(s, now).openRegistration, registrationLockedUntil: lockedUntil(s, now) };
+    return { json };
+  });
 
   router.add('GET', '/api/admin/settings', async (ctx) => {
     requireAdmin(ctx);
-    return { json: { openRegistration: await openRegistration(ctx) } satisfies AdminSettings };
+    return { json: toAdminSettings(await settingsState(ctx), ctx.now()) };
   });
 
+  /** Regla 27: registrationPin (4 dígitos, se guarda su HMAC), unlockRegistration y openRegistration (409 pin_required sin PIN). */
   router.add('PATCH', '/api/admin/settings', async (ctx) => {
     requireAdmin(ctx);
-    const open = optionalBool(await readJson(ctx.req), 'openRegistration');
-    if (open !== undefined) {
-      await stmt(ctx.db, `INSERT INTO settings (key, value) VALUES ('open_registration', ?)
-                          ON CONFLICT (key) DO UPDATE SET value = excluded.value`, open ? '1' : '0').run();
+    const body = await readJson(ctx.req);
+    const open = optionalBool(body, 'openRegistration');
+    if (body.unlockRegistration !== undefined && body.unlockRegistration !== true) {
+      throw new HttpError(400, 'invalid_value', 'Se esperaba true.', 'unlockRegistration');
     }
-    return { json: { openRegistration: await openRegistration(ctx) } satisfies AdminSettings };
+    const writes: Stmt[] = [];
+    if (body.registrationPin !== undefined) {
+      const invalid = validatePin(body.registrationPin);
+      if (invalid) throw badRequest({ ...invalid, field: 'registrationPin', code: 'invalid_pin_format', message: 'El PIN son 4 dígitos.' });
+      // Un PIN nuevo empieza con los fallos a 0 (el bloqueo, si lo hay, sigue hasta que se desbloquee o caduque).
+      writes.push(putSetting(ctx.db, 'registration_pin', await pinHash(ctx.keys, body.registrationPin as string)), putSetting(ctx.db, 'pin_failures', '0'));
+    }
+    if (body.unlockRegistration === true) {
+      writes.push(stmt(ctx.db, "DELETE FROM settings WHERE key = 'registration_locked_until'"), putSetting(ctx.db, 'pin_failures', '0'));
+    }
+    if (open === true) {
+      const s = await settingsState(ctx);
+      if (!s.pin_set && body.registrationPin === undefined) {
+        throw new HttpError(409, 'pin_required', 'Fija antes un PIN de registro para poder abrir el registro.', 'openRegistration');
+      }
+    }
+    if (open !== undefined) writes.push(putSetting(ctx.db, 'open_registration', open ? '1' : '0'));
+    return { json: toAdminSettings(await settingsState(ctx, writes), ctx.now()) };
   });
 
   // ---- Usuarios ----
@@ -239,7 +278,7 @@ export function adminRoutes(router: Router<Ctx>): void {
     const { db } = ctx;
     const pre = [chargesInsert(db, await readSync(db, null), ctx.now())].filter((s) => s !== null);
     const results = after(await db.batch([...pre, ...listStatements(db, admin.id, null, true)]), pre);
-    return { json: { products: buildAdminList(results, admin.id) } satisfies AdminProductListResponse };
+    return { json: { products: buildAdminList(results, admin.id, ctx.now()) } satisfies AdminProductListResponse };
   });
 
   router.add('GET', '/api/admin/groups', async (ctx) => {

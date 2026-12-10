@@ -30,6 +30,16 @@ import UserSearch from './UserSearch.astro';
     <span class="text-field__supporting"></span>
   </div>
 
+  <p id="price-scheduled" class="price-note" hidden></p>
+
+  <div id="price-from-field" class="text-field" hidden>
+    <select id="price-from" class="text-field__input text-field__select" name="priceFrom" aria-describedby="price-from-support"></select>
+    <label class="text-field__label" for="price-from">Desde qué mes</label>
+    <span id="price-from-support" class="text-field__supporting">
+      El precio nuevo se aplica desde ese mes. Los meses anteriores no cambian.
+    </span>
+  </div>
+
   <div class="text-field">
     <input
       id="billing-day"

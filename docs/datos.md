@@ -19,6 +19,8 @@ erDiagram
   groups ||--o{ group_members : ""
   groups |o--o{ products : "agrupa"
   products ||--o{ shares : "se reparte en"
+  products ||--|{ product_prices : "precio por tramos"
+  products ||--o{ product_pauses : "meses archivados"
   shares ||--o{ charges : "genera (1 por mes)"
 
   users {
@@ -39,7 +41,7 @@ erDiagram
     int id PK
     int owner_id FK
     text name
-    int monthly_cost_cents
+    int monthly_cost_cents "caché del último tramo"
     int billing_day "1–31"
     int group_id FK "nullable"
     blob image
@@ -63,6 +65,17 @@ erDiagram
     text paid_at
     int paid_marked_by FK
     text notified_at
+    text adjusted_at "alta o corrección a mano"
+  }
+  product_prices {
+    int product_id PK, FK
+    text from_period PK "YYYY-MM"
+    int monthly_cost_cents
+  }
+  product_pauses {
+    int product_id PK, FK
+    text from_period PK
+    text to_period
   }
   groups {
     int id PK
@@ -102,12 +115,16 @@ erDiagram
     text created_at
   }
   settings {
-    text key PK "open_registration"
+    text key PK "open_registration, registration_pin, pin_failures, registration_locked_until"
     text value
   }
 ```
 
 El diagrama está simplificado: se omiten las columnas de auditoría y de imagen `created_at` (users, sessions, products, groups, notifications, push_subscriptions), `user_agent` (sessions), `added_at` (group_members), `avatar_mime` / `avatar_updated_at` (users) e `image_mime` / `image_updated_at` (products). El esquema completo está en `apps/api/migrations/*.sql`.
+
+`product_prices` (regla 25) guarda el precio por tramos: un tramo rige desde `from_period` hasta el siguiente. Cada cargo usa el precio del tramo de su mes; antes del primer tramo, el primero. El "precio vigente" que muestran las vistas es el del mes del último día de pago. `products.monthly_cost_cents` se mantiene como caché del último tramo. `product_pauses` (regla 24) guarda los meses en que un producto desarchivado estuvo archivado, para no contarlos en el resumen (regla 26). `charges.adjusted_at` marca los cargos dados de alta o corregidos a mano (regla 23), que editar el producto no recalcula.
+
+`settings` guarda, además de `open_registration`, el HMAC del PIN de registro (`registration_pin`), los fallos seguidos (`pin_failures`) y el fin del bloqueo (`registration_locked_until`). Los dos últimos no van en las copias.
 
 `payment_events` es la cola de avisos de pagos agrupados (regla 16): cada marca/desmarca inserta una fila por cargo y destinatario en el mismo batch, y el cron las convierte en avisos y las borra. `charge_id` no tiene FK para que el aviso no se pierda si un cargo pendiente se borra al editar el producto; el evento ya guarda importe y mes. No va en las copias de seguridad (como `sessions`) y se vacía al restaurar.
 
@@ -118,6 +135,19 @@ Fuera de D1:
 | KV `BACKUPS` | Copias `.json.gz` (sin imágenes). Los metadatos (tipo, fecha, tamaño, filas) permiten listarlas sin leerlas. |
 | Secrets del Worker | `CARTINOS_SECRET`, `VAPID_PRIVATE_KEY` |
 | Vars del Worker | `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` |
+
+## Migraciones
+
+| Migración | Qué hace |
+|---|---|
+| `0001_init.sql` | users, sessions, products, shares, charges |
+| `0002_groups_notifications.sql` | Día de pago, grupos, avisos y suscripciones push; marca los cargos existentes como avisados |
+| `0003_admin.sql` | `is_admin`, `disabled_at`, `settings`; el usuario más antiguo pasa a admin |
+| `0004_payment_events.sql` | Cola de avisos de pagos agrupados |
+| `0005_security.sql` | Registro cerrado por defecto (también en despliegues existentes) e índice para purgar sesiones caducadas |
+| `0006_prices.sql` | `product_prices` (con el tramo inicial de cada producto: su precio desde `start_period`), `product_pauses` y `charges.adjusted_at` |
+
+Las copias de 0003–0005 se restauran sin pérdida: a cada producto se le crea su tramo inicial, como hace la migración.
 
 ## Vista de clases del dominio
 
@@ -181,8 +211,12 @@ classDiagram
 | Importe | `fixed` → `value`; `percent` → `round_half_up(coste × value / 10000)`. |
 | Día de pago | `billing_day` 1–31, recortado al último día en meses cortos. El cargo del mes aparece ese día (hora de Madrid). |
 | Inicio | Algo creado después del día de pago empieza a cobrar el mes siguiente (`firstPeriod`). |
-| Congelado | El importe se guarda en el cargo. Editar el precio o la parte solo recalcula el cargo no pagado del mes en curso. |
-| Deuda | Σ cargos con `paid_at` NULL, acumulados mes a mes. |
+| Congelado | El importe se guarda en el cargo. Editar el precio o la parte solo recalcula el cargo no pagado del mes en curso, salvo que esté ajustado a mano. |
+| Precio por tramos | Cambiar el precio pide desde qué mes (en curso o futuro; por defecto, el próximo día de pago pendiente) y sustituye los tramos posteriores. Σ partes ≤ precio en el tramo vigente y en los futuros. |
+| Deuda | Σ cargos con `paid_at` NULL, acumulados mes a mes. Los condonados (importe 0) no cuentan ni salen como pendientes. |
+| Atrasados | El propietario puede dar de alta meses pasados (≤ 36 por vez) y corregir importes no pagados. La sincronización no los rellena ni los pisa. |
+| Desarchivar | Vuelve a cobrar desde `firstPeriod(hoy)`; los meses archivados no se cobran (se adelanta `start_period` de las shares activas). |
+| Borrar | Solo archivados sin deuda; cascada a shares, cargos, precios, pausas, eventos y avisos del producto. |
 | Quitar participante | `end_period` = mes anterior. Su deuda pendiente se mantiene. |
 | Archivar | Deja de generar cargos desde ese mes. Se muestra mientras haya deuda. |
 | Grupos | Solo organizan. Elegir un grupo precarga participantes, pero las shares son independientes del grupo. |
@@ -198,7 +232,12 @@ stateDiagram-v2
   Pendiente --> Pagado : marcado antes del aviso
   Pagado --> Pendiente : desmarca (si no se había avisado)
   Pagado --> Avisado : desmarca el propietario o un admin<br/>(o el deudor si lo marcó él; notified_at se conserva)
+  [*] --> Ajustado : alta de mes atrasado (regla 23)<br/>adjusted_at, notified_at
+  Pendiente --> Ajustado : el propietario corrige el importe
+  Ajustado --> Condonado : importe 0
+  Condonado --> Ajustado : importe mayor que 0
+  Ajustado --> Pagado : se marca pagado
   Pendiente --> [*] : se quita al participante o se archiva el producto<br/>(se borra el cargo pendiente del mes en curso)
 ```
 
-Generación **perezosa**: no hay una tarea que cree los cargos de un mes de golpe. Cualquier lectura de saldos, y también el cron, ejecuta `readSync` + `chargesInsert` (un único `INSERT OR IGNORE` con `json_each`), que inserta los que falten desde el último cargo de cada share hasta el último día de pago alcanzado. Es idempotente gracias a `UNIQUE(share_id, period)` y `INSERT OR IGNORE`.
+Generación **perezosa**: no hay una tarea que cree los cargos de un mes de golpe. Cualquier lectura de saldos, y también el cron, ejecuta `readSync` + `chargesInsert` (un único `INSERT OR IGNORE` con `json_each`), que inserta los que falten desde el último cargo de cada share hasta el último día de pago alcanzado. Es idempotente gracias a `UNIQUE(share_id, period)` y `INSERT OR IGNORE`. Solo rellena hacia delante (meses posteriores al último cargo de la share) y cada mes usa el precio de su tramo; una huella de la share y de los tramos evita insertar con datos que cambiaron entre la lectura y la escritura.
