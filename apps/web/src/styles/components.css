@@ -678,9 +678,13 @@ textarea.text-field__input {
 
 /* ---- Dialog ---- */
 
+/* El modal nunca supera la pantalla: el contenido hace scroll y .dialog__actions (cerrar/cancelar) queda fijo abajo. */
 .dialog {
   width: min(100% - 48px, 400px);
-  padding: 24px;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px 24px 0;
   border: 0;
   border-radius: var(--md-sys-shape-corner-extra-large);
   background: var(--md-sys-color-surface-container-high);
@@ -707,10 +711,28 @@ textarea.text-field__input {
 }
 
 .dialog__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 24px;
+  margin: 8px -24px 0;
+  padding: 16px 24px 24px;
+  background: var(--md-sys-color-surface-container-high);
+  border-top: 1px solid transparent;
+}
+/* Separador solo cuando hay contenido por debajo (scroll-driven; sin soporte, sin línea). */
+@supports (animation-timeline: scroll()) {
+  .dialog__actions {
+    animation: dialog-actions-edge linear both;
+    animation-timeline: scroll(nearest);
+  }
+  @keyframes dialog-actions-edge {
+    0%, 99% { border-top-color: var(--md-sys-color-outline-variant); }
+    100% { border-top-color: transparent; }
+  }
 }
 
 @keyframes dialog-in {
