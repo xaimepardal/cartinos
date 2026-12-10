@@ -33,8 +33,8 @@ test('alta de meses anteriores: omite los existentes, un aviso al deudor y la si
   assert.deepEqual(r.json.skipped, ['2026-12']);
 
   const [n] = await notices(andrea);
-  assert.deepEqual([n!.kind, n!.title, n!.body, n!.url], ['charges_added', 'xaime ha añadido 3 meses pendientes en Spotify',
-    `${eur(150)} al mes, de septiembre 2026 a noviembre 2026. Total ${eur(450)}.`, `/product?id=${p.id}`]);
+  assert.deepEqual([n!.kind, n!.title, n!.body, n!.url], ['charges_added', 'xaime engadiu 3 meses pendentes en Spotify',
+    `${eur(150)} ao mes, de setembro de 2026 a novembro de 2026. Total ${eur(450)}.`, `/product?id=${p.id}`]);
   assert.ok(!(await notices(juan)).some((x) => x.kind === 'charges_added'), 'solo al deudor');
   assert.ok(!(await notices(xaime)).some((x) => x.kind === 'charges_added'), 'nunca al actor');
 
@@ -66,7 +66,7 @@ test('alta de meses anteriores: omite los existentes, un aviso al deudor y la si
   const a = shareOf(await detail(), ids.andrea);
   assert.deepEqual(a.unpaid.filter((c) => c.period >= '2026-09').map((c) => [c.period, c.amountCents]),
     [['2026-09', 150], ['2026-10', 150], ['2026-11', 150], ['2026-12', 200], ['2027-01', 200], ['2027-02', 200]]);
-  assert.deepEqual((await notices(andrea)).filter((x) => x.kind === 'billing_due').map((x) => x.body), [`Envíale ${eur(200)} a xaime. Además debes ${eur(32 + 450 + 400)} de meses anteriores (total ${eur(1082)}).`]);
+  assert.deepEqual((await notices(andrea)).filter((x) => x.kind === 'billing_due').map((x) => x.body), [`Envíalle ${eur(200)} a xaime. Ademais debes ${eur(32 + 450 + 400)} de meses anteriores (total ${eur(1082)}).`]);
 });
 
 test('corregir y condonar: no cuenta como deuda ni sale como pendiente; desde cuándo no paga', async () => {
@@ -93,13 +93,13 @@ test('corregir y condonar: no cuenta como deuda ni sale como pendiente; desde cu
   assert.equal(fixed.status, 200);
   assert.equal(fixed.json.charge.amountCents, 120);
   let [n] = await notices(andrea);
-  assert.deepEqual([n!.kind, n!.title, n!.body], ['charge_changed', 'xaime ha corregido tu cargo de Spotify', `octubre 2026: ahora ${eur(120)} (antes ${eur(150)}).`]);
+  assert.deepEqual([n!.kind, n!.title, n!.body], ['charge_changed', 'xaime corrixiu o teu cargo de Spotify', `outubro de 2026: agora ${eur(120)} (antes ${eur(150)}).`]);
 
   // Condonar (0).
   const forgiven = await xaime.patch(`/api/charges/${sep!.id}`, { amountCents: 0 });
   assert.equal(forgiven.json.charge.amountCents, 0);
   [n] = await notices(andrea);
-  assert.deepEqual([n!.kind, n!.title, n!.body], ['charge_changed', 'xaime te ha condonado Spotify (septiembre 2026)', `Ya no debes los ${eur(150)} de septiembre 2026.`]);
+  assert.deepEqual([n!.kind, n!.title, n!.body], ['charge_changed', 'xaime condonouche Spotify (setembro de 2026)', `Xa non debes os ${eur(150)} de setembro de 2026.`]);
   a = shareOf(await detail(), ids.andrea);
   assert.deepEqual(a.unpaid.map((c) => c.period), ['2026-10', '2026-11', '2026-12', '2027-01'], 'el condonado no sale como pendiente');
   assert.equal(a.unpaidCents, 120 + 150 + 200 + 200);

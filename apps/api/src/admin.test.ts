@@ -202,16 +202,16 @@ test('bypass: el admin edita un producto ajeno y marca pagos; avisan al propieta
   assert.ok(anaNotices.some((n) => n.kind === 'share_changed'), 'el propietario sabe que el admin cambió su producto');
   const pays = (ns: { kind: string; title: string }[]) => ns.filter((n) => n.kind.startsWith('payment_')).map((n) => [n.kind, n.title]);
   assert.deepEqual(pays(anaNotices), [
-    ['payment_marked', 'root ha marcado 2 pagos'],
-    ['payment_unmarked', 'root ha desmarcado el pago de bob en Netflix 4K'],
-    ['payment_marked', 'root ha marcado el pago de bob en Netflix 4K'],
+    ['payment_marked', 'root marcou 2 pagamentos'],
+    ['payment_unmarked', 'root desmarcou o pagamento de bob en Netflix 4K'],
+    ['payment_marked', 'root marcou o pagamento de bob en Netflix 4K'],
   ]);
   const bobNotices = await notices(bob);
   assert.ok(bobNotices.some((n) => n.kind === 'share_changed'));
   assert.deepEqual(pays(bobNotices), [
-    ['payment_marked', 'root ha confirmado 2 pagos'],
-    ['payment_unmarked', 'root ha desmarcado un pago de Netflix 4K'],
-    ['payment_marked', 'root ha confirmado tu pago de Netflix 4K'],
+    ['payment_marked', 'root confirmou 2 pagamentos'],
+    ['payment_unmarked', 'root desmarcou un pagamento de Netflix 4K'],
+    ['payment_marked', 'root confirmou o teu pagamento de Netflix 4K'],
   ]);
   assert.deepEqual(await notices(admin), [], 'nunca se notifica al actor');
 

@@ -16,8 +16,8 @@ export class HttpError extends Error {
 }
 
 export const badRequest = (e: ValidationError): HttpError => new HttpError(400, e.code, e.message, e.field);
-export const notFound = (message = 'No encontrado.'): HttpError => new HttpError(404, 'not_found', message);
-export const forbidden = (message = 'No tienes permiso.'): HttpError => new HttpError(403, 'forbidden', message);
+export const notFound = (message = 'Non atopado.'): HttpError => new HttpError(404, 'not_found', message);
+export const forbidden = (message = 'Non tes permiso.'): HttpError => new HttpError(403, 'forbidden', message);
 
 export type Reply = { status?: number; json?: unknown; body?: Uint8Array; headers?: Record<string, string> };
 
@@ -52,7 +52,7 @@ export class Router<C> {
       pathMatched = true;
       if (route.method === method || (method === 'HEAD' && route.method === 'GET')) return { handler: route.handler, params };
     }
-    if (pathMatched) throw new HttpError(405, 'method_not_allowed', 'Método no permitido.');
+    if (pathMatched) throw new HttpError(405, 'method_not_allowed', 'Método non permitido.');
     return null;
   }
 }
@@ -85,13 +85,13 @@ export async function readBody(req: Request, limit: number, tooLarge: HttpError)
 }
 
 export async function readJson(req: Request): Promise<Record<string, unknown>> {
-  const buf = await readBody(req, MAX_JSON_BYTES, new HttpError(413, 'body_too_large', 'Cuerpo demasiado grande.'));
+  const buf = await readBody(req, MAX_JSON_BYTES, new HttpError(413, 'body_too_large', 'Corpo demasiado grande.'));
   if (buf.length === 0) return {};
   try {
     const value: unknown = JSON.parse(new TextDecoder().decode(buf));
     if (typeof value === 'object' && value !== null && !Array.isArray(value)) return value as Record<string, unknown>;
   } catch {}
-  throw new HttpError(400, 'invalid_json', 'JSON no válido.');
+  throw new HttpError(400, 'invalid_json', 'JSON non válido.');
 }
 
 export const mediaType = (req: Request): string => (req.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
@@ -115,7 +115,7 @@ export function errorReply(err: unknown): Reply {
     return { status: err.status, json: { error } satisfies ApiError };
   }
   console.error(err);
-  return { status: 500, json: { error: { code: 'internal', message: 'Error interno.' } } satisfies ApiError };
+  return { status: 500, json: { error: { code: 'internal', message: 'Erro interno.' } } satisfies ApiError };
 }
 
 export function parseCookies(header: string | null): Record<string, string> {

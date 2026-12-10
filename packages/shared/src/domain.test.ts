@@ -4,6 +4,9 @@ import {
   addMonths,
   billablePeriods,
   formatCents,
+  formatDecimal,
+  formatPercent,
+  monthLabel,
   parseEuros,
   periodOf,
   periodRange,
@@ -176,4 +179,16 @@ test('validación de reglas 23, 25 y 27', () => {
   assert.ok(withFrom.ok && withFrom.value.priceFrom === '2027-01');
   const badFrom = validateProductInput({ name: 'X', monthlyCostCents: 100, shares: [], priceFrom: '2027-1' }, 1);
   assert.ok(!badFrom.ok && badFrom.errors[0]!.field === 'priceFrom');
+});
+
+test('formato gl-ES propio (sin depender del ICU)', () => {
+  assert.equal(formatCents(1250), '12,50 €');
+  assert.equal(formatCents(123456789), '1.234.567,89 €');
+  assert.equal(formatCents(-5), '-0,05 €');
+  assert.equal(formatPercent(1250), '12,5 %');
+  assert.equal(formatPercent(10000), '100 %');
+  assert.equal(formatDecimal(1234.5, 1), '1.234,5');
+  assert.equal(formatDecimal(1234.5, 2, false), '1234,5');
+  assert.equal(monthLabel('2026-12'), 'decembro de 2026');
+  assert.equal(monthLabel('2027-06'), 'xuño de 2027');
 });

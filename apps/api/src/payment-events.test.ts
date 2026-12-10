@@ -57,9 +57,9 @@ const detail = async (c: Client, id: number): Promise<ProductDetail> => (await c
 const shareOf = (d: ProductDetail, userId: number) => d.shares.find((s) => s.user.id === userId)!;
 
 test('monthsLabel', () => {
-  assert.equal(monthsLabel(['2026-12']), 'diciembre 2026');
-  assert.equal(monthsLabel(['2026-12', '2026-11']), 'noviembre y diciembre 2026');
-  assert.equal(monthsLabel(['2026-10', '2026-11', '2026-12', '2027-01', '2026-11']), 'octubre, noviembre y diciembre 2026, enero 2027');
+  assert.equal(monthsLabel(['2026-12']), 'decembro de 2026');
+  assert.equal(monthsLabel(['2026-12', '2026-11']), 'novembro e decembro de 2026');
+  assert.equal(monthsLabel(['2026-10', '2026-11', '2026-12', '2027-01', '2026-11']), 'outubro, novembro e decembro de 2026, xaneiro de 2027');
 });
 
 test('10 pagos en un único aviso con nº y total; ventana de 5 min desde el último cambio; push desde el cron', async () => {
@@ -85,15 +85,15 @@ test('10 pagos en un único aviso con nº y total; ventana de 5 min desde el úl
   assert.equal(await queued(), 10);
 
   await cronAt('2026-10-01T12:06:00Z');
-  const months = 'junio, julio, agosto, septiembre y octubre 2026';
+  const months = 'xuño, xullo, agosto, setembro e outubro de 2026';
   assert.deepEqual(await payments(xaime), [{
-    kind: 'payment_marked', title: 'andrea ha marcado 10 pagos', url: '/',
-    body: `Total ${eur(3000)}: Netflix (${months}) y Spotify (${months}).`,
+    kind: 'payment_marked', title: 'andrea marcou 10 pagamentos', url: '/',
+    body: `Total ${eur(3000)}: Netflix (${months}) e Spotify (${months}).`,
   }]);
   assert.equal(await queued(), 0);
   assert.equal(sent.length, 1, 'el push sale en el mismo cron');
   const push: PushPayload = JSON.parse(await decryptAsUa(new Uint8Array(await sent[0]!.arrayBuffer()), RFC8291.uaPublic, RFC8291.uaPrivate, RFC8291.auth));
-  assert.equal(push.title, 'andrea ha marcado 10 pagos');
+  assert.equal(push.title, 'andrea marcou 10 pagamentos');
   await env.cron();
   assert.equal((await payments(xaime)).length, 1, 'otra ejecución no repite');
 
@@ -106,8 +106,8 @@ test('10 pagos en un único aviso con nº y total; ventana de 5 min desde el úl
   assert.equal((await payments(xaime)).length, 1, 'el último cambio tiene 2 min');
   await cronAt('2026-10-01T12:19:00Z');
   assert.deepEqual((await payments(xaime))[0], {
-    kind: 'payment_unmarked', title: 'andrea ha desmarcado 2 pagos', url: `/product?id=${spotify.id}`,
-    body: `Vuelven a estar pendientes ${eur(400)}: Spotify (septiembre y octubre 2026).`,
+    kind: 'payment_unmarked', title: 'andrea desmarcou 2 pagamentos', url: `/product?id=${spotify.id}`,
+    body: `Volven estar pendentes ${eur(400)}: Spotify (setembro e outubro de 2026).`,
   });
 });
 
@@ -131,8 +131,8 @@ test('marcar y desmarcar el mismo cargo dentro de la ventana se anulan', async (
   await andrea.post(`/api/charges/${jan!.id}/unpay`);
   await cronAt('2027-01-01T12:20:00Z');
   assert.deepEqual(await payments(xaime), [{
-    kind: 'payment_marked', title: 'andrea ha pagado Spotify', url: `/product?id=${p.id}`,
-    body: `Ha marcado como pagado ${eur(200)} de diciembre 2026.`,
+    kind: 'payment_marked', title: 'andrea pagou Spotify', url: `/product?id=${p.id}`,
+    body: `Marcou como pagado ${eur(200)} de decembro de 2026.`,
   }]);
 });
 
@@ -147,8 +147,8 @@ test('destinatarios: actúa el deudor, el propietario o un admin ajeno; nunca el
   assert.equal((await xaime.post(`/api/shares/${a.id}/pay-all`)).json.paid, 2);
   await cronAt('2026-12-01T12:06:00Z');
   assert.deepEqual(await payments(andrea), [{
-    kind: 'payment_marked', title: 'xaime ha confirmado 2 pagos', url: `/product?id=${p.id}`,
-    body: `Total ${eur(800)}: Netflix (noviembre y diciembre 2026).`,
+    kind: 'payment_marked', title: 'xaime confirmou 2 pagamentos', url: `/product?id=${p.id}`,
+    body: `Total ${eur(800)}: Netflix (novembro e decembro de 2026).`,
   }]);
   assert.deepEqual(await payments(xaime), []);
   assert.deepEqual(await payments(juan), []);
@@ -156,14 +156,14 @@ test('destinatarios: actúa el deudor, el propietario o un admin ajeno; nunca el
   await xaime.post(`/api/charges/${a.unpaid[1]!.id}/unpay`);
   await cronAt('2026-12-01T12:12:00Z');
   assert.deepEqual((await payments(andrea))[0], {
-    kind: 'payment_unmarked', title: 'xaime ha desmarcado un pago de Netflix', url: `/product?id=${p.id}`,
-    body: `Diciembre 2026 (${eur(400)}) vuelve a estar pendiente.`,
+    kind: 'payment_unmarked', title: 'xaime desmarcou un pagamento de Netflix', url: `/product?id=${p.id}`,
+    body: `Decembro de 2026 (${eur(400)}) volve estar pendente.`,
   });
 
   // Deudor → solo el propietario.
   await juan.post(`/api/charges/${j.unpaid[0]!.id}/pay`);
   await cronAt('2026-12-01T12:18:00Z');
-  assert.deepEqual((await payments(xaime)).map((n) => n.title), ['juan ha pagado Netflix']);
+  assert.deepEqual((await payments(xaime)).map((n) => n.title), ['juan pagou Netflix']);
   assert.equal((await payments(juan)).length, 0);
 
   // Admin ajeno → propietario y deudor, cada uno con su texto; el admin no recibe nada.
@@ -171,17 +171,17 @@ test('destinatarios: actúa el deudor, el propietario o un admin ajeno; nunca el
   assert.equal((await root.post(`/api/charges/${a.unpaid[1]!.id}/pay`)).status, 200);
   await cronAt('2026-12-01T12:24:00Z');
   assert.deepEqual((await payments(xaime))[0], {
-    kind: 'payment_marked', title: 'root ha marcado 2 pagos', url: `/product?id=${p.id}`,
-    body: `Total ${eur(800)}: Netflix de andrea (diciembre 2026) y Netflix de juan (diciembre 2026).`,
+    kind: 'payment_marked', title: 'root marcou 2 pagamentos', url: `/product?id=${p.id}`,
+    body: `Total ${eur(800)}: Netflix de andrea (decembro de 2026) e Netflix de juan (decembro de 2026).`,
   });
   assert.deepEqual((await payments(juan)).map((n) => [n.title, n.body]),
-    [['root ha confirmado tu pago de Netflix', `Marcado como pagado: ${eur(400)} de diciembre 2026.`]]);
-  assert.deepEqual((await payments(andrea))[0]!.title, 'root ha confirmado tu pago de Netflix');
+    [['root confirmou o teu pagamento de Netflix', `Marcado como pagado: ${eur(400)} de decembro de 2026.`]]);
+  assert.deepEqual((await payments(andrea))[0]!.title, 'root confirmou o teu pagamento de Netflix');
   assert.deepEqual(await payments(root), []);
   await root.post(`/api/charges/${j.unpaid[1]!.id}/unpay`);
   await cronAt('2026-12-01T12:30:00Z');
-  assert.equal((await payments(xaime))[0]!.title, 'root ha desmarcado el pago de juan en Netflix');
-  assert.equal((await payments(juan))[0]!.title, 'root ha desmarcado un pago de Netflix');
+  assert.equal((await payments(xaime))[0]!.title, 'root desmarcou o pagamento de juan en Netflix');
+  assert.equal((await payments(juan))[0]!.title, 'root desmarcou un pagamento de Netflix');
 });
 
 test('idempotencia: dos crons a la vez, o intercalados entre lectura y escritura, avisan una sola vez', async () => {

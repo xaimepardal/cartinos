@@ -7,11 +7,11 @@ function showFailure(err: unknown): void {
   $('#failed').hidden = false;
   const title = $('#failed .headline');
   const detail = $('#failed .body-medium');
-  title.textContent = err instanceof HttpError && err.code === 'account_disabled' ? 'Cuenta desactivada' : 'Enlace no válido';
-  if (err instanceof HttpError && err.code === 'account_disabled') detail.textContent = 'Esta cuenta está desactivada. Habla con el administrador.';
-  else if (!(err instanceof HttpError)) detail.textContent = 'No se pudo conectar. Inténtalo de nuevo con el mismo enlace.';
-  else if (err.status === 429) detail.textContent = 'Demasiados intentos. Espera un minuto y vuelve a abrir el enlace.';
-  else detail.textContent = 'Puede que lo hayas regenerado o que esté incompleto.';
+  title.textContent = err instanceof HttpError && err.code === 'account_disabled' ? 'Conta desactivada' : 'Ligazón non válida';
+  if (err instanceof HttpError && err.code === 'account_disabled') detail.textContent = 'Esta conta está desactivada. Fala co administrador.';
+  else if (!(err instanceof HttpError)) detail.textContent = 'Non se puido conectar. Téntao de novo coa mesma ligazón.';
+  else if (err.status === 429) detail.textContent = 'Demasiados intentos. Agarda un minuto e volve abrir a ligazón.';
+  else detail.textContent = 'Pode que a rexenerases ou que estea incompleta.';
 }
 
 /** Usuario con sesión en este navegador, o null si no hay sesión. */
@@ -44,7 +44,7 @@ async function login(): Promise<void> {
     const owner = (await api<KeyLoginResponse>('POST', '/auth/key/check', { key })).user;
     if (owner.id === me.id) return location.replace('/');
     $('#status').hidden = true;
-    $('#confirm-text').textContent = `Vas a entrar como ${owner.username}; se cerrará la sesión de ${me.username}.`;
+    $('#confirm-text').textContent = `Vas entrar como ${owner.username}; pecharase a sesión de ${me.username}.`;
     $('#confirm').hidden = false;
     const ok = $<HTMLButtonElement>('#confirm-ok');
     ok.textContent = `Entrar como ${owner.username}`;

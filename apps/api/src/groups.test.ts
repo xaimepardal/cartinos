@@ -77,7 +77,7 @@ test('productos del grupo, saldos por grupo y validación de groupId', async () 
   assert.equal((await product(juan, 'Disney', g.id, [[ids.andrea, 500]])).status, 201);
   const bad = await product(outsider, 'X', g.id, [[ids.andrea, 100]]);
   assert.equal(bad.status, 400);
-  assert.deepEqual(bad.json.error, { code: 'invalid_group', message: 'No eres miembro de ese grupo.', field: 'groupId' });
+  assert.deepEqual(bad.json.error, { code: 'invalid_group', message: 'Non es membro dese grupo.', field: 'groupId' });
 
   const al: ProductListResponse = (await andrea.get('/api/products')).json;
   assert.deepEqual(al.products.map((p) => [p.name, p.group?.name ?? null]), [['Disney', 'Piso'], ['Netflix', null], ['Spotify', 'Piso']]);

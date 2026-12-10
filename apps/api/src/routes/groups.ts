@@ -18,7 +18,7 @@ type GroupRow = { id: number; name: string; owner_id: number; owner_username: st
 type MemberRow = UserRow & { group_id: number };
 type TotalsRow = { group_id: number; owes: number; owed: number };
 
-const groupNotFound = () => notFound('Grupo no encontrado.');
+const groupNotFound = () => notFound('Grupo non atopado.');
 
 /** Grupos de los que el usuario es miembro (`where` con ?2 para uno concreto). `admin`: cualquiera (regla 19). */
 const groupsSql = (where: string, admin = false) =>
@@ -87,10 +87,10 @@ async function loadGroup(ctx: Ctx, groupId: number, userId: number, admin: boole
   const group = g!.results[0] as Loaded['group'] | undefined;
   const memberIds = (m!.results as { user_id: number }[]).map((r) => r.user_id);
   if (!group || (!memberIds.includes(userId) && !ctx.isAdmin)) throw groupNotFound();
-  if (admin && group.owner_id !== userId && !ctx.isAdmin) throw forbidden('Solo el administrador puede modificar el grupo.');
+  if (admin && group.owner_id !== userId && !ctx.isAdmin) throw forbidden('Só o administrador pode modificar o grupo.');
   const users = u!.results as (UserRow & { disabled_at: string | null })[];
   const missing = userIds.find((id) => !users.some((x) => x.id === id));
-  if (missing !== undefined) throw new HttpError(400, 'unknown_user', 'El usuario no existe.', 'userIds');
+  if (missing !== undefined) throw new HttpError(400, 'unknown_user', 'O usuario non existe.', 'userIds');
   if (users.some((x) => x.disabled_at !== null && !memberIds.includes(x.id))) {
     throw new HttpError(400, 'user_disabled', 'Ese usuario está desactivado.', 'userIds');
   }
@@ -101,14 +101,14 @@ const isPositiveInt = (v: unknown): v is number => typeof v === 'number' && Numb
 
 const removedNotice = (admin: string, name: string, userId: number): NotificationItem => ({
   userId, kind: 'group_removed', url: '/groups',
-  title: `${admin} te ha quitado del grupo ${name}`,
-  body: 'Tus productos y deudas no cambian.',
+  title: `${admin} quitoute do grupo ${name}`,
+  body: 'Os teus produtos e débedas non cambian.',
 });
 
 const addedNotice = (admin: string, name: string, members: string[], userId: number, url: string): NotificationItem => ({
   userId, kind: 'group_added', url,
-  title: `${admin} te ha añadido al grupo ${name}`,
-  body: `Miembros: ${members.join(', ')}.`,
+  title: `${admin} engadiute ao grupo ${name}`,
+  body: `Membros: ${members.join(', ')}.`,
 });
 
 export function groupRoutes(router: Router<Ctx>): void {
@@ -134,7 +134,7 @@ export function groupRoutes(router: Router<Ctx>): void {
     const { db } = ctx;
     const users = (await db.prepare('SELECT id, username, avatar_updated_at, disabled_at FROM users WHERE id IN (SELECT value FROM json_each(?))')
       .bind(JSON.stringify(memberIds)).all<UserRow & { disabled_at: string | null }>()).results;
-    if (users.length !== memberIds.length) throw new HttpError(400, 'unknown_user', 'El usuario no existe.', 'memberIds');
+    if (users.length !== memberIds.length) throw new HttpError(400, 'unknown_user', 'O usuario non existe.', 'memberIds');
     if (users.some((u) => u.disabled_at !== null)) throw new HttpError(400, 'user_disabled', 'Ese usuario está desactivado.', 'memberIds');
     const now = ctx.now().toISOString();
     const newId = '(SELECT max(id) FROM groups)';
@@ -172,8 +172,8 @@ export function groupRoutes(router: Router<Ctx>): void {
     await db.batch(compact([
       notificationsInsert(ctx, user.id, memberIds.map((uid) => ({
         userId: uid, kind: 'group_removed', url: '/groups',
-        title: `${user.username} ha borrado el grupo ${group.name}`,
-        body: 'Tus productos y deudas no cambian.',
+        title: `${user.username} eliminou o grupo ${group.name}`,
+        body: 'Os teus produtos e débedas non cambian.',
       }))),
       stmt(db, 'DELETE FROM groups WHERE id = ?', group.id),
     ]));
@@ -185,14 +185,14 @@ export function groupRoutes(router: Router<Ctx>): void {
     const body = await readJson(ctx.req);
     const raw = body.userIds;
     if (!Array.isArray(raw) || !raw.every(isPositiveInt) || new Set(raw).size !== raw.length) {
-      throw new HttpError(400, 'invalid_members', 'Miembros no válidos.', 'userIds');
+      throw new HttpError(400, 'invalid_members', 'Membros non válidos.', 'userIds');
     }
     // El creador puede venir en la lista: como mucho MAX_GROUP_MEMBERS + 1 (se vuelve a comprobar sin él).
-    if (raw.length > MAX_GROUP_MEMBERS + 1) throw new HttpError(400, 'too_many_members', `Máximo ${MAX_GROUP_MEMBERS} miembros.`, 'userIds');
+    if (raw.length > MAX_GROUP_MEMBERS + 1) throw new HttpError(400, 'too_many_members', `Máximo ${MAX_GROUP_MEMBERS} membros.`, 'userIds');
     const { group, memberIds, users: found } = await loadGroup(ctx, id!, user.id, true, raw as number[]);
     // El administrador del grupo se mantiene siempre, lo envíe o no (aunque quien edite sea el admin de la app).
     const wanted = (raw as number[]).filter((uid) => uid !== group.owner_id);
-    if (wanted.length > MAX_GROUP_MEMBERS) throw new HttpError(400, 'too_many_members', `Máximo ${MAX_GROUP_MEMBERS} miembros.`, 'userIds');
+    if (wanted.length > MAX_GROUP_MEMBERS) throw new HttpError(400, 'too_many_members', `Máximo ${MAX_GROUP_MEMBERS} membros.`, 'userIds');
     const users = found.filter((u) => u.id !== group.owner_id);
     const added = wanted.filter((uid) => !memberIds.includes(uid));
     const removed = memberIds.filter((uid) => uid !== group.owner_id && !wanted.includes(uid));
@@ -219,7 +219,7 @@ export function groupRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const { group } = await loadGroup(ctx, id!, user.id, false);
     if (group.owner_id === user.id) {
-      throw new HttpError(409, 'admin_cannot_leave', 'El administrador no puede salir del grupo: bórralo.');
+      throw new HttpError(409, 'admin_cannot_leave', 'O administrador non pode saír do grupo: elimínao.');
     }
     const { db } = ctx;
     await db.batch([

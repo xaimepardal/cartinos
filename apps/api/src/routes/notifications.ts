@@ -12,14 +12,14 @@ type NotificationRow = { id: number; kind: NotificationKind; title: string; body
 const invalidSubscription = (message: string, field: string) => new HttpError(400, 'invalid_subscription', message, field);
 
 function base64urlBytes(v: unknown, length: number, field: string, check?: (b: Uint8Array) => boolean): string {
-  if (typeof v !== 'string' || !/^[A-Za-z0-9_-]+={0,2}$/.test(v)) throw invalidSubscription('Clave no válida.', field);
+  if (typeof v !== 'string' || !/^[A-Za-z0-9_-]+={0,2}$/.test(v)) throw invalidSubscription('Clave non válida.', field);
   let bytes: Uint8Array;
   try {
     bytes = b64uDecode(v);
   } catch {
-    throw invalidSubscription('Clave no válida.', field);
+    throw invalidSubscription('Clave non válida.', field);
   }
-  if (bytes.length !== length || (check && !check(bytes))) throw invalidSubscription('Clave no válida.', field);
+  if (bytes.length !== length || (check && !check(bytes))) throw invalidSubscription('Clave non válida.', field);
   return v.replace(/=+$/, '');
 }
 
@@ -30,7 +30,7 @@ function parseEndpoint(v: unknown): string {
     if (typeof v === 'string' && v.length <= 2048) url = new URL(v);
   } catch {}
   if (!url || !isAllowedPushEndpoint(url.href)) {
-    throw new HttpError(400, 'invalid_endpoint', 'El endpoint debe ser una URL https de un servicio push conocido.', 'endpoint');
+    throw new HttpError(400, 'invalid_endpoint', 'O endpoint debe ser unha URL https dun servizo push coñecido.', 'endpoint');
   }
   return url.href;
 }
@@ -40,7 +40,7 @@ async function checkP256(b64: string): Promise<void> {
   try {
     await crypto.subtle.importKey('raw', b64uDecode(b64), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
   } catch {
-    throw invalidSubscription('Clave no válida.', 'keys.p256dh');
+    throw invalidSubscription('Clave non válida.', 'keys.p256dh');
   }
 }
 
@@ -48,7 +48,7 @@ export function notificationRoutes(router: Router<Ctx>): void {
   router.add('GET', '/api/notifications', async (ctx) => {
     const user = requireUser(ctx);
     const raw = ctx.url.searchParams.get('before');
-    if (raw !== null && !/^[1-9]\d{0,15}$/.test(raw)) throw new HttpError(400, 'invalid_before', 'Parámetro before no válido.', 'before');
+    if (raw !== null && !/^[1-9]\d{0,15}$/.test(raw)) throw new HttpError(400, 'invalid_before', 'Parámetro before non válido.', 'before');
     const before = raw === null ? null : Number(raw);
     const { db } = ctx;
     const [page, unread] = await db.batch([
@@ -76,7 +76,7 @@ export function notificationRoutes(router: Router<Ctx>): void {
 
   router.add('GET', '/api/push/public-key', async (ctx) => {
     const publicKey = (await ctx.vapid())?.publicKey;
-    if (!publicKey) throw new HttpError(503, 'push_unavailable', 'Las notificaciones push no están configuradas.');
+    if (!publicKey) throw new HttpError(503, 'push_unavailable', 'As notificacións push non están configuradas.');
     return { json: { publicKey } satisfies PushPublicKeyResponse, headers: { 'cache-control': 'public, max-age=3600' } };
   });
 
@@ -105,14 +105,14 @@ export function notificationRoutes(router: Router<Ctx>): void {
                   SELECT id FROM push_subscriptions WHERE user_id = ?1 ORDER BY created_at DESC, id DESC LIMIT ?2)`,
         user.id, MAX_SUBSCRIPTIONS),
     ]);
-    if (upsert!.results.length === 0) throw new HttpError(409, 'subscription_conflict', 'Ese endpoint ya está registrado con otras claves.', 'endpoint');
+    if (upsert!.results.length === 0) throw new HttpError(409, 'subscription_conflict', 'Ese endpoint xa está rexistrado con outras claves.', 'endpoint');
     return { status: 204 };
   });
 
   router.add('DELETE', '/api/push/subscriptions', async (ctx) => {
     const user = requireUser(ctx);
     const body = await readJson(ctx.req);
-    if (typeof body.endpoint !== 'string') throw invalidSubscription('Falta el endpoint.', 'endpoint');
+    if (typeof body.endpoint !== 'string') throw invalidSubscription('Falta o endpoint.', 'endpoint');
     let endpoint = body.endpoint;
     try {
       endpoint = new URL(endpoint).href;

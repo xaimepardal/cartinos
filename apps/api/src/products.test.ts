@@ -207,7 +207,7 @@ test('validación: over_assigned, propietario como participante, usuario inexist
   const own = await post({ name: 'N', monthlyCostCents: 1000, shares: [{ userId: ids.xaime, kind: 'fixed', value: 1 }] });
   assert.equal(own.json.error.code, 'owner_share');
   const ghost = await post({ name: 'N', monthlyCostCents: 1000, shares: [{ userId: 9999, kind: 'fixed', value: 1 }] });
-  assert.deepEqual(ghost.json.error, { code: 'unknown_user', message: 'El usuario no existe.', field: 'shares[0]' });
+  assert.deepEqual(ghost.json.error, { code: 'unknown_user', message: 'O usuario non existe.', field: 'shares[0]' });
   assert.equal((await post({ name: '', monthlyCostCents: 0 })).status, 400);
   assert.equal((await xaime.req('POST', '/api/products', undefined, { 'content-type': 'application/json' })).status, 400);
   const bigBody = await xaime.post('/api/products', { name: 'x'.repeat(70_000), monthlyCostCents: 1, shares: [] });

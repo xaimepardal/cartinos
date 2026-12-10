@@ -82,10 +82,10 @@ $('#username-form').addEventListener('submit', async (e) => {
     const res = await api<UpdateMeResponse>('PATCH', '/me', { username: normalizeUsername(usernameInput.value) });
     setUser(res.user);
     usernameInput.value = res.user.username;
-    toast('Nombre actualizado');
+    toast('Nome actualizado');
   } catch (err) {
     usernameSave.disabled = false;
-    if (err instanceof HttpError && err.status === 409) setFieldError(usernameInput, 'Ese nombre ya existe.');
+    if (err instanceof HttpError && err.status === 409) setFieldError(usernameInput, 'Ese nome xa existe.');
     else if (err instanceof HttpError && err.field === 'username') setFieldError(usernameInput, err.message);
     else handleError(err);
   }
@@ -99,7 +99,7 @@ $('#rotate').addEventListener('click', async () => {
   if (!(await confirmDialog($<HTMLDialogElement>('#rotate-dialog')))) return;
   try {
     showLink((await api<RotateKeyResponse>('POST', '/auth/key/rotate')).accessLink);
-    toast('Enlace regenerado: guarda el nuevo');
+    toast('Ligazón rexenerada: garda a nova');
   } catch (err) {
     handleError(err);
   }

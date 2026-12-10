@@ -22,11 +22,11 @@ type DueRow = {
 };
 
 export function billingDueText(r: Pick<DueRow, 'product' | 'owner' | 'amount_cents' | 'previous'>): { title: string; body: string } {
-  let body = `Envíale ${formatCents(r.amount_cents)} a ${r.owner}.`;
+  let body = `Envíalle ${formatCents(r.amount_cents)} a ${r.owner}.`;
   if (r.previous > 0) {
-    body += ` Además debes ${formatCents(r.previous)} de meses anteriores (total ${formatCents(r.previous + r.amount_cents)}).`;
+    body += ` Ademais debes ${formatCents(r.previous)} de meses anteriores (total ${formatCents(r.previous + r.amount_cents)}).`;
   }
-  return clampNotice(`Hoy se paga ${r.product}`, body);
+  return clampNotice(`Hoxe págase ${r.product}`, body);
 }
 
 export type CronResult = { billingDue: number; paymentDigests: number; purged: number; push: DeliveryStats | null };

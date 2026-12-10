@@ -36,7 +36,7 @@ export function createPinInput(container: HTMLElement, opts: Options = {}): PinI
       pattern: '[0-9]',
       maxlength: String(PIN_LENGTH), // permite que el autorrelleno de iOS meta el código entero en la primera
       autocomplete: i === 0 && opts.oneTimeCode ? 'one-time-code' : 'off',
-      'aria-label': `Dígito ${i + 1} de ${PIN_LENGTH}`,
+      'aria-label': `Díxito ${i + 1} de ${PIN_LENGTH}`,
       spellcheck: 'false',
     }),
   );

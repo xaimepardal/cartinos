@@ -52,8 +52,8 @@ function showRegistrationClosed(): void {
 function lockedText(until: string | null | undefined): string {
   const d = until ? parseServerDate(until) : null;
   return d && !Number.isNaN(d.getTime())
-    ? `Se han fallado demasiados PIN seguidos. Podrás volver a intentarlo ${formatUntil(d)}, o antes si el administrador lo desbloquea.`
-    : 'Se han fallado demasiados PIN seguidos. Inténtalo más tarde o pide al administrador que lo desbloquee.';
+    ? `Fallaron demasiados PIN seguidos. Poderás tentalo de novo ${formatUntil(d)}, ou antes se o administrador o desbloquea.`
+    : 'Fallaron demasiados PIN seguidos. Téntao máis tarde ou pídelle ao administrador que o desbloquee.';
 }
 
 function showRegistrationLocked(until: string | null | undefined): void {
@@ -142,9 +142,9 @@ async function showRegister(): Promise<void> {
         pin.clear();
         pin.error();
         pin.setDisabled(true);
-        $('#pin-cancel').textContent = 'Cerrar';
+        $('#pin-cancel').textContent = 'Pechar';
         message.classList.add('pin-message--locked');
-        message.textContent = `Registro bloqueado. ${lockedText(extra?.lockedUntil)}`;
+        message.textContent = `Rexistro bloqueado. ${lockedText(extra?.lockedUntil)}`;
         // Al cerrar el modal, la pantalla queda en estado bloqueado.
         dialog.addEventListener('close', () => showRegistrationLocked(extra?.lockedUntil), { once: true });
       } else showRegistrationLocked(extra?.lockedUntil);
@@ -158,12 +158,12 @@ async function showRegister(): Promise<void> {
       pin.setDisabled(false);
       pin.error();
       message.textContent =
-        left === undefined ? 'PIN incorrecto.' : `PIN incorrecto. ${left === 1 ? 'Te queda 1 intento' : `Te quedan ${left} intentos`}.`;
+        left === undefined ? 'PIN incorrecto.' : `PIN incorrecto. ${left === 1 ? 'Quédache 1 intento' : `Quédanche ${left} intentos`}.`;
       pin.focus();
       return;
     }
     closePin();
-    if (e?.status === 409) setFieldError(input, 'Ese nombre ya existe. Prueba con otro.');
+    if (e?.status === 409) setFieldError(input, 'Ese nome xa existe. Proba con outro.');
     else if (e?.field === 'username') setFieldError(input, e.message);
     else handleError(err);
     input.focus();
@@ -231,9 +231,9 @@ function renderSections(products: ProductSummary[]): HTMLElement[] {
   if (byGroup.size === 0) return [h('ul', { class: 'list' }, ...products.map(productItem))];
 
   const sections = [...byGroup.values()]
-    .sort((x, y) => x.group.name.localeCompare(y.group.name, 'es'))
+    .sort((x, y) => x.group.name.localeCompare(y.group.name, 'gl'))
     .map(({ group, items }) => section(group.name, `/group?id=${group.id}`, items));
-  if (ungrouped.length) sections.push(section('Sin grupo', null, ungrouped));
+  if (ungrouped.length) sections.push(section('Sen grupo', null, ungrouped));
   return sections;
 }
 

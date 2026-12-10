@@ -64,7 +64,7 @@ test('PIN: 3 fallos bloquean 72 h (423 con lockedUntil), avisan a los admins act
   for (const c of [admin, second]) {
     const notices = await lockNotices(c);
     assert.equal(notices.length, 1, 'un solo aviso por bloqueo');
-    assert.deepEqual([notices[0].title, notices[0].url], ['Registro bloqueado durante 72 h', '/admin']);
+    assert.deepEqual([notices[0].title, notices[0].url], ['Rexistro bloqueado durante 72 h', '/admin']);
   }
   const offRow = await env.db.prepare("SELECT count(*) AS n FROM notifications WHERE kind = 'registration_locked' AND user_id = ?").bind(off.user.id).first<{ n: number }>();
   assert.equal(offRow!.n, 0, 'los admins desactivados no');

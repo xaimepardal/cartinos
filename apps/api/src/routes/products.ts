@@ -27,7 +27,7 @@ import { chargesInsert, detailView, findVisibleProduct, listViews, parsePrices, 
 import { nextVersion, type ProductRow, type UserRow } from '../model.ts';
 import { compact, monthLabel, notificationsInsert, productUrl, type NotificationItem } from '../notify.ts';
 
-const productNotFound = () => notFound('Producto no encontrado.');
+const productNotFound = () => notFound('Produto non atopado.');
 
 /**
  * Valida el cuerpo con las reglas del propietario `ownerId` (también cuando edita un admin: regla 2 y 11 intactas).
@@ -49,11 +49,11 @@ async function readProductInput(ctx: Ctx, ownerId: number, productId = 0): Promi
   const rows = users!.results as { id: number; blocked: number }[];
   const found = new Set(rows.map((r) => r.id));
   const missing = ids.findIndex((id) => !found.has(id));
-  if (missing >= 0) throw new HttpError(400, 'unknown_user', 'El usuario no existe.', `shares[${missing}]`);
+  if (missing >= 0) throw new HttpError(400, 'unknown_user', 'O usuario non existe.', `shares[${missing}]`);
   const blocked = ids.findIndex((id) => rows.some((r) => r.id === id && r.blocked));
   if (blocked >= 0) throw new HttpError(400, 'user_disabled', 'Ese usuario está desactivado.', `shares[${blocked}]`);
   if (value.groupId !== null && member!.results.length === 0) {
-    throw new HttpError(400, 'invalid_group', 'No eres miembro de ese grupo.', 'groupId');
+    throw new HttpError(400, 'invalid_group', 'Non es membro dese grupo.', 'groupId');
   }
   return value;
 }
@@ -62,7 +62,7 @@ async function readProductInput(ctx: Ctx, ownerId: number, productId = 0): Promi
 async function loadOwnedProduct(ctx: Ctx, id: number, userId: number): Promise<ProductRow & { prices: string }> {
   const p = await findVisibleProduct(ctx.db, id, userId, ctx.isAdmin);
   if (!p) throw productNotFound();
-  if (p.owner_id !== userId && !ctx.isAdmin) throw forbidden('Solo el propietario puede modificar el producto.');
+  if (p.owner_id !== userId && !ctx.isAdmin) throw forbidden('Só o propietario pode modificar o produto.');
   return p;
 }
 
@@ -74,8 +74,8 @@ function detailReply(view: ProductView | null, status = 200): Reply {
 function addedNotice(owner: Pick<UserRow, 'username'>, productId: number, name: string, amount: number, billingDay: number, start: string): Omit<NotificationItem, 'userId'> {
   return {
     kind: 'share_added',
-    title: `${owner.username} te ha añadido a ${name}`,
-    body: `Tu parte es ${formatCents(amount)} al mes y se paga el día ${billingDay}. Primer cargo: ${monthLabel(start)}.`,
+    title: `${owner.username} engadiute a ${name}`,
+    body: `A túa parte é ${formatCents(amount)} ao mes e págase o día ${billingDay}. Primeiro cargo: ${monthLabel(start)}.`,
     url: productUrl(productId),
   };
 }
@@ -97,7 +97,7 @@ export function nextPrices(p: ProductRow & { prices: string }, input: ProductInp
   } else {
     from = input.priceFrom;
     if (comparePeriods(from, current) < 0) {
-      throw new HttpError(400, 'invalid_period', `El precio solo puede cambiar desde ${monthLabel(current)} en adelante.`, 'priceFrom');
+      throw new HttpError(400, 'invalid_period', `O prezo só pode cambiar dende ${monthLabel(current)} en diante.`, 'priceFrom');
     }
   }
   const prices = setPriceFrom(old, from, input.monthlyCostCents);
@@ -161,8 +161,8 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { pric
     if (settingChanged && before !== after) {
       notices.push({
         userId: s.userId, kind: 'share_changed', url,
-        title: `Tu parte de ${input.name} ha cambiado`,
-        body: `Ahora pagas ${formatCents(after)} al mes (antes ${formatCents(before)}).`,
+        title: `A túa parte de ${input.name} cambiou`,
+        body: `Agora pagas ${formatCents(after)} ao mes (antes ${formatCents(before)}).`,
       });
     }
     // Regla 25: solo a quien le cambia la parte en el mes del cambio (las fijas no cambian con el precio).
@@ -172,9 +172,9 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { pric
       if (partBefore !== partAfter) {
         notices.push({
           userId: s.userId, kind: 'price_changed', url,
-          title: `${input.name} cambia de precio`,
-          body: `Desde ${monthLabel(priceFrom)} cuesta ${formatCents(priceAt(prices, priceFrom))} al mes. ` +
-            `Tu parte: ${formatCents(partAfter)} (antes ${formatCents(partBefore)}).`,
+          title: `${input.name} cambia de prezo`,
+          body: `Dende ${monthLabel(priceFrom)} custa ${formatCents(priceAt(prices, priceFrom))} ao mes. ` +
+            `A túa parte: ${formatCents(partAfter)} (antes ${formatCents(partBefore)}).`,
         });
       }
     }
@@ -187,15 +187,15 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { pric
     );
     notices.push({
       userId: row.user_id, kind: 'share_removed', url,
-      title: `${owner.username} te ha quitado de ${input.name}`,
-      body: `Ya no se te cobrará a partir de ${monthLabel(current)}.`,
+      title: `${owner.username} quitoute de ${input.name}`,
+      body: `Xa non se che cobrará a partir de ${monthLabel(current)}.`,
     });
   }
   if (owner.id !== p.owner_id) {
     notices.push({
       userId: p.owner_id, kind: 'share_changed', url,
-      title: `${owner.username} ha modificado ${input.name}`,
-      body: 'Un administrador ha cambiado tu producto. Revisa el precio y las partes.',
+      title: `${owner.username} modificou ${input.name}`,
+      body: 'Un administrador cambiou o teu produto. Revisa o prezo e as partes.',
     });
   }
   // Recalcula el cargo no pagado del mes en curso de las shares que siguen (con el precio de ese mes tras el cambio),
@@ -281,7 +281,7 @@ export function productRoutes(router: Router<Ctx>): void {
   router.add('PATCH', '/api/products/:id', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const p = await loadOwnedProduct(ctx, id!, user.id);
-    if (p.archived_at !== null) throw new HttpError(409, 'archived', 'El producto está archivado.');
+    if (p.archived_at !== null) throw new HttpError(409, 'archived', 'O produto está arquivado.');
     const input = await readProductInput(ctx, p.owner_id, p.id);
     const now = ctx.now();
     const writes = await updateStatements(ctx, user, p, input, now);
@@ -305,8 +305,8 @@ export function productRoutes(router: Router<Ctx>): void {
           month, p.id),
         notificationsInsert(ctx, user.id, [...participants.map((s) => s.user_id), p.owner_id].map((userId) => ({
           userId, kind: 'product_archived', url: productUrl(p.id),
-          title: `${user.username} ha archivado ${p.name}`,
-          body: `No se generarán más cargos desde ${monthLabel(month)}.`,
+          title: `${user.username} arquivou ${p.name}`,
+          body: `Non se xerarán máis cargos dende ${monthLabel(month)}.`,
         }))),
       ]));
     }
@@ -321,7 +321,7 @@ export function productRoutes(router: Router<Ctx>): void {
   router.add('POST', '/api/products/:id/unarchive', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const p = await loadOwnedProduct(ctx, id!, user.id);
-    if (p.archived_at === null) throw new HttpError(409, 'not_archived', 'El producto no está archivado.');
+    if (p.archived_at === null) throw new HttpError(409, 'not_archived', 'O produto non está arquivado.');
     const { db } = ctx;
     const now = ctx.now();
     const first = firstPeriod(now, p.billing_day);
@@ -341,18 +341,18 @@ export function productRoutes(router: Router<Ctx>): void {
       notificationsInsert(ctx, user.id, [
         ...participants.map((s) => ({
           userId: s.user_id, kind: 'product_unarchived' as const, url: productUrl(p.id),
-          title: `${user.username} ha reactivado ${p.name}`,
-          body: `Se vuelve a cobrar desde ${monthLabel(first)}. Tu parte: ${formatCents(shareAmountCents(cost, s.kind, s.value))} al mes.`,
+          title: `${user.username} reactivou ${p.name}`,
+          body: `Vólvese cobrar dende ${monthLabel(first)}. A túa parte: ${formatCents(shareAmountCents(cost, s.kind, s.value))} ao mes.`,
         })),
         {
           userId: p.owner_id, kind: 'product_unarchived', url: productUrl(p.id),
-          title: `${user.username} ha reactivado ${p.name}`,
-          body: `Un administrador ha reactivado tu producto. Se vuelve a cobrar desde ${monthLabel(first)}.`,
+          title: `${user.username} reactivou ${p.name}`,
+          body: `Un administrador reactivou o teu produto. Vólvese cobrar dende ${monthLabel(first)}.`,
         },
       ]),
     ]);
     const [done] = await db.batch(writes);
-    if (done!.meta.changes === 0) throw new HttpError(409, 'not_archived', 'El producto no está archivado.');
+    if (done!.meta.changes === 0) throw new HttpError(409, 'not_archived', 'O produto non está arquivado.');
     const sync = await readSync(db, user.id, ctx.isAdmin ? { productId: p.id } : {});
     return detailReply(await detailView(db, user.id, p.id, now, compact([chargesInsert(db, sync, now)]), ctx.isAdmin));
   });
@@ -362,8 +362,8 @@ export function productRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const p = await loadOwnedProduct(ctx, id!, user.id);
     const body = (await readJson(ctx.req)) as Partial<PurgeProductRequest>;
-    if (p.archived_at === null) throw new HttpError(409, 'not_archived', 'Solo se pueden borrar productos archivados.');
-    if (body.name !== p.name) throw new HttpError(400, 'name_mismatch', 'Escribe el nombre exacto del producto para confirmarlo.', 'name');
+    if (p.archived_at === null) throw new HttpError(409, 'not_archived', 'Só se poden eliminar produtos arquivados.');
+    if (body.name !== p.name) throw new HttpError(400, 'name_mismatch', 'Escribe o nome exacto do produto para confirmalo.', 'name');
     const debt = `EXISTS (SELECT 1 FROM charges c JOIN shares s ON s.id = c.share_id WHERE s.product_id = ?1 AND c.paid_at IS NULL AND c.amount_cents > 0)`;
     const { db } = ctx;
     // Todo depende del DELETE del producto (misma condición dentro de la transacción). Shares, cargos, tramos de precio,
@@ -374,8 +374,8 @@ export function productRoutes(router: Router<Ctx>): void {
     ]);
     if (deleted!.meta.changes === 0) {
       const still = await first<{ archived: number; debt: number }>(db, `SELECT archived_at IS NOT NULL AS archived, ${debt} AS debt FROM products WHERE id = ?1`, p.id);
-      if (still && !still.archived) throw new HttpError(409, 'not_archived', 'Solo se pueden borrar productos archivados.');
-      if (still?.debt) throw new HttpError(409, 'has_debt', 'Aún hay deuda pendiente en este producto.');
+      if (still && !still.archived) throw new HttpError(409, 'not_archived', 'Só se poden eliminar produtos arquivados.');
+      if (still?.debt) throw new HttpError(409, 'has_debt', 'Aínda hai débeda pendente neste produto.');
     }
     return { status: 204 };
   });

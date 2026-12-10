@@ -245,6 +245,7 @@ Cada fase termina con `npm run check` (type-check + tests) en verde y un PR pequ
 - No añadir dependencias de runtime sin justificarlo en el PR. Dev deps permitidas: `typescript`, `astro`, `@types/node`, `wrangler`, `@cloudflare/workers-types`. Única excepción en el frontend: un generador de QR a SVG sin dependencias (p. ej. `uqr`).
 - `now` siempre inyectado (nunca `new Date()` dentro del dominio) para poder testear meses.
 - SQL siempre con statements preparados. `db.batch()` en toda escritura que toque más de una tabla. Nuevas tablas o columnas: nueva migración `migrations/000N_*.sql`, nunca editar las aplicadas.
+- La interfaz, los avisos y los mensajes de la API están en gallego.
 - Comentarios solo donde la intención no sea obvia. Sin documentación extra salvo este plan, el README y `docs/`.
 - Commits pequeños, Conventional Commits.
 

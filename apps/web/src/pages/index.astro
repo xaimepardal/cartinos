@@ -7,14 +7,14 @@ import Icon from '../components/Icon.astro';
   <p id="loading" class="loading">Cargando…</p>
 
   <section id="register" class="stack" hidden aria-labelledby="register-title">
-    <h2 id="register-title" class="headline">Bienvenido a Cartiños</h2>
-    <p id="register-intro" class="body-medium">Reparte suscripciones y gastos mensuales y lleva la cuenta de quién debe qué. Solo necesitas un nombre de usuario.</p>
+    <h2 id="register-title" class="headline">Dámosche a benvida a Cartiños</h2>
+    <p id="register-intro" class="body-medium">Reparte subscricións e gastos mensuais e leva a conta de quen debe que. Só precisas un nome de usuario.</p>
     <div id="register-closed" class="card stack" role="status" hidden>
-      <p class="list-item__headline">El registro está cerrado.</p>
-      <p class="body-medium">Pide tu enlace al administrador.</p>
+      <p class="list-item__headline">O rexistro está pechado.</p>
+      <p class="body-medium">Pídelle a túa ligazón ao administrador.</p>
     </div>
     <div id="register-locked" class="card stack" role="status" hidden>
-      <p class="list-item__headline">El registro está bloqueado.</p>
+      <p class="list-item__headline">O rexistro está bloqueado.</p>
       <p id="register-locked-text" class="body-medium"></p>
     </div>
     <form id="register-form" class="stack" novalidate>
@@ -31,8 +31,8 @@ import Icon from '../components/Icon.astro';
           required
           aria-describedby="username-support"
         />
-        <label class="text-field__label" for="username">Nombre de usuario</label>
-        <span id="username-support" class="text-field__supporting">Letras minúsculas, números, «_», «.» o «-».</span>
+        <label class="text-field__label" for="username">Nome de usuario</label>
+        <span id="username-support" class="text-field__supporting">Letras minúsculas, números, «_», «.» ou «-».</span>
       </div>
       <button class="btn btn--filled" type="submit" disabled>Continuar</button>
     </form>
@@ -40,10 +40,10 @@ import Icon from '../components/Icon.astro';
 
   <dialog id="pin-dialog" class="dialog" aria-labelledby="pin-title" aria-describedby="pin-help">
     <div>
-      <h2 id="pin-title" class="dialog__title">PIN de registro</h2>
+      <h2 id="pin-title" class="dialog__title">PIN de rexistro</h2>
       <div class="stack">
-        <p id="pin-help" class="dialog__body">Escribe el PIN de 4 dígitos que te ha dado el administrador.</p>
-        <div id="pin-boxes" role="group" aria-label="PIN de registro"></div>
+        <p id="pin-help" class="dialog__body">Escribe o PIN de 4 díxitos que che deu o administrador.</p>
+        <div id="pin-boxes" role="group" aria-label="PIN de rexistro"></div>
         <p id="pin-message" class="pin-message" role="alert"></p>
       </div>
       <div class="dialog__actions">
@@ -53,34 +53,34 @@ import Icon from '../components/Icon.astro';
   </dialog>
 
   <section id="welcome" class="stack" hidden aria-labelledby="welcome-title">
-    <h2 id="welcome-title" class="headline">Tu enlace personal</h2>
+    <h2 id="welcome-title" class="headline">A túa ligazón persoal</h2>
     <p class="notice">
-      <strong>Guárdalo ahora</strong> (marcadores, gestor de contraseñas o notas). Es tu llave: con él entras desde cualquier
-      dispositivo. Podrás volver a verlo en tu perfil.
+      <strong>Gárdaa agora</strong> (marcadores, xestor de contrasinais ou notas). É a túa chave: con ela entras dende calquera
+      dispositivo. Poderás volver vela no teu perfil.
     </p>
     <div class="row">
       <div class="text-field" style="flex: 1">
         <input id="welcome-link" class="text-field__input" placeholder=" " readonly />
-        <label class="text-field__label" for="welcome-link">Enlace de acceso</label>
+        <label class="text-field__label" for="welcome-link">Ligazón de acceso</label>
       </div>
-      <button id="welcome-copy" class="icon-button" type="button" aria-label="Copiar enlace"><Icon name="copy" /></button>
+      <button id="welcome-copy" class="icon-button" type="button" aria-label="Copiar a ligazón"><Icon name="copy" /></button>
     </div>
     <div id="welcome-qr" class="qr"></div>
     <button id="welcome-continue" class="btn btn--filled" type="button">Continuar</button>
   </section>
 
-  <section id="home" class="stack" hidden aria-label="Tus productos">
+  <section id="home" class="stack" hidden aria-label="Os teus produtos">
     <div id="product-list" class="stack product-sections"></div>
     <div id="empty" class="empty-state" hidden>
       <Icon name="receipt" />
-      <p class="headline">Nada que repartir todavía</p>
-      <p class="body-medium">Crea un producto con el botón + (Spotify, Netflix, la luz…) y añade a quien comparte el gasto contigo.</p>
+      <p class="headline">Aínda non hai nada que repartir</p>
+      <p class="body-medium">Crea un produto co botón + (Spotify, Netflix, a luz…) e engade a quen comparte o gasto contigo.</p>
     </div>
-    <a class="fab" href="/product/new" aria-label="Nuevo producto"><Icon name="add" /></a>
+    <a class="fab" href="/product/new" aria-label="Novo produto"><Icon name="add" /></a>
     <div class="bottom-bar" aria-live="polite">
       <span>Debes <span id="total-owes" class="amount-owe">–</span></span>
       <span class="bottom-bar__sep" aria-hidden="true">·</span>
-      <span>Te deben <span id="total-owed" class="amount-owed">–</span></span>
+      <span>Débenche <span id="total-owed" class="amount-owed">–</span></span>
     </div>
   </section>
 </App>

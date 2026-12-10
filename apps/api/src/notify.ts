@@ -1,17 +1,11 @@
 // Historial de notificaciones (regla 16). Las filas se insertan dentro del batch del cambio que las provoca;
 // el envío push va aparte (push.ts), después de la respuesta o desde el cron.
-import type { NotificationKind, Period } from '@cartinos/shared';
+import type { NotificationKind } from '@cartinos/shared';
 import { stmt, type Db, type Stmt } from './d1.ts';
 
 export type NotificationItem = { userId: number; kind: NotificationKind; title: string; body: string; url: string };
 
-const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-
-/** '2026-12' → 'diciembre 2026' */
-export function monthLabel(p: Period): string {
-  const [y, m] = p.split('-').map(Number) as [number, number];
-  return `${MONTHS[m - 1]} ${y}`;
-}
+export { monthLabel, monthName } from '@cartinos/shared';
 
 /** H3: límites de texto de un aviso (caracteres), aplicados al guardar y otra vez al cifrar el push. */
 export const MAX_NOTICE_TITLE = 120;

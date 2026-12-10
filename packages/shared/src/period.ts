@@ -96,3 +96,15 @@ export function billablePeriods(
   }
   return periodRange(startPeriod, last);
 }
+
+// Nombres de mes en gallego (tabla propia: no depende de que el ICU del navegador traiga datos de gl).
+const MONTHS = ['xaneiro', 'febreiro', 'marzo', 'abril', 'maio', 'xuño', 'xullo', 'agosto', 'setembro', 'outubro', 'novembro', 'decembro'];
+
+/** Nombre del mes `m` (1–12): 12 → 'decembro'. */
+export const monthNameOf = (m: number): string => MONTHS[m - 1] ?? '';
+
+/** '2026-03' → 'marzo' */
+export const monthName = (p: Period): string => monthNameOf(Number(p.slice(5, 7)));
+
+/** '2026-12' → 'decembro de 2026' */
+export const monthLabel = (p: Period): string => `${monthName(p)} de ${p.slice(0, 4)}`;

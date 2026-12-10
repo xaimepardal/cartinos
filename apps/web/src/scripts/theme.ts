@@ -16,7 +16,7 @@ function render(): void {
   if (!button) return;
   const mode = current();
   button.dataset.mode = mode;
-  button.setAttribute('aria-label', mode === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro');
+  button.setAttribute('aria-label', mode === 'dark' ? 'Cambiar ao tema claro' : 'Cambiar ao tema escuro');
 }
 
 function apply(mode: Mode): void {

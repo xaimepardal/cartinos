@@ -32,7 +32,7 @@ function render(g: GroupDetail, me: MeResponse): void {
   const canManage = g.isAdmin || me.isAdmin;
   const isMember = g.members.some((u) => u.id === me.user.id);
   $('#g-name').textContent = g.name;
-  $('#g-admin').textContent = mine ? 'Administras este grupo' : `Administra ${g.admin.username}`;
+  $('#g-admin').textContent = mine ? 'Administras este grupo' : `Administrado por ${g.admin.username}`;
   $('#g-totals').replaceChildren(totalsLine(g.totals, ''));
   $('#g-totals').hidden = !isMember; // un admin ajeno al grupo no tiene saldo en él
   $('#admin-view').hidden = !(me.isAdmin && !mine);
@@ -42,8 +42,8 @@ function render(g: GroupDetail, me: MeResponse): void {
   $<HTMLAnchorElement>('#edit-link').href = `/group/edit?id=${g.id}`;
 
   // Administrador primero; el resto por nombre.
-  const members = [...g.members].sort((a, b) => (a.id === g.admin.id ? -1 : b.id === g.admin.id ? 1 : a.username.localeCompare(b.username, 'es')));
-  $('#members-title').textContent = `Miembros (${members.length})`;
+  const members = [...g.members].sort((a, b) => (a.id === g.admin.id ? -1 : b.id === g.admin.id ? 1 : a.username.localeCompare(b.username, 'gl')));
+  $('#members-title').textContent = `Membros (${members.length})`;
   $('#members').replaceChildren(
     ...members.map((u) =>
       h('span', { class: 'chip member-chip' }, userAvatar(u, 'avatar--xs'), u.id === g.admin.id ? `${u.username} · admin` : u.username),

@@ -4,29 +4,29 @@
 
 <dialog id="unarchive-dialog" class="dialog" aria-labelledby="unarchive-title" aria-describedby="unarchive-body">
   <form method="dialog">
-    <h2 id="unarchive-title" class="dialog__title">¿Desarchivar producto?</h2>
+    <h2 id="unarchive-title" class="dialog__title">Desarquivar o produto?</h2>
     <p id="unarchive-body" class="dialog__body"></p>
     <div class="dialog__actions">
       <button class="btn btn--text" value="cancel">Cancelar</button>
-      <button class="btn btn--text" value="confirm">Desarchivar</button>
+      <button class="btn btn--text" value="confirm">Desarquivar</button>
     </div>
   </form>
 </dialog>
 
 <dialog id="purge-dialog" class="dialog dialog--wide" aria-labelledby="purge-title">
   <form id="purge-form" method="dialog" novalidate>
-    <h2 id="purge-title" class="dialog__title">¿Borrar definitivamente?</h2>
+    <h2 id="purge-title" class="dialog__title">Eliminar definitivamente?</h2>
     <div class="stack">
       <p id="purge-body" class="dialog__body"></p>
       <div class="text-field">
         <input id="purge-name" class="text-field__input" placeholder=" " autocomplete="off" spellcheck="false" aria-describedby="purge-support" />
-        <label id="purge-label" class="text-field__label" for="purge-name">Escribe el nombre para confirmar</label>
+        <label id="purge-label" class="text-field__label" for="purge-name">Escribe o nome para confirmar</label>
         <span id="purge-support" class="text-field__supporting"></span>
       </div>
     </div>
     <div class="dialog__actions">
       <button class="btn btn--text" value="cancel">Cancelar</button>
-      <button id="purge-ok" class="btn btn--text btn--danger" value="confirm" disabled>Borrar</button>
+      <button id="purge-ok" class="btn btn--text btn--danger" value="confirm" disabled>Eliminar</button>
     </div>
   </form>
 </dialog>

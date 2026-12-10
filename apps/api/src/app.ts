@@ -49,14 +49,14 @@ adminRoutes(router);
 function checkCsrf(req: Request, url: URL): void {
   if (!MUTATING.has(req.method)) return;
   // I1: los navegadores modernos marcan las peticiones entre sitios aunque no manden Origin.
-  if (req.headers.get('sec-fetch-site') === 'cross-site') throw new HttpError(403, 'bad_origin', 'Origen no permitido.');
+  if (req.headers.get('sec-fetch-site') === 'cross-site') throw new HttpError(403, 'bad_origin', 'Orixe non permitida.');
   const origin = req.headers.get('origin');
-  if (origin !== null && origin !== url.origin) throw new HttpError(403, 'bad_origin', 'Origen no permitido.');
+  if (origin !== null && origin !== url.origin) throw new HttpError(403, 'bad_origin', 'Orixe non permitida.');
   // DELETE no lleva cuerpo y un DELETE entre orígenes siempre requiere preflight CORS.
   if (req.method === 'DELETE') return;
   const expected = /\/(avatar|image)$/.test(url.pathname) && req.method === 'PUT' ? 'image/webp'
     : url.pathname === '/api/admin/backups/restore-upload' ? 'application/gzip' : 'application/json';
-  if (mediaType(req) !== expected) throw new HttpError(415, 'unsupported_media_type', `Se esperaba Content-Type ${expected}.`);
+  if (mediaType(req) !== expected) throw new HttpError(415, 'unsupported_media_type', `Agardábase Content-Type ${expected}.`);
 }
 
 export function createApp(opts: AppOptions = {}) {
@@ -76,7 +76,7 @@ export function createApp(opts: AppOptions = {}) {
       } catch (err) {
         // I4: el detalle va al log, no a la respuesta.
         console.error('configuración:', (err as Error).message);
-        throw new HttpError(500, 'misconfigured', 'Error de configuración del servidor.');
+        throw new HttpError(500, 'misconfigured', 'Erro de configuración do servidor.');
       }
       cachedKeys = { secret: secret!, keys: deriveKeys(raw) };
     }
@@ -91,7 +91,7 @@ export function createApp(opts: AppOptions = {}) {
       let reply: Reply;
       try {
         const match = router.match(request.method, url.pathname);
-        if (!match) throw new HttpError(404, 'not_found', 'Ruta no encontrada.');
+        if (!match) throw new HttpError(404, 'not_found', 'Ruta non atopada.');
         checkCsrf(request, url);
         const ctx: Ctx = {
           db: env.DB, keys: await keysFor(env.CARTINOS_SECRET), now, limiter, req: request, url, user: null, isAdmin: false, sessionHash: null,

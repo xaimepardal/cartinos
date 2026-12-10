@@ -7,14 +7,14 @@ type Archived = { id: number; name: string; billingDay: number };
 export async function unarchiveProduct(p: Archived): Promise<ProductDetail | null> {
   const from = monthLabel(firstPeriod(new Date(), p.billingDay));
   $('#unarchive-body').textContent =
-    `«${p.name}» volverá a generar cargos desde el próximo día de pago (${from}). Los meses que ha estado archivado no se cobran. Se avisará a los participantes.`;
+    `«${p.name}» volverá xerar cargos dende o próximo día de pagamento (${from}). Os meses que estivo arquivado non se cobran. Avisarase aos participantes.`;
   if (!(await confirmDialog($<HTMLDialogElement>('#unarchive-dialog')))) return null;
   try {
     const detail = await api<ProductDetail>('POST', `/products/${p.id}/unarchive`);
-    toast(`«${p.name}» desarchivado`);
+    toast(`«${p.name}» desarquivado`);
     return detail;
   } catch (err) {
-    if (err instanceof HttpError && err.code === 'not_archived') toast('Este producto ya no está archivado');
+    if (err instanceof HttpError && err.code === 'not_archived') toast('Este produto xa non está arquivado');
     else handleError(err);
     return null;
   }
@@ -42,8 +42,8 @@ export function initPurgeDialog(): void {
 /** Pide escribir el nombre exacto y borra. true si se borró. */
 export async function purgeProduct(p: Archived): Promise<boolean> {
   target = p.name;
-  $('#purge-body').textContent = `Se borrará «${p.name}» con todo su historial de cargos y pagos. No se puede deshacer.`;
-  $('#purge-support').textContent = `Escribe «${p.name}» tal cual (mayúsculas incluidas).`;
+  $('#purge-body').textContent = `Eliminarase «${p.name}» con todo o seu historial de cargos e pagamentos. Non se pode desfacer.`;
+  $('#purge-support').textContent = `Escribe «${p.name}» tal cal (maiúsculas incluídas).`;
   const input = purgeInput();
   input.value = '';
   $<HTMLButtonElement>('#purge-ok').disabled = true;
@@ -52,12 +52,12 @@ export async function purgeProduct(p: Archived): Promise<boolean> {
   if (!(await confirmed)) return false;
   try {
     await api<void>('POST', `/products/${p.id}/purge`, { name: p.name } satisfies PurgeProductRequest);
-    toast(`«${p.name}» borrado`);
+    toast(`«${p.name}» eliminado`);
     return true;
   } catch (err) {
-    if (err instanceof HttpError && err.code === 'has_debt') toast('No se puede borrar: queda deuda pendiente');
-    else if (err instanceof HttpError && err.code === 'not_archived') toast('Solo se pueden borrar productos archivados');
-    else if (err instanceof HttpError && err.code === 'name_mismatch') toast('El nombre no coincide');
+    if (err instanceof HttpError && err.code === 'has_debt') toast('Non se pode eliminar: queda débeda pendente');
+    else if (err instanceof HttpError && err.code === 'not_archived') toast('Só se poden eliminar produtos arquivados');
+    else if (err instanceof HttpError && err.code === 'name_mismatch') toast('O nome non coincide');
     else handleError(err);
     return false;
   }

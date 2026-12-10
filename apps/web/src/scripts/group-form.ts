@@ -53,7 +53,7 @@ function render(): void {
     h(
       'span',
       { class: 'list-item__content' },
-      h('span', { class: 'list-item__headline' }, admin.id === me.id ? `${admin.username} (tú)` : admin.username),
+      h('span', { class: 'list-item__headline' }, admin.id === me.id ? `${admin.username} (ti)` : admin.username),
       h('span', { class: 'list-item__supporting' }, 'Administrador'),
     ),
   );
