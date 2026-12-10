@@ -48,6 +48,8 @@ El esquema vigente está en `apps/api/migrations/*.sql` (0001–0004) y se descr
 
 27. **PIN de registro**: con el registro abierto, darse de alta exige un **PIN de 4 dígitos** que fija el admin en Ajustes (se guarda como HMAC; sin PIN no se puede abrir el registro). Tras **3 fallos seguidos** (globales, no por IP), el registro queda **bloqueado 72 h** y se avisa a todos los admins (`registration_locked`, push + historial). Un acierto pone los fallos a 0. El admin ve el estado y puede desbloquear antes. Crear usuarios desde `/admin` no pide PIN. El primer usuario (BD vacía) tampoco. Interfaz: modal con **4 casillas cuadradas** con el dígito centrado, teclado numérico (`inputmode="numeric"`, `autocomplete="one-time-code"`), avance automático, retroceso, pegar los 4 dígitos de una vez, sacudida en error con los intentos restantes, y mensaje con la hora de fin si está bloqueado.
 
+28. **Desde cuándo no paga**: para cada participante con deuda se muestra el mes del cargo pendiente más antiguo y el nº de meses (p. ej. *"No paga desde marzo 2026 · 9 meses · 36,00 €"*), en la home (chips de `owedBy` y "Debes" propio) y en el detalle, donde la deuda se desglosa mes a mes, agrupada por año. Los condonados (importe 0) no cuentan.
+
 ## Grupos
 
 Organizan productos y usuarios; no cambian quién paga ni quién debe (eso siguen siendo las shares).

@@ -100,8 +100,11 @@ export type ProductSummary = {
   ownerPartCents: number | null;
   /** Solo si participo: lo que debo en este producto. */
   myDebtCents: number | null;
+  /** Solo si participo y debo: mes del cargo pendiente más antiguo y nº de meses pendientes. */
+  myDebtSince: Period | null;
+  myDebtMonths: number;
   /** Solo si isOwner: lo que me debe cada participante (incluye los que deben 0). */
-  owedBy: { user: UserPublic; cents: number }[];
+  owedBy: { user: UserPublic; cents: number; since: Period | null; months: number }[];
 };
 
 /** GET /products → productos propios y en los que participo. Los archivados solo si tienen deuda pendiente. */
@@ -116,6 +119,8 @@ export type ShareDetail = {
   unpaidCents: number;
   /** Cargos no pagados, del más antiguo al más reciente. */
   unpaid: Charge[];
+  /** Mes del cargo pendiente más antiguo ("no paga desde"), o null si está al día. */
+  unpaidSince: Period | null;
   /** Últimos 12 cargos pagados, del más reciente al más antiguo. */
   paid: Charge[];
 };
