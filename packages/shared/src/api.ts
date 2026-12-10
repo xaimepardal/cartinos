@@ -223,6 +223,22 @@ export type SummaryResponse = {
   totals: { paidCents: number; owedCents: number; receivableCents: number };
 };
 
+// ---- VPN WireGuard (regla 29) ----
+
+/** Metadatos de la configuración VPN de un usuario (nunca incluye el contenido). */
+export type VpnInfo = { fileName: string; updatedAt: string; sizeBytes: number };
+
+/** GET /me/vpn → { vpn: VpnInfo | null }. */
+export type MyVpnResponse = { vpn: VpnInfo | null };
+/** GET /me/vpn/config → text/plain del .conf (Cache-Control: no-store). Para el QR y la descarga. 404 si no hay. */
+
+/**
+ * PUT /admin/users/:id/vpn {fileName, config} → { vpn: VpnInfo } (crea o sustituye; aviso 'vpn_updated' al usuario).
+ * DELETE /admin/users/:id/vpn → 204 (aviso 'vpn_removed'). GET /admin/users/:id/vpn → { vpn: VpnInfo | null }.
+ * El contenido se valida como configuración WireGuard de cliente y se guarda cifrado.
+ */
+export type AdminVpnRequest = { fileName: string; config: string };
+
 // ---- Grupos ----
 
 export type GroupRef = { id: number; name: string };
@@ -264,7 +280,9 @@ export type NotificationKind =
   | 'charge_changed'
   | 'product_unarchived'
   | 'price_changed'
-  | 'registration_locked';
+  | 'registration_locked'
+  | 'vpn_updated'
+  | 'vpn_removed';
 
 export type AppNotification = {
   id: number;
@@ -300,6 +318,8 @@ export type AdminUser = UserPublic & {
   /** Última actividad de cualquiera de sus sesiones, o null. */
   lastSeenAt: string | null;
   ownedProducts: number;
+  /** Tiene configuración VPN subida (regla 29). */
+  hasVpn: boolean;
   participations: number;
   totals: Totals;
 };

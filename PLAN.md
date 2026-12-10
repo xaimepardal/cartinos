@@ -57,6 +57,8 @@ El esquema vigente está en `apps/api/migrations/*.sql` (0001–0006) y se descr
 
 28. **Desde cuándo no paga**: para cada participante con deuda se muestra el mes del cargo pendiente más antiguo y el nº de meses (p. ej. *"No paga desde marzo 2026 · 9 meses · 36,00 €"*), en la home (chips de `owedBy` y "Debes" propio) y en el detalle, donde la deuda se desglosa mes a mes, agrupada por año. Los condonados (importe 0) no cuentan. API: `ProductSummary.myDebtSince`/`myDebtMonths`, `owedBy[].since`/`months` y `ShareDetail.unpaidSince`, en la misma agregación que el saldo (`min(period)` y `count`).
 
+29. **VPN WireGuard**: cada usuario puede tener **una** configuración de cliente WireGuard (`.conf`) que solo suben, sustituyen o eliminan los admins (desde la ficha del usuario en `/admin`). Se valida (texto ≤ 8 KB, secciones `[Interface]` con `PrivateKey` y `Address`, y al menos un `[Peer]` con `PublicKey` y `Endpoint`; nombre de archivo saneado `*.conf`) y se guarda **cifrada** (AES-256-GCM con subclave HKDF propia). El usuario la ve en **Perfil → pestaña VPN**: botón de descarga del `.conf` y un **QR generado en el navegador** a partir del contenido, oculto hasta pulsar "Mostrar QR", con aviso de que contiene su clave privada. Respuestas con `Cache-Control: no-store`. Aviso al usuario al subirla o eliminarla. Va en las copias de seguridad, cifrada (solo sirve con el mismo `CARTINOS_SECRET`). El admin no puede descargar el contenido de otro usuario, solo sustituirlo o eliminarlo.
+
 ## Grupos
 
 Organizan productos y usuarios; no cambian quién paga ni quién debe (eso siguen siendo las shares).
