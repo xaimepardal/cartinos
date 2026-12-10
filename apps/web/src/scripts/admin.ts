@@ -5,16 +5,28 @@ import { initPurgeDialog, purgeProduct, unarchiveProduct } from '../lib/archived
 import { adminProductItem } from '../lib/products.ts';
 import { createPinInput, PIN_LENGTH } from '../lib/pin.ts';
 import { $, formatUntil, h, handleError, HttpError, loadMe, parseServerDate, svg, toast, userAvatar } from '../lib/ui.ts';
+import { initTabs } from '../lib/tabs.ts';
 import { initBackups } from './admin-backups.ts';
 import { initUsers } from './admin-users.ts';
 
 const TABS = ['usuarios', 'produtos', 'grupos', 'copias', 'axustes'] as const;
 type Tab = (typeof TABS)[number];
 
-const isTab = (s: string): s is Tab => (TABS as readonly string[]).includes(s);
-const tabButtons = [...document.querySelectorAll<HTMLButtonElement>('[role=tab]')];
 const loaded = new Set<Tab>();
 let myId = 0;
+
+const tabs = initTabs<Tab>({
+  root: $('#admin'),
+  tabs: TABS,
+  fallback: 'usuarios',
+  active: () => !$('#admin').hidden,
+  // Cada pestaña se carga la primera vez que se abre.
+  onSelect: (tab) => {
+    if (loaded.has(tab)) return;
+    loaded.add(tab);
+    load(tab);
+  },
+});
 
 async function init(): Promise<void> {
   try {
@@ -26,32 +38,7 @@ async function init(): Promise<void> {
   }
   $('#loading').hidden = true;
   $('#admin').hidden = false;
-  select(tabFromHash(), false);
-}
-
-const tabFromHash = (): Tab => {
-  const t = location.hash.slice(1);
-  return isTab(t) ? t : 'usuarios';
-};
-
-// ---- Pestañas (patrón ARIA tabs con activación automática) ----
-
-function select(tab: Tab, focus: boolean): void {
-  for (const btn of tabButtons) {
-    const on = btn.dataset['tab'] === tab;
-    btn.setAttribute('aria-selected', String(on));
-    btn.tabIndex = on ? 0 : -1;
-    $(`#panel-${btn.dataset['tab']}`).hidden = !on;
-    if (on) {
-      btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      if (focus) btn.focus();
-    }
-  }
-  if (location.hash !== `#${tab}`) history.replaceState(null, '', `#${tab}`);
-  if (!loaded.has(tab)) {
-    loaded.add(tab);
-    load(tab);
-  }
+  tabs.select(tabs.fromHash());
 }
 
 function load(tab: Tab): void {
@@ -61,24 +48,6 @@ function load(tab: Tab): void {
   else if (tab === 'copias') initBackups();
   else void loadSettings();
 }
-
-for (const btn of tabButtons) {
-  btn.addEventListener('click', () => select(btn.dataset['tab'] as Tab, false));
-  btn.addEventListener('keydown', (e) => {
-    const i = tabButtons.indexOf(btn);
-    let next: number | null = null;
-    if (e.key === 'ArrowRight') next = (i + 1) % tabButtons.length;
-    else if (e.key === 'ArrowLeft') next = (i - 1 + tabButtons.length) % tabButtons.length;
-    else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = tabButtons.length - 1;
-    if (next === null) return;
-    e.preventDefault();
-    select(tabButtons[next]!.dataset['tab'] as Tab, true);
-  });
-}
-addEventListener('hashchange', () => {
-  if (!$('#admin').hidden) select(tabFromHash(), false);
-});
 
 // ---- Productos ----
 

@@ -34,6 +34,7 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
           <label class="text-field__label" for="user-search">Buscar usuario</label>
         </div>
         <button id="create-open" class="btn btn--filled" type="button"><Icon name="personAdd" />Crear usuario</button>
+        <button id="message-all" class="btn btn--tonal" type="button"><Icon name="campaign" />Aviso a todos</button>
       </div>
       <p id="users-loading" class="loading">Cargando…</p>
       <ul id="user-list" class="list" aria-label="Usuarios" hidden></ul>
@@ -167,6 +168,44 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
       <div id="ud-link"><p class="body-medium">Cargando…</p></div>
       <button id="ud-rotate" class="btn btn--outlined" type="button"><Icon name="refresh" />Rexenerar a ligazón</button>
 
+      <h3 class="section-title">VPN</h3>
+      <div class="vpn-file">
+        <Icon name="vpnKey" />
+        <span class="list-item__content">
+          <span id="ud-vpn-name" class="list-item__headline">Cargando…</span>
+          <span id="ud-vpn-date" class="list-item__supporting"></span>
+        </span>
+      </div>
+      <p id="ud-vpn-error" class="error-text vpn-admin__error" role="alert"></p>
+      <div class="row">
+        <button id="ud-vpn-upload" class="btn btn--outlined" type="button" disabled><Icon name="upload" /><span>Subir .conf</span></button>
+        <button id="ud-vpn-delete" class="btn btn--text btn--danger" type="button" hidden><Icon name="delete" />Eliminar</button>
+        <input id="ud-vpn-file" type="file" accept=".conf,text/plain" hidden />
+      </div>
+      <p class="body-medium">Configuración de cliente WireGuard. Só a pode descargar o propio usuario, dende o seu perfil.</p>
+
+      <form id="ud-vpn-extras" class="stack" novalidate>
+        <div class="text-field">
+          <textarea id="ud-vpn-notes" class="text-field__input" placeholder=" " rows="4" aria-describedby="ud-vpn-notes-count"></textarea>
+          <label class="text-field__label" for="ud-vpn-notes">Notas para o usuario</label>
+          <span id="ud-vpn-notes-count" class="text-field__supporting char-count"></span>
+        </div>
+        <span class="section-title">Ligazóns</span>
+        <div id="ud-vpn-links" class="stack"></div>
+        <div class="row">
+          <button id="ud-vpn-link-add" class="btn btn--text" type="button"><Icon name="add" />Engadir ligazón</button>
+        </div>
+        <p id="ud-vpn-extras-error" class="error-text vpn-admin__error" role="alert"></p>
+        <div class="row pin-settings__actions">
+          <button id="ud-vpn-extras-save" class="btn btn--tonal" type="submit" disabled>Gardar notas e ligazóns</button>
+        </div>
+      </form>
+
+      <h3 class="section-title">Avisos</h3>
+      <div class="row">
+        <button id="ud-message" class="btn btn--outlined" type="button"><Icon name="campaign" />Enviar aviso</button>
+      </div>
+
       <h3 class="section-title">Nome de usuario</h3>
       <form id="ud-rename" class="row" style="flex-wrap: nowrap; align-items: flex-start" novalidate>
         <div class="text-field" style="flex: 1; min-width: 0">
@@ -202,6 +241,31 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
     <div class="dialog__actions">
       <button id="ud-close" class="btn btn--text" type="button">Pechar</button>
     </div>
+  </dialog>
+
+  <!-- Aviso del admin (regla 30) -->
+  <dialog id="message-dialog" class="dialog dialog--wide" aria-labelledby="message-title">
+    <form id="message-form" novalidate>
+      <h2 id="message-title" class="dialog__title">Enviar aviso</h2>
+      <div class="stack">
+        <p id="message-to" class="dialog__body"></p>
+        <div class="text-field">
+          <input id="message-subject" class="text-field__input" placeholder=" " autocomplete="off" aria-describedby="message-subject-count" required />
+          <label class="text-field__label" for="message-subject">Título</label>
+          <span id="message-subject-count" class="text-field__supporting char-count"></span>
+        </div>
+        <div class="text-field">
+          <textarea id="message-body" class="text-field__input" placeholder=" " rows="5" aria-describedby="message-body-count" required></textarea>
+          <label class="text-field__label" for="message-body">Texto</label>
+          <span id="message-body-count" class="text-field__supporting char-count"></span>
+        </div>
+        <p id="message-error" class="error-text vpn-admin__error" role="alert"></p>
+      </div>
+      <div class="dialog__actions">
+        <button id="message-cancel" class="btn btn--text" type="button">Cancelar</button>
+        <button id="message-send" class="btn btn--text" type="submit" disabled>Enviar</button>
+      </div>
+    </form>
   </dialog>
 
   <!-- Confirmación genérica -->

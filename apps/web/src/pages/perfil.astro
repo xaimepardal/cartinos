@@ -7,100 +7,158 @@ import Icon from '../components/Icon.astro';
   <p id="loading" class="loading">Cargando…</p>
 
   <div id="profile" class="stack" hidden>
-    <section class="card stack" aria-labelledby="photo-title">
-      <h2 id="photo-title" class="section-title">Foto</h2>
-      <div class="image-picker">
-        <span id="avatar-preview"></span>
-        <div class="row">
-          <button id="avatar-pick" class="btn btn--tonal" type="button"><Icon name="image" />Cambiar a foto</button>
-          <button id="avatar-remove" class="btn btn--text" type="button" hidden>Quitar</button>
-          <input id="avatar-input" type="file" accept="image/*" hidden />
+    <div class="tabs" role="tablist" aria-label="Seccións do perfil">
+      <button id="tab-perfil" class="tab" type="button" role="tab" aria-controls="panel-perfil" data-tab="perfil">Perfil</button>
+      <button id="tab-vpn" class="tab" type="button" role="tab" aria-controls="panel-vpn" data-tab="vpn">VPN</button>
+    </div>
+
+    <div id="panel-perfil" class="stack" role="tabpanel" aria-labelledby="tab-perfil">
+      <section class="card stack" aria-labelledby="photo-title">
+        <h2 id="photo-title" class="section-title">Foto</h2>
+        <div class="image-picker">
+          <span id="avatar-preview"></span>
+          <div class="row">
+            <button id="avatar-pick" class="btn btn--tonal" type="button"><Icon name="image" />Cambiar a foto</button>
+            <button id="avatar-remove" class="btn btn--text" type="button" hidden>Quitar</button>
+            <input id="avatar-input" type="file" accept="image/*" hidden />
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <form id="username-form" class="card stack" novalidate aria-labelledby="username-title">
-      <h2 id="username-title" class="section-title">Nome de usuario</h2>
-      <div class="text-field">
-        <input
-          id="username"
-          class="text-field__input"
-          placeholder=" "
-          autocomplete="username"
-          autocapitalize="none"
-          spellcheck="false"
-          maxlength="24"
-          required
-        />
-        <label class="text-field__label" for="username">Usuario</label>
-        <span class="text-field__supporting">Cambialo non afecta á túa ligazón de acceso.</span>
-      </div>
-      <div class="row" style="justify-content: flex-end">
-        <button id="username-save" class="btn btn--filled" type="submit" disabled>Gardar</button>
-      </div>
-    </form>
-
-    <section class="card stack" aria-labelledby="link-title">
-      <h2 id="link-title" class="section-title">A túa ligazón de acceso</h2>
-      <p class="body-medium">É a túa chave para entrar dende calquera dispositivo. Non a compartas.</p>
-      <div class="row" style="flex-wrap: nowrap">
-        <div class="text-field" style="flex: 1; min-width: 0">
-          <input id="access-link" class="text-field__input" placeholder=" " readonly />
-          <label class="text-field__label" for="access-link">Ligazón</label>
+      <form id="username-form" class="card stack" novalidate aria-labelledby="username-title">
+        <h2 id="username-title" class="section-title">Nome de usuario</h2>
+        <div class="text-field">
+          <input
+            id="username"
+            class="text-field__input"
+            placeholder=" "
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+            maxlength="24"
+            required
+          />
+          <label class="text-field__label" for="username">Usuario</label>
+          <span class="text-field__supporting">Cambialo non afecta á túa ligazón de acceso.</span>
         </div>
-        <button id="link-copy" class="icon-button" type="button" aria-label="Copiar a ligazón"><Icon name="copy" /></button>
-      </div>
-      <div id="link-qr" class="qr"></div>
-      <button id="rotate" class="btn btn--outlined" type="button"><Icon name="refresh" />Rexenerar a ligazón</button>
-    </section>
+        <div class="row" style="justify-content: flex-end">
+          <button id="username-save" class="btn btn--filled" type="submit" disabled>Gardar</button>
+        </div>
+      </form>
 
-    <section id="push" class="card stack" aria-labelledby="push-title">
-      <h2 id="push-title" class="section-title">Avisos</h2>
-      <label id="push-row" class="switch-row" hidden>
-        <span class="list-item__content">
-          <span class="list-item__headline">Avisos neste dispositivo</span>
-          <span class="list-item__supporting">Días de pagamento, pagamentos marcados e cambios nos teus produtos e grupos.</span>
-        </span>
-        <input id="push-toggle" class="switch" type="checkbox" role="switch" disabled />
-      </label>
-      <p id="push-status" class="body-medium" aria-live="polite" hidden></p>
-      <div id="push-ios" class="stack" hidden>
-        <p class="body-medium">En iPhone e iPad os avisos só funcionan con Cartiños instalada na pantalla de inicio:</p>
+      <section class="card stack" aria-labelledby="link-title">
+        <h2 id="link-title" class="section-title">A túa ligazón de acceso</h2>
+        <p class="body-medium">É a túa chave para entrar dende calquera dispositivo. Non a compartas.</p>
+        <div class="row" style="flex-wrap: nowrap">
+          <div class="text-field" style="flex: 1; min-width: 0">
+            <input id="access-link" class="text-field__input" placeholder=" " readonly />
+            <label class="text-field__label" for="access-link">Ligazón</label>
+          </div>
+          <button id="link-copy" class="icon-button" type="button" aria-label="Copiar a ligazón"><Icon name="copy" /></button>
+        </div>
+        <div id="link-qr" class="qr"></div>
+        <button id="rotate" class="btn btn--outlined" type="button"><Icon name="refresh" />Rexenerar a ligazón</button>
+      </section>
+
+      <section id="push" class="card stack" aria-labelledby="push-title">
+        <h2 id="push-title" class="section-title">Avisos</h2>
+        <label id="push-row" class="switch-row" hidden>
+          <span class="list-item__content">
+            <span class="list-item__headline">Avisos neste dispositivo</span>
+            <span class="list-item__supporting">Días de pagamento, pagamentos marcados e cambios nos teus produtos e grupos.</span>
+          </span>
+          <input id="push-toggle" class="switch" type="checkbox" role="switch" disabled />
+        </label>
+        <p id="push-status" class="body-medium" aria-live="polite" hidden></p>
+        <div id="push-ios" class="stack" hidden>
+          <p class="body-medium">En iPhone e iPad os avisos só funcionan con Cartiños instalada na pantalla de inicio:</p>
+          <ol class="steps">
+            <li>Abre esta páxina en Safari e preme <strong>Compartir</strong> <Icon name="share" />.</li>
+            <li>Escolle <strong>Engadir á pantalla de inicio</strong>.</li>
+            <li>Abre Cartiños dende a icona nova e volve a esta sección.</li>
+          </ol>
+        </div>
+      </section>
+
+      <ul class="list">
+        <li>
+          <a class="list-item" href="/resumen">
+            <Icon name="pieChart" />
+            <span class="list-item__content">
+              <span class="list-item__headline">O teu resumo</span>
+              <span class="list-item__supporting">Canto levas pagado en cada servizo e canto pesa no teu gasto</span>
+            </span>
+            <Icon name="chevronRight" />
+          </a>
+        </li>
+      </ul>
+
+      <ul id="admin-entry" class="list" hidden>
+        <li>
+          <a class="list-item" href="/admin">
+            <Icon name="shield" />
+            <span class="list-item__content">
+              <span class="list-item__headline">Administración</span>
+              <span class="list-item__supporting">Usuarios, produtos, grupos, copias e axustes</span>
+            </span>
+            <Icon name="chevronRight" />
+          </a>
+        </li>
+      </ul>
+
+      <button id="logout" class="btn btn--text btn--danger" type="button"><Icon name="logout" />Pechar sesión</button>
+    </div>
+
+    <!-- VPN WireGuard (regla 29) -->
+    <div id="panel-vpn" class="stack" role="tabpanel" aria-labelledby="tab-vpn" hidden>
+      <section class="card stack" aria-labelledby="vpn-title">
+        <h2 id="vpn-title" class="section-title">VPN WireGuard</h2>
+        <p id="vpn-loading" class="body-medium">Cargando…</p>
+        <p id="vpn-empty" class="body-medium" hidden>Aínda non tes VPN configurada. Pídella a un administrador.</p>
+        <div id="vpn-info" class="stack" hidden>
+          <div class="vpn-file">
+            <Icon name="vpnKey" />
+            <span class="list-item__content">
+              <span id="vpn-name" class="list-item__headline"></span>
+              <span id="vpn-date" class="list-item__supporting"></span>
+            </span>
+          </div>
+          <div class="row">
+            <a id="vpn-download" class="btn btn--filled" href="/api/me/vpn/config" download><Icon name="download" />Descargar .conf</a>
+            <button id="vpn-qr-show" class="btn btn--tonal" type="button" aria-expanded="false" aria-controls="vpn-qr-box">
+              <Icon name="qrCode" />Mostrar QR
+            </button>
+          </div>
+          <div id="vpn-qr-box" class="stack" hidden>
+            <p class="notice" role="note">Este QR contén a túa clave privada: non o compartas nin fagas capturas.</p>
+            <div id="vpn-qr" class="qr qr--vpn"></div>
+            <div class="row vpn-qr__actions">
+              <button id="vpn-qr-hide" class="btn btn--text" type="button"><Icon name="visibilityOff" />Ocultar</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="vpn-notes-card" class="card stack" aria-labelledby="vpn-notes-title" hidden>
+        <h2 id="vpn-notes-title" class="section-title">Notas</h2>
+        <p id="vpn-notes" class="body-medium vpn-notes"></p>
+      </section>
+
+      <section id="vpn-links-card" class="card stack" aria-labelledby="vpn-links-title" hidden>
+        <h2 id="vpn-links-title" class="section-title">Ligazóns</h2>
+        <ul id="vpn-links" class="list"></ul>
+      </section>
+
+      <section class="card stack" aria-labelledby="vpn-howto-title">
+        <h2 id="vpn-howto-title" class="section-title">Como usala</h2>
         <ol class="steps">
-          <li>Abre esta páxina en Safari e preme <strong>Compartir</strong> <Icon name="share" />.</li>
-          <li>Escolle <strong>Engadir á pantalla de inicio</strong>.</li>
-          <li>Abre Cartiños dende a icona nova e volve a esta sección.</li>
+          <li>Instala a app <strong>WireGuard</strong> (Android, iPhone, Windows, macOS ou Linux).</li>
+          <li>Na app, preme <strong>+</strong>.</li>
+          <li>Escolle <strong>Escanear código QR</strong> (co QR mostrado noutra pantalla) ou <strong>Importar dende ficheiro</strong> (co <strong>.conf</strong> descargado).</li>
+          <li>Activa o túnel. Se cambia a túa configuración, avisarémoste.</li>
         </ol>
-      </div>
-    </section>
-
-    <ul class="list">
-      <li>
-        <a class="list-item" href="/resumen">
-          <Icon name="pieChart" />
-          <span class="list-item__content">
-            <span class="list-item__headline">O teu resumo</span>
-            <span class="list-item__supporting">Canto levas pagado en cada servizo e canto pesa no teu gasto</span>
-          </span>
-          <Icon name="chevronRight" />
-        </a>
-      </li>
-    </ul>
-
-    <ul id="admin-entry" class="list" hidden>
-      <li>
-        <a class="list-item" href="/admin">
-          <Icon name="shield" />
-          <span class="list-item__content">
-            <span class="list-item__headline">Administración</span>
-            <span class="list-item__supporting">Usuarios, produtos, grupos, copias e axustes</span>
-          </span>
-          <Icon name="chevronRight" />
-        </a>
-      </li>
-    </ul>
-
-    <button id="logout" class="btn btn--text btn--danger" type="button"><Icon name="logout" />Pechar sesión</button>
+      </section>
+    </div>
   </div>
 
   <dialog id="rotate-dialog" class="dialog" aria-labelledby="rotate-title">

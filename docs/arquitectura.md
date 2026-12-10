@@ -85,7 +85,7 @@ cartinos/
 │     ├─ cron.ts         Tarea programada (cada 5 min)
 │     ├─ backup.ts       Copias en KV
 │     └─ routes/         users (+ /me/summary), products (+ unarchive/purge), charges (+ correcciones y atrasados),
-│                        groups, notifications, admin (+ ajustes del PIN)
+│                        groups, notifications, admin (+ ajustes del PIN y avisos), vpn (regla 29)
 ├─ apps/web/             Astro estático
 │  ├─ src/pages/         Una página por pantalla
 │  ├─ src/scripts/       Lógica de cada página (TS)
@@ -169,7 +169,7 @@ classDiagram
     +autoBackup()
   }
   class Routes {
-    auth · users · products · charges · groups · notifications · admin
+    auth · users · products · charges · groups · notifications · admin · vpn
   }
 
   worker_ts --> App

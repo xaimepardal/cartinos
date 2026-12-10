@@ -2,6 +2,20 @@ import {
   formatCents,
   normalizeUsername,
   validateUsername,
+  validateAdminMessage,
+  validateVpnConfig,
+  validateVpnExtras,
+  MAX_MESSAGE_BODY,
+  MAX_MESSAGE_TITLE,
+  MAX_VPN_LINKS,
+  MAX_VPN_NOTES,
+  type AdminMessageRequest,
+  type AdminMessageResponse,
+  type AdminVpnExtrasRequest,
+  type AdminVpnRequest,
+  type MyVpnResponse,
+  type VpnInfo,
+  type VpnLink,
   type AdminCreateUserRequest,
   type AdminUpdateUserRequest,
   type AdminUser,
@@ -9,7 +23,7 @@ import {
   type AdminUserListResponse,
 } from '@cartinos/shared';
 import { accessLinkPanel } from '../lib/access-link.ts';
-import { adminApi, adminUserErrorText, ask } from '../lib/admin.ts';
+import { adminApi, adminUserErrorText, ask, formatBytes, formatDateTime } from '../lib/admin.ts';
 import { iconSvg } from '../lib/icons.ts';
 import { $, debounce, h, handleError, HttpError, parseServerDate, relativeTime, setFieldError, svg, toast, userAvatar } from '../lib/ui.ts';
 
@@ -50,6 +64,7 @@ function chipsFor(u: AdminUser): HTMLElement[] {
   const chips: HTMLElement[] = [];
   if (u.isAdmin) chips.push(h('span', { class: 'chip chip--plain chip--small chip--success' }, 'Admin'));
   if (u.disabled) chips.push(h('span', { class: 'chip chip--plain chip--small chip--error' }, 'Desactivado'));
+  if (u.hasVpn) chips.push(h('span', { class: 'chip chip--plain chip--small chip--info', title: 'Ten VPN WireGuard' }, 'VPN'));
   return chips;
 }
 
@@ -155,6 +170,7 @@ function openDetail(u: AdminUser): void {
   showError(null);
   renderDetail(u);
   void loadLink(u.id);
+  void loadVpn(u.id);
   dialog.showModal();
   $<HTMLButtonElement>('#ud-close').focus();
 }
@@ -225,6 +241,7 @@ async function patch(body: AdminUpdateUserRequest): Promise<AdminUser | null> {
 
 dialog.addEventListener('close', () => {
   linkSeq++;
+  vpnSeq++;
   if (changed) void loadUsers();
 });
 $('#ud-close').addEventListener('click', () => dialog.close());
@@ -317,5 +334,275 @@ disableBtn.addEventListener('click', async () => {
     if (user) toast(user.disabled ? `${user.username} desactivado` : `${user.username} reactivado`);
   } catch (err) {
     handleError(err);
+  }
+});
+
+// ---- VPN (regla 29): el admin sube, sustituye o elimina el .conf (nunca lo descarga) y edita notas y enlaces ----
+
+const vpnUpload = $<HTMLButtonElement>('#ud-vpn-upload');
+const vpnDelete = $<HTMLButtonElement>('#ud-vpn-delete');
+const vpnFile = $<HTMLInputElement>('#ud-vpn-file');
+const vpnError = $('#ud-vpn-error');
+const extrasForm = $<HTMLFormElement>('#ud-vpn-extras');
+const notesInput = $<HTMLTextAreaElement>('#ud-vpn-notes');
+const linksBox = $('#ud-vpn-links');
+const linkAdd = $<HTMLButtonElement>('#ud-vpn-link-add');
+const extrasSave = $<HTMLButtonElement>('#ud-vpn-extras-save');
+const extrasError = $('#ud-vpn-extras-error');
+let vpnSeq = 0;
+let savedExtras = '';
+
+const chars = (s: string) => Array.from(s).length;
+
+function renderConf(vpn: VpnInfo | null): void {
+  $('#ud-vpn-name').textContent = vpn ? vpn.fileName : 'Sen VPN';
+  $('#ud-vpn-date').textContent = vpn ? `Actualizada o ${formatDateTime(parseServerDate(vpn.updatedAt))} · ${formatBytes(vpn.sizeBytes)}` : '';
+  vpnUpload.querySelector('span')!.textContent = vpn ? 'Substituír' : 'Subir .conf';
+  vpnUpload.disabled = false;
+  vpnDelete.hidden = vpn === null;
+}
+
+function renderVpn(res: MyVpnResponse): void {
+  renderConf(res.vpn);
+  notesInput.value = res.notes;
+  linksBox.replaceChildren(...res.links.map(linkRow));
+  extrasForm.hidden = false;
+  savedExtras = JSON.stringify(readExtras());
+  extrasError.textContent = '';
+  updateExtras();
+}
+
+let linkSeqId = 0;
+function linkRow(l: VpnLink = { label: '', url: '' }): HTMLDivElement {
+  const n = ++linkSeqId;
+  const field = (id: string, label: string, value: string, attrs: Record<string, string>) => {
+    const input = h('input', { id, class: 'text-field__input', placeholder: ' ', autocomplete: 'off', spellcheck: 'false', ...attrs });
+    input.value = value;
+    input.addEventListener('input', updateExtras);
+    return h('div', { class: 'text-field text-field--dense' }, input, h('label', { class: 'text-field__label', for: id }, label));
+  };
+  const remove = h('button', { class: 'icon-button', type: 'button', 'aria-label': 'Quitar a ligazón' }, svg(iconSvg('close')));
+  const row = h(
+    'div',
+    { class: 'vpn-link-row' },
+    h(
+      'div',
+      { class: 'vpn-link-row__fields' },
+      field(`vpn-link-label-${n}`, 'Texto', l.label, { 'data-link': 'label' }),
+      field(`vpn-link-url-${n}`, 'Enderezo (https://…)', l.url, { 'data-link': 'url', type: 'url', inputmode: 'url', autocapitalize: 'none' }),
+    ),
+    remove,
+  );
+  remove.addEventListener('click', () => {
+    row.remove();
+    updateExtras();
+    linkAdd.focus();
+  });
+  return row;
+}
+
+function readExtras(): { notes: string; links: VpnLink[] } {
+  const links = [...linksBox.querySelectorAll('.vpn-link-row')].map((row) => ({
+    label: row.querySelector<HTMLInputElement>('[data-link=label]')!.value,
+    url: row.querySelector<HTMLInputElement>('[data-link=url]')!.value,
+  }));
+  return { notes: notesInput.value, links };
+}
+
+function updateExtras(): void {
+  const n = chars(notesInput.value);
+  $('#ud-vpn-notes-count').textContent = `${n} / ${MAX_VPN_NOTES}`;
+  linkAdd.disabled = linksBox.childElementCount >= MAX_VPN_LINKS;
+  const checked = validateVpnExtras(readExtras());
+  const unchanged = JSON.stringify(readExtras()) === savedExtras;
+  extrasSave.disabled = unchanged || !checked.ok;
+  extrasError.textContent = !checked.ok && !unchanged ? checked.error.message : '';
+}
+
+notesInput.addEventListener('input', updateExtras);
+linkAdd.addEventListener('click', () => {
+  const row = linkRow();
+  linksBox.append(row);
+  updateExtras();
+  row.querySelector('input')!.focus();
+});
+
+extrasForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const u = current;
+  if (!u || extrasSave.disabled) return;
+  const body: AdminVpnExtrasRequest = readExtras();
+  const checked = validateVpnExtras(body);
+  if (!checked.ok) {
+    extrasError.textContent = checked.error.message;
+    return;
+  }
+  extrasSave.disabled = true;
+  const mine = ++vpnSeq;
+  try {
+    const res = await adminApi<MyVpnResponse>('PATCH', `/users/${u.id}/vpn`, checked.value);
+    if (mine !== vpnSeq) return;
+    renderVpn(res);
+    toast(`Notas e ligazóns gardadas para ${u.username}`);
+  } catch (err) {
+    if (mine !== vpnSeq) return;
+    extrasSave.disabled = false;
+    if (err instanceof HttpError && err.status === 400) extrasError.textContent = err.message;
+    else handleError(err);
+  }
+});
+
+/** Tras subir o eliminar: chip "VPN" en la ficha y en la lista (al cerrar). */
+function setHasVpn(has: boolean): void {
+  if (!current || current.hasVpn === has) return;
+  changed = true;
+  renderDetail({ ...current, hasVpn: has });
+}
+
+async function loadVpn(id: number): Promise<void> {
+  const mine = ++vpnSeq;
+  vpnError.textContent = '';
+  vpnUpload.disabled = true;
+  vpnDelete.hidden = true;
+  extrasForm.hidden = true;
+  $('#ud-vpn-name').textContent = 'Cargando…';
+  $('#ud-vpn-date').textContent = '';
+  try {
+    const res = await adminApi<MyVpnResponse>('GET', `/users/${id}/vpn`);
+    if (mine === vpnSeq) renderVpn(res);
+  } catch (err) {
+    if (mine !== vpnSeq) return;
+    $('#ud-vpn-name').textContent = 'Non se puido cargar a VPN';
+    handleError(err);
+  }
+}
+
+vpnUpload.addEventListener('click', () => {
+  vpnError.textContent = '';
+  vpnFile.click();
+});
+
+vpnFile.addEventListener('change', async () => {
+  const file = vpnFile.files?.[0];
+  vpnFile.value = '';
+  const u = current;
+  if (!file || !u) return;
+  vpnError.textContent = '';
+  // Sin leer ficheros enormes: el límite real (8 KB de texto) lo comprueba validateVpnConfig.
+  if (file.size > 64 * 1024) {
+    vpnError.textContent = 'O ficheiro supera os 8 KB: non parece un .conf de WireGuard.';
+    return;
+  }
+  const body: AdminVpnRequest = { fileName: file.name, config: await file.text() };
+  const checked = validateVpnConfig(body);
+  if (!checked.ok) {
+    vpnError.textContent = checked.error.message;
+    return;
+  }
+  vpnUpload.disabled = true;
+  const mine = ++vpnSeq;
+  try {
+    const res = await adminApi<MyVpnResponse>('PUT', `/users/${u.id}/vpn`, body);
+    if (mine !== vpnSeq) return;
+    renderConf(res.vpn);
+    setHasVpn(true);
+    toast(`VPN gardada para ${u.username}`);
+  } catch (err) {
+    if (mine !== vpnSeq) return;
+    vpnUpload.disabled = false;
+    if (err instanceof HttpError && err.status === 400) vpnError.textContent = err.message;
+    else handleError(err);
+  }
+});
+
+vpnDelete.addEventListener('click', async () => {
+  const u = current;
+  if (!u) return;
+  const ok = await ask(
+    'Eliminar a VPN?',
+    `${u.username} deixará de ter a súa configuración WireGuard en Cartiños (as notas e ligazóns quedan). Avisarémoslle.`,
+    'Eliminar',
+  );
+  if (!ok) return;
+  vpnError.textContent = '';
+  const mine = ++vpnSeq;
+  try {
+    await adminApi<void>('DELETE', `/users/${u.id}/vpn`);
+    if (mine !== vpnSeq) return;
+    renderConf(null);
+    setHasVpn(false);
+    toast('VPN eliminada');
+  } catch (err) {
+    if (mine !== vpnSeq) return;
+    // 404: xa non tiña (outro admin eliminouna).
+    if (err instanceof HttpError && err.status === 404) {
+      renderConf(null);
+      setHasVpn(false);
+    } else {
+      handleError(err);
+    }
+  }
+});
+
+// ---- Avisos del admin (regla 30) ----
+
+const messageDialog = $<HTMLDialogElement>('#message-dialog');
+const messageForm = $<HTMLFormElement>('#message-form');
+const subject = $<HTMLInputElement>('#message-subject');
+const messageBody = $<HTMLTextAreaElement>('#message-body');
+const messageSend = $<HTMLButtonElement>('#message-send');
+const messageError = $('#message-error');
+let recipients: { ids: number[] | 'all'; name: string } | null = null;
+
+function updateMessage(): void {
+  $('#message-subject-count').textContent = `${chars(subject.value)} / ${MAX_MESSAGE_TITLE}`;
+  $('#message-body-count').textContent = `${chars(messageBody.value)} / ${MAX_MESSAGE_BODY}`;
+  const checked = validateAdminMessage({ userIds: recipients?.ids ?? [], title: subject.value, body: messageBody.value });
+  messageSend.disabled = !checked.ok;
+  const touched = subject.value !== '' || messageBody.value !== '';
+  // Solo se avisa de pasarse del límite; los campos vacíos ya dejan "Enviar" desactivado.
+  const tooLong = chars(subject.value.trim()) > MAX_MESSAGE_TITLE || chars(messageBody.value.trim()) > MAX_MESSAGE_BODY;
+  messageError.textContent = !checked.ok && touched && tooLong ? checked.error.message : '';
+}
+
+function openMessage(ids: number[] | 'all', name: string): void {
+  recipients = { ids, name };
+  messageForm.reset();
+  $('#message-to').textContent = ids === 'all'
+    ? 'Para todos os usuarios activos (menos ti). Chégalles como aviso no historial e no móbil.'
+    : `Para ${name}. Chégalle como aviso no historial e no móbil.`;
+  updateMessage();
+  messageDialog.showModal();
+  subject.focus();
+}
+
+subject.addEventListener('input', updateMessage);
+messageBody.addEventListener('input', updateMessage);
+$('#message-cancel').addEventListener('click', () => messageDialog.close());
+$('#message-all').addEventListener('click', () => openMessage('all', 'todos'));
+$('#ud-message').addEventListener('click', () => {
+  if (current) openMessage([current.id], current.username);
+});
+
+messageForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const to = recipients;
+  if (!to || messageSend.disabled) return;
+  const body: AdminMessageRequest = { userIds: to.ids, title: subject.value, body: messageBody.value };
+  const checked = validateAdminMessage(body);
+  if (!checked.ok) {
+    messageError.textContent = checked.error.message;
+    return;
+  }
+  if (to.ids === 'all' && !(await ask('Enviar o aviso a todos?', `«${checked.value.title}» chegaralles a todos os usuarios activos.`, 'Enviar', false))) return;
+  messageSend.disabled = true;
+  try {
+    const { sent } = await adminApi<AdminMessageResponse>('POST', '/messages', checked.value);
+    messageDialog.close();
+    toast(sent === 0 ? 'Ninguén o recibiu (usuario desactivado?)' : sent === 1 ? `Aviso enviado a ${to.ids === 'all' ? '1 usuario' : to.name}` : `Aviso enviado a ${sent} usuarios`);
+  } catch (err) {
+    messageSend.disabled = false;
+    if (err instanceof HttpError && err.status === 400) messageError.textContent = err.message;
+    else handleError(err);
   }
 });

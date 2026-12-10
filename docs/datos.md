@@ -22,6 +22,7 @@ erDiagram
   products ||--|{ product_prices : "precio por tramos"
   products ||--o{ product_pauses : "meses archivados"
   shares ||--o{ charges : "genera (1 por mes)"
+  users ||--o| vpn_configs : "VPN (regla 29)"
 
   users {
     int id PK
@@ -114,6 +115,16 @@ erDiagram
     text period
     text created_at
   }
+  vpn_configs {
+    int user_id PK, FK
+    text file_name "nullable, *.conf saneado"
+    blob config_enc "AES-GCM del .conf (nullable)"
+    int size_bytes
+    text config_updated_at
+    blob extras_enc "AES-GCM de JSON notes + links (nullable)"
+    text updated_at
+    int updated_by FK
+  }
   settings {
     text key PK "open_registration, registration_pin, pin_failures, registration_locked_until"
     text value
@@ -125,6 +136,8 @@ El diagrama está simplificado: se omiten las columnas de auditoría y de imagen
 `product_prices` (regla 25) guarda el precio por tramos: un tramo rige desde `from_period` hasta el siguiente. Cada cargo usa el precio del tramo de su mes; antes del primer tramo, el primero. El "precio vigente" que muestran las vistas es el del mes del último día de pago. `products.monthly_cost_cents` se mantiene como caché del último tramo. `product_pauses` (regla 24) guarda los meses en que un producto desarchivado estuvo archivado, para no contarlos en el resumen (regla 26). `charges.adjusted_at` marca los cargos dados de alta o corregidos a mano (regla 23), que editar el producto no recalcula.
 
 `settings` guarda, además de `open_registration`, el HMAC del PIN de registro (`registration_pin`), los fallos seguidos (`pin_failures`) y el fin del bloqueo (`registration_locked_until`). Los dos últimos no van en las copias.
+
+`vpn_configs` (regla 29, migración 0008) guarda por usuario el `.conf` de WireGuard y las notas y enlaces del admin, todo cifrado con la subclave HKDF `cartinos/vpn/enc` (formato `iv | tag | ct`, como las claves de acceso). Las cuatro columnas del `.conf` son todas nulas o ninguna, y la fila existe solo si hay `.conf` o extras (CHECK). Va en las copias (cifrada). Los avisos del admin (regla 30) son filas de `notifications` con `kind = 'admin_message'`.
 
 `payment_events` es la cola de avisos de pagos agrupados (regla 16): cada marca/desmarca inserta una fila por cargo y destinatario en el mismo batch, y el cron las convierte en avisos y las borra. `charge_id` no tiene FK para que el aviso no se pierda si un cargo pendiente se borra al editar el producto; el evento ya guarda importe y mes. No va en las copias de seguridad (como `sessions`) y se vacía al restaurar.
 
@@ -146,8 +159,10 @@ Fuera de D1:
 | `0004_payment_events.sql` | Cola de avisos de pagos agrupados |
 | `0005_security.sql` | Registro cerrado por defecto (también en despliegues existentes) e índice para purgar sesiones caducadas |
 | `0006_prices.sql` | `product_prices` (con el tramo inicial de cada producto: su precio desde `start_period`), `product_pauses` y `charges.adjusted_at` |
+| `0007_backup_index.sql` | Índice de copias `backups` en D1 |
+| `0008_vpn.sql` | `vpn_configs`: `.conf` WireGuard, notas y enlaces por usuario, cifrados (regla 29) |
 
-Las copias de 0003–0005 se restauran sin pérdida: a cada producto se le crea su tramo inicial, como hace la migración.
+Las copias de 0003–0005 se restauran sin pérdida: a cada producto se le crea su tramo inicial, como hace la migración. Las de 0003–0007 se restauran sin VPN (`vpn_configs` vacía).
 
 ## Vista de clases del dominio
 

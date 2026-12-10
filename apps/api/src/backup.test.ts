@@ -186,7 +186,7 @@ test('subir un .json.gz descargado; incompatible_backup e invalid_backup', async
   assert.equal((await admin.post(`/api/charges/${p.shares[0].unpaid[0].id}/pay`)).status, 200);
   const queued = () => env.db.prepare('SELECT count(*) AS n FROM payment_events').first<{ n: number }>().then((r) => r!.n);
   assert.equal(await queued(), 1);
-  const { product_prices: _pp, product_pauses: _pz, ...legacyTables } = file.tables;
+  const { product_prices: _pp, product_pauses: _pz, vpn_configs: _vpn, ...legacyTables } = file.tables;
   const legacy = { ...legacyTables, products: [{ id: 7, owner_id: ids.ana, name: 'Viejo', monthly_cost_cents: 900, start_period: '2026-05',
     archived_at: null, created_at: '2026-05-01T00:00:00.000Z', billing_day: 1, group_id: null }] };
   assert.equal((await upload(admin, await gzip(JSON.stringify({ ...file, migration: '0003', tables: { ...file.tables, products: [] } })))).json.error.code,

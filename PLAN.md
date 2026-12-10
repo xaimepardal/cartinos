@@ -37,7 +37,7 @@ cartinos/
 
 Dinero siempre en **céntimos (INTEGER)**. Porcentajes en **puntos básicos** (100 % = 10000). Periodo = `'YYYY-MM'`.
 
-El esquema vigente está en `apps/api/migrations/*.sql` (0001–0006) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
+El esquema vigente está en `apps/api/migrations/*.sql` (0001–0008) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
 
 23. **Meses anteriores y correcciones** (propietario y admin): dar de alta cargos sin pagar de meses pasados (rango `from`–`to`, ≤ 36 meses, `to` ≤ mes en curso, `from` como mucho 10 años atrás, importe > 0; los meses que ya existen se omiten) y corregir el importe de un cargo no pagado (0 = condonado). Cada acción genera un único aviso al deudor (`charges_added` con nº de meses y total; `charge_changed`). La sincronización perezosa no rellena huecos hacia atrás, así que estos cargos no interfieren con la regla 5. Los cargos dados de alta o corregidos quedan marcados (`adjusted_at`): editar el producto o su precio no los recalcula (regla 6), y los atrasados no generan aviso de día de pago.
     - **Condonado** (importe 0, sin pagar): no es deuda, no sale entre los pendientes (`unpaid`) ni cuenta en "desde cuándo no paga" (regla 28); sale entre los liquidados (`paid`) con `paidAt` null y sin poder desmarcarse. Sigue sin pagar, así que se puede revertir con otro importe. "Pagar todo" no lo marca.
@@ -57,7 +57,11 @@ El esquema vigente está en `apps/api/migrations/*.sql` (0001–0006) y se descr
 
 28. **Desde cuándo no paga**: para cada participante con deuda se muestra el mes del cargo pendiente más antiguo y el nº de meses (p. ej. *"No paga desde marzo 2026 · 9 meses · 36,00 €"*), en la home (chips de `owedBy` y "Debes" propio) y en el detalle, donde la deuda se desglosa mes a mes, agrupada por año. Los condonados (importe 0) no cuentan. API: `ProductSummary.myDebtSince`/`myDebtMonths`, `owedBy[].since`/`months` y `ShareDetail.unpaidSince`, en la misma agregación que el saldo (`min(period)` y `count`).
 
-29. **VPN WireGuard**: cada usuario puede tener **una** configuración de cliente WireGuard (`.conf`) que solo suben, sustituyen o eliminan los admins (desde la ficha del usuario en `/admin`). Se valida (texto ≤ 8 KB, secciones `[Interface]` con `PrivateKey` y `Address`, y al menos un `[Peer]` con `PublicKey` y `Endpoint`; nombre de archivo saneado `*.conf`) y se guarda **cifrada** (AES-256-GCM con subclave HKDF propia). El usuario la ve en **Perfil → pestaña VPN**: botón de descarga del `.conf` y un **QR generado en el navegador** a partir del contenido, oculto hasta pulsar "Mostrar QR", con aviso de que contiene su clave privada. Respuestas con `Cache-Control: no-store`. Aviso al usuario al subirla o eliminarla. Va en las copias de seguridad, cifrada (solo sirve con el mismo `CARTINOS_SECRET`). El admin no puede descargar el contenido de otro usuario, solo sustituirlo o eliminarlo.
+29. **VPN WireGuard**: cada usuario puede tener **una** configuración de cliente WireGuard (`.conf`) que solo suben, sustituyen o eliminan los admins (desde la ficha del usuario en `/admin`). Se valida (texto UTF-8 ≤ 8 KB sin bytes nulos, CRLF → LF; una sección `[Interface]` con `PrivateKey` —base64 de 32 bytes— y `Address`, y al menos un `[Peer]`, cada uno con `PublicKey` —base64 de 32 bytes— y `Endpoint` `host:puerto`; nombre de archivo `[A-Za-z0-9._-]`, `*.conf`, ≤ 64, si no `cartinos.conf`; 400 `invalid_vpn_config` diciendo qué falta) y se guarda **cifrada** (AES-256-GCM con subclave HKDF propia `cartinos/vpn/enc`; migración 0008, tabla `vpn_configs`). El usuario la ve en **Perfil → pestaña VPN** (`/perfil#vpn`): nombre y fecha, botón de descarga del `.conf` y un **QR generado en el navegador** a partir del contenido (nivel L, ≥ 3 px por módulo a 360 px), oculto hasta pulsar "Mostrar QR", con aviso de que contiene su clave privada; se borra del DOM al ocultarlo, al cambiar de pestaña o al salir. Respuestas con `Cache-Control: no-store`. Va en las copias de seguridad, cifrada (solo sirve con el mismo `CARTINOS_SECRET`); las copias anteriores a 0008 se restauran sin VPN. El admin no puede descargar el contenido de otro usuario (no hay ruta), solo sustituirlo o eliminarlo; la lista de usuarios marca con un chip "VPN" a quien tiene `.conf` (`AdminUser.hasVpn`).
+    - **Notas y enlaces**: el admin edita además, para cada usuario, unas **notas** (texto plano ≤ 2000 caracteres; se muestran como texto, nunca como HTML) y hasta **10 enlaces** `{label 1–60, url}` (solo `https://` válida con `URL`, sin credenciales; se abren con `target="_blank" rel="noopener noreferrer"`). Pueden existir sin `.conf`, van cifrados igual (mismo blob JSON en `vpn_configs.extras_enc`) y se editan con `PATCH`, independiente del `.conf`. Eliminar el `.conf` no borra notas ni enlaces.
+    - **Avisos** (push + historial, url `/perfil#vpn`, nunca al actor), uno por guardado y con texto concreto: subir o sustituir el `.conf` → `vpn_updated` "Actualizouse a túa configuración VPN"; cambiar notas o enlaces → `vpn_updated` "O administrador cambiou as notas e ligazóns da túa VPN" (o solo "as notas"/"as ligazóns"; un guardado sin cambios no avisa); eliminar el `.conf` → `vpn_removed` "Eliminouse a túa VPN".
+
+30. **Avisos del admin**: un admin puede enviar un aviso de texto libre (título 1–120 y texto 1–400 caracteres, texto plano, con el recorte habitual) a un usuario (botón "Enviar aviso" en su ficha) o a todos ("Aviso a todos" en `/admin` → Usuarios, con confirmación). Kind `admin_message`, url `/notificaciones`; en el historial se ve con icono propio y "De: administración". No se envía a usuarios desactivados. Con `'all'` tampoco al admin que lo envía; en una lista explícita, sí si se elige a sí mismo (sirve para probar cómo llega). Un único `INSERT … SELECT` (lista vía `json_each`); el push sale con el mecanismo normal (presupuesto de 40 envíos por invocación tras responder; el resto lo reparte el cron).
 
 ## Grupos
 
@@ -90,9 +94,9 @@ Organizan productos y usuarios; no cambian quién paga ni quién debe (eso sigue
 20. Usuarios: crear (devuelve enlace y QR), ver el enlace y QR de cualquiera, regenerarlo (cierra sus sesiones), renombrar, quitar foto, dar o quitar admin y **desactivar/reactivar**. No se borran usuarios: desactivar impide entrar, cierra sesiones, **borra sus suscripciones push** y los quita del buscador; su historial de cargos se conserva.
 21. Ajuste **registro abierto**, **cerrado por defecto** (migración 0005; también cierra despliegues existentes). Cerrado: solo el admin crea cuentas y la pantalla de inicio sin sesión dice "Pide tu enlace al administrador". Excepción: con la BD vacía el primer registro se permite siempre (sin PIN) y ese usuario es el admin; `/settings/public` dice entonces `openRegistration: true`. Abrirlo exige PIN (regla 27).
 
-22. **Copias de seguridad** gestionadas desde `/admin`: crear ahora, listar, descargar (`.json.gz`), restaurar (con confirmación escribiendo RESTAURAR), subir un `.json.gz` y restaurarlo, y borrar. Se guardan en **Workers KV** (binding `BACKUPS`, gratis y sin tarjeta). Automática diaria a las 03:00 de Madrid desde el cron; se conservan 14 automáticas, 5 `pre-restore` y hasta 30 manuales. Restaurar crea antes una copia `pre-restore`, reemplaza todas las tablas en un único `batch` (salvo `sessions` y `payment_events`, que se vacían, y el estado del bloqueo del PIN, que se conserva) y cierra todas las sesiones. Solo se restauran copias de migraciones compatibles sin pérdida (`COMPATIBLE_MIGRATIONS` en `backup.ts`: hoy 0003–0006; a las anteriores a 0006 se les crea el tramo de precio inicial de cada producto) y de como mucho **8 M caracteres** descomprimidas (20 MB comprimidas). Las copias **no incluyen imágenes** (avatar y producto) por el límite de CPU; al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo. D1 Time Travel (7 días) queda como red de seguridad por CLI.
+22. **Copias de seguridad** gestionadas desde `/admin`: crear ahora, listar, descargar (`.json.gz`), restaurar (con confirmación escribiendo RESTAURAR), subir un `.json.gz` y restaurarlo, y borrar. Se guardan en **Workers KV** (binding `BACKUPS`, gratis y sin tarjeta). Automática diaria a las 03:00 de Madrid desde el cron; se conservan 14 automáticas, 5 `pre-restore` y hasta 30 manuales. Restaurar crea antes una copia `pre-restore`, reemplaza todas las tablas en un único `batch` (salvo `sessions` y `payment_events`, que se vacían, y el estado del bloqueo del PIN, que se conserva) y cierra todas las sesiones. Solo se restauran copias de migraciones compatibles sin pérdida (`COMPATIBLE_MIGRATIONS` en `backup.ts`: hoy 0003–0008; a las anteriores a 0006 se les crea el tramo de precio inicial de cada producto y las anteriores a 0008 se restauran sin VPN) y de como mucho **8 M caracteres** descomprimidas (20 MB comprimidas). Las copias **no incluyen imágenes** (avatar y producto) por el límite de CPU; al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo. D1 Time Travel (7 días) queda como red de seguridad por CLI.
 
-Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, y por usuario: enlace + copiar + QR, regenerar, renombrar, admin, desactivar), **Productos** y **Grupos** (listas globales que abren `/product?id=` y `/group?id=` con permisos de edición), **Copias** (regla 22) y **Ajustes** (registro abierto).
+Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, "Aviso a todos", y por usuario: enlace + copiar + QR, regenerar, renombrar, admin, desactivar, VPN —subir/sustituir/eliminar `.conf`, notas y enlaces— y "Enviar aviso"), **Productos** y **Grupos** (listas globales que abren `/product?id=` y `/group?id=` con permisos de edición), **Copias** (regla 22) y **Ajustes** (registro abierto).
 
 ## Notificaciones
 
@@ -104,6 +108,7 @@ Web Push estándar (VAPID + cifrado `aes128gcm`, RFC 8291/8292) implementado con
     - Te añaden a un producto, cambia tu parte o el precio (`price_changed`, solo si cambia tu parte, con el mes y la nueva parte), te quitan, se archiva o se desarchiva, se dan de alta meses atrasados o se corrige un cargo tuyo → al participante afectado.
     - Registro bloqueado por el PIN → a todos los admins activos (`registration_locked`).
     - Te añaden o quitan de un grupo → al miembro.
+    - Cambia tu VPN (`.conf`, notas o enlaces) → a ti (regla 29). Aviso libre del admin → a quien elija (regla 30).
 17. Solo se envía a servicios push permitidos (FCM, Mozilla, Apple, Windows; https:443, sin IP literal): en el alta, 400 `invalid_endpoint`. Si el servicio push responde 404/410, se borra esa suscripción; un 3xx (no se siguen redirecciones) o un error local (p. ej. al cifrar) no la borran. Tiempo máximo por envío: 10 s. Un endpoint que ya es de otro usuario solo cambia de dueño si coinciden sus claves (si no, 409 `subscription_conflict`).
     - **Retención de avisos**: como mucho 500 por usuario (los más recientes); los leídos de más de 180 días se purgan (cron, una vez por hora).
 
@@ -147,6 +152,10 @@ Los tipos de request/response viven en `packages/shared/src/api.ts` y son el con
 | GET | `/me/summary` | resumen personal (regla 26) |
 | PATCH | `/me` | `{username}` (regla 1, 409 si existe) |
 | GET | `/me/access-link` | devuelve el enlace personal completo (`Cache-Control: no-store`) |
+| GET | `/me/vpn` | metadatos del `.conf` propio, notas y enlaces (regla 29; `no-store`) |
+| GET | `/me/vpn/config` | el `.conf` propio: `text/plain; charset=utf-8`, `Content-Disposition: attachment`, `no-store`; 404 si no hay |
+| GET / PUT / PATCH / DELETE | `/admin/users/:id/vpn` | metadatos, notas y enlaces (nunca el contenido) / sube o sustituye `{fileName, config}` / notas y enlaces `{notes?, links?}` / elimina el `.conf` (regla 29) |
+| POST | `/admin/messages` | `{userIds \| 'all', title, body}` → `{sent}`: aviso del admin (regla 30) |
 | PUT / DELETE | `/me/avatar` | sube (cuerpo binario `image/webp`, máx. 100 KB) / elimina |
 | GET | `/users/:id/avatar` | imagen con `ETag` = `avatar_updated_at`; 404 si no tiene |
 | GET | `/users?q=` | búsqueda por prefijo de username (para añadir participantes) |
@@ -198,6 +207,7 @@ Interfaz deliberadamente simple: tres pantallas principales, grupos y el perfil.
   - Username: campo editable con validación en vivo.
   - Enlace de acceso: el enlace visible, botón **copiar** (`navigator.clipboard`) y debajo el **QR** en SVG.
   - Regenerar enlace (con diálogo de confirmación) y cerrar sesión.
+  - Pestañas **Perfil** y **VPN** (`#perfil`, `#vpn`; regla 29).
 - `/acceso#k=` → canjea la clave por sesión y redirige a `/`.
 - **Grupos** (icono en la top app bar → `/groups`):
   - `/groups`: lista de mis grupos (nombre, avatares apilados de miembros, "Debes X · Te deben Y" del grupo). FAB "+" para crear.
@@ -241,6 +251,8 @@ Cada fase termina con `npm run check` (type-check + tests) en verde y un PR pequ
 **F6. Administración, copias, desmarcar pagos y avisos de pagos agrupados** ✅ (reglas 8, 16 y 18–22).
 
 **F7. Correcciones, archivados, precios, resumen y PIN** ✅ (reglas 23–28; migración 0006).
+
+**F8. VPN WireGuard y avisos del admin** ✅ (reglas 29–30; migración 0008).
 
 ## Convenciones para agentes
 

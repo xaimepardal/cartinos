@@ -1,6 +1,9 @@
 // WebCrypto: funciona igual en Workers y en Node (tests y CLI de admin).
-/** `pin`: HMAC del PIN de registro (regla 27), subclave propia para no mezclarlo con las claves de acceso. */
-export type Keys = { enc: CryptoKey; mac: CryptoKey; pin: CryptoKey };
+/**
+ * `pin`: HMAC del PIN de registro (regla 27), subclave propia para no mezclarlo con las claves de acceso.
+ * `vpn`: AES-256-GCM de las configuraciones WireGuard (regla 29), también con subclave propia.
+ */
+export type Keys = { enc: CryptoKey; mac: CryptoKey; pin: CryptoKey; vpn: CryptoKey };
 
 const te = new TextEncoder();
 
@@ -35,6 +38,7 @@ export async function deriveKeys(secret: Uint8Array<ArrayBuffer>): Promise<Keys>
     enc: await crypto.subtle.deriveKey(params('cartinos/access-key/enc'), ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']),
     mac: await crypto.subtle.deriveKey(params('cartinos/access-key/mac'), ikm, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']),
     pin: await crypto.subtle.deriveKey(params('cartinos/registration-pin/mac'), ikm, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']),
+    vpn: await crypto.subtle.deriveKey(params('cartinos/vpn/enc'), ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']),
   };
 }
 
@@ -53,9 +57,9 @@ export const pinHash = async (keys: Keys, pin: string): Promise<string> =>
 const TAG = 16;
 
 /** AES-256-GCM. Formato guardado: iv(12) | tag(16) | ct. WebCrypto devuelve ct|tag. */
-export async function encryptKey(keys: Keys, key: string): Promise<Uint8Array> {
+export async function encryptText(key: CryptoKey, text: string): Promise<Uint8Array> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const out = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, keys.enc, te.encode(key)));
+  const out = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, te.encode(text)));
   const blob = new Uint8Array(out.length + 12);
   blob.set(iv);
   blob.set(out.subarray(out.length - TAG), 12);
@@ -63,13 +67,16 @@ export async function encryptKey(keys: Keys, key: string): Promise<Uint8Array> {
   return blob;
 }
 
-export async function decryptKey(keys: Keys, blob: Uint8Array): Promise<string> {
+export async function decryptText(key: CryptoKey, blob: Uint8Array): Promise<string> {
   const ctTag = new Uint8Array(blob.length - 12);
   ctTag.set(blob.subarray(12 + TAG));
   ctTag.set(blob.subarray(12, 12 + TAG), blob.length - 12 - TAG);
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: blob.slice(0, 12) }, keys.enc, ctTag);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: blob.slice(0, 12) }, key, ctTag);
   return new TextDecoder().decode(plain);
 }
+
+export const encryptKey = (keys: Keys, key: string): Promise<Uint8Array> => encryptText(keys.enc, key);
+export const decryptKey = (keys: Keys, blob: Uint8Array): Promise<string> => decryptText(keys.enc, blob);
 
 /** Genera una clave de acceso nueva y lo que hay que guardar de ella. */
 export async function newAccessKey(keys: Keys): Promise<{ key: string; lookup: string; enc: Uint8Array }> {

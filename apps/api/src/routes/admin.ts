@@ -1,10 +1,12 @@
 // Administración (reglas 18–22). Todo bajo /api/admin salvo /api/settings/public.
 import {
   normalizeUsername,
+  validateAdminMessage,
   validatePin,
   validateUsername,
   type AdminBackupListResponse,
   type AdminGroupListResponse,
+  type AdminMessageResponse,
   type AdminProductListResponse,
   type AdminSettings,
   type AdminUser,
@@ -14,7 +16,8 @@ import {
   type PublicSettings,
 } from '@cartinos/shared';
 import { requireAdmin, type Ctx } from '../context.ts';
-import { all, first, stmt, toBytes, type Stmt } from '../d1.ts';
+import { all, first, run, stmt, toBytes, type Stmt } from '../d1.ts';
+import { clampNotice } from '../notify.ts';
 import { accessLink, decryptKey, newAccessKey } from '../crypto.ts';
 import { badRequest, HttpError, isUniqueViolation, notFound, readBody, readJson, type Reply, type Router } from '../http.ts';
 import { lockedUntil, putSetting, SETTINGS_STATE_SQL, sessionCookie, usernameTaken, type SettingsState } from '../auth.ts';
@@ -36,13 +39,14 @@ import {
 
 type AdminUserRow = {
   id: number; username: string; avatar_updated_at: string | null; is_admin: number; disabled_at: string | null; created_at: string;
-  last_seen_at: string | null; owned_products: number; participations: number; owes: number; owed: number;
+  last_seen_at: string | null; owned_products: number; participations: number; owes: number; owed: number; has_vpn: number;
 };
 
 /** Usuarios con sus contadores y saldos en una sola consulta (subconsultas correlacionadas, sin N+1). */
 const adminUsersSql = (where: string) =>
   `SELECT u.id, u.username, u.avatar_updated_at, u.is_admin, u.disabled_at, u.created_at,
           (SELECT max(last_seen_at) FROM sessions WHERE user_id = u.id) AS last_seen_at,
+          EXISTS (SELECT 1 FROM vpn_configs WHERE user_id = u.id AND config_enc IS NOT NULL) AS has_vpn,
           (SELECT count(*) FROM products WHERE owner_id = u.id AND archived_at IS NULL) AS owned_products,
           (SELECT count(*) FROM shares s JOIN products p ON p.id = s.product_id
            WHERE s.user_id = u.id AND s.end_period IS NULL AND p.archived_at IS NULL) AS participations,
@@ -59,6 +63,7 @@ const toAdminUser = (r: AdminUserRow): AdminUser => ({
   createdAt: r.created_at,
   lastSeenAt: r.last_seen_at,
   ownedProducts: r.owned_products,
+  hasVpn: r.has_vpn === 1,
   participations: r.participations,
   totals: { owesCents: r.owes, owedCents: r.owed },
 });
@@ -269,6 +274,29 @@ export function adminRoutes(router: Router<Ctx>): void {
       stmt(ctx.db, 'UPDATE users SET avatar = NULL, avatar_mime = NULL, avatar_updated_at = NULL WHERE id = ?', id!),
     ]);
     return { json: { user } };
+  });
+
+  // ---- Avisos del admin (regla 30) ----
+
+  /**
+   * Un único INSERT … SELECT: a los activos de la lista (incluido el propio admin si se eligió) o, con 'all', a todos los
+   * activos salvo el admin. El push sale tras responder con el presupuesto normal; el resto lo envía el cron.
+   */
+  router.add('POST', '/api/admin/messages', async (ctx) => {
+    const admin = requireAdmin(ctx);
+    const checked = validateAdminMessage(await readJson(ctx.req));
+    if (!checked.ok) throw badRequest(checked.error);
+    const { userIds, title, body } = checked.value;
+    const text = clampNotice(title, body);
+    const { changes } = await run(
+      ctx.db,
+      `INSERT INTO notifications (user_id, kind, title, body, url, created_at)
+       SELECT u.id, 'admin_message', ?1, ?2, '/notificaciones', ?3 FROM users u
+       WHERE u.disabled_at IS NULL AND CASE WHEN ?4 IS NULL THEN u.id != ?5 ELSE u.id IN (SELECT value FROM json_each(?4)) END`,
+      text.title, text.body, ctx.now().toISOString(), userIds === 'all' ? null : JSON.stringify(userIds), admin.id,
+    );
+    if (changes > 0) ctx.pushPending = true;
+    return { json: { sent: changes } satisfies AdminMessageResponse };
   });
 
   // ---- Productos y grupos ----

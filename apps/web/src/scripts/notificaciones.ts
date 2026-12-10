@@ -18,6 +18,9 @@ const KIND_ICON: Record<NotificationKind, IconName> = {
   product_unarchived: 'unarchive',
   price_changed: 'trending',
   registration_locked: 'lock',
+  vpn_updated: 'vpnKey',
+  vpn_removed: 'vpnKey',
+  admin_message: 'campaign',
 };
 
 const list = $('#notification-list');
@@ -41,18 +44,21 @@ function safeUrl(url: string): string {
 function item(n: AppNotification): HTMLLIElement {
   const date = parseServerDate(n.createdAt);
   const valid = !Number.isNaN(date.getTime());
+  // Regla 30: texto libre del admin (texto plano, con sus saltos de línea) y su remitente.
+  const fromAdmin = n.kind === 'admin_message';
   return h(
     'li',
     null,
     h(
       'a',
-      { class: `list-item notification${n.read ? '' : ' notification--unread'}`, href: safeUrl(n.url) },
+      { class: `list-item notification${n.read ? '' : ' notification--unread'}${fromAdmin ? ' notification--admin' : ''}`, href: safeUrl(n.url) },
       h('span', { class: 'notification__icon' }, svg(iconSvg(KIND_ICON[n.kind] ?? 'notifications'))),
       h(
         'span',
         { class: 'list-item__content' },
         h('span', { class: 'list-item__headline' }, n.read ? null : h('span', { class: 'visually-hidden' }, 'Sen ler: '), n.title),
-        h('span', { class: 'list-item__supporting' }, n.body),
+        fromAdmin ? h('span', { class: 'list-item__supporting notification__from' }, 'De: administración') : null,
+        h('span', { class: `list-item__supporting${fromAdmin ? ' notification__message' : ''}` }, n.body),
         valid ? h('time', { class: 'notification__time', datetime: date.toISOString(), title: formatDateTime(date) }, relativeTime(date)) : null,
       ),
       n.read ? null : h('span', { class: 'notification__dot', 'aria-hidden': 'true' }),

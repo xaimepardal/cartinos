@@ -239,14 +239,14 @@ test('H7: url de aviso solo rutas internas: la copia con "/\\evil" se rechaza y 
   const created = await admin.post('/api/admin/backups');
   const raw = new Uint8Array(await (await admin.raw('GET', `/api/admin/backups/${created.json.id}/download`)).arrayBuffer());
   const file = JSON.parse(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
-  for (const url of ['/\\evil.example/phish', '//evil.example', 'https://evil.example', 'javascript:alert(1)', '/a b']) {
+  for (const url of ['/\\evil.example/phish', '//evil.example', 'https://evil.example', 'javascript:alert(1)', '/a b', '/#//evil', '/a#b#c']) {
     const bad = { ...file, tables: { ...file.tables, notifications: [{ id: 9, user_id: 1, kind: 'billing_due', title: 't', body: 'b', url, created_at: 'x', read_at: null, pushed_at: null }] } };
     const r = await admin.req('POST', '/api/admin/backups/restore-upload', await gzip(JSON.stringify(bad)), { 'content-type': 'application/gzip' });
     assert.equal(r.status, 400, url);
     assert.equal(r.json.error.code, 'invalid_backup', url);
   }
   assert.equal((await admin.get('/api/me')).status, 200, 'no se ha restaurado nada');
-  for (const ok of ['/', '/product?id=1', '/group?id=2', '/groups']) assert.ok(isAppPath(ok), ok);
+  for (const ok of ['/', '/product?id=1', '/group?id=2', '/groups', '/perfil#vpn']) assert.ok(isAppPath(ok), ok);
   assert.throws(() => notificationsInsert({ db: t.db, now: () => new Date(), pushPending: false }, 1,
     [{ userId: 2, kind: 'share_changed', title: 't', body: 'b', url: '/\\evil.example' }]));
   t.close();

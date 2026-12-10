@@ -225,19 +225,42 @@ export type SummaryResponse = {
 
 // ---- VPN WireGuard (regla 29) ----
 
-/** Metadatos de la configuración VPN de un usuario (nunca incluye el contenido). */
+/** Metadatos del .conf de un usuario (nunca incluye el contenido). `updatedAt`: última subida del .conf. */
 export type VpnInfo = { fileName: string; updatedAt: string; sizeBytes: number };
 
-/** GET /me/vpn → { vpn: VpnInfo | null }. */
-export type MyVpnResponse = { vpn: VpnInfo | null };
+/** Enlace que el admin deja al usuario en su pestaña VPN: solo https://, sin credenciales. */
+export type VpnLink = { label: string; url: string };
+
+/**
+ * GET /me/vpn y GET /admin/users/:id/vpn → metadatos del .conf (null si no hay), notas (texto plano, '' si no hay)
+ * y enlaces. Notas y enlaces pueden existir sin .conf. Todo se guarda cifrado.
+ */
+export type MyVpnResponse = { vpn: VpnInfo | null; notes: string; links: VpnLink[] };
 /** GET /me/vpn/config → text/plain del .conf (Cache-Control: no-store). Para el QR y la descarga. 404 si no hay. */
 
 /**
- * PUT /admin/users/:id/vpn {fileName, config} → { vpn: VpnInfo } (crea o sustituye; aviso 'vpn_updated' al usuario).
- * DELETE /admin/users/:id/vpn → 204 (aviso 'vpn_removed'). GET /admin/users/:id/vpn → { vpn: VpnInfo | null }.
- * El contenido se valida como configuración WireGuard de cliente y se guarda cifrado.
+ * PUT /admin/users/:id/vpn {fileName, config} → MyVpnResponse (crea o sustituye el .conf; aviso 'vpn_updated').
+ * DELETE /admin/users/:id/vpn → 204: elimina el .conf, no las notas ni los enlaces (aviso 'vpn_removed'; 404 si no hay .conf).
+ * El contenido se valida como configuración WireGuard de cliente. El admin no puede leer el .conf de otro usuario.
  */
 export type AdminVpnRequest = { fileName: string; config: string };
+
+/**
+ * PATCH /admin/users/:id/vpn {notes?, links?} → MyVpnResponse. Independiente del .conf. Notas ≤ 2000 caracteres
+ * (texto plano); como mucho 10 enlaces {label 1–60, url https://}. Lo que se omite no cambia; notes '' y links []
+ * los vacían. Si algo cambia, un aviso 'vpn_updated' por petición.
+ */
+export type AdminVpnExtrasRequest = { notes?: string; links?: VpnLink[] };
+
+// ---- Avisos del admin (regla 30) ----
+
+/**
+ * POST /admin/messages → { sent } (nº de destinatarios). Aviso 'admin_message' (historial + push) con url
+ * '/notificaciones', texto plano. 'all' = todos los usuarios activos salvo el admin que lo envía; una lista explícita
+ * puede incluirlo a él. Los desactivados y los ids que no existen se omiten. Título 1–120 y texto 1–400 caracteres.
+ */
+export type AdminMessageRequest = { userIds: number[] | 'all'; title: string; body: string };
+export type AdminMessageResponse = { sent: number };
 
 // ---- Grupos ----
 
@@ -282,7 +305,8 @@ export type NotificationKind =
   | 'price_changed'
   | 'registration_locked'
   | 'vpn_updated'
-  | 'vpn_removed';
+  | 'vpn_removed'
+  | 'admin_message';
 
 export type AppNotification = {
   id: number;

@@ -7,6 +7,7 @@ import { chargeRoutes } from './routes/charges.ts';
 import { groupRoutes } from './routes/groups.ts';
 import { notificationRoutes } from './routes/notifications.ts';
 import { adminRoutes } from './routes/admin.ts';
+import { vpnRoutes } from './routes/vpn.ts';
 import { autoBackup } from './backup.ts';
 import { madridHour, runCron } from './cron.ts';
 import { deliverPending, PUSH_TIMEOUT_MS, vapidLoader } from './push.ts';
@@ -45,6 +46,7 @@ chargeRoutes(router);
 groupRoutes(router);
 notificationRoutes(router);
 adminRoutes(router);
+vpnRoutes(router);
 
 function checkCsrf(req: Request, url: URL): void {
   if (!MUTATING.has(req.method)) return;

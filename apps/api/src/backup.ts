@@ -22,15 +22,17 @@ export interface Kv {
 export const BACKUP_FORMAT = 'cartinos-backup';
 export const BACKUP_VERSION = 1;
 /** Última migración: una copia solo se restaura sobre el mismo esquema (backup.test.ts comprueba que coincide). */
-export const SCHEMA_MIGRATION = '0007';
+export const SCHEMA_MIGRATION = '0008';
 /**
  * Migraciones anteriores cuyas copias se restauran sin pérdida: 0004 solo añade payment_events (no va en la copia),
  * 0005 solo cambia un ajuste y añade un índice, y en las de antes de 0006 (sin historial de precios) cada producto
  * recibe su único tramo (start_period, monthly_cost_cents), lo mismo que hace la migración; no tenían pausas ni cargos
- * ajustados (adjusted_at queda NULL). 0007 solo añade el índice de copias, que no va en la copia.
+ * ajustados (adjusted_at queda NULL). 0007 solo añade el índice de copias, que no va en la copia. Las anteriores a 0008
+ * no tienen vpn_configs: se restauran sin VPN (la tabla queda vacía).
  */
-export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', '0006', SCHEMA_MIGRATION]);
+export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', '0006', '0007', SCHEMA_MIGRATION]);
 const BEFORE_PRICES = new Set(['0003', '0004', '0005']);
+const BEFORE_VPN = new Set(['0003', '0004', '0005', '0006', '0007']);
 /**
  * Ajustes que no van en la copia ni se tocan al restaurar: el estado del bloqueo por PIN (regla 27). El HMAC del PIN sí
  * va (solo vale con el mismo CARTINOS_SECRET, como los enlaces).
@@ -65,6 +67,12 @@ export const TABLES: { name: string; cols: string[]; blobs?: string[]; order?: s
   { name: 'charges', cols: ['id', 'share_id', 'period', 'amount_cents', 'paid_at', 'paid_marked_by', 'notified_at', 'adjusted_at'] },
   { name: 'push_subscriptions', cols: ['id', 'user_id', 'endpoint', 'p256dh', 'auth', 'created_at'] },
   { name: 'notifications', cols: ['id', 'user_id', 'kind', 'title', 'body', 'url', 'created_at', 'read_at', 'pushed_at'] },
+  // Regla 29: el .conf y las notas y enlaces van cifrados (subclave de CARTINOS_SECRET); solo sirven con el mismo secreto.
+  {
+    name: 'vpn_configs',
+    cols: ['user_id', 'file_name', 'config_enc', 'size_bytes', 'config_updated_at', 'extras_enc', 'updated_at', 'updated_by'],
+    blobs: ['config_enc', 'extras_enc'],
+  },
 ];
 
 type Row = Record<string, unknown>;
@@ -201,6 +209,10 @@ export async function parseBackup(data: Uint8Array): Promise<BackupFile> {
     const products = Array.isArray(tables.products) ? tables.products : [];
     tables.product_prices = products.map((p) => ({ product_id: p.id, from_period: p.start_period, monthly_cost_cents: p.monthly_cost_cents }));
     tables.product_pauses = [];
+  }
+  if (BEFORE_VPN.has(f.migration)) {
+    if ('vpn_configs' in tables) throw incompatible(`táboa vpn_configs nunha copia ${f.migration}`);
+    tables.vpn_configs = [];
   }
   for (const t of TABLES) {
     const rows = tables[t.name];

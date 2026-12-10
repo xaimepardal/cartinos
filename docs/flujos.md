@@ -220,7 +220,7 @@ sequenceDiagram
   A->>K: put(id, gz, metadata{kind, fecha, tamaño, filas})
   AD->>UI: Restaurar (escribe RESTAURAR)
   UI->>A: POST /admin/backups/:id/restore
-  A->>K: get(id) → gunzip (máx. 8 M caracteres) → validar formato, versión y migración (0003–0006,<br/>las anteriores a 0006 reciben el tramo de precio inicial de cada producto)
+  A->>K: get(id) → gunzip (máx. 8 M caracteres) → validar formato, versión y migración (0003–0008,<br/>las anteriores a 0006 reciben el tramo de precio inicial de cada producto, las anteriores a 0008 sin VPN)
   A->>K: copia pre-restore del estado actual
   A->>D: batch único: borrar sesiones y payment_events → apartar imágenes actuales →<br/>borrar tablas (salvo el estado del bloqueo del PIN) → insertar filas → reponer imágenes
   A-->>UI: 204 + Set-Cookie que caduca la sesión → todos vuelven a entrar con su enlace
@@ -274,7 +274,54 @@ Como todo se decide dentro del batch (una transacción), dos intentos simultáne
 - `POST /products/:id/unarchive`: batch = `UPDATE products SET archived_at = NULL WHERE archived_at = <leído>`, `start_period` de las shares activas = `firstPeriod(hoy)`, pausa con los meses archivados y avisos `product_unarchived`.
 - `POST /products/:id/purge {name}`: `DELETE products WHERE archivado AND sin deuda` (cascada a shares, cargos, tramos, pausas y eventos) y borrado de los avisos con su url, en un batch.
 
-## 12. Despliegue
+## 12. VPN WireGuard (regla 29)
+
+```mermaid
+sequenceDiagram
+  actor AD as Admin
+  participant W as Web (/admin, /perfil#35;vpn)
+  participant A as Worker
+  participant D as D1
+  actor U as Usuario
+  AD->>W: Ficha de U → Subir .conf
+  W->>W: file.text() + validateVpnConfig (mismo código que el servidor)
+  W->>A: PUT /admin/users/:id/vpn {fileName, config}
+  A->>A: validar → AES-GCM(k_vpn, config)
+  A->>D: batch: UPSERT vpn_configs + aviso vpn_updated (no al actor) + SELECT
+  A-->>W: {vpn, notes, links} (sin contenido)
+  AD->>W: Notas e ligazóns → Gardar
+  W->>A: PATCH /admin/users/:id/vpn {notes, links}
+  A->>D: batch: UPSERT extras_enc cifrado + un aviso si algo cambió
+  U->>W: Perfil → VPN
+  W->>A: GET /me/vpn
+  A-->>W: {vpn, notes, links} (no-store)
+  U->>W: Descargar .conf (enlace a la API)
+  W->>A: GET /me/vpn/config
+  A-->>U: text/plain, attachment, no-store
+  U->>W: Mostrar QR
+  W->>A: GET /me/vpn/config (fetch, no-store)
+  W->>W: uqr → SVG en el DOM (se borra al ocultar, cambiar de pestaña o salir)
+```
+
+El admin no tiene ruta para leer el `.conf` de otro usuario: solo metadatos, notas y enlaces. `DELETE` borra el `.conf` (aviso `vpn_removed`) y conserva notas y enlaces.
+
+## 13. Aviso del admin (regla 30)
+
+```mermaid
+sequenceDiagram
+  actor AD as Admin
+  participant A as Worker
+  participant D as D1
+  participant P as Servicios push
+  AD->>A: POST /admin/messages {userIds | 'all', title, body}
+  A->>A: validateAdminMessage + recorte de avisos
+  A->>D: INSERT INTO notifications SELECT … FROM users<br/>WHERE activo AND (id IN json_each(lista) | id ≠ admin)
+  A-->>AD: {sent}
+  A--)P: waitUntil: deliverPending (presupuesto 40)
+  Note over A,P: el resto lo envía el cron cada 5 min
+```
+
+## 14. Despliegue
 
 ```mermaid
 flowchart LR
