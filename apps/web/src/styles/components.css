@@ -1949,3 +1949,21 @@ fieldset.segmented {
   width: 0.82em;
   transform: translateX(-50%) rotate(-8deg);
 }
+
+/* Cinta "En probas" na esquina superior esquerda: non intercepta clics. Quitala en App.astro ao saír de probas. */
+.beta-ribbon {
+  position: fixed;
+  top: 13px;
+  left: -22px;
+  z-index: 100;
+  width: 84px;
+  padding: 1px 0;
+  transform: rotate(-45deg);
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  font: 500 0.5625rem/1.2 var(--md-ref-typeface);
+  text-align: center;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  opacity: 0.9;
+}
