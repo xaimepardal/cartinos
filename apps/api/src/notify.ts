@@ -13,6 +13,21 @@ export function monthLabel(p: Period): string {
   return `${MONTHS[m - 1]} ${y}`;
 }
 
+/** H3: límites de texto de un aviso (caracteres), aplicados al guardar y otra vez al cifrar el push. */
+export const MAX_NOTICE_TITLE = 120;
+export const MAX_NOTICE_BODY = 400;
+
+/** Recorta a `max` caracteres (puntos de código) con "…" al final si sobra. */
+export function clampText(s: string, max: number): string {
+  const chars = Array.from(s);
+  return chars.length <= max ? s : `${chars.slice(0, max - 1).join('')}…`;
+}
+
+export const clampNotice = (title: string, body: string) => ({ title: clampText(title, MAX_NOTICE_TITLE), body: clampText(body, MAX_NOTICE_BODY) });
+
+/** H7: url de aviso = ruta interna de la app ("/…", sin "//" ni "\" y solo con caracteres de las rutas que genera el código). */
+export const isAppPath = (url: unknown): url is string => typeof url === 'string' && /^\/(?![/\\])[A-Za-z0-9/?=&_.-]*$/.test(url);
+
 export const productUrl = (id: number) => `/product?id=${id}`;
 export const groupUrl = (id: number) => `/group?id=${id}`;
 
@@ -30,7 +45,12 @@ export function notificationsInsert(
   items: NotificationItem[],
   opts: { urlSql?: string; where?: string; params?: unknown[] } = {},
 ): Stmt | null {
-  const rows = items.filter((i) => i.userId !== actorId).map((i) => ({ u: i.userId, k: i.kind, t: i.title, b: i.body, l: i.url }));
+  const rows = items.filter((i) => i.userId !== actorId).map((i) => {
+    // Las url las genera el código: una no válida es un error de programación, no de entrada.
+    if (!opts.urlSql && !isAppPath(i.url)) throw new Error(`url de aviso no válida: ${i.url}`);
+    const text = clampNotice(i.title, i.body);
+    return { u: i.userId, k: i.kind, t: text.title, b: text.body, l: i.url };
+  });
   if (rows.length === 0) return null;
   n.pushPending = true;
   return stmt(

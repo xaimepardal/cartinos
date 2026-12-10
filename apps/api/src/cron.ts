@@ -4,7 +4,8 @@
 import { addMonths, formatCents, lastDuePeriod, localDate, TIME_ZONE } from '@cartinos/shared';
 import { stmt, type Db } from './d1.ts';
 import { chargesInsert, readSync } from './ledger.ts';
-import { productUrl } from './notify.ts';
+import { clampNotice, productUrl } from './notify.ts';
+import { sessionCutoff } from './auth.ts';
 import { digestRead, sendDigests, type EventRow } from './payment-events.ts';
 import { deliverPending, type DeliveryStats } from './push.ts';
 import type { FetchFn, Vapid } from './webpush.ts';
@@ -25,12 +26,33 @@ export function billingDueText(r: Pick<DueRow, 'product' | 'owner' | 'amount_cen
   if (r.previous > 0) {
     body += ` Además debes ${formatCents(r.previous)} de meses anteriores (total ${formatCents(r.previous + r.amount_cents)}).`;
   }
-  return { title: `Hoy se paga ${r.product}`, body };
+  return clampNotice(`Hoy se paga ${r.product}`, body);
 }
 
-export type CronResult = { billingDue: number; paymentDigests: number; push: DeliveryStats | null };
+export type CronResult = { billingDue: number; paymentDigests: number; purged: number; push: DeliveryStats | null };
 
-export async function runCron(db: Db, now: Date, vapid: Vapid | null, fetchFn: FetchFn): Promise<CronResult> {
+/** Avisos que se conservan por usuario (los más recientes) y antigüedad máxima de los ya leídos (H10). */
+export const MAX_NOTIFICATIONS_PER_USER = 500;
+export const READ_NOTIFICATION_MAX_AGE_MS = 180 * 24 * 3600 * 1000;
+
+/**
+ * H5/H10: purga de sesiones caducadas (180 días sin uso) y de avisos (leídos de más de 180 días y, por usuario, los que
+ * pasen de los 500 más recientes). Un batch; el cron lo ejecuta una vez por hora (primer pase de cada hora).
+ */
+export async function purge(db: Db, now: Date): Promise<number> {
+  const results = await db.batch([
+    stmt(db, 'DELETE FROM sessions WHERE last_seen_at <= ?', sessionCutoff(now)),
+    stmt(db, 'DELETE FROM notifications WHERE read_at IS NOT NULL AND created_at < ?',
+      new Date(now.getTime() - READ_NOTIFICATION_MAX_AGE_MS).toISOString()),
+    stmt(db, `DELETE FROM notifications WHERE id IN (
+                SELECT id FROM (SELECT id, row_number() OVER (PARTITION BY user_id ORDER BY id DESC) AS rn FROM notifications
+                                WHERE user_id IN (SELECT user_id FROM notifications GROUP BY user_id HAVING count(*) > ?1))
+                WHERE rn > ?1)`, MAX_NOTIFICATIONS_PER_USER),
+  ]);
+  return results.reduce((n, r) => n + r.meta.changes, 0);
+}
+
+export async function runCron(db: Db, now: Date, vapid: Vapid | null, fetchFn: FetchFn, timeoutMs?: number): Promise<CronResult> {
   const nowIso = now.toISOString();
   const pending = chargesInsert(db, await readSync(db, null), now);
   const notify = madridHour(now) >= BILLING_NOTICE_HOUR;
@@ -75,11 +97,12 @@ export async function runCron(db: Db, now: Date, vapid: Vapid | null, fetchFn: F
   }
 
   const paymentDigests = await sendDigests(db, events, now);
+  const purged = now.getUTCMinutes() < 5 ? await purge(db, now) : 0;
 
   if (!vapid) {
     // Sin claves no hay envío: los avisos quedan solo en el historial.
     await stmt(db, 'UPDATE notifications SET pushed_at = ? WHERE pushed_at IS NULL', nowIso).run();
-    return { billingDue, paymentDigests, push: null };
+    return { billingDue, paymentDigests, purged, push: null };
   }
-  return { billingDue, paymentDigests, push: await deliverPending(db, vapid, fetchFn, now) };
+  return { billingDue, paymentDigests, purged, push: await deliverPending(db, vapid, fetchFn, now, timeoutMs ? { timeoutMs } : {}) };
 }

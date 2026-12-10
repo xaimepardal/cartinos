@@ -20,9 +20,18 @@ const more = $<HTMLButtonElement>('#more');
 const dateFmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeStyle: 'short' });
 let lastId: number | null = null;
 
-/** Solo rutas internas: evita abrir URLs externas o "javascript:". */
+/**
+ * Solo rutas internas: evita abrir URLs externas o "javascript:". Además de "//", rechaza "/\" (el parser lo trata
+ * como "//") y comprueba que, resuelta, la url siga en este origen.
+ */
 function safeUrl(url: string): string {
-  return url.startsWith('/') && !url.startsWith('//') ? url : '/';
+  if (!url.startsWith('/') || url.startsWith('//') || url.startsWith('/\\')) return '/';
+  try {
+    const u = new URL(url, location.origin);
+    return u.origin === location.origin ? u.pathname + u.search + u.hash : '/';
+  } catch {
+    return '/';
+  }
 }
 
 function item(n: AppNotification): HTMLLIElement {

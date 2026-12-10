@@ -9,6 +9,14 @@ import App from '../layouts/App.astro';
     <p class="body-medium">Puede que lo hayas regenerado o que esté incompleto.</p>
     <a class="btn btn--tonal" href="/">Ir al inicio</a>
   </div>
+  <div id="confirm" class="empty-state" hidden>
+    <p class="headline">¿Cambiar de cuenta?</p>
+    <p class="body-medium" id="confirm-text"></p>
+    <div class="row">
+      <a class="btn btn--text" href="/">Cancelar</a>
+      <button id="confirm-ok" class="btn btn--filled" type="button">Entrar</button>
+    </div>
+  </div>
 </App>
 
 <script>

@@ -20,13 +20,24 @@ export type TestEnv = {
   kv: MemoryKv;
 };
 
-export type TestOptions = { vapid?: { publicKey: string; privateKey: string }; pushFetch?: FetchFn };
+export type TestOptions = {
+  vapid?: { publicKey: string; privateKey: string };
+  pushFetch?: FetchFn;
+  pushTimeoutMs?: number;
+  /** El registro está cerrado por defecto (0005); los tests registran varios usuarios, así que se abre salvo `false`. */
+  openRegistration?: boolean;
+};
 
 /** La misma factoría que exporta worker.ts, con reloj inyectado, D1 sobre node:sqlite y ASSETS falso. */
 export function startTestApp(start = '2026-12-15T12:00:00Z', rateLimit = 1000, opts: TestOptions = {}): TestEnv {
   const db = openTestDb();
+  if (opts.openRegistration !== false) void db.prepare("UPDATE settings SET value = '1' WHERE key = 'open_registration'").run();
   const clock = { now: new Date(start) };
-  const worker = createApp({ now: () => clock.now, rateLimit, ...(opts.pushFetch ? { pushFetch: opts.pushFetch } : {}) });
+  const worker = createApp({
+    now: () => clock.now, rateLimit,
+    ...(opts.pushFetch ? { pushFetch: opts.pushFetch } : {}),
+    ...(opts.pushTimeoutMs ? { pushTimeoutMs: opts.pushTimeoutMs } : {}),
+  });
   const kv = new MemoryKv();
   const env: AppEnv = {
     DB: db,

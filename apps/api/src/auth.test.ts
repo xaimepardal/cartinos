@@ -157,14 +157,15 @@ test('Worker: fuera de /api delega en ASSETS; /api desconocida → 404 JSON', as
   assert.equal(missing.json.error.code, 'not_found');
 });
 
-test('Worker: CARTINOS_SECRET ausente o de longitud incorrecta → 500 claro', async () => {
+test('Worker: CARTINOS_SECRET ausente o de longitud incorrecta → 500 genérico', async () => {
   for (const secret of [undefined, 'abcd']) {
     const broken = startTestApp();
     broken.env.CARTINOS_SECRET = secret;
     const r = await broken.client().get('/api/health');
     assert.equal(r.status, 500);
     assert.equal(r.json.error.code, 'misconfigured');
-    assert.match(r.json.error.message, /CARTINOS_SECRET/);
+    // El detalle (qué falta) va al log, no a la respuesta.
+    assert.equal(r.json.error.message, 'Error de configuración del servidor.');
     broken.close();
   }
 });

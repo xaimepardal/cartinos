@@ -1,89 +1,149 @@
 # Seguridad
 
+Este documento describe lo que hace el código. El detalle de la última revisión (pruebas, hallazgos y correcciones) está en [auditoria-seguridad.md](auditoria-seguridad.md).
+
 ## Modelo
 
-- **Usuarios de confianza** (amigos, familia). Lo que se protege: que nadie ajeno entre ni lea o modifique datos, y que un usuario no vea ni toque lo que no le corresponde.
-- **No hay contraseñas.** La credencial es un **enlace personal** con una clave aleatoria de 256 bits. Quien tenga el enlace entra como ese usuario. Es un "bearer token" de larga duración.
-- **El admin** puede hacerlo todo. La cuenta de Cloudflare es el nivel por encima: quien la controle controla datos, secretos y copias.
+- **Usuarios de confianza** (amigos, familia). Se protege que:
+  - nadie ajeno entre ni lea o modifique datos;
+  - un usuario no vea ni toque lo que no le corresponde.
+- **No hay contraseñas.** La credencial es un **enlace personal** con una clave aleatoria de 256 bits. Quien tenga el enlace entra como ese usuario: es un "bearer token" de larga duración.
+- **El admin** puede hacerlo todo. Por encima está la cuenta de Cloudflare: quien la controle controla datos, secretos y copias.
+- **Registro cerrado por defecto** (migración `0005`). Solo el admin crea cuentas, salvo que active "registro abierto" en `/admin` → Ajustes.
+  - Excepción: con la base de datos vacía, el primer registro se permite siempre y ese usuario es el admin (atómico: `NOT EXISTS` en el mismo `INSERT`).
+  - **Riesgo residual:** entre el `wrangler deploy` y tu primer registro, quien abra antes la URL se queda el admin. Regístrate en cuanto despliegues. Si al entrar no eres admin, borra la base de datos y vuelve a empezar.
 
 ## Credenciales y secretos
 
 | Elemento | Dónde vive | Cómo se protege |
 |---|---|---|
 | Clave del enlace | Solo en el enlace del usuario (fragmento `#k=`) | En D1 se guardan `HMAC-SHA256` (para buscar) y `AES-256-GCM` (para poder mostrarla otra vez). Las subclaves se derivan con HKDF de `CARTINOS_SECRET`. |
-| `CARTINOS_SECRET` | Secret del Worker | Nunca sale del Worker. Si se filtra junto con la BD, se pueden descifrar los enlaces. Si se pierde, ningún enlace vale. |
-| Token de sesión | Cookie `cartinos_session` | `HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS, 1 año. En D1 solo `SHA-256(token)`. |
+| `CARTINOS_SECRET` | Secret del Worker | Nunca sale del Worker. Si se filtra junto con la BD, se pueden descifrar los enlaces. Si se pierde, ningún enlace vale. Si falta o es incorrecto, la API responde 500 `misconfigured` con un mensaje genérico; el detalle va al log. |
+| Token de sesión | Cookie `cartinos_session` | `HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS, `Max-Age` de 1 año. En D1 solo `SHA-256(token)`. |
 | `VAPID_PRIVATE_KEY` | Secret del Worker | Firma los envíos push. Si cambia, todas las suscripciones dejan de valer. |
 | Claves push del navegador (`p256dh`, `auth`) | D1 | Solo sirven para cifrar avisos hacia ese dispositivo. |
 
-Por qué la clave va en el **fragmento** (`#k=`) y no en `?k=`: el navegador no envía el fragmento al servidor, así que no aparece en logs, proxies ni en la cabecera `Referer`. Además, `/acceso` lo borra de la barra de direcciones en cuanto canjea la clave.
+La clave va en el **fragmento** (`#k=`) y no en `?k=` porque el navegador no envía el fragmento al servidor: no aparece en logs, proxies ni en la cabecera `Referer`. `/acceso` lo **borra de la barra de direcciones antes de canjear** la clave (`history.replaceState`).
+
+Guarda `CARTINOS_SECRET` fuera del repo (`~/cartinos-secret.txt`). `.gitignore` ignora `cartinos-secret.txt` y `*.secret.txt` por si acaso.
 
 ## Sesiones
 
-- Una por dispositivo. `last_seen_at` se actualiza como mucho una vez al día.
+- Se crea una por cada canje de enlace o registro.
+  - Canjear o registrarse con una cookie de sesión ya puesta **cierra esa sesión anterior**.
+  - Si `/acceso` detecta una sesión de **otro** usuario, pide confirmación antes de canjear: "Vas a entrar como X; se cerrará la sesión de Y". Para saber quién es X usa `POST /auth/key/check`, que no abre sesión.
+- **Caducan a los 180 días sin uso.** `last_seen_at` se actualiza como mucho una vez al día, y una sesión con `last_seen_at` de hace más de 180 días se rechaza. El cron borra las caducadas una vez por hora.
 - **Cerrar sesión** borra la fila y caduca la cookie.
 - **Regenerar enlace** cambia la clave y borra las demás sesiones del usuario.
-- **Desactivar usuario** (admin) borra sus sesiones. Además, cualquier sesión de un usuario desactivado se rechaza al cargarla.
+- **Desactivar usuario** (admin o `npm run admin -- disable`) borra sus sesiones y sus suscripciones push. Además, cualquier sesión de un usuario desactivado se rechaza al cargarla.
 - **Restaurar una copia** borra todas las sesiones: todos vuelven a entrar con su enlace.
 
 ## CSRF y origen
 
 Para POST, PUT, PATCH y DELETE:
 
-1. Si llega `Origin`, tiene que ser igual al origen de la propia petición. Si no, **403 `bad_origin`**.
-2. El `Content-Type` tiene que ser `application/json`, salvo en las rutas de imagen (`image/webp`) y en la subida de copias (`application/gzip`). Si no, **415**. Un formulario HTML de otra web no puede enviar estos tipos sin un preflight CORS, y la API no responde con cabeceras CORS.
-3. La cookie es `SameSite=Lax`, así que no se envía en peticiones POST desde otros sitios.
+1. Con `Sec-Fetch-Site: cross-site`: **403 `bad_origin`**.
+2. Si llega `Origin`, tiene que ser igual al origen de la petición; si no (incluido `null`), **403 `bad_origin`**. Sin `Origin` ni `Sec-Fetch-Site` se acepta (clientes que no son navegador).
+3. `Content-Type` (salvo DELETE, que no lleva cuerpo y entre orígenes siempre exige preflight):
+   - `image/webp` solo en el PUT de `/me/avatar` y `/products/:id/image`;
+   - `application/gzip` solo en `/admin/backups/restore-upload`;
+   - `application/json` en el resto.
+
+   Si no coincide, **415**. Un formulario HTML de otra web no puede enviar estos tipos sin un preflight CORS, y la API no responde con cabeceras CORS.
+4. La cookie es `SameSite=Lax`, así que no se envía en peticiones POST desde otros sitios.
 
 ## Autorización
 
 | Recurso | Ver | Modificar |
 |---|---|---|
-| Producto | Propietario, participantes (actuales o con deuda) y admin | Propietario y admin |
+| Producto | Propietario, participantes actuales y pasados, y admin | Propietario y admin |
 | Share de otro | Solo el propietario y el admin; el participante solo ve la suya | — |
-| Cargo | Deudor, propietario y admin | Marcar: deudor, propietario y admin. Desmarcar: propietario y admin |
+| Cargo | Deudor, propietario y admin | Marcar: deudor, propietario y admin. Desmarcar: propietario y admin siempre; el deudor, solo lo que marcó él |
 | Grupo | Miembros y admin | Administrador del grupo y admin. Salir: cualquier miembro salvo el administrador |
 | Avisos | Su destinatario | Su destinatario (marcar como leídos) |
-| `/admin/*` | Admin | Admin. Siempre queda al menos un admin activo, y un admin no puede desactivarse a sí mismo |
+| Avatares | Cualquier usuario con sesión, salvo los de usuarios desactivados (404) | El propio usuario; quitarlo, también el admin |
+| `/admin/*` | Admin | Admin. Siempre queda al menos un admin activo, y un admin no puede quitarse el rol ni desactivarse a sí mismo (409) |
 
-Si no puedes ver un recurso, la respuesta es **404**, no 403, para no revelar que existe. Si lo ves pero no puedes modificarlo, **403**.
+- Si no puedes ver un recurso, la respuesta es **404**, no 403, para no revelar que existe. Si lo ves pero no puedes modificarlo, **403**.
+- En `/admin/*`, sin sesión se responde **401** y con sesión de no admin, **403 `not_admin`**.
 
 ## Validación de entrada
 
-- **Esquema compartido** (`packages/shared/validate.ts`) en cliente y servidor: usernames con `^[a-z0-9_.-]{3,24}$`, nombres con longitud acotada, importes enteros positivos con máximo, porcentajes ≤ 100 %, Σ partes ≤ coste y día de pago entre 1 y 31.
-- **SQL:** siempre con sentencias preparadas y parámetros. Las listas viajan como JSON a `json_each`, nunca concatenadas.
-- **Imágenes:** se comprueba la firma `RIFF…WEBP` y un tamaño máximo de 100 KB. Se sirven con su propio tipo y `ETag`, y solo a quien puede ver el recurso.
-- **Cuerpos JSON:** límite de 64 KB. Copias subidas: límite propio.
-- **Suscripciones push:** el endpoint tiene que ser `https`, y cada usuario tiene como máximo 10.
+- **Esquema compartido** (`packages/shared/src/validate.ts`) en cliente y servidor:
+  - usernames con `^[a-z0-9_.-]{3,24}$`;
+  - nombres con longitud acotada;
+  - importes enteros positivos con máximo;
+  - porcentajes ≤ 100 % y Σ partes ≤ coste;
+  - día de pago entre 1 y 31;
+  - como mucho **50 participantes** por producto y **50 miembros** por grupo, además del creador.
+- **SQL:** siempre con sentencias preparadas y parámetros. Las listas viajan como JSON a `json_each`, nunca concatenadas. Lo único interpolado son constantes del código (nombres de tabla o columna). `scripts/admin.ts` solo interpola usernames validados, ids numéricos y hexadecimal.
+- **Imágenes:** se comprueba la firma `RIFF…WEBP` y un máximo de 100 KB, contados sobre el cuerpo y no sobre `Content-Length`. Se sirven siempre como `image/webp`, con `nosniff`, CSP `default-src 'none'` y `ETag`.
+- **Cuerpos JSON:** límite de 64 KB.
+- **Copias subidas:** 20 MB comprimidas y **8 M caracteres descomprimidas** (si no, 413). Las url de los avisos tienen que ser rutas internas.
+- **Textos de avisos:** título ≤ 120 caracteres y cuerpo ≤ 400, recortados con "…" al guardar y otra vez al cifrar el push. La url tiene que ser una ruta interna (`/…` sin `//` ni `\`).
 
 ## Cabeceras HTTP
 
 - **Estáticos** (`apps/web/public/_headers`):
   - CSP solo `'self'`: sin scripts ni hojas de estilo inline (Astro está configurado para no generarlos). Se permiten los atributos `style=` sueltos, y en imágenes `data:`/`blob:` para la vista previa del recorte.
   - `frame-ancestors 'none'` y `X-Frame-Options: DENY`: ninguna web puede incrustar la app.
-  - Además: `nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` restrictiva y `COOP same-origin`.
-- **API** (`app.ts`): `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `nosniff`, `no-referrer` y `Cache-Control: no-store`, salvo las imágenes, que usan `ETag`.
+  - Además: `nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` restrictiva y `COOP same-origin`. `/sw.js` va con `Cache-Control: no-cache`.
+- **API** (`app.ts`): `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `nosniff`, `no-referrer` y `Cache-Control: no-store`. Excepciones de caché:
+  - imágenes: `private, max-age=0, must-revalidate` con `ETag`;
+  - `/push/public-key`: `public, max-age=3600`.
+- Sin HSTS propio: en `*.workers.dev` no hace falta, porque el TLD `.dev` está en la lista de precarga de los navegadores. Con un dominio propio, actívalo en Cloudflare.
 
 ## Rate limiting
 
-`/auth/register` y `/auth/key` admiten 10 intentos por minuto e IP (`CF-Connecting-IP`). El contador vive en memoria de cada isolate, así que es una protección **best-effort**: frena abusos, no ataques distribuidos. Adivinar una clave de 256 bits por fuerza bruta no es viable de todos modos.
+- `/auth/register` y `/auth/key` (con `/auth/key/check`, que comparte contador) admiten 10 intentos por minuto e IP (`CF-Connecting-IP`), con un contador por ruta.
+- El contador vive en memoria de cada isolate, así que es una protección **best-effort**: frena abusos, no ataques distribuidos.
+- Adivinar una clave de 256 bits por fuerza bruta no es viable de todos modos.
 
 ## Web Push
 
-- **Contenido:** cifrado de extremo a extremo (RFC 8291, `aes128gcm`). El servicio push (Google, Mozilla, Apple) lo transporta pero no puede leerlo.
+- **Contenido:** cifrado de extremo a extremo (RFC 8291, `aes128gcm`). El servicio push (Google, Mozilla, Apple, Microsoft) lo transporta pero no puede leerlo.
 - **Identidad del servidor:** VAPID (RFC 8292, JWT ES256). Solo quien tiene la clave privada puede enviar a esas suscripciones.
+- **Endpoints permitidos:** solo `https`, puerto 443, sin credenciales en la URL, sin IP literal y con host:
+  - `fcm.googleapis.com`;
+  - `updates.push.services.mozilla.com` o `*.push.services.mozilla.com`;
+  - `web.push.apple.com` o `*.push.apple.com`;
+  - `*.notify.windows.com`.
+
+  Se comprueba al dar de alta (400 `invalid_endpoint`) y antes de cada envío; una fila que no cumpla se borra sin hacer fetch. El fetch no sigue redirecciones (3xx = fallo) y tiene un tiempo máximo de 10 s.
+- **Suscripciones:**
+  - cada usuario tiene como mucho 10; al pasar de 10 se borran las más antiguas;
+  - `p256dh` tiene que ser un punto válido de P-256;
+  - un endpoint que ya es de otro usuario solo pasa a este si coinciden `p256dh` y `auth` (el mismo navegador con otra cuenta); si no, **409 `subscription_conflict`**.
+- **Errores:**
+  - 404/410 del servicio borran la suscripción;
+  - 429/5xx y tiempo agotado se reintentan desde el cron;
+  - un error local (por ejemplo, al cifrar) cuenta como fallo y **no** borra la suscripción;
+  - una invocación que muere a medias deja avisos reclamados (`claim:…`), que se liberan pasados 15 min.
+- **Usuarios desactivados:** no reciben push, aunque quede alguna fila.
 - **Contenido de los avisos:** nombres de producto, usernames e importes. Ningún aviso incluye enlaces de acceso.
+- **En el navegador:** el Service Worker (`notificationclick`) y `/notificaciones` solo navegan a rutas del propio origen. Rechazan `//` y `/\`, y comprueban el origen de la URL resuelta.
 
 ## Copias de seguridad
 
-- Contienen toda la BD salvo las sesiones y las imágenes, incluidas las claves de acceso **cifradas**. Sin `CARTINOS_SECRET` no permiten entrar.
-- Se guardan en KV dentro de la cuenta de Cloudflare. Un `.json.gz` descargado hay que tratarlo como dato sensible.
-- Solo el admin puede crearlas, descargarlas o restaurarlas. Restaurar exige escribir RESTAURAR y antes guarda automáticamente el estado actual.
+- **Contenido:**
+  - toda la BD salvo `sessions`, `payment_events` (cola efímera de avisos) y las imágenes;
+  - incluye las claves de acceso **cifradas**: sin `CARTINOS_SECRET` no permiten entrar.
+- **Almacenamiento:** KV, dentro de la cuenta de Cloudflare. Un `.json.gz` descargado hay que tratarlo como dato sensible.
+- **Permisos:** solo el admin puede crearlas, descargarlas o restaurarlas. Restaurar exige escribir RESTAURAR y antes guarda automáticamente el estado actual.
+- **Restaurar un archivo subido:**
+  - comprueba formato, versión y esquema (copias de `0003`, `0004` y `0005`) y tamaño;
+  - comprueba que las url de los avisos sean rutas internas;
+  - no comprueba las reglas de negocio (por ejemplo, la suma de partes): **restaura solo copias de origen fiable**.
+- **Copia automática diaria:** va en paralelo con el resto del cron y no depende de que este termine.
 
 ## Riesgos conocidos y mejoras posibles
 
 | Riesgo | Estado |
 |---|---|
 | Un enlace filtrado da acceso hasta que se regenera | Aceptado por diseño. Se mitiga regenerándolo desde el perfil o el admin. |
-| Rate limit no global | Aceptado. Si hiciera falta, usar el binding de Rate Limiting de Workers. |
+| El primer registro tras desplegar se queda el admin | Aceptado. Regístrate nada más desplegar ([auditoría, H1](auditoria-seguridad.md)). |
+| Con el registro abierto, cualquiera que conozca la URL puede crear cuenta, ver los usernames y añadir a otros a productos y grupos | Aceptado. Por eso viene cerrado por defecto; ábrelo solo mientras se apunta la gente. |
+| Rate limit no global y sin límites por usuario en las rutas autenticadas | Aceptado. Si hiciera falta, usar el binding de Rate Limiting de Workers. |
 | El admin ve los enlaces de todos | Por diseño (regla 20). |
 | Sin registro de auditoría de acciones del admin | Pendiente. Los afectados reciben aviso de los cambios en sus productos y grupos. |
+| Cookie sin prefijo `__Host-`; AES-GCM de la clave sin AAD ligado al usuario; la restauración no valida reglas de negocio; sin HSTS con dominio propio | Defensa en profundidad no aplicada ([auditoría, I2, I3, I8, I9](auditoria-seguridad.md)). |

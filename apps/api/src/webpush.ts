@@ -115,6 +115,28 @@ export async function encryptPayload(plaintext: Uint8Array, p256dh: string, auth
 
 // ---- Envío ----
 
+/** Tiempo máximo de un envío (H4): un servicio que no responde no debe colgar la invocación. */
+export const PUSH_TIMEOUT_MS = 10_000;
+
+/** Servicios push de los navegadores (H2): el Worker solo hace fetch a estos hosts. */
+const PUSH_HOSTS = ['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com'];
+const PUSH_HOST_SUFFIXES = ['.push.services.mozilla.com', '.push.apple.com', '.notify.windows.com'];
+
+/** https, puerto 443, sin credenciales, sin IP literal y con host de un servicio push conocido. */
+export function isAllowedPushEndpoint(endpoint: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:' || url.port !== '' || url.username !== '' || url.password !== '') return false;
+  const host = url.hostname;
+  // IPv6 entre corchetes o IPv4 (el parser normaliza 0x7f.1, 2130706433, etc. a decimal con puntos).
+  if (host.startsWith('[') || /^\d+\.\d+\.\d+\.\d+$/.test(host)) return false;
+  return PUSH_HOSTS.includes(host) || PUSH_HOST_SUFFIXES.some((s) => host.endsWith(s));
+}
+
 export type PushSubscriptionRow = { endpoint: string; p256dh: string; auth: string };
 /** ok: aceptado · gone: 404/410, borrar suscripción · failed: error definitivo · retry: error transitorio. */
 export type PushResult = 'ok' | 'gone' | 'failed' | 'retry';
@@ -126,19 +148,25 @@ export async function sendPush(
   payload: string,
   authorization: string,
   ttl = 86_400,
+  timeoutMs = PUSH_TIMEOUT_MS,
 ): Promise<PushResult> {
+  // Un endpoint fuera de la lista (p. ej. de una copia antigua) no va a valer nunca: se borra.
+  if (!isAllowedPushEndpoint(sub.endpoint)) return 'gone';
   let body: Bytes;
   try {
     body = await encryptPayload(te.encode(payload), sub.p256dh, sub.auth);
   } catch (err) {
-    // Claves de la suscripción no válidas: no se van a arreglar solas.
-    console.error('push: suscripción no válida:', (err as Error).message);
-    return 'gone';
+    // H3: un error local (payload demasiado grande, clave rara) no prueba que la suscripción haya caducado: no se borra.
+    console.error('push: no se pudo cifrar:', (err as Error).message);
+    return 'failed';
   }
   let res: Response;
   try {
     res = await fetchFn(new Request(sub.endpoint, {
       method: 'POST',
+      // H2/H4: sin seguir redirecciones y con tiempo máximo.
+      redirect: 'manual',
+      signal: AbortSignal.timeout(timeoutMs),
       headers: {
         authorization,
         'content-encoding': 'aes128gcm',
@@ -151,7 +179,8 @@ export async function sendPush(
   } catch {
     return 'retry';
   }
-  await res.body?.cancel();
+  await res.body?.cancel().catch(() => {});
+  if (res.status >= 300 && res.status < 400) return 'failed';
   if (res.ok) return 'ok';
   if (res.status === 404 || res.status === 410) return 'gone';
   if (res.status === 429 || res.status >= 500) return 'retry';

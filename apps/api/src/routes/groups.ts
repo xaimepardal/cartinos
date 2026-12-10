@@ -1,4 +1,5 @@
 import {
+  MAX_GROUP_MEMBERS,
   validateGroupInput,
   validateGroupName,
   type GroupDetail,
@@ -186,9 +187,12 @@ export function groupRoutes(router: Router<Ctx>): void {
     if (!Array.isArray(raw) || !raw.every(isPositiveInt) || new Set(raw).size !== raw.length) {
       throw new HttpError(400, 'invalid_members', 'Miembros no válidos.', 'userIds');
     }
+    // El creador puede venir en la lista: como mucho MAX_GROUP_MEMBERS + 1 (se vuelve a comprobar sin él).
+    if (raw.length > MAX_GROUP_MEMBERS + 1) throw new HttpError(400, 'too_many_members', `Máximo ${MAX_GROUP_MEMBERS} miembros.`, 'userIds');
     const { group, memberIds, users: found } = await loadGroup(ctx, id!, user.id, true, raw as number[]);
     // El administrador del grupo se mantiene siempre, lo envíe o no (aunque quien edite sea el admin de la app).
     const wanted = (raw as number[]).filter((uid) => uid !== group.owner_id);
+    if (wanted.length > MAX_GROUP_MEMBERS) throw new HttpError(400, 'too_many_members', `Máximo ${MAX_GROUP_MEMBERS} miembros.`, 'userIds');
     const users = found.filter((u) => u.id !== group.owner_id);
     const added = wanted.filter((uid) => !memberIds.includes(uid));
     const removed = memberIds.filter((uid) => uid !== group.owner_id && !wanted.includes(uid));

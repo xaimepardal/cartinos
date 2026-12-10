@@ -66,7 +66,7 @@ test('10 pagos en un único aviso con nº y total; ventana de 5 min desde el úl
   await setup('2026-06-01T12:00:00Z');
   const spotify = await product('Spotify', 1000, [[ids.andrea, 200]]);
   const netflix = await product('Netflix', 1200, [[ids.andrea, 400]]);
-  await xaime.post('/api/push/subscriptions', { endpoint: 'https://push.example.com/xaime', keys: { p256dh: RFC8291.uaPublic, auth: RFC8291.auth } });
+  await xaime.post('/api/push/subscriptions', { endpoint: 'https://fcm.googleapis.com/fcm/send/xaime', keys: { p256dh: RFC8291.uaPublic, auth: RFC8291.auth } });
   await env.cron();
   sent = [];
 
@@ -221,6 +221,8 @@ test('detalle: últimos 12 pagados por share, más reciente primero, con quién 
   await setup('2025-09-01T12:00:00Z');
   const p = await product('Spotify', 1000, [[ids.andrea, 200], [ids.juan, 300]]);
   at('2026-12-01T12:00:00Z');
+  // 15 meses sin usar las sesiones: caducarían a los 180 días (auditoría H5); se dan por usadas ayer.
+  await env.db.prepare('UPDATE sessions SET last_seen_at = ?').bind('2026-11-30T12:00:00.000Z').run();
   const a = shareOf(await detail(xaime, p.id), ids.andrea);
   assert.equal(a.unpaid.length, 16);
   assert.deepEqual(a.paid, []);

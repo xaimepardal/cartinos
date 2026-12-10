@@ -84,7 +84,7 @@ const optionalBool = (body: Record<string, unknown>, field: string): boolean | u
 };
 
 const openRegistration = async (ctx: Ctx): Promise<boolean> =>
-  (await first<{ value: string }>(ctx.db, "SELECT value FROM settings WHERE key = 'open_registration'"))?.value !== '0';
+  (await first<{ value: string }>(ctx.db, "SELECT value FROM settings WHERE key = 'open_registration'"))?.value === '1';
 
 function backups(ctx: Ctx): Kv {
   if (!ctx.backups) throw backupsUnavailable();
@@ -205,9 +205,13 @@ export function adminRoutes(router: Router<Ctx>): void {
         id!, username, isAdmin === undefined ? null : Number(isAdmin), disabled === undefined ? null : Number(disabled), now,
       ),
     ];
-    // Desactivar cierra sus sesiones (además, loadSession ya no las acepta).
+    // Desactivar cierra sus sesiones (además, loadSession ya no las acepta) y borra sus suscripciones push (H6).
     if (disabled === true) {
-      writes.push(stmt(ctx.db, 'DELETE FROM sessions WHERE user_id = ?1 AND EXISTS (SELECT 1 FROM users WHERE id = ?1 AND disabled_at IS NOT NULL)', id!));
+      const disabledNow = 'EXISTS (SELECT 1 FROM users WHERE id = ?1 AND disabled_at IS NOT NULL)';
+      writes.push(
+        stmt(ctx.db, `DELETE FROM sessions WHERE user_id = ?1 AND ${disabledNow}`, id!),
+        stmt(ctx.db, `DELETE FROM push_subscriptions WHERE user_id = ?1 AND ${disabledNow}`, id!),
+      );
     }
     let results;
     try {

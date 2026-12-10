@@ -78,7 +78,8 @@ export function userRoutes(router: Router<Ctx>): void {
   router.add('GET', '/api/users/:id/avatar', async (ctx, { id }) => {
     requireUser(ctx);
     const row = await first<ImageRow>(
-      ctx.db, 'SELECT avatar AS data, avatar_mime AS mime, avatar_updated_at AS version FROM users WHERE id = ?', id!,
+      // I7: los avatares de usuarios desactivados no se sirven (404 como si no hubiera).
+      ctx.db, 'SELECT avatar AS data, avatar_mime AS mime, avatar_updated_at AS version FROM users WHERE id = ? AND disabled_at IS NULL', id!,
     );
     return imageReply(ctx.req, row);
   });
