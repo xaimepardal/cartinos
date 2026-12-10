@@ -5,6 +5,7 @@
 import { TIME_ZONE, type BackupInfo, type BackupKind } from '@cartinos/shared';
 import { stmt, type Db, type Stmt } from './d1.ts';
 import { HttpError } from './http.ts';
+import { isAppPath } from './notify.ts';
 
 /** Subconjunto de KVNamespace que se usa (worker.ts: KVNamespace lo cumple; tests: test-helpers.ts). */
 export interface Kv {
@@ -21,16 +22,22 @@ export interface Kv {
 export const BACKUP_FORMAT = 'cartinos-backup';
 export const BACKUP_VERSION = 1;
 /** Última migración: una copia solo se restaura sobre el mismo esquema (backup.test.ts comprueba que coincide). */
-export const SCHEMA_MIGRATION = '0004';
-/** Migraciones anteriores cuyas copias tienen las mismas tablas y columnas (0004 solo añade payment_events, que no va en la copia). */
-export const COMPATIBLE_MIGRATIONS = new Set(['0003', SCHEMA_MIGRATION]);
+export const SCHEMA_MIGRATION = '0005';
+/**
+ * Migraciones anteriores cuyas copias tienen las mismas tablas y columnas: 0004 solo añade payment_events (no va en la
+ * copia) y 0005 solo cambia un ajuste y añade un índice.
+ */
+export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', SCHEMA_MIGRATION]);
 /** Tablas que no van en la copia: se vacían al restaurar (antes que las demás, por las FK). */
 export const NOT_BACKED_UP = ['sessions', 'payment_events'] as const;
 export const RETENTION: Record<BackupKind, number> = { auto: 14, 'pre-restore': 5, manual: 30 };
 export const AUTO_BACKUP_HOUR = 3;
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
-/** Tope al descomprimir (memoria del isolate: 128 MB). */
-const MAX_JSON_CHARS = 64 * 1024 * 1024;
+/**
+ * Tope al descomprimir. El isolate tiene 128 MB y el JSON se tiene en memoria varias veces (texto, objeto, trozos para
+ * D1 y la copia previa): con 64 M caracteres una copia de < 1 MB comprimida agotaba la memoria (auditoría H8).
+ */
+export const MAX_JSON_CHARS = 8 * 1024 * 1024;
 /** D1 admite como mucho 2 MB por parámetro: trozos de JSON de 600 000 caracteres (≤ 1,8 MB aunque todo fuera de 3 bytes). */
 const CHUNK_CHARS = 600_000;
 const PREFIX = 'backup:';
@@ -180,6 +187,10 @@ export async function parseBackup(data: Uint8Array): Promise<BackupFile> {
   for (const t of TABLES) {
     const rows = tables[t.name];
     if (!Array.isArray(rows) || !rows.every((r) => typeof r === 'object' && r !== null && !Array.isArray(r))) throw incompatible(`tabla ${t.name}`);
+  }
+  // H7: la url de un aviso acaba en un enlace y en el clic de la notificación: solo rutas internas.
+  if (!tables.notifications!.every((n) => isAppPath(n.url))) {
+    throw new HttpError(400, 'invalid_backup', 'La copia tiene avisos con una url que no es una ruta de la app.');
   }
   return f as BackupFile;
 }

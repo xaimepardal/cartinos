@@ -36,7 +36,7 @@ async function setup(start: string) {
 }
 afterEach(() => env.close());
 
-const ANDREA_ENDPOINT = 'https://push.example.com/andrea';
+const ANDREA_ENDPOINT = 'https://fcm.googleapis.com/fcm/send/andrea';
 const subscribe = (c: Client, endpoint: string) =>
   c.post('/api/push/subscriptions', { endpoint, keys: { p256dh: RFC8291.uaPublic, auth: RFC8291.auth } });
 
@@ -222,8 +222,8 @@ test('billing_due: no avisa si ya está pagado', async () => {
 
 test('push: 410 borra la suscripción; error transitorio se reintenta en el cron', async () => {
   await setup('2026-12-01T12:00:00Z');
-  const gone = 'https://push.example.com/gone';
-  const flaky = 'https://push.example.com/flaky';
+  const gone = 'https://fcm.googleapis.com/fcm/send/gone';
+  const flaky = 'https://fcm.googleapis.com/fcm/send/flaky';
   await subscribe(andrea, gone);
   await subscribe(juan, flaky);
   pushStatus.set(gone, 410);

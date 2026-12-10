@@ -52,7 +52,7 @@ test('sendPush: cabeceras y clasificación de respuestas', async () => {
     seen.push(req);
     return new Response(null, { status: statuses[seen.length - 1] });
   };
-  const sub = { endpoint: 'https://push.example.com/s/1', p256dh: RFC.uaPublic, auth: RFC.auth };
+  const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/s1', p256dh: RFC.uaPublic, auth: RFC.auth };
   const results = [];
   for (let i = 0; i < statuses.length; i++) results.push(await sendPush(fetchFn, sub, '{"a":1}', 'vapid t=x, k=y'));
   assert.deepEqual(results, ['ok', 'gone', 'gone', 'failed', 'retry']);

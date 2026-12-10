@@ -10,6 +10,9 @@ import {
   shareAmountCents,
   validateProductInput,
   validateUsername,
+  validateGroupInput,
+  MAX_SHARES,
+  MAX_GROUP_MEMBERS,
 } from './index.ts';
 
 test('periodOf usa la zona horaria de Madrid', () => {
@@ -106,4 +109,16 @@ test('validateProductInput: billingDay y groupId', () => {
   const def = validateProductInput({ name: 'X', monthlyCostCents: 100, shares: [] }, 1);
   assert.ok(def.ok && def.value.billingDay === 1 && def.value.groupId === null);
   assert.ok(!validateProductInput({ name: 'X', monthlyCostCents: 100, billingDay: 32 }, 1).ok);
+});
+
+test('límites: como mucho MAX_SHARES participantes y MAX_GROUP_MEMBERS miembros', () => {
+  const shares = (n: number) => Array.from({ length: n }, (_, i) => ({ userId: i + 2, kind: 'fixed' as const, value: 1 }));
+  assert.equal(validateProductInput({ name: 'x', monthlyCostCents: 1000, shares: shares(MAX_SHARES) }, 1).ok, true);
+  const tooMany = validateProductInput({ name: 'x', monthlyCostCents: 1000, shares: shares(MAX_SHARES + 1) }, 1);
+  assert.equal(tooMany.ok, false);
+  assert.equal(!tooMany.ok && tooMany.errors[0]!.code, 'too_many_shares');
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+  assert.equal(validateGroupInput({ name: 'g', memberIds: ids(MAX_GROUP_MEMBERS) }).ok, true);
+  const big = validateGroupInput({ name: 'g', memberIds: ids(MAX_GROUP_MEMBERS + 1) });
+  assert.equal(!big.ok && big.errors[0]!.code, 'too_many_members');
 });

@@ -14,10 +14,19 @@ sw.addEventListener('activate', (event) => {
   event.waitUntil(sw.clients.claim());
 });
 
-/** Solo rutas internas de la app. */
+/**
+ * Solo rutas internas de la app: "/…" sin "//" ni "/\" al principio y que, resuelta, siga en este origen
+ * (el parser trata "\" como "/": "/\evil.example" sería https://evil.example).
+ */
 function appUrl(url: unknown): string {
-  const path = typeof url === 'string' && url.startsWith('/') && !url.startsWith('//') ? url : '/';
-  return new URL(path, sw.location.origin).href;
+  const origin = sw.location.origin;
+  if (typeof url === 'string' && url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/\\')) {
+    try {
+      const u = new URL(url, origin);
+      if (u.origin === origin) return u.href;
+    } catch {}
+  }
+  return new URL('/', origin).href;
 }
 
 sw.addEventListener('push', (event) => {

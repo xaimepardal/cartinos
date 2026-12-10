@@ -3,10 +3,12 @@
 // y, cuando el último evento del grupo tiene ≥ 5 min, crea los avisos y borra los eventos en un único batch.
 import { formatCents, type NotificationKind, type Period } from '@cartinos/shared';
 import { stmt, type Db, type Stmt } from './d1.ts';
-import { monthLabel, productUrl } from './notify.ts';
+import { clampNotice, monthLabel, productUrl } from './notify.ts';
 
 /** Ventana de agrupación: sin cambios del mismo actor hacia el mismo destinatario durante este tiempo, se avisa. */
 export const DIGEST_DELAY_MS = 5 * 60 * 1000;
+/** H10: un grupo se avisa igualmente si su primer evento tiene más de esto, aunque siga habiendo actividad. */
+export const DIGEST_MAX_WAIT_MS = 30 * 60 * 1000;
 /** Productos que se nombran en el cuerpo de un aviso agrupado; el resto, "y N más". */
 const MAX_ITEMS = 4;
 
@@ -48,19 +50,19 @@ export type EventRow = {
   debtor_id: number | null; debtor: string | null;
 };
 
-/** Eventos de los grupos (destinatario, actor) cuyo último evento tiene ≥ 5 min. Para el batch de lecturas del cron. */
+/** Eventos de los grupos (destinatario, actor) cuyo último evento tiene ≥ 5 min o el primero > 30 min. Para el batch de lecturas del cron. */
 export function digestRead(db: Db, now: Date): Stmt {
   return stmt(
     db,
     `SELECT e.id, e.recipient_id, e.actor_id, a.username AS actor, e.product_id, p.name AS product, p.owner_id,
             e.charge_id, e.action, e.amount_cents, e.period, s.user_id AS debtor_id, d.username AS debtor
      FROM payment_events e
-     JOIN (SELECT recipient_id, actor_id FROM payment_events GROUP BY recipient_id, actor_id HAVING max(created_at) <= ?1) g
+     JOIN (SELECT recipient_id, actor_id FROM payment_events GROUP BY recipient_id, actor_id HAVING max(created_at) <= ?1 OR min(created_at) < ?2) g
        ON g.recipient_id = e.recipient_id AND g.actor_id = e.actor_id
      JOIN users a ON a.id = e.actor_id JOIN products p ON p.id = e.product_id
      LEFT JOIN charges c ON c.id = e.charge_id LEFT JOIN shares s ON s.id = c.share_id LEFT JOIN users d ON d.id = s.user_id
      ORDER BY e.id`,
-    new Date(now.getTime() - DIGEST_DELAY_MS).toISOString(),
+    new Date(now.getTime() - DIGEST_DELAY_MS).toISOString(), new Date(now.getTime() - DIGEST_MAX_WAIT_MS).toISOString(),
   );
 }
 
@@ -136,7 +138,10 @@ export function buildDigests(rows: EventRow[]): Digest[] {
     for (const recipientIsOwner of [true, false]) {
       for (const sign of [1, -1]) {
         const list = net.filter((e) => (e.owner_id === e.recipient_id) === recipientIsOwner && e.sign === sign);
-        if (list.length > 0) notes.push(note(list.sort((a, b) => a.period.localeCompare(b.period) || a.id - b.id), recipientIsOwner));
+        if (list.length === 0) continue;
+        const n = note(list.sort((a, b) => a.period.localeCompare(b.period) || a.id - b.id), recipientIsOwner);
+        const text = clampNotice(n.t, n.b);
+        notes.push({ ...n, t: text.title, b: text.body });
       }
     }
     const first = group[0]!;

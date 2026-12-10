@@ -9,7 +9,7 @@ import { notificationRoutes } from './routes/notifications.ts';
 import { adminRoutes } from './routes/admin.ts';
 import { autoBackup } from './backup.ts';
 import { madridHour, runCron } from './cron.ts';
-import { deliverPending, vapidLoader } from './push.ts';
+import { deliverPending, PUSH_TIMEOUT_MS, vapidLoader } from './push.ts';
 import type { FetchFn } from './webpush.ts';
 import type { AppEnv, Ctx } from './context.ts';
 
@@ -20,6 +20,8 @@ export type AppOptions = {
   rateLimit?: number;
   /** fetch hacia los servicios push (tests). */
   pushFetch?: FetchFn;
+  /** Tiempo máximo de cada envío push (tests; por defecto PUSH_TIMEOUT_MS). */
+  pushTimeoutMs?: number;
 };
 
 /** Lo que usa la app del ExecutionContext de Workers. */
@@ -46,6 +48,8 @@ adminRoutes(router);
 
 function checkCsrf(req: Request, url: URL): void {
   if (!MUTATING.has(req.method)) return;
+  // I1: los navegadores modernos marcan las peticiones entre sitios aunque no manden Origin.
+  if (req.headers.get('sec-fetch-site') === 'cross-site') throw new HttpError(403, 'bad_origin', 'Origen no permitido.');
   const origin = req.headers.get('origin');
   if (origin !== null && origin !== url.origin) throw new HttpError(403, 'bad_origin', 'Origen no permitido.');
   // DELETE no lleva cuerpo y un DELETE entre orígenes siempre requiere preflight CORS.
@@ -62,6 +66,7 @@ export function createApp(opts: AppOptions = {}) {
   let cachedKeys: { secret: string; keys: Promise<Keys> } | null = null;
   const loadVapid = vapidLoader();
   const pushFetch: FetchFn = opts.pushFetch ?? ((req) => fetch(req));
+  const pushTimeoutMs = opts.pushTimeoutMs ?? PUSH_TIMEOUT_MS;
 
   function keysFor(secret: string | undefined): Promise<Keys> {
     if (!cachedKeys || cachedKeys.secret !== secret) {
@@ -69,7 +74,9 @@ export function createApp(opts: AppOptions = {}) {
       try {
         raw = parseSecret(secret);
       } catch (err) {
-        throw new HttpError(500, 'misconfigured', (err as Error).message);
+        // I4: el detalle va al log, no a la respuesta.
+        console.error('configuración:', (err as Error).message);
+        throw new HttpError(500, 'misconfigured', 'Error de configuración del servidor.');
       }
       cachedKeys = { secret: secret!, keys: deriveKeys(raw) };
     }
@@ -96,7 +103,7 @@ export function createApp(opts: AppOptions = {}) {
         if (ctx.pushPending && exec?.waitUntil) {
           exec.waitUntil((async () => {
             const vapid = await loadVapid(env);
-            if (vapid) await deliverPending(env.DB, vapid, pushFetch, now());
+            if (vapid) await deliverPending(env.DB, vapid, pushFetch, now(), { timeoutMs: pushTimeoutMs });
           })().catch((err) => console.error('push:', err)));
         }
       } catch (err) {
@@ -108,20 +115,26 @@ export function createApp(opts: AppOptions = {}) {
 
     /** Cron Trigger (wrangler.jsonc: cada 5 min). */
     async scheduled(_controller: unknown, env: AppEnv, exec?: ExecCtx): Promise<void> {
-      const task = (async () => {
-        const t = now();
-        try {
-          const result = await runCron(env.DB, t, await loadVapid(env), pushFetch);
-          if (result.billingDue > 0 || result.paymentDigests > 0 || (result.push?.notifications ?? 0) > 0) console.log('cron', JSON.stringify(result));
-        } finally {
-          // Regla 22: copia diaria en la hora de las 03:00 de Madrid, aunque falle lo anterior. Corre cada 5 min:
-          // autoBackup no hace nada fuera de esa hora ni si ya hay copia automática de hoy.
-          if (env.BACKUPS) {
-            const backup = await autoBackup(env.DB, env.BACKUPS, t, madridHour(t));
-            if (backup) console.log('backup', JSON.stringify(backup));
-          }
+      const t = now();
+      const cron = (async () => {
+        const result = await runCron(env.DB, t, await loadVapid(env), pushFetch, pushTimeoutMs);
+        if (result.billingDue > 0 || result.paymentDigests > 0 || result.purged > 0 || (result.push?.notifications ?? 0) > 0) {
+          console.log('cron', JSON.stringify(result));
         }
       })();
+      // Regla 22: copia diaria en la hora de las 03:00 de Madrid. Corre cada 5 min: autoBackup no hace nada fuera de esa
+      // hora ni si ya hay copia automática de hoy. H4: va en paralelo y no depende de que runCron termine (ni bien ni a tiempo).
+      const backup = (async () => {
+        if (!env.BACKUPS) return;
+        const info = await autoBackup(env.DB, env.BACKUPS, t, madridHour(t));
+        if (info) console.log('backup', JSON.stringify(info));
+      })();
+      const task = Promise.allSettled([cron, backup]).then((results) => {
+        const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+        for (const f of failed) console.error('cron:', f.reason);
+        // Se relanza para que Cloudflare marque la ejecución como fallida.
+        if (failed.length > 0) throw failed[0]!.reason;
+      });
       exec?.waitUntil?.(task.catch(() => {}));
       await task;
     },

@@ -6,6 +6,9 @@ export const MAX_COST_CENTS = 10_000_000;
 export const MAX_NAME_LENGTH = 60;
 export const MAX_GROUP_NAME_LENGTH = 40;
 export const MAX_IMAGE_BYTES = 100 * 1024;
+/** Participantes por producto y miembros por grupo (además del creador). Acotan avisos y cuerpos (auditoría H3). */
+export const MAX_SHARES = 50;
+export const MAX_GROUP_MEMBERS = 50;
 
 export type ValidationError = { field: string; code: string; message: string };
 
@@ -68,6 +71,9 @@ export function validateProductInput(
   if (r.shares !== undefined && !Array.isArray(r.shares)) {
     errors.push({ field: 'shares', code: 'invalid_shares', message: 'Participantes no válidos.' });
   }
+  if (shares.length > MAX_SHARES) {
+    errors.push({ field: 'shares', code: 'too_many_shares', message: `Máximo ${MAX_SHARES} participantes.` });
+  }
   shares.forEach((s, i) => {
     const e = validateShare(s, i, ownerId);
     if (e) errors.push(e);
@@ -113,6 +119,8 @@ export function validateGroupInput(raw: unknown): { ok: true; value: GroupInput 
   const ids = r.memberIds ?? [];
   if (!Array.isArray(ids) || !ids.every(isPositiveInt) || new Set(ids).size !== ids.length) {
     errors.push({ field: 'memberIds', code: 'invalid_members', message: 'Miembros no válidos.' });
+  } else if (ids.length > MAX_GROUP_MEMBERS) {
+    errors.push({ field: 'memberIds', code: 'too_many_members', message: `Máximo ${MAX_GROUP_MEMBERS} miembros.` });
   }
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, value: { name: (r.name as string).trim(), memberIds: ids } };

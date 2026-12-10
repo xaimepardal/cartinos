@@ -230,6 +230,7 @@ test('cron: copia auto solo a las 03:00 de Madrid, una por día, y conserva 14',
   // Verano (UTC+2): las 03:00 de Madrid son la 01:00 UTC.
   env.clock.now = new Date('2027-07-01T01:10:00Z');
   await env.cron();
+  await relogin(); // más de 180 días sin usar la sesión: caduca (auditoría H5)
   assert.equal((await list())[0]!.createdAt, '2027-07-01T01:10:00.000Z');
 });
 

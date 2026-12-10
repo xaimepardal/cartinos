@@ -3,7 +3,7 @@
 //   CARTINOS_SECRET=… npm run admin -- reset-key <username> --local [--url http://localhost:8787]
 //     Genera una clave nueva, cierra todas las sesiones del usuario e imprime su enlace.
 //   npm run admin -- make-admin <username> [--local]   Da el rol de admin.
-//   npm run admin -- disable <username> [--local]      Desactiva y cierra sus sesiones (no si es el último admin activo).
+//   npm run admin -- disable <username> [--local]      Desactiva, cierra sus sesiones y borra sus suscripciones push (no si es el último admin activo).
 //   npm run admin -- enable <username> [--local]       Reactiva.
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
@@ -51,13 +51,14 @@ if (command === 'make-admin') {
   const [changed] = d1(
     `UPDATE users SET disabled_at = coalesce(disabled_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) WHERE id = ${id} AND (is_admin = 0 OR ` +
     `EXISTS (SELECT 1 FROM users o WHERE o.id != ${id} AND o.is_admin = 1 AND o.disabled_at IS NULL)) RETURNING id; ` +
-    `DELETE FROM sessions WHERE user_id = ${id} AND EXISTS (SELECT 1 FROM users WHERE id = ${id} AND disabled_at IS NOT NULL);`,
+    `DELETE FROM sessions WHERE user_id = ${id} AND EXISTS (SELECT 1 FROM users WHERE id = ${id} AND disabled_at IS NOT NULL); ` +
+    `DELETE FROM push_subscriptions WHERE user_id = ${id} AND EXISTS (SELECT 1 FROM users WHERE id = ${id} AND disabled_at IS NOT NULL);`,
   );
   if (!changed) {
     console.error(`${username} es el último admin activo: no se desactiva.`);
     process.exit(1);
   }
-  console.log(`${username} desactivado y sin sesiones.`);
+  console.log(`${username} desactivado, sin sesiones ni suscripciones push.`);
 } else {
   let secret;
   try {

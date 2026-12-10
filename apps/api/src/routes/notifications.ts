@@ -3,7 +3,7 @@ import { requireUser, type Ctx } from '../context.ts';
 import { stmt } from '../d1.ts';
 import { HttpError, readJson, type Router } from '../http.ts';
 import { MAX_SUBSCRIPTIONS } from '../push.ts';
-import { b64uDecode } from '../webpush.ts';
+import { b64uDecode, isAllowedPushEndpoint } from '../webpush.ts';
 
 export const NOTIFICATIONS_PAGE = 30;
 
@@ -23,13 +23,25 @@ function base64urlBytes(v: unknown, length: number, field: string, check?: (b: U
   return v.replace(/=+$/, '');
 }
 
+/** H2: solo URLs https de los servicios push de los navegadores (ver isAllowedPushEndpoint). */
 function parseEndpoint(v: unknown): string {
   let url: URL | null = null;
   try {
     if (typeof v === 'string' && v.length <= 2048) url = new URL(v);
   } catch {}
-  if (!url || url.protocol !== 'https:') throw invalidSubscription('El endpoint debe ser una URL https.', 'endpoint');
+  if (!url || !isAllowedPushEndpoint(url.href)) {
+    throw new HttpError(400, 'invalid_endpoint', 'El endpoint debe ser una URL https de un servicio push conocido.', 'endpoint');
+  }
   return url.href;
+}
+
+/** p256dh tiene que ser un punto válido de P-256 (si no, cifrar fallaría en cada envío). */
+async function checkP256(b64: string): Promise<void> {
+  try {
+    await crypto.subtle.importKey('raw', b64uDecode(b64), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  } catch {
+    throw invalidSubscription('Clave no válida.', 'keys.p256dh');
+  }
 }
 
 export function notificationRoutes(router: Router<Ctx>): void {
@@ -68,7 +80,10 @@ export function notificationRoutes(router: Router<Ctx>): void {
     return { json: { publicKey } satisfies PushPublicKeyResponse, headers: { 'cache-control': 'public, max-age=3600' } };
   });
 
-  /** Alta idempotente por endpoint: si ya existía (aunque fuera de otro usuario del mismo navegador), pasa a este usuario. */
+  /**
+   * Alta idempotente por endpoint. Si ya existía de otro usuario, solo pasa a este si coinciden p256dh y auth (mismo
+   * navegador, otra cuenta); si no, 409 (H11: conocer el endpoint de otro no basta para quedárselo).
+   */
   router.add('POST', '/api/push/subscriptions', async (ctx) => {
     const user = requireUser(ctx);
     const body = await readJson(ctx.req);
@@ -76,16 +91,21 @@ export function notificationRoutes(router: Router<Ctx>): void {
     const keys = (typeof body.keys === 'object' && body.keys !== null ? body.keys : {}) as Record<string, unknown>;
     const p256dh = base64urlBytes(keys.p256dh, 65, 'keys.p256dh', (b) => b[0] === 4);
     const auth = base64urlBytes(keys.auth, 16, 'keys.auth');
+    await checkP256(p256dh);
     const { db } = ctx;
-    await db.batch([
+    const [upsert] = await db.batch([
       stmt(db, `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth,
-                  created_at = excluded.created_at`,
+                  created_at = excluded.created_at
+                WHERE push_subscriptions.user_id = excluded.user_id
+                   OR (push_subscriptions.p256dh = excluded.p256dh AND push_subscriptions.auth = excluded.auth)
+                RETURNING id`,
         user.id, endpoint, p256dh, auth, ctx.now().toISOString()),
       stmt(db, `DELETE FROM push_subscriptions WHERE user_id = ?1 AND id NOT IN (
                   SELECT id FROM push_subscriptions WHERE user_id = ?1 ORDER BY created_at DESC, id DESC LIMIT ?2)`,
         user.id, MAX_SUBSCRIPTIONS),
     ]);
+    if (upsert!.results.length === 0) throw new HttpError(409, 'subscription_conflict', 'Ese endpoint ya está registrado con otras claves.', 'endpoint');
     return { status: 204 };
   });
 

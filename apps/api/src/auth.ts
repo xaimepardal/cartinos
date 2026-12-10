@@ -8,6 +8,9 @@ import { toUserPublic, USER_COLS, type UserRow } from './model.ts';
 export const SESSION_COOKIE = 'cartinos_session';
 const SESSION_MAX_AGE = 365 * 24 * 3600;
 const TOUCH_INTERVAL_MS = 24 * 3600 * 1000;
+/** Una sesión sin uso durante este tiempo deja de valer (y el cron la borra). */
+export const SESSION_IDLE_MS = 180 * 24 * 3600 * 1000;
+export const sessionCutoff = (now: Date): string => new Date(now.getTime() - SESSION_IDLE_MS).toISOString();
 
 /** Ventana fija por clave (IP), en memoria. */
 export class RateLimiter {
@@ -37,7 +40,7 @@ export class RateLimiter {
 // Best-effort: el contador vive en memoria de cada isolate, no es global entre ubicaciones.
 const clientIp = (req: Request): string => req.headers.get('cf-connecting-ip') ?? 'unknown';
 
-/** Sesión válida de un usuario activo (las de usuarios desactivados no valen aunque queden filas). */
+/** Sesión válida (usada en los últimos 180 días) de un usuario activo (las de usuarios desactivados no valen aunque queden filas). */
 export async function loadSession(db: Db, now: Date, req: Request): Promise<{ user: UserRow; isAdmin: boolean; sessionHash: string } | null> {
   const token = parseCookies(req.headers.get('cookie'))[SESSION_COOKIE];
   if (!token) return null;
@@ -45,8 +48,8 @@ export async function loadSession(db: Db, now: Date, req: Request): Promise<{ us
   const row = await first<UserRow & { last_seen_at: string; is_admin: number }>(
     db,
     `SELECT u.id, u.username, u.avatar_updated_at, u.is_admin, s.last_seen_at
-     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND u.disabled_at IS NULL`,
-    hash,
+     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.last_seen_at > ? AND u.disabled_at IS NULL`,
+    hash, sessionCutoff(now),
   );
   if (!row) return null;
   if (now.getTime() - Date.parse(row.last_seen_at) > TOUCH_INTERVAL_MS) {
@@ -72,6 +75,26 @@ async function newSession(ctx: Ctx, userIdSql: string, ...userIdParams: unknown[
   return { insert, cookie: sessionCookie(ctx, token, SESSION_MAX_AGE) };
 }
 
+/** Usuario activo dueño de la clave del cuerpo; 401/403 si no. Comparte el rate limit de /auth/key. */
+async function userForKey(ctx: Ctx): Promise<UserRow> {
+  ctx.limiter.check(`key:${clientIp(ctx.req)}`);
+  const { key } = await readJson(ctx.req);
+  const user = typeof key === 'string' && key.length > 0 && key.length <= 100
+    ? await first<UserRow & { disabled_at: string | null }>(ctx.db,
+      `SELECT ${USER_COLS}, disabled_at FROM users WHERE access_key_lookup = ?`, await keyLookup(ctx.keys, key))
+    : null;
+  if (!user) throw new HttpError(401, 'invalid_key', 'Enlace de acceso no válido.');
+  if (user.disabled_at !== null) throw new HttpError(403, 'account_disabled', 'Tu cuenta está desactivada. Habla con el administrador.');
+  const { disabled_at: _, ...row } = user;
+  return row;
+}
+
+/** DELETE de la sesión de la cookie actual (válida o no), para ejecutarlo en el batch que abre otra. */
+async function previousSession(ctx: Ctx): Promise<Stmt[]> {
+  const token = parseCookies(ctx.req.headers.get('cookie'))[SESSION_COOKIE];
+  return token ? [stmt(ctx.db, 'DELETE FROM sessions WHERE token_hash = ?', await sha256(token))] : [];
+}
+
 export const usernameTaken = (): HttpError => new HttpError(409, 'username_taken', 'Ese nombre de usuario ya existe.', 'username');
 
 export function authRoutes(router: Router<Ctx>): void {
@@ -81,22 +104,25 @@ export function authRoutes(router: Router<Ctx>): void {
     const invalid = validateUsername(body.username);
     if (invalid) throw badRequest(invalid);
     const username = normalizeUsername(body.username as string);
-    // Regla 21. Sin usuarios se permite siempre (el primero será el admin).
+    // Regla 21 (cerrado por defecto). Sin usuarios se permite siempre: el primero será el admin. Riesgo residual:
+    // quien se registre antes que el dueño justo tras desplegar se queda el admin (docs/seguridad.md).
     const gate = await first<{ open: number }>(ctx.db,
-      `SELECT NOT EXISTS (SELECT 1 FROM users) OR coalesce((SELECT value FROM settings WHERE key = 'open_registration'), '1') = '1' AS open`);
+      `SELECT NOT EXISTS (SELECT 1 FROM users) OR coalesce((SELECT value FROM settings WHERE key = 'open_registration'), '0') = '1' AS open`);
     if (!gate?.open) throw new HttpError(403, 'registration_closed', 'El registro está cerrado. Pide tu enlace al administrador.');
     const key = await newAccessKey(ctx.keys);
     const session = await newSession(ctx, '(SELECT id FROM users WHERE username = ?)', username);
     let id: number;
     try {
-      const [created] = await ctx.db.batch([
+      const previous = await previousSession(ctx);
+      const results = await ctx.db.batch([
+        ...previous,
         // Regla 18: el primer usuario es admin; la comprobación va en la misma sentencia (atómica).
         stmt(ctx.db, `INSERT INTO users (username, access_key_lookup, access_key_enc, created_at, is_admin)
                       VALUES (?, ?, ?, ?, NOT EXISTS (SELECT 1 FROM users))`,
           username, key.lookup, key.enc, ctx.now().toISOString()),
         session.insert,
       ]);
-      id = created!.meta.last_row_id;
+      id = results[previous.length]!.meta.last_row_id;
     } catch (err) {
       if (isUniqueViolation(err)) throw usernameTaken();
       throw err;
@@ -106,18 +132,18 @@ export function authRoutes(router: Router<Ctx>): void {
   });
 
   router.add('POST', '/api/auth/key', async (ctx) => {
-    ctx.limiter.check(`key:${clientIp(ctx.req)}`);
-    const { key } = await readJson(ctx.req);
-    const user = typeof key === 'string' && key.length > 0 && key.length <= 100
-      ? await first<UserRow & { disabled_at: string | null }>(ctx.db,
-        `SELECT ${USER_COLS}, disabled_at FROM users WHERE access_key_lookup = ?`, await keyLookup(ctx.keys, key))
-      : null;
-    if (!user) throw new HttpError(401, 'invalid_key', 'Enlace de acceso no válido.');
-    if (user.disabled_at !== null) throw new HttpError(403, 'account_disabled', 'Tu cuenta está desactivada. Habla con el administrador.');
+    const user = await userForKey(ctx);
     const session = await newSession(ctx, '?', user.id);
-    await session.insert.run();
+    // H9: la sesión que hubiera en esta cookie (de este u otro usuario) se cierra al canjear.
+    await ctx.db.batch([...await previousSession(ctx), session.insert]);
     const json: KeyLoginResponse = { user: toUserPublic(user) };
     return { json, headers: { 'set-cookie': session.cookie } };
+  });
+
+  /** Solo dice de quién es la clave, sin abrir sesión: /acceso lo usa para pedir confirmación si ya hay otra sesión (H9). */
+  router.add('POST', '/api/auth/key/check', async (ctx) => {
+    const user = await userForKey(ctx);
+    return { json: { user: toUserPublic(user) } satisfies KeyLoginResponse };
   });
 
   router.add('POST', '/api/auth/key/rotate', async (ctx) => {

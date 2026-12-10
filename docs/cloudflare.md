@@ -12,7 +12,7 @@ npx wrangler login                                   # abre el navegador; cuenta
 npx wrangler d1 create cartinos                      # copia el database_id en apps/api/wrangler.jsonc
 npx wrangler kv namespace create BACKUPS             # copia el id en kv_namespaces de apps/api/wrangler.jsonc
 npm run db:migrate:remote                            # crea las tablas en D1
-openssl rand -hex 32 > cartinos-secret.txt           # GUÁRDALO fuera del repo
+openssl rand -hex 32 > ~/cartinos-secret.txt         # GUÁRDALO fuera del repo
 npx wrangler secret put CARTINOS_SECRET --config apps/api/wrangler.jsonc < cartinos-secret.txt
 npm run vapid                                        # opcional (push): sigue las instrucciones que imprime
 npm run deploy                                       # build de la web + wrangler deploy
