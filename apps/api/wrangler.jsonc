@@ -4,17 +4,19 @@
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-09",
   "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "cartinos",
       // `npx wrangler d1 create cartinos` y pega aquí el id.
-      "database_id": "REPLACE_WITH_DATABASE_ID",
+      "database_id": "3289990a-49a1-4660-8529-1b83cae9d7bc",
       "migrations_dir": "migrations"
     }
   ],
   // Copias de seguridad (regla 22). `npx wrangler kv namespace create BACKUPS` y pega aquí el id (en local no hace falta).
-  "kv_namespaces": [{ "binding": "BACKUPS", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }],
+  "kv_namespaces": [{ "binding": "BACKUPS", "id": "d7338c4653b644c1968a7fd6db90cdf6" }],
   "assets": {
     "directory": "../web/dist",
     "binding": "ASSETS",
@@ -27,7 +29,7 @@
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     // `npm run vapid` genera el par. Vacía = sin push (solo historial en la web).
-    "VAPID_PUBLIC_KEY": "",
+    "VAPID_PUBLIC_KEY": "BKro4vdQjaeeZLD5mkjisG9Oo7th92zE5EqCG-VMwpk9wFp2dCIvVg3LuU3HyhJqAxRtrD-KpMB0FpFnjg73JRg",
     "VAPID_SUBJECT": "mailto:admin@example.com"
   }
   // Secrets (local: apps/api/.dev.vars):
