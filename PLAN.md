@@ -39,6 +39,9 @@ Dinero siempre en **céntimos (INTEGER)**. Porcentajes en **puntos básicos** (1
 
 El esquema vigente está en `apps/api/migrations/*.sql` (0001–0004) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
 
+23. **Meses anteriores y correcciones** (propietario y admin): dar de alta cargos sin pagar de meses pasados (rango `from`–`to`, ≤ 36 meses, nunca futuros; los meses que ya existen se omiten) y corregir el importe de un cargo no pagado (0 = condonado, no cuenta como deuda). Cada acción genera un único aviso al deudor. La sincronización perezosa no rellena huecos hacia atrás, así que estos cargos no interfieren con la regla 5.
+24. **Archivados**: se pueden **desarchivar** (vuelven a cobrar desde `firstPeriod(hoy)`, sin cobrar los meses archivados; aviso `product_unarchived` a los participantes) y **borrar definitivamente** (`POST /products/:id/purge`) solo si no queda deuda pendiente, confirmando con el nombre del producto. Propietario y admin. Editar un archivado sigue sin estar permitido.
+
 ## Grupos
 
 Organizan productos y usuarios; no cambian quién paga ni quién debe (eso siguen siendo las shares).
