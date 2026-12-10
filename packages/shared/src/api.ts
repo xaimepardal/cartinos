@@ -19,7 +19,13 @@ export type Totals = { owesCents: number; owedCents: number };
 // ---- Auth y perfil ----
 
 /** POST /auth/register */
-export type RegisterRequest = { username: string };
+/** `pin`: 4 dígitos (regla 27), obligatorio salvo para el primer usuario. */
+export type RegisterRequest = { username: string; pin?: string };
+/**
+ * Errores de registro por PIN: 403 invalid_pin (con `remainingAttempts` en el cuerpo de error),
+ * 423 registration_locked (con `lockedUntil` ISO). Tras 3 fallos seguidos, bloqueo global de 72 h.
+ */
+export type RegisterPinError = ApiError & { error: { remainingAttempts?: number; lockedUntil?: string } };
 /** POST /auth/register → 201. También fija la cookie de sesión. */
 export type RegisterResponse = { user: UserPublic; accessLink: string };
 
@@ -222,7 +228,8 @@ export type NotificationKind =
   | 'charges_added'
   | 'charge_changed'
   | 'product_unarchived'
-  | 'price_changed';
+  | 'price_changed'
+  | 'registration_locked';
 
 export type AppNotification = {
   id: number;
@@ -283,10 +290,19 @@ export type AdminProductListResponse = { products: (ProductSummary & { participa
 export type AdminGroupListResponse = { groups: (GroupRef & { admin: UserPublic; memberCount: number; productCount: number })[] };
 
 /** GET/PATCH /admin/settings. Con registro cerrado, POST /auth/register → 403 registration_closed. */
-export type AdminSettings = { openRegistration: boolean };
+export type AdminSettings = {
+  openRegistration: boolean;
+  /** Hay PIN de registro configurado (nunca se devuelve el PIN). Sin PIN no se puede abrir el registro. */
+  registrationPinSet: boolean;
+  /** Bloqueo por 3 fallos de PIN, o null. */
+  registrationLockedUntil: string | null;
+  failedPinAttempts: number;
+};
+/** PATCH /admin/settings: cualquier combinación. `registrationPin`: 4 dígitos. `unlockRegistration`: quita el bloqueo y pone los fallos a 0. */
+export type AdminSettingsUpdate = { openRegistration?: boolean; registrationPin?: string; unlockRegistration?: true };
 
 /** GET /settings/public (sin sesión) → para que la pantalla de inicio sepa si mostrar el registro. */
-export type PublicSettings = { openRegistration: boolean };
+export type PublicSettings = { openRegistration: boolean; registrationLockedUntil: string | null };
 
 // ---- Copias de seguridad (admin) ----
 // Formato: JSON gzip { format: 'cartinos-backup', version: 1, migration: '000N', createdAt, tables: { <tabla>: filas[] } },
