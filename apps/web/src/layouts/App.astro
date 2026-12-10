@@ -10,8 +10,12 @@ interface Props {
   back?: string;
   /** Oculta el hueco del avatar (p. ej. en /acceso). */
   noAvatar?: boolean;
+  /** Oculta el botón de inicio (en la propia lista, /). */
+  noHome?: boolean;
 }
-const { title, back, noAvatar = false } = Astro.props;
+const { title, back, noAvatar = false, noHome = false } = Astro.props;
+// Botón de inicio en todas las páginas salvo la propia lista (/) y /acceso.
+const showHome = !noAvatar && !noHome;
 ---
 
 <!doctype html>
@@ -44,7 +48,14 @@ const { title, back, noAvatar = false } = Astro.props;
           </a>
         ) : null
       }
-      <h1 class="top-app-bar__title">Cartiños</h1>
+      {
+        showHome && (
+          <a id="appbar-home" class="icon-button" href="/" aria-label="Inicio: tus productos">
+            <Icon name="home" />
+          </a>
+        )
+      }
+      <h1 class:list={['top-app-bar__title', { 'top-app-bar__title--compact': showHome }]}><span>Cartiños</span></h1>
       <button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Cambiar tema">
         <Icon name="darkMode" />
         <Icon name="lightMode" />

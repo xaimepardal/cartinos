@@ -9,7 +9,7 @@ Este documento describe lo que hace el código. El detalle de la última revisi�
   - un usuario no vea ni toque lo que no le corresponde.
 - **No hay contraseñas.** La credencial es un **enlace personal** con una clave aleatoria de 256 bits. Quien tenga el enlace entra como ese usuario: es un "bearer token" de larga duración.
 - **El admin** puede hacerlo todo. Por encima está la cuenta de Cloudflare: quien la controle controla datos, secretos y copias.
-- **Registro cerrado por defecto** (migración `0005`). Solo el admin crea cuentas, salvo que active "registro abierto" en `/admin` → Ajustes.
+- **Registro cerrado por defecto** (migración `0005`). Solo el admin crea cuentas, salvo que active "registro abierto" en `/admin` → Ajustes, que exige haber fijado antes un **PIN de registro** (ver abajo).
   - Excepción: con la base de datos vacía, el primer registro se permite siempre y ese usuario es el admin (atómico: `NOT EXISTS` en el mismo `INSERT`).
   - **Riesgo residual:** entre el `wrangler deploy` y tu primer registro, quien abra antes la URL se queda el admin. Regístrate en cuanto despliegues. Si al entrar no eres admin, borra la base de datos y vuelve a empezar.
 
@@ -19,6 +19,7 @@ Este documento describe lo que hace el código. El detalle de la última revisi�
 |---|---|---|
 | Clave del enlace | Solo en el enlace del usuario (fragmento `#k=`) | En D1 se guardan `HMAC-SHA256` (para buscar) y `AES-256-GCM` (para poder mostrarla otra vez). Las subclaves se derivan con HKDF de `CARTINOS_SECRET`. |
 | `CARTINOS_SECRET` | Secret del Worker | Nunca sale del Worker. Si se filtra junto con la BD, se pueden descifrar los enlaces. Si se pierde, ningún enlace vale. Si falta o es incorrecto, la API responde 500 `misconfigured` con un mensaje genérico; el detalle va al log. |
+| PIN de registro | Solo lo conoce quien lo fija (admin) y a quien se lo diga | En D1 solo `HMAC-SHA256` con una subclave HKDF propia (`cartinos/registration-pin/mac`) de `CARTINOS_SECRET`; nunca en claro ni en respuestas. Sin el secreto, el HMAC de 4 dígitos no se puede probar offline. |
 | Token de sesión | Cookie `cartinos_session` | `HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS, `Max-Age` de 1 año. En D1 solo `SHA-256(token)`. |
 | `VAPID_PRIVATE_KEY` | Secret del Worker | Firma los envíos push. Si cambia, todas las suscripciones dejan de valer. |
 | Claves push del navegador (`p256dh`, `auth`) | D1 | Solo sirven para cifrar avisos hacia ese dispositivo. |
@@ -26,6 +27,16 @@ Este documento describe lo que hace el código. El detalle de la última revisi�
 La clave va en el **fragmento** (`#k=`) y no en `?k=` porque el navegador no envía el fragmento al servidor: no aparece en logs, proxies ni en la cabecera `Referer`. `/acceso` lo **borra de la barra de direcciones antes de canjear** la clave (`history.replaceState`).
 
 Guarda `CARTINOS_SECRET` fuera del repo (`~/cartinos-secret.txt`). `.gitignore` ignora `cartinos-secret.txt` y `*.secret.txt` por si acaso.
+
+## PIN de registro (regla 27)
+
+- Con el registro abierto, darse de alta exige el PIN de 4 dígitos. El primer usuario (BD vacía) y las cuentas que crea el admin no lo piden. Sin PIN configurado el registro no cuenta como abierto (ni siquiera si una copia antigua restaurada trae `open_registration = '1'`), y no se puede abrir (409 `pin_required`).
+- **3 fallos seguidos, globales (no por IP)** → registro **bloqueado 72 h** (423 `registration_locked` con `lockedUntil`), aviso `registration_locked` (historial + push) a todos los admins activos, una sola vez por bloqueo. Un acierto pone los fallos a 0; al bloquear también, para que al caducar vuelva a haber 3 intentos. El admin ve el estado y puede desbloquear antes.
+- Sin PIN en la petición (403 `pin_required`) o con un formato que no son 4 dígitos (400) no cuenta como fallo: no revela nada.
+- **Atómico:** la comparación del HMAC, la comprobación del bloqueo, el alta, el contador, el bloqueo nuevo y el aviso van en un único batch con las condiciones en SQL. Dos intentos simultáneos se serializan: no hay 4.º intento aunque traiga el PIN correcto (test `registration-pin.test.ts`).
+- El rate limit por IP (10/min) sigue aplicándose antes. Con 3 intentos por 72 h, adivinar 1 de 10 000 PIN lleva de media unos 14 años (5 000 intentos a 3 cada 72 h).
+- El estado del bloqueo (`pin_failures`, `registration_locked_until`) no va en las copias ni se toca al restaurar; el HMAC del PIN sí va.
+- **Riesgo residual:** el bloqueo global permite a cualquiera bloquear el registro 72 h fallando 3 veces (denegación de servicio del alta, no de la app). Aceptado: el admin lo desbloquea o crea la cuenta desde `/admin`.
 
 ## Sesiones
 
@@ -58,12 +69,14 @@ Para POST, PUT, PATCH y DELETE:
 |---|---|---|
 | Producto | Propietario, participantes actuales y pasados, y admin | Propietario y admin |
 | Share de otro | Solo el propietario y el admin; el participante solo ve la suya | — |
-| Cargo | Deudor, propietario y admin | Marcar: deudor, propietario y admin. Desmarcar: propietario y admin siempre; el deudor, solo lo que marcó él |
+| Cargo | Deudor, propietario y admin | Marcar: deudor, propietario y admin. Desmarcar: propietario y admin siempre; el deudor, solo lo que marcó él. Corregir importe y dar de alta meses atrasados: propietario y admin |
 | Grupo | Miembros y admin | Administrador del grupo y admin. Salir: cualquier miembro salvo el administrador |
 | Avisos | Su destinatario | Su destinatario (marcar como leídos) |
 | Avatares | Cualquier usuario con sesión, salvo los de usuarios desactivados (404) | El propio usuario; quitarlo, también el admin |
 | `/admin/*` | Admin | Admin. Siempre queda al menos un admin activo, y un admin no puede quitarse el rol ni desactivarse a sí mismo (409) |
 
+- **Un participante solo ve sus propias deudas; nunca las de otros participantes. El propietario ve lo que le debe cada uno; el admin, todo.** Vale para productos, grupos, `/me/summary` (solo filas del propio usuario) y avisos (`charges_added`, `charge_changed` y `price_changed` solo van al propio deudor; nunca nombran a otros participantes). Test: `privacy.test.ts`.
+- Correcciones de cargos, meses atrasados, desarchivar y borrar definitivamente: solo propietario y admin. El deudor recibe 403 y un tercero 404.
 - Si no puedes ver un recurso, la respuesta es **404**, no 403, para no revelar que existe. Si lo ves pero no puedes modificarlo, **403**.
 - En `/admin/*`, sin sesión se responde **401** y con sesión de no admin, **403 `not_admin`**.
 
@@ -73,7 +86,9 @@ Para POST, PUT, PATCH y DELETE:
   - usernames con `^[a-z0-9_.-]{3,24}$`;
   - nombres con longitud acotada;
   - importes enteros positivos con máximo;
-  - porcentajes ≤ 100 % y Σ partes ≤ coste;
+  - porcentajes ≤ 100 % y Σ partes ≤ coste (en el tramo de precio vigente y en todos los futuros);
+  - meses `AAAA-MM`; cargos atrasados: ≤ 36 meses por petición, nunca futuros y como mucho 10 años atrás;
+  - PIN: exactamente 4 dígitos;
   - día de pago entre 1 y 31;
   - como mucho **50 participantes** por producto y **50 miembros** por grupo, además del creador.
 - **SQL:** siempre con sentencias preparadas y parámetros. Las listas viajan como JSON a `json_each`, nunca concatenadas. Lo único interpolado son constantes del código (nombres de tabla o columna). `scripts/admin.ts` solo interpola usernames validados, ids numéricos y hexadecimal.
@@ -95,7 +110,7 @@ Para POST, PUT, PATCH y DELETE:
 
 ## Rate limiting
 
-- `/auth/register` y `/auth/key` (con `/auth/key/check`, que comparte contador) admiten 10 intentos por minuto e IP (`CF-Connecting-IP`), con un contador por ruta.
+- `/auth/register` y `/auth/key` (con `/auth/key/check`, que comparte contador) admiten 10 intentos por minuto e IP (en el registro, además del bloqueo global del PIN) (`CF-Connecting-IP`), con un contador por ruta.
 - El contador vive en memoria de cada isolate, así que es una protección **best-effort**: frena abusos, no ataques distribuidos.
 - Adivinar una clave de 256 bits por fuerza bruta no es viable de todos modos.
 
@@ -131,7 +146,7 @@ Para POST, PUT, PATCH y DELETE:
 - **Almacenamiento:** KV, dentro de la cuenta de Cloudflare. Un `.json.gz` descargado hay que tratarlo como dato sensible.
 - **Permisos:** solo el admin puede crearlas, descargarlas o restaurarlas. Restaurar exige escribir RESTAURAR y antes guarda automáticamente el estado actual.
 - **Restaurar un archivo subido:**
-  - comprueba formato, versión y esquema (copias de `0003`, `0004` y `0005`) y tamaño;
+  - comprueba formato, versión y esquema (copias de `0003` a `0006`; a las anteriores a `0006` se les crea el tramo de precio inicial) y tamaño;
   - comprueba que las url de los avisos sean rutas internas;
   - no comprueba las reglas de negocio (por ejemplo, la suma de partes): **restaura solo copias de origen fiable**.
 - **Copia automática diaria:** va en paralelo con el resto del cron y no depende de que este termine.

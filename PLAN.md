@@ -37,18 +37,25 @@ cartinos/
 
 Dinero siempre en **céntimos (INTEGER)**. Porcentajes en **puntos básicos** (100 % = 10000). Periodo = `'YYYY-MM'`.
 
-El esquema vigente está en `apps/api/migrations/*.sql` (0001–0004) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
+El esquema vigente está en `apps/api/migrations/*.sql` (0001–0006) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
 
-23. **Meses anteriores y correcciones** (propietario y admin): dar de alta cargos sin pagar de meses pasados (rango `from`–`to`, ≤ 36 meses, nunca futuros; los meses que ya existen se omiten) y corregir el importe de un cargo no pagado (0 = condonado, no cuenta como deuda). Cada acción genera un único aviso al deudor. La sincronización perezosa no rellena huecos hacia atrás, así que estos cargos no interfieren con la regla 5.
-24. **Archivados**: se pueden **desarchivar** (vuelven a cobrar desde `firstPeriod(hoy)`, sin cobrar los meses archivados; aviso `product_unarchived` a los participantes) y **borrar definitivamente** (`POST /products/:id/purge`) solo si no queda deuda pendiente, confirmando con el nombre del producto. Propietario y admin. Editar un archivado sigue sin estar permitido.
+23. **Meses anteriores y correcciones** (propietario y admin): dar de alta cargos sin pagar de meses pasados (rango `from`–`to`, ≤ 36 meses, `to` ≤ mes en curso, `from` como mucho 10 años atrás, importe > 0; los meses que ya existen se omiten) y corregir el importe de un cargo no pagado (0 = condonado). Cada acción genera un único aviso al deudor (`charges_added` con nº de meses y total; `charge_changed`). La sincronización perezosa no rellena huecos hacia atrás, así que estos cargos no interfieren con la regla 5. Los cargos dados de alta o corregidos quedan marcados (`adjusted_at`): editar el producto o su precio no los recalcula (regla 6), y los atrasados no generan aviso de día de pago.
+    - **Condonado** (importe 0, sin pagar): no es deuda, no sale entre los pendientes (`unpaid`) ni cuenta en "desde cuándo no paga" (regla 28); sale entre los liquidados (`paid`) con `paidAt` null y sin poder desmarcarse. Sigue sin pagar, así que se puede revertir con otro importe. "Pagar todo" no lo marca.
+    - En un archivado no se dan de alta meses ni se corrigen importes (409 `archived`); pagar y desmarcar sí.
+24. **Archivados**: se pueden **desarchivar** (vuelven a cobrar desde `firstPeriod(hoy)`, sin cobrar los meses archivados; aviso `product_unarchived` a los participantes) y **borrar definitivamente** (`POST /products/:id/purge`) solo si no queda deuda pendiente (cargos sin pagar con importe > 0), confirmando con el nombre exacto del producto. Propietario y admin. Editar un archivado sigue sin estar permitido.
+    - Desarchivar no cobra el hueco: el `start_period` de las shares activas pasa a `firstPeriod(hoy)` (la sincronización solo rellena desde ahí) y los meses archivados se guardan en `product_pauses` para que el resumen (regla 26) no los cuente como coste del propietario.
+    - Borrar elimina el producto con sus shares, cargos, tramos de precio, pausas y eventos de pagos (cascada) y los avisos que apuntan a él.
 
-25. **Historial de precios**: el precio de un producto se guarda por tramos (`product_prices`: producto, mes desde, precio). Cambiar el precio en el formulario pide **desde qué mes** rige (el mes en curso o uno futuro; por defecto el próximo día de pago pendiente). Cada cargo usa el precio vigente en **su** mes. Los cargos ya generados no cambian nunca, salvo el no pagado del mes en curso si el cambio rige desde ese mes (regla 6). Las partes en % siguen al precio. Las fijas no cambian, pero se valida que Σ partes ≤ precio en el tramo vigente y en los futuros. Aviso `price_changed` a los participantes con su nueva parte y el mes. El detalle muestra el historial, con el tramo futuro programado si lo hay, y se puede cancelar un cambio futuro volviendo a guardar el precio anterior desde ese mes.
+25. **Historial de precios**: el precio de un producto se guarda por tramos (`product_prices`: producto, mes desde, precio). Cambiar el precio en el formulario pide **desde qué mes** rige (el mes en curso, es decir, el del último día de pago ya llegado, o uno futuro; por defecto el próximo día de pago pendiente: el mes siguiente al último día de pago llegado). El precio nuevo rige desde ese mes y **sustituye** los tramos programados posteriores; los tramos iguales consecutivos se fusionan. Sin `priceFrom` y con el precio vigente no se toca el historial. `products.monthly_cost_cents` queda como caché del último tramo; el "precio vigente" de las vistas es el del mes del último día de pago. Cada cargo usa el precio vigente en **su** mes. Los cargos ya generados no cambian nunca, salvo el no pagado del mes en curso si el cambio rige desde ese mes (regla 6). Las partes en % siguen al precio. Las fijas no cambian, pero se valida que Σ partes ≤ precio en el tramo vigente y en los futuros. Aviso `price_changed` a los participantes con su nueva parte y el mes. El detalle muestra el historial, con el tramo futuro programado si lo hay, y se puede cancelar un cambio futuro volviendo a guardar el precio anterior desde ese mes.
 
 26. **Resumen personal** (`/resumen`, enlace en la top app bar o el perfil): por cada servicio propio o en el que participo (también archivados y pasados), cuánto he pagado en total, cuánto debo, mi % del precio vigente y el peso de ese servicio en mi gasto total; como propietario, lo que me ha costado a mí (precio de cada mes − partes de los demás, con el historial de precios) y lo que me deben. Totales abajo. Una sola petición `GET /me/summary` con consultas agregadas.
+    - Meses del propietario: desde el inicio hasta el último día de pago (o el mes anterior al archivado), sin las pausas de un desarchivado, más los meses con cargos. "Partes de los demás" = sus cargos de ese mes, pagados o no (lo no pagado es lo que le deben; un condonado lo paga él).
+    - Participante: pagado = Σ cargos pagados; meses y "desde" = sus cargos con importe > 0. El % actual es 0 si ya no participa o el producto está archivado.
+    - Peso = pagado del servicio / Σ pagado del usuario (0 si el total es 0).
 
-27. **PIN de registro**: con el registro abierto, darse de alta exige un **PIN de 4 dígitos** que fija el admin en Ajustes (se guarda como HMAC; sin PIN no se puede abrir el registro). Tras **3 fallos seguidos** (globales, no por IP), el registro queda **bloqueado 72 h** y se avisa a todos los admins (`registration_locked`, push + historial). Un acierto pone los fallos a 0. El admin ve el estado y puede desbloquear antes. Crear usuarios desde `/admin` no pide PIN. El primer usuario (BD vacía) tampoco. Interfaz: modal con **4 casillas cuadradas** con el dígito centrado, teclado numérico (`inputmode="numeric"`, `autocomplete="one-time-code"`), avance automático, retroceso, pegar los 4 dígitos de una vez, sacudida en error con los intentos restantes, y mensaje con la hora de fin si está bloqueado.
+27. **PIN de registro**: con el registro abierto, darse de alta exige un **PIN de 4 dígitos** que fija el admin en Ajustes (se guarda como HMAC con una subclave HKDF propia de `CARTINOS_SECRET`; sin PIN no se puede abrir el registro: 409 `pin_required`). Sin PIN en la petición: 403 `pin_required`; con formato no válido: 400; ninguno cuenta como fallo. PIN incorrecto: 403 `invalid_pin` con `remainingAttempts`; el 3.er fallo y los intentos durante el bloqueo: 423 `registration_locked` con `lockedUntil`. Todo el intento (bloqueo, comparación, alta, contador, bloqueo nuevo y avisos) va en un único batch, así que dos intentos simultáneos no dan un 4.º. El estado del bloqueo no va en las copias. Se mantiene el rate limit por IP. Tras **3 fallos seguidos** (globales, no por IP), el registro queda **bloqueado 72 h** y se avisa a todos los admins (`registration_locked`, push + historial). Un acierto pone los fallos a 0. El admin ve el estado y puede desbloquear antes. Crear usuarios desde `/admin` no pide PIN. El primer usuario (BD vacía) tampoco. Interfaz: modal con **4 casillas cuadradas** con el dígito centrado, teclado numérico (`inputmode="numeric"`, `autocomplete="one-time-code"`), avance automático, retroceso, pegar los 4 dígitos de una vez, sacudida en error con los intentos restantes, y mensaje con la hora de fin si está bloqueado.
 
-28. **Desde cuándo no paga**: para cada participante con deuda se muestra el mes del cargo pendiente más antiguo y el nº de meses (p. ej. *"No paga desde marzo 2026 · 9 meses · 36,00 €"*), en la home (chips de `owedBy` y "Debes" propio) y en el detalle, donde la deuda se desglosa mes a mes, agrupada por año. Los condonados (importe 0) no cuentan.
+28. **Desde cuándo no paga**: para cada participante con deuda se muestra el mes del cargo pendiente más antiguo y el nº de meses (p. ej. *"No paga desde marzo 2026 · 9 meses · 36,00 €"*), en la home (chips de `owedBy` y "Debes" propio) y en el detalle, donde la deuda se desglosa mes a mes, agrupada por año. Los condonados (importe 0) no cuentan. API: `ProductSummary.myDebtSince`/`myDebtMonths`, `owedBy[].since`/`months` y `ShareDetail.unpaidSince`, en la misma agregación que el saldo (`min(period)` y `count`).
 
 ## Grupos
 
@@ -72,16 +79,16 @@ Organizan productos y usuarios; no cambian quién paga ni quién debe (eso sigue
 6. El importe se congela en el `charge`. Editar coste o share solo recalcula cargos **no pagados del mes en curso**; los meses anteriores no se tocan.
 7. Deuda = Σ `charges` no pagados. Se acumula mes a mes (Andrea no paga → debe 2, 4, 6…).
 8. Marcar pagado: lo puede hacer el deudor o el propietario (se guarda `paid_marked_by`). Opción "pagar todo lo pendiente" por share. **Desmarcar** (con confirmación en la web): el propietario y el admin siempre; el deudor solo los pagos que marcó él mismo. El detalle muestra los últimos 12 pagos de cada share con quién los marcó.
-9. Visibilidad: un producto lo ven su propietario y sus participantes. Cada participante ve solo su share; el propietario ve todas.
+9. Visibilidad: un producto lo ven su propietario y sus participantes. Cada participante ve solo su share; el propietario ve todas. **Un participante solo ve sus propias deudas; nunca las de otros participantes. El propietario ve lo que le debe cada uno; el admin, todo.** Lo mismo en avisos y en `/me/summary`.
 
 ## Administración
 
 18. Usuarios con `is_admin`. El **primer usuario registrado** es admin; más admins desde el panel o con `npm run admin -- make-admin <username>`. Siempre debe quedar al menos un admin activo, y un admin no puede desactivarse ni quitarse el rol a sí mismo.
 19. El admin **controla todo**: pasa los permisos de productos, grupos y cargos como si fuera propietario o administrador del grupo. Los avisos de esos cambios llegan a los afectados como siempre (el actor es el admin).
-20. Usuarios: crear (devuelve enlace y QR), ver el enlace y QR de cualquiera, regenerarlo (cierra sus sesiones), renombrar, quitar foto, dar o quitar admin y **desactivar/reactivar**. No se borran usuarios: desactivar impide entrar, cierra sesiones y los quita del buscador; su historial de cargos se conserva.
-21. Ajuste **registro abierto** (por defecto sí). Cerrado: solo el admin crea cuentas y la pantalla de inicio sin sesión dice "Pide tu enlace al administrador".
+20. Usuarios: crear (devuelve enlace y QR), ver el enlace y QR de cualquiera, regenerarlo (cierra sus sesiones), renombrar, quitar foto, dar o quitar admin y **desactivar/reactivar**. No se borran usuarios: desactivar impide entrar, cierra sesiones, **borra sus suscripciones push** y los quita del buscador; su historial de cargos se conserva.
+21. Ajuste **registro abierto**, **cerrado por defecto** (migración 0005; también cierra despliegues existentes). Cerrado: solo el admin crea cuentas y la pantalla de inicio sin sesión dice "Pide tu enlace al administrador". Excepción: con la BD vacía el primer registro se permite siempre (sin PIN) y ese usuario es el admin; `/settings/public` dice entonces `openRegistration: true`. Abrirlo exige PIN (regla 27).
 
-22. **Copias de seguridad** gestionadas desde `/admin`: crear ahora, listar, descargar (`.json.gz`), restaurar (con confirmación escribiendo RESTAURAR), subir un `.json.gz` y restaurarlo, y borrar. Se guardan en **Workers KV** (binding `BACKUPS`, gratis y sin tarjeta). Automática diaria a las 03:00 de Madrid desde el cron; se conservan 14 automáticas, 5 `pre-restore` y hasta 30 manuales. Restaurar crea antes una copia `pre-restore`, reemplaza todas las tablas en un único `batch` (salvo `sessions` y `payment_events`, que se vacían) y cierra todas las sesiones. Las copias **no incluyen imágenes** (avatar y producto) por el límite de CPU; al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo. D1 Time Travel (7 días) queda como red de seguridad por CLI.
+22. **Copias de seguridad** gestionadas desde `/admin`: crear ahora, listar, descargar (`.json.gz`), restaurar (con confirmación escribiendo RESTAURAR), subir un `.json.gz` y restaurarlo, y borrar. Se guardan en **Workers KV** (binding `BACKUPS`, gratis y sin tarjeta). Automática diaria a las 03:00 de Madrid desde el cron; se conservan 14 automáticas, 5 `pre-restore` y hasta 30 manuales. Restaurar crea antes una copia `pre-restore`, reemplaza todas las tablas en un único `batch` (salvo `sessions` y `payment_events`, que se vacían, y el estado del bloqueo del PIN, que se conserva) y cierra todas las sesiones. Solo se restauran copias de migraciones compatibles sin pérdida (`COMPATIBLE_MIGRATIONS` en `backup.ts`: hoy 0003–0006; a las anteriores a 0006 se les crea el tramo de precio inicial de cada producto) y de como mucho **8 M caracteres** descomprimidas (20 MB comprimidas). Las copias **no incluyen imágenes** (avatar y producto) por el límite de CPU; al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo. D1 Time Travel (7 días) queda como red de seguridad por CLI.
 
 Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, y por usuario: enlace + copiar + QR, regenerar, renombrar, admin, desactivar), **Productos** y **Grupos** (listas globales que abren `/product?id=` y `/group?id=` con permisos de edición), **Copias** (regla 22) y **Ajustes** (registro abierto).
 
@@ -91,10 +98,12 @@ Web Push estándar (VAPID + cifrado `aes128gcm`, RFC 8291/8292) implementado con
 
 15. **Día de pago** (cron cada 5 min, desde las 08:00 de Madrid): a cada participante con el cargo del mes sin pagar, p. ej. título *"Hoy se paga Netflix"* y cuerpo *"Envíale 4,00 € a xaime. Además debes 8,00 € de meses anteriores (total 12,00 €)."* (la segunda frase solo si hay deuda previa). Marca `charges.notified_at` para no repetir. El cron también genera los cargos (`readSync` + `chargesInsert`).
 16. **Por cada cambio**:
-    - **Pagos marcados o desmarcados** → al deudor y al propietario (salvo al que actúa). **Agrupados**: se acumulan y se envían cuando pasan 5 min sin más cambios del mismo actor hacia el mismo destinatario, en un solo aviso con el nº de pagos y el total (p. ej. *"andrea ha marcado 3 pagos"* — *"Total 12,00 €: Netflix (noviembre y diciembre 2026), Spotify (diciembre 2026)."*). Marcar y desmarcar el mismo cargo dentro de la ventana se anulan. Cron cada 5 min.
-    - Te añaden a un producto, cambia tu parte o el precio, te quitan, o se archiva → al participante afectado.
+    - **Pagos marcados o desmarcados** → al deudor y al propietario (salvo al que actúa). **Agrupados**: se acumulan y se envían cuando pasan 5 min sin más cambios del mismo actor hacia el mismo destinatario (o, como mucho, 30 min después del primer evento del grupo aunque siga habiendo cambios), en un solo aviso con el nº de pagos y el total (p. ej. *"andrea ha marcado 3 pagos"* — *"Total 12,00 €: Netflix (noviembre y diciembre 2026), Spotify (diciembre 2026)."*). Marcar y desmarcar el mismo cargo dentro de la ventana se anulan. Cron cada 5 min.
+    - Te añaden a un producto, cambia tu parte o el precio (`price_changed`, solo si cambia tu parte, con el mes y la nueva parte), te quitan, se archiva o se desarchiva, se dan de alta meses atrasados o se corrige un cargo tuyo → al participante afectado.
+    - Registro bloqueado por el PIN → a todos los admins activos (`registration_locked`).
     - Te añaden o quitan de un grupo → al miembro.
-17. Si el servicio push responde 404/410, se borra esa suscripción.
+17. Solo se envía a servicios push permitidos (FCM, Mozilla, Apple, Windows; https:443, sin IP literal): en el alta, 400 `invalid_endpoint`. Si el servicio push responde 404/410, se borra esa suscripción; un 3xx (no se siguen redirecciones) o un error local (p. ej. al cifrar) no la borran. Tiempo máximo por envío: 10 s. Un endpoint que ya es de otro usuario solo cambia de dueño si coinciden sus claves (si no, 409 `subscription_conflict`).
+    - **Retención de avisos**: como mucho 500 por usuario (los más recientes); los leídos de más de 180 días se purgan (cron, una vez por hora).
 
 Frontend:
 - **PWA**: `manifest.webmanifest` (`display: standalone`, iconos 192/512 y maskable, `theme_color`), `apple-touch-icon` y metas de iOS. En iOS, push solo funciona con la app añadida a la pantalla de inicio: `/perfil` lo detecta (`navigator.standalone`) y muestra cómo hacerlo.
@@ -112,10 +121,12 @@ Sin contraseñas que recordar, códigos, SMS ni notificaciones. Cada usuario tie
 - Almacenamiento: como el usuario debe poder volver a verlo, se guarda **cifrado** (AES-256-GCM con WebCrypto; subclaves por HKDF) y se busca por HMAC. El secreto va en `CARTINOS_SECRET` (secret de Workers, 32 bytes); sin él la API responde 500. Si se pierde el secreto, todos los enlaces quedan inválidos y hay que regenerarlos con el CLI.
 - **Alta**: elegir `username`; tras crearse la cuenta se muestra el enlace con copiar y QR, y un aviso de que hay que guardarlo. Después se puede consultar siempre desde el perfil.
 - `/acceso`: el script lee `location.hash`, lo borra con `history.replaceState`, hace `POST /api/auth/key {key}` y, con la cookie de sesión, redirige a `/`.
-- Sesión: cookie `HttpOnly; Secure; SameSite=Lax`, 1 año. Tabla `sessions` con hash del token. Abrir el enlace en cualquier dispositivo crea una sesión nueva.
+- Sesión: cookie `HttpOnly; Secure; SameSite=Lax`, 1 año. Tabla `sessions` con hash del token. Abrir el enlace en cualquier dispositivo crea una sesión nueva. **Las sesiones caducan a los 180 días sin uso** (el cron borra las caducadas).
+- `/acceso` con otra sesión abierta: `POST /auth/key/check` dice de quién es la clave sin abrir sesión y la web pide confirmación antes de canjearla.
 - **Regenerar enlace** (si se filtra): invalida la clave anterior y cierra todas las sesiones del usuario.
 - **Recuperación** (enlace perdido): `npm run admin -- reset-key <username> --url <url>` (vía `wrangler d1 execute`), que imprime un enlace nuevo.
-- Rate limit en `/auth/key` y `/auth/register` por IP (en memoria, 10/min cada una).
+- Rate limit en `/auth/key` (y `/auth/key/check`, mismo contador) y `/auth/register` por IP (en memoria, 10/min cada una).
+- Límites: como mucho **50 participantes** por producto y **50 miembros** por grupo (además del creador).
 - CSRF: `SameSite=Lax` + exigir `Content-Type: application/json` + comprobar `Origin` en peticiones mutantes.
 - Todo en un módulo aislado (`apps/api/src/auth.ts`), por si más adelante se añaden passkeys.
 
@@ -125,11 +136,13 @@ Los tipos de request/response viven en `packages/shared/src/api.ts` y son el con
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| POST | `/auth/register` | `{username}` → crea usuario + sesión, devuelve `{user, accessLink}` (201) |
+| POST | `/auth/register` | `{username, pin?}` → crea usuario + sesión, devuelve `{user, accessLink}` (201). PIN: regla 27 |
 | POST | `/auth/key` | `{key}` → sesión |
+| POST | `/auth/key/check` | `{key}` → `{user}` sin abrir sesión (confirmación en `/acceso`) |
 | POST | `/auth/key/rotate` | nueva `access_key`, cierra las demás sesiones |
 | POST | `/auth/logout` | |
 | GET | `/me` | usuario actual + resumen: total que debo / me deben |
+| GET | `/me/summary` | resumen personal (regla 26) |
 | PATCH | `/me` | `{username}` (regla 1, 409 si existe) |
 | GET | `/me/access-link` | devuelve el enlace personal completo (`Cache-Control: no-store`) |
 | PUT / DELETE | `/me/avatar` | sube (cuerpo binario `image/webp`, máx. 100 KB) / elimina |
@@ -137,21 +150,24 @@ Los tipos de request/response viven en `packages/shared/src/api.ts` y son el con
 | GET | `/users?q=` | búsqueda por prefijo de username (para añadir participantes) |
 | GET/POST | `/products` | listar con saldos ya calculados para la home (`myDebtCents` o `owedBy: [{user, cents}]`) / crear |
 | GET/PATCH/DELETE | `/products/:id` | detalle con shares y saldos / editar (nombre, coste y shares en un `ProductInput`) / archivar |
+| POST | `/products/:id/unarchive` · `/products/:id/purge` | desarchivar / borrar definitivamente `{name}` (regla 24) |
 | PUT / DELETE / GET | `/products/:id/image` | igual que el avatar (WebP, 256 px, máx. 100 KB, `ETag`); escriben el propietario y el admin |
 | POST | `/charges/:id/pay` · `/charges/:id/unpay` | reglas 8 |
+| PATCH | `/charges/:id` | `{amountCents}` corrige un cargo no pagado; 0 = condonado (regla 23) |
 | POST | `/shares/:id/pay-all` | paga todo lo pendiente |
+| POST | `/shares/:id/charges` | `{from, to, amountCents}` meses anteriores sin pagar (regla 23) |
 | GET/POST | `/groups` | mis grupos con nº de miembros y saldos / crear `{name, memberIds}` |
 | GET/PATCH/DELETE | `/groups/:id` | detalle (miembros, productos visibles, saldos del grupo) / renombrar / borrar (admin) |
 | PUT | `/groups/:id/members` | reemplaza miembros `{userIds}` (admin; él siempre se mantiene) |
 | POST | `/groups/:id/leave` | salir del grupo (no admin) |
 | GET | `/push/public-key` | clave pública VAPID |
-| POST / DELETE | `/push/subscriptions` | alta `{endpoint, keys:{p256dh, auth}}` / baja `{endpoint}` |
+| POST / DELETE | `/push/subscriptions` | alta `{endpoint, keys:{p256dh, auth}}` (400 `invalid_endpoint` si el servicio no está permitido, 409 `subscription_conflict` si el endpoint es de otro usuario con otras claves) / baja `{endpoint}` |
 | GET | `/notifications?before=` | historial paginado (30) + `unread` |
 | POST | `/notifications/read` | marca todas como leídas |
-| GET | `/health` · `/settings/public` | comprobación de vida · registro abierto (sin sesión) |
+| GET | `/health` · `/settings/public` | comprobación de vida · registro abierto y fin del bloqueo por PIN (sin sesión) |
 | — | `/admin/*` | administración y copias de seguridad: ver `packages/shared/src/api.ts` (secciones Administración y Copias) |
 
-`ProductInput` y los productos devueltos incluyen `groupId` / `group: {id, name} | null` y `billingDay`. `MeResponse` incluye `unreadNotifications`.
+`ProductInput` y los productos devueltos incluyen `groupId` / `group: {id, name} | null` y `billingDay`; `ProductInput.priceFrom` y `ProductDetail.prices` (regla 25). `MeResponse` incluye `unreadNotifications`.
 
 Errores: `{error: {code, message}}` con el status HTTP correcto. Validación manual en `packages/shared/src/validate.ts`.
 
@@ -221,6 +237,8 @@ Cada fase termina con `npm run check` (type-check + tests) en verde y un PR pequ
 **F5. Grupos y notificaciones** ✅ (reglas 10–17).
 
 **F6. Administración, copias, desmarcar pagos y avisos de pagos agrupados** ✅ (reglas 8, 16 y 18–22).
+
+**F7. Correcciones, archivados, precios, resumen y PIN** ✅ (reglas 23–28; migración 0006).
 
 ## Convenciones para agentes
 

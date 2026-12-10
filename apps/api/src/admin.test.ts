@@ -54,10 +54,11 @@ test('el primer usuario es admin y el segundo no; /admin/* exige admin', async (
 
 test('registro cerrado: 403 registration_closed; el admin sigue creando cuentas', async () => {
   const anon = env.client();
-  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: true });
-  assert.deepEqual((await admin.patch('/api/admin/settings', { openRegistration: false })).json, { openRegistration: false });
-  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: false });
-  assert.deepEqual((await admin.get('/api/admin/settings')).json, { openRegistration: false });
+  const closed = { openRegistration: false, registrationPinSet: true, registrationLockedUntil: null, failedPinAttempts: 0 };
+  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: true, registrationLockedUntil: null });
+  assert.deepEqual((await admin.patch('/api/admin/settings', { openRegistration: false })).json, closed);
+  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: false, registrationLockedUntil: null });
+  assert.deepEqual((await admin.get('/api/admin/settings')).json, closed);
   const r = await anon.post('/api/auth/register', { username: 'nuevo' });
   assert.equal(r.status, 403);
   assert.equal(r.json.error.code, 'registration_closed');
@@ -166,7 +167,7 @@ test('bypass: el admin edita un producto ajeno y marca pagos; avisan al propieta
   assert.deepEqual(view.shares.map((s) => [s.user.id, s.unpaidCents]), [[ids.bob, 400]]);
 
   const body = (shares: { userId: number; kind: string; value: number }[], groupId: number | null = null) =>
-    ({ name: 'Netflix 4K', monthlyCostCents: 1800, billingDay: 15, groupId, shares });
+    ({ name: 'Netflix 4K', monthlyCostCents: 1800, priceFrom: '2026-12', billingDay: 15, groupId, shares });
   // Reglas del propietario intactas: Ana no puede tener share en su producto.
   assert.equal((await admin.patch(`/api/products/${p.id}`, body([{ userId: ids.ana, kind: 'fixed', value: 100 }]))).status, 400);
   // groupId: grupo del que el propietario (no el admin) es miembro.

@@ -1,4 +1,16 @@
 import {
+  addMonths,
+  comparePeriods,
+  lastDuePeriod,
+  PERCENT_SCALE,
+  periodOf,
+  periodRange,
+  priceAt,
+  shareAmountCents,
+  type Period,
+  type ShareKind,
+  type SummaryItem,
+  type SummaryResponse,
   normalizeUsername,
   validateUsername,
   type AccessLinkResponse,
@@ -7,13 +19,14 @@ import {
   type UserSearchResponse,
 } from '@cartinos/shared';
 import { requireUser, type Ctx } from '../context.ts';
-import { all, first, toBytes } from '../d1.ts';
+import { all, first, stmt, toBytes } from '../d1.ts';
 import { accessLink, decryptKey } from '../crypto.ts';
 import { badRequest, isUniqueViolation, readJson, type Reply, type Router } from '../http.ts';
 import { usernameTaken } from '../auth.ts';
 import { imageReply, readWebp, type ImageRow } from '../images.ts';
-import { chargesInsert, readSync, totalsFor } from '../ledger.ts';
+import { after, chargesInsert, currentPrice, parsePrices, pricesSql, readSync, totalsFor } from '../ledger.ts';
 import { nextVersion, toUserPublic, USER_COLS, type UserRow } from '../model.ts';
+import { compact } from '../notify.ts';
 
 /** UPDATE … RETURNING del usuario actual. */
 async function updateMe(ctx: Ctx, set: string, ...params: unknown[]): Promise<Reply> {
@@ -21,7 +34,111 @@ async function updateMe(ctx: Ctx, set: string, ...params: unknown[]): Promise<Re
   return { json: { user: toUserPublic(user!) } satisfies UpdateMeResponse };
 }
 
+type ProductCols = { id: number; name: string; image_updated_at: string | null; archived_at: string | null; billing_day: number; prices: string };
+type ParticipantRow = ProductCols & {
+  kind: ShareKind; value: number; end_period: string | null; paid: number; owed: number; months: number; since: string | null;
+};
+type OwnerRow = ProductCols & {
+  start_period: string; pauses: string; active: string; receivable: number; charged: string;
+};
+
+/** Parte en puntos básicos de `cents` sobre `total` (0 si total ≤ 0). */
+const bp = (cents: number, total: number) => (total > 0 ? Math.round((cents * PERCENT_SCALE) / total) : 0);
+
+/**
+ * Regla 26. Propietario: meses facturados = de start_period al último día de pago llegado (o al mes anterior al
+ * archivado), sin las pausas de un desarchivado (regla 24), más los meses con cargos (p. ej. atrasados, regla 23).
+ * Lo que le ha costado = Σ precio de cada mes (historial, regla 25) − Σ cargos de los demás en esos meses
+ * (pagados o no: lo no pagado es lo que le deben). Un condonado (0) lo paga él.
+ */
+function ownerItem(r: OwnerRow, now: Date): SummaryItem {
+  const prices = parsePrices(r.prices);
+  let last = lastDuePeriod(now, r.billing_day);
+  if (r.archived_at !== null) {
+    const before = addMonths(periodOf(new Date(r.archived_at)), -1);
+    if (comparePeriods(before, last) < 0) last = before;
+  }
+  const pauses = JSON.parse(r.pauses) as [string, string][];
+  const charged = new Map(JSON.parse(r.charged) as [string, number][]);
+  const months = new Set<Period>(periodRange(r.start_period, last).filter((m) => !pauses.some(([a, b]) => m >= a && m <= b)));
+  for (const m of charged.keys()) months.add(m);
+  let paid = 0;
+  for (const m of months) paid += priceAt(prices, m) - (charged.get(m) ?? 0);
+  const active = r.archived_at === null ? (JSON.parse(r.active) as [ShareKind, number][]) : [];
+  const cost = currentPrice(prices, now, r.billing_day);
+  const others = active.reduce((n, [kind, value]) => n + shareAmountCents(cost, kind, value), 0);
+  const sorted = [...months].sort();
+  return {
+    product: { id: r.id, name: r.name, imageVersion: r.image_updated_at, archived: r.archived_at !== null },
+    role: 'owner',
+    paidCents: paid,
+    owedCents: 0,
+    receivableCents: r.receivable,
+    shareBasisPoints: r.archived_at === null ? bp(cost - others, cost) : 0,
+    spendBasisPoints: 0,
+    months: sorted.length,
+    since: sorted[0] ?? null,
+  };
+}
+
+function participantItem(r: ParticipantRow, now: Date): SummaryItem {
+  const cost = currentPrice(parsePrices(r.prices), now, r.billing_day);
+  const active = r.end_period === null && r.archived_at === null;
+  return {
+    product: { id: r.id, name: r.name, imageVersion: r.image_updated_at, archived: r.archived_at !== null },
+    role: 'participant',
+    paidCents: r.paid,
+    owedCents: r.owed,
+    receivableCents: 0,
+    shareBasisPoints: !active ? 0 : r.kind === 'percent' ? r.value : bp(shareAmountCents(cost, r.kind, r.value), cost),
+    spendBasisPoints: 0,
+    months: r.months,
+    since: r.since,
+  };
+}
+
+const PRODUCT_COLS = `p.id, p.name, p.image_updated_at, p.archived_at, p.billing_day, ${pricesSql('p')} AS prices`;
+
 export function userRoutes(router: Router<Ctx>): void {
+  /**
+   * Regla 26: resumen personal. Sincroniza y lee en un único batch con dos consultas agregadas (sin N+1): una fila por
+   * participación (regla 9: solo las propias) y una por producto propio con sus tramos, pausas, partes activas y
+   * Σ de cargos por mes. Los meses facturados del participante son sus cargos con importe > 0 (no los condonados).
+   */
+  router.add('GET', '/api/me/summary', async (ctx) => {
+    const user = requireUser(ctx);
+    const { db } = ctx;
+    const now = ctx.now();
+    const pre = compact([chargesInsert(db, await readSync(db, user.id), now)]);
+    const [parts, owned] = after(await db.batch([
+      ...pre,
+      stmt(db, `SELECT ${PRODUCT_COLS}, s.kind, s.value, s.end_period,
+                       coalesce(sum(CASE WHEN c.paid_at IS NOT NULL THEN c.amount_cents END), 0) AS paid,
+                       coalesce(sum(CASE WHEN c.paid_at IS NULL THEN c.amount_cents END), 0) AS owed,
+                       count(CASE WHEN c.amount_cents > 0 THEN 1 END) AS months,
+                       min(CASE WHEN c.amount_cents > 0 THEN c.period END) AS since
+                FROM shares s JOIN products p ON p.id = s.product_id LEFT JOIN charges c ON c.share_id = s.id
+                WHERE s.user_id = ?1 GROUP BY s.id`, user.id),
+      stmt(db, `SELECT ${PRODUCT_COLS}, p.start_period,
+                       (SELECT json_group_array(json_array(from_period, to_period)) FROM product_pauses pz WHERE pz.product_id = p.id) AS pauses,
+                       (SELECT json_group_array(json_array(kind, value)) FROM shares sa WHERE sa.product_id = p.id AND sa.end_period IS NULL) AS active,
+                       (SELECT coalesce(sum(c.amount_cents), 0) FROM charges c JOIN shares s ON s.id = c.share_id
+                        WHERE s.product_id = p.id AND c.paid_at IS NULL) AS receivable,
+                       (SELECT json_group_array(json_array(period, total)) FROM (
+                          SELECT c.period, sum(c.amount_cents) AS total FROM charges c JOIN shares s ON s.id = c.share_id
+                          WHERE s.product_id = p.id GROUP BY c.period)) AS charged
+                FROM products p WHERE p.owner_id = ?1`, user.id),
+    ]), pre) as [ParticipantRow[], OwnerRow[]];
+    const items = [...parts.map((r) => participantItem(r, now)), ...owned.map((r) => ownerItem(r, now))];
+    const totalPaid = items.reduce((n, i) => n + Math.max(0, i.paidCents), 0);
+    for (const i of items) i.spendBasisPoints = bp(Math.max(0, i.paidCents), totalPaid);
+    items.sort((a, b) => b.paidCents - a.paidCents || a.product.name.localeCompare(b.product.name, 'es'));
+    const totals = items.reduce((t, i) => ({
+      paidCents: t.paidCents + i.paidCents, owedCents: t.owedCents + i.owedCents, receivableCents: t.receivableCents + i.receivableCents,
+    }), { paidCents: 0, owedCents: 0, receivableCents: 0 });
+    return { json: { items, totals } satisfies SummaryResponse };
+  });
+
   router.add('GET', '/api/me', async (ctx) => {
     const user = requireUser(ctx);
     const pending = chargesInsert(ctx.db, await readSync(ctx.db, user.id), ctx.now());

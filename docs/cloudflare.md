@@ -13,12 +13,18 @@ npx wrangler d1 create cartinos                      # copia el database_id en a
 npx wrangler kv namespace create BACKUPS             # copia el id en kv_namespaces de apps/api/wrangler.jsonc
 npm run db:migrate:remote                            # crea las tablas en D1
 openssl rand -hex 32 > ~/cartinos-secret.txt         # GUÁRDALO fuera del repo
-npx wrangler secret put CARTINOS_SECRET --config apps/api/wrangler.jsonc < cartinos-secret.txt
+npx wrangler secret put CARTINOS_SECRET --config apps/api/wrangler.jsonc < ~/cartinos-secret.txt
 npm run vapid                                        # opcional (push): sigue las instrucciones que imprime
 npm run deploy                                       # build de la web + wrangler deploy
 ```
 
-La primera vez, Cloudflare pide elegir el subdominio de `workers.dev` de la cuenta. La URL final la imprime `wrangler deploy`. Abre la URL, regístrate y guarda tu enlace personal. El primer usuario registrado es el administrador (`/admin`).
+La primera vez, Cloudflare pide elegir el subdominio de `workers.dev` de la cuenta. La URL final la imprime `wrangler deploy`.
+
+**Tras desplegar, en seguida:**
+
+1. Abre la URL y **regístrate el primero**: con la base de datos vacía el registro está abierto solo para ese primer usuario (sin PIN), que es el administrador (`/admin`). Guarda tu enlace personal. Si al entrar no eres admin, alguien se te adelantó: borra la base de datos y vuelve a empezar.
+2. El registro **viene cerrado**: los demás no pueden darse de alta. O creas tú las cuentas en `/admin` → Usuarios, o
+3. en `/admin` → Ajustes **fijas un PIN de registro** de 4 dígitos y **abres el registro** si quieres. Pasa el PIN a quien vaya a apuntarse; tras 3 fallos seguidos el registro se bloquea 72 h y te llega un aviso (puedes desbloquearlo antes). Ciérralo cuando se haya apuntado todo el mundo.
 
 ## 2. Configuración
 
@@ -29,8 +35,8 @@ La primera vez, Cloudflare pide elegir el subdominio de `workers.dev` de la cuen
 | `CARTINOS_SECRET` | `wrangler secret put` | 32 bytes (hex o base64). Cifra los enlaces de acceso. **Si se pierde o cambia, todos los enlaces dejan de valer.** |
 | `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` | `vars` en `apps/api/wrangler.jsonc` | Clave pública VAPID (de `npm run vapid`) y contacto `mailto:`. Vacía = sin push: los avisos solo quedan en el historial y `GET /api/push/public-key` responde 503. |
 | `VAPID_PRIVATE_KEY` | `wrangler secret put VAPID_PRIVATE_KEY` | Escalar privado del par VAPID. Si se cambia el par, cada dispositivo debe volver a activar los avisos. |
-| Cron | `triggers.crons` en `apps/api/wrangler.jsonc` | Cada 5 min (`*/5 * * * *`): genera cargos, avisa del día de pago desde las 08:00 de Madrid, agrupa los avisos de pagos (regla 16), envía y reintenta push pendientes (48 h) y en la hora de las 03:00 hace la copia automática. |
-| Registro abierto | `/admin` → Ajustes | Por defecto sí. Cerrado: solo el admin crea cuentas. |
+| Cron | `triggers.crons` en `apps/api/wrangler.jsonc` | Cada 5 min (`*/5 * * * *`): genera cargos, avisa del día de pago desde las 08:00 de Madrid, agrupa los avisos de pagos (regla 16), envía y reintenta push pendientes (48 h; libera los envíos de invocaciones que murieron) y en la hora de las 03:00 hace la copia automática (independiente del resto). Una vez por hora **purga** las sesiones sin uso en 180 días, los avisos leídos de más de 180 días y los que pasen de 500 por usuario. |
+| Registro abierto y PIN | `/admin` → Ajustes | Por defecto cerrado: solo el admin crea cuentas. Para abrirlo hay que fijar antes un PIN de 4 dígitos (se guarda como HMAC). Desde ahí también se desbloquea tras 3 fallos de PIN. |
 | URL pública | — | No se configura: se toma del origen de cada petición. |
 | Local | `apps/api/.dev.vars` | Copia de `.dev.vars.example`. No se sube (`.gitignore`). |
 
@@ -52,12 +58,16 @@ Aplica las migraciones **antes** del deploy: el código nuevo espera el esquema 
 
 `0004_payment_events.sql` añade la cola de avisos de pagos agrupados; las copias hechas con `0003` se siguen pudiendo restaurar.
 
+`0005_security.sql` **cierra el registro** (también en despliegues que ya lo tenían abierto) y añade el índice para purgar sesiones caducadas. Para volver a abrirlo: fija un PIN y ábrelo en `/admin` → Ajustes.
+
+`0006_prices.sql` crea el historial de precios (`product_prices`, con un tramo por producto: su precio actual desde que empezó), las pausas de los desarchivados (`product_pauses`) y la marca de cargos corregidos a mano (`charges.adjusted_at`). Las copias de `0003` a `0005` se siguen pudiendo restaurar: a cada producto se le crea su tramo inicial.
+
 Volver a una versión anterior: `npx wrangler rollback --config apps/api/wrangler.jsonc` (no deshace migraciones de D1).
 
 ## 4. Mantenimiento
 
 **Copias de seguridad**
-- Desde `/admin` → Copias: crear, descargar (`.json.gz`), restaurar, subir un `.json.gz` y borrar. Se guardan en KV (`BACKUPS`). Automática cada día a las 03:00 de Madrid; se conservan 14 automáticas, 30 manuales y 5 `pre-restore` (la que se crea sola antes de cada restauración). Solo se restauran copias de un esquema compatible (hoy, hechas con 0003 o 0004). Restaurar reemplaza todas las tablas (salvo las imágenes actuales, que se conservan), vacía `sessions` y `payment_events` y cierra todas las sesiones: cada uno vuelve a entrar con su enlace (los enlaces son los de la copia y solo valen con el mismo `CARTINOS_SECRET`).
+- Desde `/admin` → Copias: crear, descargar (`.json.gz`), restaurar, subir un `.json.gz` y borrar. Se guardan en KV (`BACKUPS`). Automática cada día a las 03:00 de Madrid; se conservan 14 automáticas, 30 manuales y 5 `pre-restore` (la que se crea sola antes de cada restauración). Solo se restauran copias de un esquema compatible (hoy, hechas con 0003 a 0006) y de como mucho 20 MB comprimidas y 8 M caracteres descomprimidas. Restaurar reemplaza todas las tablas (salvo las imágenes actuales, que se conservan), vacía `sessions` y `payment_events` y cierra todas las sesiones: cada uno vuelve a entrar con su enlace (los enlaces son los de la copia y solo valen con el mismo `CARTINOS_SECRET`).
 - D1 Time Travel guarda 7 días en el plan gratuito. Restaurar a un momento: `npx wrangler d1 time-travel restore cartinos --timestamp=<ISO8601> --config apps/api/wrangler.jsonc`.
 - Copia fuera de Cloudflare (recomendado, p. ej. semanal desde tu homelab con cron):
   ```sh
@@ -67,7 +77,7 @@ Volver a una versión anterior: `npx wrangler rollback --config apps/api/wrangle
 
 **Enlace de acceso perdido**: un admin lo ve en `/admin` → Usuarios (enlace y QR) y puede regenerarlo. Si quien lo perdió es el único admin:
 ```sh
-CARTINOS_SECRET=$(cat cartinos-secret.txt) npm run admin -- reset-key <username> --url https://cartinos.<sub>.workers.dev
+CARTINOS_SECRET=$(cat ~/cartinos-secret.txt) npm run admin -- reset-key <username> --url https://cartinos.<sub>.workers.dev
 ```
 Imprime un enlace nuevo y cierra las sesiones de ese usuario.
 

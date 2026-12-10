@@ -13,6 +13,11 @@ const KIND_ICON: Record<NotificationKind, IconName> = {
   product_archived: 'archive',
   group_added: 'groups',
   group_removed: 'personRemove',
+  charges_added: 'history',
+  charge_changed: 'edit',
+  product_unarchived: 'unarchive',
+  price_changed: 'trending',
+  registration_locked: 'lock',
 };
 
 const list = $('#notification-list');

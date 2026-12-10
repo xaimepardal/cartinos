@@ -62,7 +62,7 @@ async function groupDetail(ctx: Ctx, viewerId: number, groupId: number, pre: Stm
   ]), all) as [GroupRow[], MemberRow[], TotalsRow[], ...unknown[][]];
   const [summary] = summaries(groups, members, totals, viewerId, admin);
   if (!summary) return null;
-  const products = buildList(list, viewerId, admin).views.filter((v) => v.listed).map((v) => v.summary);
+  const products = buildList(list, viewerId, ctx.now(), admin).views.filter((v) => v.listed).map((v) => v.summary);
   return { ...summary, products };
 }
 

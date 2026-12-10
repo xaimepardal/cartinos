@@ -85,6 +85,7 @@ test('cambio de coste y de share solo afecta a cargos no pagados del mes en curs
   const r = await xaime.patch(`/api/products/${p.id}`, {
     name: 'Spotify Familiar',
     monthlyCostCents: 2000,
+    priceFrom: '2027-01',
     shares: [
       { userId: ids.andrea, kind: 'percent', value: 2500 },
       { userId: ids.juan, kind: 'fixed', value: 300 },

@@ -1,5 +1,5 @@
 import { formatCents, type AdminProductListResponse, type ProductSummary, type Totals } from '@cartinos/shared';
-import { h, productThumb, userAvatar } from './ui.ts';
+import { h, monthLabel, monthsText, productThumb, userAvatar } from './ui.ts';
 
 /** Fila de producto de la home (también en el detalle de grupo). */
 export function productItem(p: ProductSummary): HTMLLIElement {
@@ -11,7 +11,13 @@ export function productItem(p: ProductSummary): HTMLLIElement {
   if (p.myDebtCents !== null && p.myDebtCents > 0) {
     settled = false;
     content.append(
-      h('span', { class: 'list-item__supporting' }, 'Debes ', h('span', { class: 'amount-owe' }, formatCents(p.myDebtCents))),
+      h(
+        'span',
+        { class: 'list-item__supporting' },
+        'Debes ',
+        h('span', { class: 'amount-owe' }, formatCents(p.myDebtCents)),
+        p.myDebtSince ? ` · desde ${monthLabel(p.myDebtSince)} (${monthsText(p.myDebtMonths)})` : null,
+      ),
     );
   }
   if (p.isOwner && owedTotal > 0) {
@@ -21,9 +27,17 @@ export function productItem(p: ProductSummary): HTMLLIElement {
       h(
         'span',
         { class: 'chips' },
-        ...debtors.map((o) =>
-          h('span', { class: 'chip', title: o.user.username }, userAvatar(o.user, 'avatar--xs'), h('span', { class: 'visually-hidden' }, `${o.user.username}: `), formatCents(o.cents)),
-        ),
+        ...debtors.map((o) => {
+          const since = o.since ? `desde ${monthLabel(o.since)} (${monthsText(o.months)})` : '';
+          return h(
+            'span',
+            { class: 'chip', title: since ? `${o.user.username}: ${formatCents(o.cents)} ${since}` : o.user.username },
+            userAvatar(o.user, 'avatar--xs'),
+            h('span', { class: 'visually-hidden' }, `${o.user.username}: `),
+            formatCents(o.cents),
+            o.since ? h('span', { class: 'chip__meta' }, h('span', { 'aria-hidden': 'true' }, `· ${monthsText(o.months)}`), h('span', { class: 'visually-hidden' }, ` ${since}`)) : null,
+          );
+        }),
       ),
     );
   }
@@ -49,7 +63,7 @@ function productRow(p: ProductSummary, content: HTMLElement, dimmed: boolean): H
 type AdminProduct = AdminProductListResponse['products'][number];
 
 /** Fila del panel de administración: propietario, participantes y deuda total (no la mía). Archivados atenuados. */
-export function adminProductItem(p: AdminProduct): HTMLLIElement {
+export function adminProductItem(p: AdminProduct, actions: HTMLElement | null = null): HTMLLIElement {
   const n = p.participants;
   const headline = h('span', { class: 'list-item__headline' }, p.name);
   const content = h(
@@ -61,7 +75,9 @@ export function adminProductItem(p: AdminProduct): HTMLLIElement {
       ? h('span', { class: 'list-item__supporting' }, 'Deuda total ', h('span', { class: 'amount-owe' }, formatCents(p.debtCents)))
       : h('span', { class: 'list-item__supporting' }, 'Al día'),
   );
-  return productRow(p, content, p.archived);
+  const li = productRow(p, content, p.archived);
+  if (actions) li.append(actions);
+  return li;
 }
 
 /** Saldos sumados desde las filas (lo que debo y lo que me deben). */

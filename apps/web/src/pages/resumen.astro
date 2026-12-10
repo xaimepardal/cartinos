@@ -1,0 +1,36 @@
+---
+import App from '../layouts/App.astro';
+import Icon from '../components/Icon.astro';
+---
+
+<App title="Resumen" back="/perfil">
+  <p id="loading" class="loading">Cargando…</p>
+
+  <section id="summary" class="stack" hidden aria-labelledby="summary-title">
+    <h2 id="summary-title" class="headline">Tu resumen</h2>
+    <p class="body-medium">
+      Lo que llevas pagado en cada servicio, lo pendiente y cuánto pesa cada uno en tu gasto. Como propietario, lo que te ha
+      costado a ti (el precio de cada mes menos las partes de los demás).
+    </p>
+    <ul id="summary-list" class="list" aria-label="Servicios"></ul>
+    <section id="summary-totals" class="card stack summary-totals" aria-labelledby="totals-title">
+      <h3 id="totals-title" class="section-title">Totales</h3>
+      <dl class="summary-totals__grid">
+        <div><dt>Pagado</dt><dd id="t-paid"></dd></div>
+        <div><dt>Debes</dt><dd id="t-owed"></dd></div>
+        <div><dt>Te deben</dt><dd id="t-receivable"></dd></div>
+      </dl>
+    </section>
+  </section>
+
+  <div id="empty" class="empty-state" hidden>
+    <Icon name="pieChart" />
+    <p class="headline">Aún no hay nada que resumir</p>
+    <p class="body-medium">Cuando crees un producto o te añadan a uno, aquí verás cuánto llevas pagado en cada servicio.</p>
+    <a class="btn btn--tonal" href="/">Ir a tus productos</a>
+  </div>
+</App>
+
+<script>
+  import '../scripts/resumen.ts';
+</script>

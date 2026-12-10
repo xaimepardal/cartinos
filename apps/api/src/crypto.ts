@@ -1,5 +1,6 @@
 // WebCrypto: funciona igual en Workers y en Node (tests y CLI de admin).
-export type Keys = { enc: CryptoKey; mac: CryptoKey };
+/** `pin`: HMAC del PIN de registro (regla 27), subclave propia para no mezclarlo con las claves de acceso. */
+export type Keys = { enc: CryptoKey; mac: CryptoKey; pin: CryptoKey };
 
 const te = new TextEncoder();
 
@@ -33,6 +34,7 @@ export async function deriveKeys(secret: Uint8Array<ArrayBuffer>): Promise<Keys>
   return {
     enc: await crypto.subtle.deriveKey(params('cartinos/access-key/enc'), ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']),
     mac: await crypto.subtle.deriveKey(params('cartinos/access-key/mac'), ikm, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']),
+    pin: await crypto.subtle.deriveKey(params('cartinos/registration-pin/mac'), ikm, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']),
   };
 }
 
@@ -43,6 +45,10 @@ export const sha256 = async (value: string): Promise<string> =>
 
 export const keyLookup = async (keys: Keys, key: string): Promise<string> =>
   toHex(new Uint8Array(await crypto.subtle.sign('HMAC', keys.mac, te.encode(key))));
+
+/** Regla 27: el PIN nunca se guarda en claro; solo su HMAC (sin el secreto, 4 dígitos no se pueden probar offline). */
+export const pinHash = async (keys: Keys, pin: string): Promise<string> =>
+  toHex(new Uint8Array(await crypto.subtle.sign('HMAC', keys.pin, te.encode(`pin:${pin}`))));
 
 const TAG = 16;
 

@@ -1,4 +1,7 @@
 import {
+  addMonths,
+  comparePeriods,
+  firstPeriod,
   formatCents,
   parseEuros,
   parsePercent,
@@ -9,6 +12,8 @@ import {
   type GroupListResponse,
   type GroupRef,
   type GroupSummary,
+  type Period,
+  type PricePoint,
   type ShareKind,
   type UserPublic,
 } from '@cartinos/shared';
@@ -17,11 +22,13 @@ import { attachUserSearch } from '../lib/user-search.ts';
 import {
   $,
   api,
+  currentPeriod,
   h,
   handleError,
   HttpError,
   hundredthsToInput,
   loadMe,
+  monthLabel,
   processImage,
   productThumb,
   setFieldError,
@@ -45,9 +52,15 @@ const sharesError = $('#shares-error');
 const saveBtn = $<HTMLButtonElement>('#save');
 const fileInput = $<HTMLInputElement>('#image-input');
 const removeBtn = $('#image-remove');
+const priceFromField = $('#price-from-field');
+const priceFromSelect = $<HTMLSelectElement>('#price-from');
+/** Meses que se ofrecen para un cambio de precio: el en curso y los 12 siguientes. */
+const PRICE_FROM_MONTHS = 13;
 
 let productId: number | null = location.pathname.includes('/edit') ? Number(new URLSearchParams(location.search).get('id')) : null;
 let existing: ProductDetail | null = null;
+/** Alta (no edición) al cargar la página; se mantiene aunque un fallo de imagen pase el formulario a modo edición. */
+const creating = productId === null;
 let myId = 0;
 /** Propietario del producto (yo al crear). Nunca puede ser participante (regla 2). */
 let ownerId = 0;
@@ -99,7 +112,59 @@ function fill(p: ProductDetail): void {
   nameInput.value = p.name;
   priceInput.value = hundredthsToInput(p.monthlyCostCents);
   dayInput.value = String(p.billingDay);
+  const future = scheduledPrice(p);
+  if (future) {
+    // Se edita sobre el último precio (el programado): dejarlo igual conserva la programación.
+    priceInput.value = hundredthsToInput(future.monthlyCostCents);
+    const note = $('#price-scheduled');
+    note.textContent =
+      `Hay un cambio programado: ${formatCents(future.monthlyCostCents)} desde ${monthLabel(future.from)} (ahora ${formatCents(p.monthlyCostCents)}). ` +
+      `Para cancelarlo, guarda ${formatCents(p.monthlyCostCents)} desde ${monthLabel(future.from)}.`;
+    note.hidden = false;
+  }
   for (const s of p.shares) addRow(s.user, s.kind, hundredthsToInput(s.value));
+}
+
+// ---- Precio por tramos (regla 25) ----
+
+/** Tramo futuro ya programado, si lo hay. */
+function scheduledPrice(p: ProductDetail): PricePoint | null {
+  const now = currentPeriod();
+  return (p.prices ?? []).filter((x) => comparePeriods(x.from, now) > 0).at(-1) ?? null;
+}
+
+/** Precio con el que se compara el formulario: el programado si lo hay; si no, el vigente. */
+const referencePrice = (p: ProductDetail): number => scheduledPrice(p)?.monthlyCostCents ?? p.monthlyCostCents;
+
+let priceFromTouched = false;
+priceFromSelect.addEventListener('change', () => (priceFromTouched = true));
+
+/** Rellena el selector: mes en curso y siguientes; por defecto, el próximo mes con día de pago pendiente. */
+function renderPriceFromOptions(): void {
+  const now = currentPeriod();
+  const keep = priceFromTouched ? priceFromSelect.value : null;
+  const future = existing ? scheduledPrice(existing) : null;
+  const periods: Period[] = Array.from({ length: PRICE_FROM_MONTHS }, (_, i) => addMonths(now, i));
+  if (future && !periods.includes(future.from)) periods.push(future.from);
+  const def = future?.from ?? firstPeriod(new Date(), billingDay() ?? existing?.billingDay ?? 1);
+  priceFromSelect.replaceChildren(
+    ...periods.map((p) => {
+      const label = monthLabel(p);
+      const extra = p === now ? ' (mes en curso)' : p === def && !future ? ' (próximo pago)' : '';
+      return h('option', { value: p }, `${label.charAt(0).toUpperCase()}${label.slice(1)}${extra}`);
+    }),
+  );
+  priceFromSelect.value = keep && periods.includes(keep) ? keep : def;
+}
+
+/** Al editar: ¿hay que enviar priceFrom y mostrar el selector? */
+function priceChange(cost: number | null): { show: boolean; send: Period | undefined } {
+  if (!existing || cost === null || cost === 0) return { show: false, send: undefined };
+  const future = scheduledPrice(existing);
+  const changed = cost !== referencePrice(existing);
+  if (changed) return { show: true, send: priceFromSelect.value };
+  // Sin cambios pero con tramo programado: se reenvía su mes para no moverlo (idempotente).
+  return { show: false, send: future?.from };
 }
 
 // ---- Imagen ----
@@ -260,6 +325,9 @@ function update(): boolean {
 
   const day = billingDay();
   setFieldError(dayInput, dayInput.value && day === null ? 'Entre 1 y 31.' : null);
+  const wasHidden = priceFromField.hidden;
+  priceFromField.hidden = !priceChange(cost).show;
+  if (!priceFromField.hidden && (wasHidden || !priceFromTouched)) renderPriceFromOptions();
   let valid = nameInput.value.trim().length > 0 && cost !== null && cost > 0 && day !== null;
   let assigned = 0;
   for (const r of rows) {
@@ -300,6 +368,7 @@ function showServerError(err: HttpError): boolean {
   if (f === 'name') setFieldError(nameInput, err.message);
   else if (f === 'monthlyCostCents') setFieldError(priceInput, err.message);
   else if (f === 'billingDay') setFieldError(dayInput, err.message);
+  else if (f === 'priceFrom') setFieldError(priceFromSelect, err.message);
   else if (f === 'groupId') toast(err.message);
   else if (f?.startsWith('shares[')) {
     const row = rows[Number(f.slice(7, -1))];
@@ -322,6 +391,8 @@ form.addEventListener('submit', async (e) => {
     groupId: groupSelect.value ? Number(groupSelect.value) : null,
     shares: rows.map((r) => ({ userId: r.user.id, kind: r.kind, value: rowValue(r) as number })),
   };
+  const priceFrom = priceChange(input.monthlyCostCents).send;
+  if (priceFrom) input.priceFrom = priceFrom;
   saveBtn.disabled = true;
 
   let saved: ProductDetail;
@@ -349,7 +420,8 @@ form.addEventListener('submit', async (e) => {
     toast('Producto guardado, pero la imagen no se pudo subir. Vuelve a intentarlo.');
     return;
   }
-  location.href = `/product?id=${saved.id}`;
+  // Al crear se vuelve a la lista (donde aparece el producto nuevo); al editar, al detalle que se estaba editando.
+  location.href = creating ? '/' : `/product?id=${saved.id}`;
 });
 
 void init();

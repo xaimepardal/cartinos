@@ -84,7 +84,7 @@ test('crear, listar, descargar y borrar; no admin 403', async () => {
   assert.equal(info.kind, 'manual');
   assert.equal(info.createdAt, '2026-12-15T12:00:00.000Z');
   assert.ok(info.sizeBytes > 0);
-  assert.equal(info.rows, 3, '2 usuarios + open_registration');
+  assert.equal(info.rows, 4, '2 usuarios + open_registration + registration_pin');
   assert.deepEqual(await list(), [info]);
 
   const res = await admin.raw('GET', `/api/admin/backups/${info.id}/download`);
@@ -172,15 +172,22 @@ test('subir un .json.gz descargado; incompatible_backup e invalid_backup', async
   }
   assert.equal((await upload(admin, new TextEncoder().encode('no es gzip'))).json.error.code, 'invalid_backup');
 
-  // Una copia de 0003 (mismas tablas en la copia) se restaura; la cola de avisos de pagos se vacía al restaurar.
+  // Una copia de 0003–0005 (sin product_prices ni product_pauses) se restaura: cada producto recibe su tramo inicial.
+  // La cola de avisos de pagos se vacía al restaurar.
   const p = (await admin.post('/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, groupId: null, shares: [{ userId: ids.ana, kind: 'fixed', value: 400 }],
   })).json;
   assert.equal((await admin.post(`/api/charges/${p.shares[0].unpaid[0].id}/pay`)).status, 200);
   const queued = () => env.db.prepare('SELECT count(*) AS n FROM payment_events').first<{ n: number }>().then((r) => r!.n);
   assert.equal(await queued(), 1);
-  assert.equal((await upload(admin, await gzip(JSON.stringify({ ...file, migration: '0003' })))).status, 204);
+  const { product_prices: _pp, product_pauses: _pz, ...legacyTables } = file.tables;
+  const legacy = { ...legacyTables, products: [{ id: 7, owner_id: ids.ana, name: 'Viejo', monthly_cost_cents: 900, start_period: '2026-05',
+    archived_at: null, created_at: '2026-05-01T00:00:00.000Z', billing_day: 1, group_id: null }] };
+  assert.equal((await upload(admin, await gzip(JSON.stringify({ ...file, migration: '0003', tables: { ...file.tables, products: [] } })))).json.error.code,
+    'incompatible_backup', 'una copia antigua no puede traer tablas de 0006');
+  assert.equal((await upload(admin, await gzip(JSON.stringify({ ...file, migration: '0003', tables: legacy })))).status, 204);
   assert.equal(await queued(), 0);
+  assert.deepEqual({ ...(await env.db.prepare('SELECT * FROM product_prices').first()) }, { product_id: 7, from_period: '2026-05', monthly_cost_cents: 900 });
   await relogin();
   // Content-Type distinto → 415 (CSRF).
   assert.equal((await admin.req('POST', '/api/admin/backups/restore-upload', data, { 'content-type': 'application/json' })).status, 415);
@@ -240,4 +247,42 @@ test('sin binding BACKUPS: 503', async () => {
   assert.equal(r.status, 503);
   assert.equal(r.json.error.code, 'backups_unavailable');
   await env.cron();
+});
+
+test('historial de precios y PIN van en la copia; el estado del bloqueo del PIN no (y se conserva al restaurar)', async () => {
+  const p = (await ana.post('/api/products', {
+    name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, groupId: null, shares: [{ userId: ids.admin, kind: 'fixed', value: 400 }],
+  })).json;
+  await ana.patch(`/api/products/${p.id}`, {
+    name: 'Netflix', monthlyCostCents: 1500, priceFrom: '2027-03', billingDay: 15, groupId: null, shares: [{ userId: ids.admin, kind: 'fixed', value: 400 }],
+  });
+  for (let i = 0; i < 3; i++) await env.client().post('/api/auth/register', { username: 'intruso', pin: '0000' });
+  const locked = (await admin.get('/api/admin/settings')).json.registrationLockedUntil;
+  assert.ok(locked);
+  const backup: BackupInfo = (await admin.post('/api/admin/backups')).json;
+  const file = await gunzipJson(await download(backup.id));
+  assert.deepEqual(file.tables.product_prices, [
+    { product_id: p.id, from_period: '2026-12', monthly_cost_cents: 1200 }, { product_id: p.id, from_period: '2027-03', monthly_cost_cents: 1500 }]);
+  assert.deepEqual(file.tables.settings.map((r: { key: string }) => r.key).sort(), ['open_registration', 'registration_pin']);
+
+  await admin.patch('/api/admin/settings', { registrationPin: '9999' });
+  assert.equal((await admin.post(`/api/admin/backups/${backup.id}/restore`)).status, 204);
+  await relogin();
+  assert.equal((await admin.get('/api/admin/settings')).json.registrationLockedUntil, locked, 'el bloqueo no se pierde al restaurar');
+  assert.deepEqual((await admin.get(`/api/products/${p.id}`)).json.prices.map((x: { from: string }) => x.from), ['2026-12', '2027-03']);
+  // El PIN restaurado es el de la copia (TEST_PIN), no el 9999.
+  await admin.patch('/api/admin/settings', { unlockRegistration: true });
+  assert.equal((await env.client().post('/api/auth/register', { username: 'nueva', pin: '9999' })).json.error.code, 'invalid_pin');
+  assert.equal((await env.client().post('/api/auth/register', { username: 'nueva' })).status, 201);
+});
+
+test('0006 crea el tramo inicial de cada producto existente', () => {
+  const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();
+  const db = new DatabaseSync(':memory:');
+  for (const f of files.filter((f) => f < '0006')) db.exec(readFileSync(join(MIGRATIONS, f), 'utf8'));
+  db.exec(`INSERT INTO users (id, username, access_key_lookup, access_key_enc, created_at) VALUES (1, 'x', 'l', x'00', 'now');
+           INSERT INTO products (id, owner_id, name, monthly_cost_cents, start_period, created_at) VALUES (5, 1, 'P', 999, '2025-03', 'now');`);
+  for (const f of files.filter((f) => f >= '0006')) db.exec(readFileSync(join(MIGRATIONS, f), 'utf8'));
+  assert.deepEqual(db.prepare('SELECT * FROM product_prices').all().map((r) => ({ ...r })), [{ product_id: 5, from_period: '2025-03', monthly_cost_cents: 999 }]);
+  db.close();
 });

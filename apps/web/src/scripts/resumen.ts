@@ -1,0 +1,88 @@
+import { formatCents, formatPercent, type SummaryItem, type SummaryResponse } from '@cartinos/shared';
+import { $, api, h, handleError, loadMe, monthLabel, monthsText, productThumb } from '../lib/ui.ts';
+
+async function init(): Promise<void> {
+  let data: SummaryResponse;
+  try {
+    [, data] = await Promise.all([loadMe(), api<SummaryResponse>('GET', '/me/summary')]);
+  } catch (err) {
+    return handleError(err);
+  } finally {
+    $('#loading').hidden = true;
+  }
+  if (data.items.length === 0) {
+    $('#empty').hidden = false;
+    return;
+  }
+  $('#summary-list').replaceChildren(...data.items.map(item));
+  setAmount($('#t-paid'), data.totals.paidCents, '');
+  setAmount($('#t-owed'), data.totals.owedCents, 'amount-owe');
+  setAmount($('#t-receivable'), data.totals.receivableCents, 'amount-owed');
+  $('#summary').hidden = false;
+}
+
+function setAmount(el: HTMLElement, cents: number, cls: string): void {
+  el.textContent = formatCents(cents);
+  if (cls) el.classList.toggle(cls, cents > 0);
+}
+
+function item(it: SummaryItem): HTMLLIElement {
+  const p = it.product;
+  const owner = it.role === 'owner';
+  const chips = [
+    owner ? h('span', { class: 'chip chip--plain chip--small chip--success' }, 'Propietario') : null,
+    p.archived ? h('span', { class: 'chip chip--plain chip--small' }, 'Archivado') : null,
+  ];
+
+  // Participante: lo que debe. Propietario: lo que le deben. Solo lo propio (regla 9).
+  const pending = owner
+    ? it.receivableCents > 0
+      ? h('span', null, 'Te deben ', h('span', { class: 'amount-owed' }, formatCents(it.receivableCents)))
+      : null
+    : it.owedCents > 0
+      ? h('span', null, 'Debes ', h('span', { class: 'amount-owe' }, formatCents(it.owedCents)))
+      : null;
+
+  const spend = Math.max(0, Math.min(10_000, it.spendBasisPoints));
+  const bar = h('span', { class: 'spend-bar', 'aria-hidden': 'true' }, h('span', { class: 'spend-bar__fill' }));
+  (bar.firstElementChild as HTMLElement).style.setProperty('--spend', String(spend / 10_000));
+
+  const since = it.since ? `Desde ${monthLabel(it.since)} · ${monthsText(it.months)}` : monthsText(it.months);
+
+  return h(
+    'li',
+    null,
+    h(
+      'a',
+      { class: `list-item summary-item${p.archived ? ' summary-item--archived' : ''}`, href: `/product?id=${p.id}` },
+      productThumb(p),
+      h(
+        'span',
+        { class: 'list-item__content' },
+        h('span', { class: 'list-item__title-row' }, h('span', { class: 'list-item__headline' }, p.name), ...chips),
+        h(
+          'span',
+          { class: 'list-item__supporting' },
+          owner ? 'Te ha costado ' : 'Pagado ',
+          h('strong', { class: 'summary-item__paid' }, formatCents(it.paidCents)),
+          pending ? ' · ' : null,
+          pending,
+        ),
+        h(
+          'span',
+          { class: 'list-item__supporting' },
+          `${owner ? 'Tu parte' : 'Tu parte del precio'}: ${formatPercent(it.shareBasisPoints)}`,
+        ),
+        h(
+          'span',
+          { class: 'spend-row' },
+          bar,
+          h('span', { class: 'spend-row__label' }, `${formatPercent(spend)} de tu gasto`),
+        ),
+        h('span', { class: 'list-item__supporting' }, since),
+      ),
+    ),
+  );
+}
+
+void init();

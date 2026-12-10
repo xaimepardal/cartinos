@@ -3,7 +3,7 @@ import App from '../layouts/App.astro';
 import Icon from '../components/Icon.astro';
 ---
 
-<App>
+<App noHome>
   <p id="loading" class="loading">Cargando…</p>
 
   <section id="register" class="stack" hidden aria-labelledby="register-title">
@@ -12,6 +12,10 @@ import Icon from '../components/Icon.astro';
     <div id="register-closed" class="card stack" role="status" hidden>
       <p class="list-item__headline">El registro está cerrado.</p>
       <p class="body-medium">Pide tu enlace al administrador.</p>
+    </div>
+    <div id="register-locked" class="card stack" role="status" hidden>
+      <p class="list-item__headline">El registro está bloqueado.</p>
+      <p id="register-locked-text" class="body-medium"></p>
     </div>
     <form id="register-form" class="stack" novalidate>
       <div class="text-field">
@@ -30,9 +34,23 @@ import Icon from '../components/Icon.astro';
         <label class="text-field__label" for="username">Nombre de usuario</label>
         <span id="username-support" class="text-field__supporting">Letras minúsculas, números, «_», «.» o «-».</span>
       </div>
-      <button class="btn btn--filled" type="submit" disabled>Crear cuenta</button>
+      <button class="btn btn--filled" type="submit" disabled>Continuar</button>
     </form>
   </section>
+
+  <dialog id="pin-dialog" class="dialog" aria-labelledby="pin-title" aria-describedby="pin-help">
+    <div>
+      <h2 id="pin-title" class="dialog__title">PIN de registro</h2>
+      <div class="stack">
+        <p id="pin-help" class="dialog__body">Escribe el PIN de 4 dígitos que te ha dado el administrador.</p>
+        <div id="pin-boxes" role="group" aria-label="PIN de registro"></div>
+        <p id="pin-message" class="pin-message" role="alert"></p>
+      </div>
+      <div class="dialog__actions">
+        <button id="pin-cancel" class="btn btn--text" type="button">Cancelar</button>
+      </div>
+    </div>
+  </dialog>
 
   <section id="welcome" class="stack" hidden aria-labelledby="welcome-title">
     <h2 id="welcome-title" class="headline">Tu enlace personal</h2>
