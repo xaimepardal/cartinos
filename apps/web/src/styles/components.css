@@ -1302,3 +1302,8 @@ button.list-item:active {
 .card--filled { --field-bg: var(--md-sys-color-surface-container-highest); }
 .card--outlined { --field-bg: var(--md-sys-color-surface); }
 .dialog { --field-bg: var(--md-sys-color-surface-container-high); }
+
+/* Botón de tema: muestra la luna en claro y el sol en oscuro (data-mode lo pone scripts/theme.ts). */
+.theme-toggle .icon:last-child { display: none; }
+.theme-toggle[data-mode='dark'] .icon:first-child { display: none; }
+.theme-toggle[data-mode='dark'] .icon:last-child { display: inline; }

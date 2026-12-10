@@ -1,4 +1,6 @@
-/* Tokens Material You derivados de un color semilla. Claro/oscuro con light-dark(). */
+/* Tokens Material You derivados de un color semilla. Claro/oscuro con light-dark(); data-theme (public/theme.js) fuerza uno. */
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
 :root {
   color-scheme: light dark;
 
