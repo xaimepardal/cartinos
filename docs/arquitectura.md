@@ -65,10 +65,14 @@ cartinos/
 ├─ packages/shared/      Contrato HTTP (api.ts) y dominio puro: dinero, periodos, validación
 ├─ apps/api/             Worker
 │  ├─ wrangler.jsonc     Bindings (DB, ASSETS, BACKUPS), cron, vars
-│  ├─ migrations/        0001 base · 0002 grupos y avisos · 0003 admin
+│  ├─ migrations/        0001 base · 0002 grupos y avisos · 0003 admin · 0004 cola de avisos de pagos
 │  └─ src/
 │     ├─ worker.ts       Punto de entrada (export default)
 │     ├─ app.ts          createApp(): fetch + scheduled, CSRF, sesión, despacho
+│     ├─ context.ts      Ctx por petición, AppEnv, requireUser/requireAdmin
+│     ├─ d1.ts           Subconjunto tipado de D1 (stmt, first, all, run, batch)
+│     ├─ model.ts        Filas, USER_COLS, isWebp, nextVersion
+│     ├─ images.ts       Lectura WebP (≤100 KB) y respuesta con ETag
 │     ├─ http.ts         Router, errores, lectura de cuerpos, cookies
 │     ├─ auth.ts         Registro, canje de clave, sesiones, rate limit
 │     ├─ crypto.ts       HKDF, HMAC, AES-GCM, SHA-256 (WebCrypto)
@@ -83,9 +87,11 @@ cartinos/
 ├─ apps/web/             Astro estático
 │  ├─ src/pages/         Una página por pantalla
 │  ├─ src/scripts/       Lógica de cada página (TS)
-│  ├─ src/lib/           api(), UI común, buscador, filas de producto
+│  ├─ src/lib/           api(), UI común, buscador, filas de producto, grupos, admin, iconos
+│  ├─ src/components/ · src/layouts/ · src/styles/   Formularios, layout App.astro, tokens.css y components.css
 │  ├─ src/sw/sw.ts       Service Worker (compilado a public/sw.js)
-│  └─ public/            manifest, iconos
+│  ├─ scripts/build-sw.ts  Compila src/sw/sw.ts → public/sw.js
+│  └─ public/            manifest, iconos, _headers (CSP y cabeceras)
 ├─ scripts/              dev, admin (CLI), vapid
 └─ docs/
 ```
@@ -95,33 +101,72 @@ cartinos/
 ```mermaid
 classDiagram
   direction LR
-  class worker_ts { +default: ExportedHandler~Env~ }
+  class worker_ts {
+    +default ExportedHandler~Env~
+  }
   class App {
     +fetch(Request, Env, ExecCtx) Response
     +scheduled(Controller, Env, ExecCtx)
     -checkCsrf()
     -keysFor(secret) Keys
   }
-  class Router { +add(method, pattern, handler) +match(method, path) }
+  class Router {
+    +add(method, pattern, handler)
+    +match(method, path)
+  }
   class Ctx {
     db: Db
     keys: Keys
-    now(): Date
+    now() Date
+    limiter: RateLimiter
+    req: Request
+    url: URL
     user: UserRow?
     isAdmin: boolean
     sessionHash: string?
     pushPending: boolean
-    vapid(): Vapid?
+    backups: Kv?
+    vapid() Vapid?
   }
-  class RateLimiter { +check(key) }
-  class Ledger { +readSync() +chargesInsert() +saldos }
-  class Notify { +notificationsInsert(actor, items) Stmt }
-  class Push { +deliverPending(budget=40) +vapidLoader() }
-  class WebPush { +vapidAuthorization() +encrypt aes128gcm +sendPush() }
-  class Cron { +runCron() }
-  class PaymentEvents { +paymentEventsInsert() +digestRead() +sendDigests() }
-  class Backup { +create() +list() +restore() }
-  class Routes { auth · users · products · charges · groups · notifications · admin }
+  class RateLimiter {
+    +check(key)
+  }
+  class Ledger {
+    +readSync()
+    +chargesInsert()
+    +totalsFor()
+    +listViews()
+    +detailView()
+  }
+  class Notify {
+    +notificationsInsert(actor, items) Stmt
+  }
+  class Push {
+    +deliverPending(budget=40)
+    +vapidLoader()
+  }
+  class WebPush {
+    +vapidAuthorization()
+    +encryptPayload()
+    +sendPush()
+  }
+  class Cron {
+    +runCron()
+  }
+  class PaymentEvents {
+    +paymentEventsInsert()
+    +digestRead()
+    +sendDigests()
+  }
+  class Backup {
+    +createBackup()
+    +listBackups()
+    +restore()
+    +autoBackup()
+  }
+  class Routes {
+    auth · users · products · charges · groups · notifications · admin
+  }
 
   worker_ts --> App
   App --> Router
@@ -137,12 +182,13 @@ classDiagram
   Cron --> Ledger
   Cron --> PaymentEvents
   Cron --> Push
-  Cron --> Backup
+  App --> Backup : scheduled() · autoBackup
+  Routes --> Backup : /admin/backups
 ```
 
 Principios:
 
-- **Sin estado en memoria que importe.** Cada petición crea su `Ctx`. Lo único por isolate es la caché de claves derivadas y el rate limit (best-effort).
+- **Sin estado en memoria que importe.** Cada petición crea su `Ctx`. Lo único por isolate es la caché de claves derivadas, la de claves VAPID importadas y el rate limit (best-effort).
 - **D1 es asíncrono y sin transacciones interactivas.** Toda escritura que toca varias tablas va en un único `db.batch()`, que es atómico. Las lecturas de validación van antes del batch.
 - **Límites del plan gratuito.** Como máximo 50 consultas y 50 subpeticiones por invocación. La API usa unas 8 consultas en el peor caso, y el push tiene un presupuesto de 40 `fetch`.
 - **Reloj inyectable** (`createApp({ now })`) para que los tests simulen meses.

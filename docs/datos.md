@@ -14,6 +14,7 @@ erDiagram
   users ||--o{ notifications : "recibe"
   users ||--o{ push_subscriptions : "dispositivos"
   users ||--o{ payment_events : "recibe / provoca"
+  users |o--o{ charges : "marca pagado"
   products ||--o{ payment_events : ""
   groups ||--o{ group_members : ""
   groups |o--o{ products : "agrupa"
@@ -69,8 +70,8 @@ erDiagram
     text name
   }
   group_members {
-    int group_id PK
-    int user_id PK
+    int group_id PK, FK
+    int user_id PK, FK
   }
   notifications {
     int id PK
@@ -106,7 +107,9 @@ erDiagram
   }
 ```
 
-`payment_events` es la cola de avisos de pagos agrupados (regla 16): cada marca/desmarca inserta una fila por destinatario en el mismo batch, y el cron las convierte en avisos y las borra. `charge_id` no tiene FK para que el aviso no se pierda si un cargo pendiente se borra al editar el producto; el evento ya guarda importe y mes. No va en las copias de seguridad (como `sessions`) y se vacía al restaurar.
+El diagrama está simplificado: se omiten las columnas de auditoría y de imagen `created_at` (users, sessions, products, groups, notifications, push_subscriptions), `user_agent` (sessions), `added_at` (group_members), `avatar_mime` / `avatar_updated_at` (users) e `image_mime` / `image_updated_at` (products). El esquema completo está en `apps/api/migrations/*.sql`.
+
+`payment_events` es la cola de avisos de pagos agrupados (regla 16): cada marca/desmarca inserta una fila por cargo y destinatario en el mismo batch, y el cron las convierte en avisos y las borra. `charge_id` no tiene FK para que el aviso no se pierda si un cargo pendiente se borra al editar el producto; el evento ya guarda importe y mes. No va en las copias de seguridad (como `sessions`) y se vacía al restaurar.
 
 Fuera de D1:
 
@@ -132,15 +135,17 @@ classDiagram
     name
     monthlyCostCents
     billingDay
-    ownerPartCents() "coste − Σ partes"
+    ownerPartCents()
     archive()
   }
+  note for Product "ownerPartCents = coste − Σ partes"
   class Share {
     kind: fixed|percent
     value
-    monthlyCents() "fixed: value · percent: round(coste×value/10000)"
+    monthlyCents()
     unpaidCents()
   }
+  note for Share "monthlyCents: fixed → value; percent → round_half_up(coste×value/10000)"
   class Charge {
     period
     amountCents
@@ -186,13 +191,14 @@ classDiagram
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Pendiente : llega el día de pago\n(lectura o cron, INSERT OR IGNORE)
-  Pendiente --> Pendiente : cambia precio/parte\n(solo mes en curso)
-  Pendiente --> Avisado : cron ≥ 08:00 Madrid\nnotified_at + aviso billing_due
-  Avisado --> Pagado : deudor o propietario marca\npaid_at, paid_marked_by
+  [*] --> Pendiente : llega el día de pago<br/>(lectura o cron, INSERT OR IGNORE)
+  Pendiente --> Pendiente : cambia precio/parte<br/>(solo mes en curso)
+  Pendiente --> Avisado : cron ≥ 08:00 Madrid<br/>notified_at + aviso billing_due
+  Avisado --> Pagado : deudor, propietario o admin marca<br/>paid_at, paid_marked_by
   Pendiente --> Pagado : marcado antes del aviso
-  Pagado --> Pendiente : desmarca el propietario o un admin\n(o el deudor si lo marcó él)
-  Pendiente --> [*] : se quita al participante\n(solo el cargo del mes en curso se borra)
+  Pagado --> Pendiente : desmarca (si no se había avisado)
+  Pagado --> Avisado : desmarca el propietario o un admin<br/>(o el deudor si lo marcó él; notified_at se conserva)
+  Pendiente --> [*] : se quita al participante o se archiva el producto<br/>(se borra el cargo pendiente del mes en curso)
 ```
 
-Generación **perezosa**: no hay una tarea que cree los cargos de un mes de golpe. Cualquier lectura de saldos, y también el cron, ejecuta `syncCharges`, que inserta los que falten desde el último cargo de cada share hasta el último día de pago alcanzado. Es idempotente gracias a `UNIQUE(share_id, period)` y `INSERT OR IGNORE`.
+Generación **perezosa**: no hay una tarea que cree los cargos de un mes de golpe. Cualquier lectura de saldos, y también el cron, ejecuta `readSync` + `chargesInsert` (un único `INSERT OR IGNORE` con `json_each`), que inserta los que falten desde el último cargo de cada share hasta el último día de pago alcanzado. Es idempotente gracias a `UNIQUE(share_id, period)` y `INSERT OR IGNORE`.
