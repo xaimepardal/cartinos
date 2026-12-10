@@ -375,6 +375,8 @@ export type AdminUser = UserPublic & {
   ownedProducts: number;
   /** Tiene configuración VPN subida (regla 29). */
   hasVpn: boolean;
+  /** Dispositivos con avisos push activados (suscripciones guardadas). */
+  pushDevices: number;
   participations: number;
   totals: Totals;
 };

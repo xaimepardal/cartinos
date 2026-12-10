@@ -107,6 +107,7 @@ Web Push estándar (VAPID + cifrado `aes128gcm`, RFC 8291/8292) implementado con
     - Registro bloqueado por el PIN → a todos los admins activos (`registration_locked`).
     - Cambia tu VPN (`.conf`, notas o enlaces) → a ti (regla 29). Aviso libre del admin → a quien elija (regla 30).
 17. Solo se envía a servicios push permitidos (FCM, Mozilla, Apple, Windows; https:443, sin IP literal): en el alta, 400 `invalid_endpoint`. Si el servicio push responde 404/410, se borra esa suscripción; un 3xx (no se siguen redirecciones) o un error local (p. ej. al cifrar) no la borran. Tiempo máximo por envío: 10 s. Un endpoint que ya es de otro usuario solo cambia de dueño si coinciden sus claves (si no, 409 `subscription_conflict`).
+    - **Diagnóstico**: cada envío deja en el log `push {notifications, sent, gone, failed, retry, fetches}` (y un aviso si faltan las claves VAPID). `/admin` muestra por usuario el chip "Push · N" o "Sen push" (`AdminUser.pushDevices`). Si al abrir Perfil el servidor rechaza (4xx) la suscripción guardada en el navegador, se da de baja, el interruptor se desactiva y se explica por qué.
     - **Retención de avisos**: como mucho 500 por usuario (los más recientes); los leídos de más de 180 días se purgan (cron, una vez por hora).
 
 Frontend:

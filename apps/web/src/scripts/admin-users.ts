@@ -64,6 +64,11 @@ function chipsFor(u: AdminUser): HTMLElement[] {
   const chips: HTMLElement[] = [];
   if (u.isAdmin) chips.push(h('span', { class: 'chip chip--plain chip--small chip--success' }, 'Admin'));
   if (u.disabled) chips.push(h('span', { class: 'chip chip--plain chip--small chip--error' }, 'Desactivado'));
+  chips.push(
+    u.pushDevices > 0
+      ? h('span', { class: 'chip chip--plain chip--small chip--info', title: 'Dispositivos con avisos push activados' }, `Push · ${u.pushDevices}`)
+      : h('span', { class: 'chip chip--plain chip--small', title: 'Non ten avisos push activados en ningún dispositivo: só os verá no historial' }, 'Sen push'),
+  );
   if (u.hasVpn) chips.push(h('span', { class: 'chip chip--plain chip--small chip--info', title: 'Ten VPN WireGuard' }, 'VPN'));
   return chips;
 }

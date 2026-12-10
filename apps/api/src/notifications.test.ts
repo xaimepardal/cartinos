@@ -66,6 +66,8 @@ test('eventos de producto y pago: aviso correcto y nunca al actor; push tras la 
   await setup('2026-12-01T12:00:00Z');
   assert.equal((await subscribe(andrea, ANDREA_ENDPOINT)).status, 204);
   assert.equal((await subscribe(andrea, ANDREA_ENDPOINT)).status, 204, 'idempotente');
+  const devices = (await xaime.get('/api/admin/users')).json.users.map((u: { username: string; pushDevices: number }) => [u.username, u.pushDevices]);
+  assert.deepEqual(devices.filter(([n]: [string]) => n !== 'xaime'), [['andrea', 1], ['juan', 0]], 'pushDevices en /admin');
 
   const p = await createSpotify();
   const added = await latest(andrea);

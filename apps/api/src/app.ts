@@ -103,7 +103,9 @@ export function createApp(opts: AppOptions = {}) {
         if (ctx.pushPending && exec?.waitUntil) {
           exec.waitUntil((async () => {
             const vapid = await loadVapid(env);
-            if (vapid) await deliverPending(env.DB, vapid, pushFetch, now(), { timeoutMs: pushTimeoutMs });
+            if (!vapid) return console.warn('push: sen claves VAPID; os avisos quedan só no historial');
+            const stats = await deliverPending(env.DB, vapid, pushFetch, now(), { timeoutMs: pushTimeoutMs });
+            console.log('push', JSON.stringify(stats));
           })().catch((err) => console.error('push:', err)));
         }
       } catch (err) {

@@ -73,7 +73,15 @@ export async function initPush(): Promise<void> {
     const sub = await (await registration()).pushManager.getSubscription();
     toggle.checked = sub !== null && Notification.permission === 'granted';
     // Reenvía la suscripción existente por si el servidor la perdió (alta idempotente por endpoint).
-    if (toggle.checked && sub) api<void>('POST', '/push/subscriptions', toInput(sub)).catch(() => {});
+    if (toggle.checked && sub) {
+      api<void>('POST', '/push/subscriptions', toInput(sub)).catch(async (err: unknown) => {
+        // Sin red no se toca nada; si el servidor la rechaza, el interruptor no puede quedar activado sin avisos reales.
+        if (!(err instanceof HttpError) || err.status >= 500) return;
+        await sub.unsubscribe().catch(() => {});
+        toggle.checked = false;
+        setStatus(`Os avisos desactiváronse: o servidor rexeitou este dispositivo (${err.message}). Volve activalos.`);
+      });
+    }
   } catch (err) {
     setStatus('Non se puideron preparar os avisos neste navegador.');
     return handleError(err);
