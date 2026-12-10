@@ -1592,27 +1592,6 @@ textarea.text-field__input {
   font: var(--md-sys-typescale-title-medium);
 }
 
-/*
- * Con botón de inicio, en móvil la marca se pega a los iconos: desde 360 px cabe entera junto a atrás, inicio, tema,
- * avisos y perfil. Más estrecho cede su sitio a los iconos (sigue para lectores de pantalla).
- */
-@media (max-width: 479px) {
-  .top-app-bar__title--compact {
-    padding-inline: 4px;
-  }
-}
-
-@media (max-width: 359px) {
-  .top-app-bar__title--compact > * {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
 .price-item .list-item__title-row {
   flex-wrap: wrap;
 }

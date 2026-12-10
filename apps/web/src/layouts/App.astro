@@ -11,14 +11,10 @@ interface Props {
   back?: string;
   /** Oculta el hueco del avatar (p. ej. en /acceso). */
   noAvatar?: boolean;
-  /** Oculta el botón de inicio (en la propia lista, /). */
-  noHome?: boolean;
   /** Contenedor ancho (la rejilla de tarjetas de la home en escritorio). */
   wide?: boolean;
 }
-const { title, back, noAvatar = false, noHome = false, wide = false } = Astro.props;
-// Botón de inicio en todas las páginas salvo la propia lista (/) y /acceso.
-const showHome = !noAvatar && !noHome;
+const { title, back, noAvatar = false, wide = false } = Astro.props;
 ---
 
 <!doctype html>
@@ -52,14 +48,7 @@ const showHome = !noAvatar && !noHome;
           </a>
         ) : null
       }
-      {
-        showHome && (
-          <a id="appbar-home" class="icon-button" href="/" aria-label="Inicio: os teus produtos">
-            <Icon name="home" />
-          </a>
-        )
-      }
-      <h1 class:list={['top-app-bar__title', { 'top-app-bar__title--compact': showHome }]}><a class="top-app-bar__brand" href="/"><Logo /></a></h1>
+      <h1 class="top-app-bar__title"><a class="top-app-bar__brand" href="/" title="Inicio"><Logo /></a></h1>
       <button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Cambiar o tema">
         <Icon name="darkMode" />
         <Icon name="lightMode" />

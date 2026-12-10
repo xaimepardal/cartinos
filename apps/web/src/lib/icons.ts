@@ -1,6 +1,5 @@
 /** Material Symbols (24px) como paths SVG inline. */
 export const ICONS = {
-  home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
   add: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z',
   back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
   edit: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
