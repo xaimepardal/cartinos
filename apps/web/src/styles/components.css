@@ -1569,3 +1569,15 @@ button.list-item:active {
 .price-item .list-item__headline {
   white-space: normal;
 }
+
+/* Indicador de progreso en botones (aria-busy). */
+.spinner {
+  inline-size: 18px;
+  block-size: 18px;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }

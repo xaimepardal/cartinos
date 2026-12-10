@@ -3,7 +3,7 @@
 // Al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo (mismo id).
 // Los metadatos de KV (BackupMeta) permiten listar sin leer los valores.
 import { TIME_ZONE, type BackupInfo, type BackupKind } from '@cartinos/shared';
-import { stmt, type Db, type Stmt } from './d1.ts';
+import { all, first, stmt, type Db, type Stmt } from './d1.ts';
 import { HttpError } from './http.ts';
 import { isAppPath } from './notify.ts';
 
@@ -22,22 +22,24 @@ export interface Kv {
 export const BACKUP_FORMAT = 'cartinos-backup';
 export const BACKUP_VERSION = 1;
 /** Última migración: una copia solo se restaura sobre el mismo esquema (backup.test.ts comprueba que coincide). */
-export const SCHEMA_MIGRATION = '0006';
+export const SCHEMA_MIGRATION = '0007';
 /**
  * Migraciones anteriores cuyas copias se restauran sin pérdida: 0004 solo añade payment_events (no va en la copia),
  * 0005 solo cambia un ajuste y añade un índice, y en las de antes de 0006 (sin historial de precios) cada producto
  * recibe su único tramo (start_period, monthly_cost_cents), lo mismo que hace la migración; no tenían pausas ni cargos
- * ajustados (adjusted_at queda NULL).
+ * ajustados (adjusted_at queda NULL). 0007 solo añade el índice de copias, que no va en la copia.
  */
-export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', SCHEMA_MIGRATION]);
+export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', '0006', SCHEMA_MIGRATION]);
 const BEFORE_PRICES = new Set(['0003', '0004', '0005']);
 /**
  * Ajustes que no van en la copia ni se tocan al restaurar: el estado del bloqueo por PIN (regla 27). El HMAC del PIN sí
  * va (solo vale con el mismo CARTINOS_SECRET, como los enlaces).
  */
-export const EPHEMERAL_SETTINGS = ['pin_failures', 'registration_locked_until'] as const;
+export const EPHEMERAL_SETTINGS = ['pin_failures', 'registration_locked_until', 'backups_indexed'] as const;
 const EPHEMERAL_SQL = EPHEMERAL_SETTINGS.map((k) => `'${k}'`).join(', ');
 export const NOT_BACKED_UP = ['sessions', 'payment_events'] as const;
+/** Tablas de la propia infraestructura de copias: ni van en la copia ni se tocan al restaurar. */
+export const BACKUP_METADATA_TABLES = ['backups'] as const;
 export const RETENTION: Record<BackupKind, number> = { auto: 14, 'pre-restore': 5, manual: 30 };
 export const AUTO_BACKUP_HOUR = 3;
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
@@ -269,35 +271,57 @@ export function restoreStatements(db: Db, file: BackupFile): Stmt[] {
   return out;
 }
 
-// ---- KV ----
+// ---- Índice (D1) y contenido (KV) ----
+// kv.list es eventualmente consistente: el listado sale de la tabla `backups` de D1 y KV solo guarda el contenido.
 
 const keyOf = (id: string) => PREFIX + id;
+type BackupRow = { id: string; kind: BackupKind; created_at: string; size_bytes: number; rows: number };
+const toInfo = (r: BackupRow): BackupInfo => ({ id: r.id, kind: r.kind, createdAt: r.created_at, sizeBytes: r.size_bytes, rows: r.rows });
 
-export async function listBackups(kv: Kv): Promise<BackupInfo[]> {
-  const out: BackupInfo[] = [];
+/** Copias creadas antes de 0007 (solo en KV): se incorporan al índice una vez. */
+async function importLegacy(db: Db, kv: Kv): Promise<void> {
+  const flag = await first<{ value: string }>(db, "SELECT value FROM settings WHERE key = 'backups_indexed'");
+  if (flag?.value === '1') return;
+  const found: BackupInfo[] = [];
   let cursor: string | undefined;
   do {
     const page = await kv.list<BackupMeta>(cursor ? { prefix: PREFIX, cursor } : { prefix: PREFIX });
-    for (const k of page.keys) if (k.metadata) out.push({ id: k.name.slice(PREFIX.length), ...k.metadata });
+    for (const k of page.keys) if (k.metadata) found.push({ id: k.name.slice(PREFIX.length), ...k.metadata });
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
-  // Los id son milisegundos (13 cifras): el orden de texto es el cronológico.
-  return out.sort((a, b) => (a.id < b.id ? 1 : -1));
+  await db.batch([
+    stmt(db, `INSERT OR IGNORE INTO backups (id, kind, created_at, size_bytes, rows)
+              SELECT j.value ->> '$.id', j.value ->> '$.kind', j.value ->> '$.createdAt', j.value ->> '$.sizeBytes', j.value ->> '$.rows'
+              FROM json_each(?) j`, JSON.stringify(found)),
+    stmt(db, "INSERT INTO settings (key, value) VALUES ('backups_indexed', '1') ON CONFLICT (key) DO UPDATE SET value = '1'"),
+  ]);
 }
 
-/** Crea una copia y aplica la retención de su tipo. `existing`: listado ya leído (evita otro list). */
+/** De más reciente a más antigua (los id son milisegundos de 13 cifras: el orden de texto es el cronológico). */
+export async function listBackups(db: Db, kv: Kv): Promise<BackupInfo[]> {
+  await importLegacy(db, kv);
+  return (await all<BackupRow>(db, 'SELECT id, kind, created_at, size_bytes, rows FROM backups ORDER BY id DESC')).map(toInfo);
+}
+
+/** Crea una copia y aplica la retención de su tipo. `existing`: listado ya leído (evita otra consulta). */
 export async function createBackup(db: Db, kv: Kv, kind: BackupKind, now: Date, existing?: BackupInfo[]): Promise<BackupInfo> {
   const { file, rows } = await dump(db, now);
   const data = await gzip(JSON.stringify(file));
-  const backups = existing ?? await listBackups(kv);
+  const backups = existing ?? await listBackups(db, kv);
   // El id es el instante en ms (válido como :id del router); si coincide con otra copia, el siguiente libre.
   let ms = now.getTime();
   while (backups.some((b) => b.id === String(ms))) ms++;
   const info: BackupInfo = { id: String(ms), createdAt: file.createdAt, kind, sizeBytes: data.byteLength, rows };
   const { id: _, ...metadata } = info;
+  // Primero el contenido y luego el índice: si falla el put, la copia no aparece listada sin contenido.
   await kv.put(keyOf(info.id), data, { metadata });
   const sameKind = [info, ...backups.filter((b) => b.kind === kind)].sort((a, b) => (a.id < b.id ? 1 : -1));
-  for (const old of sameKind.slice(RETENTION[kind])) await kv.delete(keyOf(old.id));
+  const expired = sameKind.slice(RETENTION[kind]).map((b) => b.id);
+  await db.batch([
+    stmt(db, 'INSERT INTO backups (id, kind, created_at, size_bytes, rows) VALUES (?, ?, ?, ?, ?)', info.id, kind, info.createdAt, info.sizeBytes, rows),
+    stmt(db, 'DELETE FROM backups WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(expired)),
+  ]);
+  for (const id of expired) await kv.delete(keyOf(id));
   return info;
 }
 
@@ -307,8 +331,9 @@ export async function readBackup(kv: Kv, id: string): Promise<Uint8Array> {
   return new Uint8Array(data);
 }
 
-export async function deleteBackup(kv: Kv, id: string): Promise<void> {
-  await readBackup(kv, id);
+export async function deleteBackup(db: Db, kv: Kv, id: string): Promise<void> {
+  const deleted = await first<{ id: string }>(db, 'DELETE FROM backups WHERE id = ? RETURNING id', id);
+  if (!deleted) throw backupNotFound();
   await kv.delete(keyOf(id));
 }
 
@@ -333,7 +358,7 @@ export const backupFilename = (id: string) => `cartinos-${madridStamp(new Date(N
 /** Cron: a las 03:00 de Madrid, una copia 'auto' si aún no hay una de hoy. */
 export async function autoBackup(db: Db, kv: Kv, now: Date, hour: number): Promise<BackupInfo | null> {
   if (hour !== AUTO_BACKUP_HOUR) return null;
-  const backups = await listBackups(kv);
+  const backups = await listBackups(db, kv);
   const today = madridStamp(now).slice(0, 10);
   if (backups.some((b) => b.kind === 'auto' && madridStamp(new Date(b.createdAt)).slice(0, 10) === today)) return null;
   return createBackup(db, kv, 'auto', now, backups);

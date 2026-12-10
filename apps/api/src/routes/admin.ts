@@ -304,7 +304,7 @@ export function adminRoutes(router: Router<Ctx>): void {
 
   router.add('GET', '/api/admin/backups', async (ctx) => {
     requireAdmin(ctx);
-    return { json: { backups: await listBackups(backups(ctx)) } satisfies AdminBackupListResponse };
+    return { json: { backups: await listBackups(ctx.db, backups(ctx)) } satisfies AdminBackupListResponse };
   });
 
   router.add('POST', '/api/admin/backups', async (ctx) => {
@@ -327,7 +327,7 @@ export function adminRoutes(router: Router<Ctx>): void {
 
   router.add('DELETE', '/api/admin/backups/:id', async (ctx, { id }) => {
     requireAdmin(ctx);
-    await deleteBackup(backups(ctx), String(id));
+    await deleteBackup(ctx.db, backups(ctx), String(id));
     return { status: 204 };
   });
 

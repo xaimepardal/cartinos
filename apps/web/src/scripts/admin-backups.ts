@@ -70,16 +70,29 @@ function backupItem(b: BackupInfo): HTMLLIElement {
   );
 }
 
-createBtn.addEventListener('click', async () => {
-  createBtn.disabled = true;
+/** Mientras dura una operación: botones del panel deshabilitados y el que se pulsó con indicador de progreso. */
+async function busy<T>(button: HTMLButtonElement, label: string, task: () => Promise<T>): Promise<T> {
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('#panel-copias button')];
+  const original = [...button.childNodes];
+  for (const b of buttons) b.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  button.replaceChildren(h('span', { class: 'spinner', 'aria-hidden': 'true' }), label);
   try {
-    await adminApi<BackupInfo>('POST', '/backups');
+    return await task();
+  } finally {
+    button.replaceChildren(...original);
+    button.removeAttribute('aria-busy');
+    for (const b of buttons) b.disabled = false;
+  }
+}
+
+createBtn.addEventListener('click', async () => {
+  try {
+    await busy(createBtn, 'Creando copia…', () => adminApi<BackupInfo>('POST', '/backups'));
     toast('Copia creada');
     await loadBackups();
   } catch (err) {
     handleError(err);
-  } finally {
-    createBtn.disabled = false;
   }
 });
 

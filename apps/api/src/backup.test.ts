@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { BackupInfo } from '@cartinos/shared';
-import { base64ToHex, gzip, hexToBase64, NOT_BACKED_UP, RETENTION, SCHEMA_MIGRATION, TABLES } from './backup.ts';
+import { BACKUP_METADATA_TABLES, base64ToHex, gzip, hexToBase64, NOT_BACKED_UP, RETENTION, SCHEMA_MIGRATION, TABLES } from './backup.ts';
 import { fakeWebp, startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;
@@ -29,7 +29,11 @@ const MIGRATIONS = join(import.meta.dirname, '..', 'migrations');
 async function snapshot(): Promise<Record<string, unknown[]>> {
   const out: Record<string, unknown[]> = {};
   // Las imágenes no van en la copia (se conservan las actuales): fuera de la comparación.
-  for (const t of TABLES) out[t.name] = (await env.db.prepare(`SELECT ${t.cols.join(', ')} FROM ${t.name} ORDER BY 1, 2`).all()).results;
+  // Los ajustes efímeros (EPHEMERAL_SETTINGS) tampoco: el `where` de TABLES los excluye igual que en la copia.
+  for (const t of TABLES) {
+    const where = 'where' in t && t.where ? ` WHERE ${t.where}` : '';
+    out[t.name] = (await env.db.prepare(`SELECT ${t.cols.join(', ')} FROM ${t.name}${where} ORDER BY 1, 2`).all()).results;
+  }
   return out;
 }
 
@@ -53,7 +57,9 @@ test('TABLES y SCHEMA_MIGRATION coinciden con las migraciones', () => {
   // Fuera de la copia solo sessions y la cola de avisos de pagos (payment_events), de forma explícita.
   assert.deepEqual([...NOT_BACKED_UP].sort(), ['payment_events', 'sessions']);
   for (const t of NOT_BACKED_UP) assert.ok(all.includes(t), t);
-  assert.deepEqual(TABLES.map((t) => t.name).sort(), all.filter((t) => !(NOT_BACKED_UP as readonly string[]).includes(t)));
+  const excluded: readonly string[] = [...NOT_BACKED_UP, ...BACKUP_METADATA_TABLES];
+  for (const t of BACKUP_METADATA_TABLES) assert.ok(all.includes(t), t);
+  assert.deepEqual(TABLES.map((t) => t.name).sort(), all.filter((t) => !excluded.includes(t)));
   for (const t of TABLES) {
     const cols = db.prepare('SELECT name, type FROM pragma_table_info(?)').all(t.name) as { name: string; type: string }[];
     // Las columnas de imagen no van en la copia (se conservan al restaurar).
