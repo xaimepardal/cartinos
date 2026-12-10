@@ -244,3 +244,18 @@ test('imagen de producto', async () => {
   assert.equal((await xaime.del(`/api/products/${p.id}/image`)).json.imageVersion, null);
   assert.equal((await andrea.get(`/api/products/${p.id}/image`)).status, 404);
 });
+
+test('clientes viejos: groupId en ProductInput se ignora sin error; no hay group en las respuestas ni rutas /groups', async () => {
+  const r = await xaime.post('/api/products', {
+    name: 'Netflix', monthlyCostCents: 1200, groupId: 99, shares: [{ userId: ids.andrea, kind: 'fixed', value: 400 }],
+  });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.ok(!('group' in r.json) && !('groupId' in r.json));
+  const edit = await xaime.patch(`/api/products/${r.json.id}`, {
+    name: 'Netflix 4K', monthlyCostCents: 1200, groupId: 'x', shares: [{ userId: ids.andrea, kind: 'fixed', value: 400 }],
+  });
+  assert.equal(edit.status, 200, JSON.stringify(edit.json));
+  const list: ProductListResponse = (await andrea.get('/api/products')).json;
+  assert.deepEqual(list.products.map((p) => [p.name, 'group' in p]), [['Netflix 4K', false]]);
+  for (const path of ['/api/groups', '/api/groups/1']) assert.equal((await xaime.get(path)).status, 404, path);
+});

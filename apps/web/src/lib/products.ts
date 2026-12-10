@@ -1,49 +1,68 @@
-import { formatCents, type AdminProductListResponse, type ProductSummary, type Totals } from '@cartinos/shared';
-import { h, monthLabel, monthsText, productThumb, userAvatar } from './ui.ts';
+import { formatCents, type AdminProductListResponse, type ProductSummary } from '@cartinos/shared';
+import { iconSvg } from './icons.ts';
+import { h, monthLabel, monthsText, productThumb, svg, userAvatar } from './ui.ts';
 
-/** Fila de producto de la home (también en el detalle de grupo). */
-export function productItem(p: ProductSummary): HTMLLIElement {
-  const content = h('span', { class: 'list-item__content' }, h('span', { class: 'list-item__headline' }, p.name));
+/** Tarjeta de producto de la home: miniatura grande, nombre, importe destacado y quién debe. */
+export function productCard(p: ProductSummary): HTMLLIElement {
   const debtors = p.owedBy.filter((o) => o.cents > 0);
   const owedTotal = debtors.reduce((s, o) => s + o.cents, 0);
-  let settled = true;
+  const owes = p.myDebtCents !== null && p.myDebtCents > 0;
+  const owed = p.isOwner && owedTotal > 0;
+  const settled = !owes && !owed;
 
-  if (p.myDebtCents !== null && p.myDebtCents > 0) {
-    settled = false;
-    content.append(
-      h(
-        'span',
-        { class: 'list-item__supporting' },
-        'Debes ',
-        h('span', { class: 'amount-owe' }, formatCents(p.myDebtCents)),
-        p.myDebtSince ? ` · dende ${monthLabel(p.myDebtSince)} (${monthsText(p.myDebtMonths)})` : null,
-      ),
-    );
+  const meta = `${formatCents(p.monthlyCostCents)}/mes · día ${p.billingDay}`;
+  const header = h(
+    'span',
+    { class: 'product-card__header' },
+    productThumb(p, 'avatar--xl'),
+    h(
+      'span',
+      { class: 'product-card__title' },
+      h('span', { class: 'product-card__name' }, p.name),
+      h('span', { class: 'product-card__meta' }, p.archived ? `Arquivado · ${meta}` : meta),
+    ),
+  );
+  const body: (HTMLElement | null)[] = [];
+  if (owes) {
+    body.push(amountBlock('Debes', p.myDebtCents!, 'amount-owe', p.myDebtSince ? `Dende ${monthLabel(p.myDebtSince)} · ${monthsText(p.myDebtMonths)}` : null));
   }
-  if (p.isOwner && owedTotal > 0) {
-    settled = false;
-    content.append(
-      h('span', { class: 'list-item__supporting' }, 'Débenche ', h('span', { class: 'amount-owed' }, formatCents(owedTotal))),
+  if (owed) {
+    body.push(
+      amountBlock('Débenche', owedTotal, 'amount-owed', null),
       h(
         'span',
-        { class: 'chips' },
+        { class: 'product-card__chips' },
         ...debtors.map((o) => {
           const since = o.since ? `dende ${monthLabel(o.since)} (${monthsText(o.months)})` : '';
           return h(
             'span',
-            { class: 'chip', title: since ? `${o.user.username}: ${formatCents(o.cents)} ${since}` : o.user.username },
-            userAvatar(o.user, 'avatar--xs'),
-            h('span', { class: 'visually-hidden' }, `${o.user.username}: `),
-            formatCents(o.cents),
-            o.since ? h('span', { class: 'chip__meta' }, h('span', { 'aria-hidden': 'true' }, `· ${monthsText(o.months)}`), h('span', { class: 'visually-hidden' }, ` ${since}`)) : null,
+            { class: 'chip product-card__chip', title: since ? `${o.user.username}: ${formatCents(o.cents)} ${since}` : o.user.username },
+            userAvatar(o.user, 'avatar--sm'),
+            h('span', { class: 'product-card__chip-name' }, o.user.username),
+            h('span', { class: 'product-card__chip-amount' }, formatCents(o.cents)),
+            o.since ? h('span', { class: 'chip__meta' }, h('span', { 'aria-hidden': 'true' }, monthsText(o.months)), h('span', { class: 'visually-hidden' }, ` ${since}`)) : null,
           );
         }),
       ),
     );
   }
-  if (settled) content.append(h('span', { class: 'list-item__supporting' }, p.archived ? 'Arquivado · Ao día' : 'Ao día'));
+  if (settled) body.push(h('span', { class: 'product-card__settled' }, svg(iconSvg('check')), 'Ao día'));
 
-  return productRow(p, content, settled);
+  return h(
+    'li',
+    null,
+    h('a', { class: `product-card${settled ? ' product-card--settled' : ''}`, href: `/product?id=${p.id}` }, header, ...body),
+  );
+}
+
+function amountBlock(label: string, cents: number, cls: string, since: string | null): HTMLElement {
+  return h(
+    'span',
+    { class: 'product-card__amount' },
+    h('span', { class: 'product-card__amount-label' }, label),
+    h('span', { class: `product-card__amount-value ${cls}` }, formatCents(cents)),
+    since ? h('span', { class: 'product-card__since' }, since) : null,
+  );
 }
 
 function productRow(p: ProductSummary, content: HTMLElement, dimmed: boolean): HTMLLIElement {
@@ -78,27 +97,4 @@ export function adminProductItem(p: AdminProduct, actions: HTMLElement | null = 
   const li = productRow(p, content, p.archived);
   if (actions) li.append(actions);
   return li;
-}
-
-/** Saldos sumados desde las filas (lo que debo y lo que me deben). */
-export function productTotals(products: ProductSummary[]): Totals {
-  let owesCents = 0;
-  let owedCents = 0;
-  for (const p of products) {
-    owesCents += p.myDebtCents ?? 0;
-    for (const o of p.owedBy) owedCents += o.cents;
-  }
-  return { owesCents, owedCents };
-}
-
-/** "Debes X · Débenche Y" con los importes coloreados si no son cero. */
-export function totalsLine(t: Totals, cls = 'list-item__supporting'): HTMLSpanElement {
-  return h(
-    'span',
-    { class: cls },
-    'Debes ',
-    h('span', { class: t.owesCents > 0 ? 'amount-owe' : '' }, formatCents(t.owesCents)),
-    ' · Débenche ',
-    h('span', { class: t.owedCents > 0 ? 'amount-owed' : '' }, formatCents(t.owedCents)),
-  );
 }

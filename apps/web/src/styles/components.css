@@ -1042,81 +1042,6 @@ textarea.text-field__input {
   cursor: pointer;
 }
 
-/* ---- Avatares apilados ---- */
-
-.avatar-stack {
-  display: flex;
-  flex: none;
-  padding-left: 8px;
-}
-
-.avatar-stack > .avatar {
-  margin-left: -8px;
-  box-shadow: 0 0 0 2px var(--stack-ring, var(--md-sys-color-surface-container-low));
-}
-
-.avatar-stack__more {
-  --avatar-hue: 160;
-}
-
-/* ---- Secciones de la home ---- */
-
-.product-sections {
-  gap: 20px;
-}
-
-.product-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.product-section__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 12px;
-  padding-inline: 4px;
-}
-
-.product-section__title {
-  font: var(--md-sys-typescale-title-small);
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-.product-section__title a {
-  color: var(--md-sys-color-primary);
-  text-decoration: none;
-}
-
-.product-section__title a:hover {
-  text-decoration: underline;
-}
-
-.product-section__totals {
-  font: var(--md-sys-typescale-body-small);
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-/* ---- Grupo ---- */
-
-.member-chip {
-  padding-right: 12px;
-}
-
-.member-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 8px 8px 16px;
-  min-height: 56px;
-}
-
-.member-row .list-item__content {
-  flex: 1;
-}
-
 /* ---- Notificaciones ---- */
 
 .notification {
@@ -1667,8 +1592,17 @@ textarea.text-field__input {
   font: var(--md-sys-typescale-title-medium);
 }
 
-/* Con botón de inicio, en móvil la marca cede su sitio a los iconos (sigue para lectores de pantalla). */
+/*
+ * Con botón de inicio, en móvil la marca se pega a los iconos: desde 360 px cabe entera junto a atrás, inicio, tema,
+ * avisos y perfil. Más estrecho cede su sitio a los iconos (sigue para lectores de pantalla).
+ */
 @media (max-width: 479px) {
+  .top-app-bar__title--compact {
+    padding-inline: 4px;
+  }
+}
+
+@media (max-width: 359px) {
   .top-app-bar__title--compact > span {
     position: absolute;
     width: 1px;
@@ -1698,3 +1632,182 @@ textarea.text-field__input {
 }
 @keyframes spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+
+/* ---- Home: rejilla de tarjetas de productos ---- */
+
+/* La home usa un contenedor más ancho (2 columnas en escritorio); el registro y la bienvenida siguen estrechos. */
+.page--wide {
+  max-width: 960px;
+}
+
+.page__narrow {
+  width: 100%;
+  max-width: 608px;
+  margin-inline: auto;
+}
+
+.page--wide .fab {
+  right: max(16px, calc((100vw - 960px) / 2 + 16px));
+}
+
+.product-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 720px) {
+  .product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+.product-grid > li {
+  display: flex;
+}
+
+.product-card {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 152px;
+  padding: 20px;
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  background: var(--md-sys-color-surface-container-low);
+  box-shadow: var(--md-sys-elevation-1);
+  color: inherit;
+  text-decoration: none;
+  transition: box-shadow var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+    background-color var(--md-sys-motion-duration-short) linear;
+}
+
+.product-card:hover {
+  background: color-mix(in oklch, var(--md-sys-color-on-surface) var(--md-sys-state-hover), var(--md-sys-color-surface-container-low));
+  box-shadow: var(--md-sys-elevation-2);
+}
+
+.product-card:active {
+  background: color-mix(in oklch, var(--md-sys-color-on-surface) var(--md-sys-state-pressed), var(--md-sys-color-surface-container-low));
+}
+
+.product-card:focus-visible {
+  outline-offset: 2px;
+}
+
+.product-card--settled {
+  background: var(--md-sys-color-surface);
+  box-shadow: none;
+  outline: 1px solid var(--md-sys-color-outline-variant);
+  outline-offset: -1px;
+}
+
+.product-card--settled:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.product-card__header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.avatar--xl {
+  --avatar-size: 60px;
+}
+
+.avatar--xl.avatar--square {
+  border-radius: var(--md-sys-shape-corner-large);
+}
+
+.product-card__title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.product-card__name {
+  display: -webkit-box;
+  overflow: hidden;
+  font: var(--md-sys-typescale-title-large);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.product-card__meta {
+  font: var(--md-sys-typescale-body-medium);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.product-card__amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.product-card__amount-label {
+  font: var(--md-sys-typescale-title-medium);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.product-card__amount-value {
+  font: var(--md-sys-typescale-headline-small);
+  font-weight: 500;
+}
+
+.product-card__since {
+  flex-basis: 100%;
+  font: var(--md-sys-typescale-body-medium);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.product-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: -4px;
+}
+
+.product-card__chip {
+  height: 40px;
+  padding-inline: 4px 14px;
+  gap: 8px;
+  border-radius: var(--md-sys-shape-corner-full);
+  color: var(--md-sys-color-on-surface);
+}
+
+.product-card__chip-name {
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.product-card__chip-amount {
+  font-weight: 600;
+}
+
+.product-card__settled {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  font: var(--md-sys-typescale-title-medium);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.product-card__settled .icon {
+  width: 20px;
+  height: 20px;
+  color: var(--md-sys-color-primary);
+}

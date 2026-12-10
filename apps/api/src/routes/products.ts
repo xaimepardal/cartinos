@@ -30,7 +30,7 @@ import { compact, monthLabel, notificationsInsert, productUrl, type Notification
 const productNotFound = () => notFound('Produto non atopado.');
 
 /**
- * Valida el cuerpo con las reglas del propietario `ownerId` (también cuando edita un admin: regla 2 y 11 intactas).
+ * Valida el cuerpo con las reglas del propietario `ownerId` (también cuando edita un admin: regla 2 intacta).
  * Los usuarios desactivados no pueden entrar como participantes nuevos; los que ya lo son (`productId`) se mantienen.
  */
 async function readProductInput(ctx: Ctx, ownerId: number, productId = 0): Promise<ProductInput> {
@@ -38,23 +38,17 @@ async function readProductInput(ctx: Ctx, ownerId: number, productId = 0): Promi
   if (!result.ok) throw badRequest(result.errors[0]!);
   const { value } = result;
   const ids = value.shares.map((s) => s.userId);
-  if (ids.length === 0 && value.groupId === null) return value;
-  // Usuarios y pertenencia al grupo en una sola consulta.
-  const [users, member] = await ctx.db.batch([
-    stmt(ctx.db, `SELECT id, disabled_at IS NOT NULL AND NOT EXISTS (
-                    SELECT 1 FROM shares WHERE product_id = ?2 AND user_id = users.id AND end_period IS NULL) AS blocked
-                  FROM users WHERE id IN (SELECT value FROM json_each(?1))`, JSON.stringify(ids), productId),
-    stmt(ctx.db, 'SELECT 1 AS ok FROM group_members WHERE group_id = ? AND user_id = ?', value.groupId ?? 0, ownerId),
-  ]);
-  const rows = users!.results as { id: number; blocked: number }[];
+  if (ids.length === 0) return value;
+  const rows = (await ctx.db.prepare(
+    `SELECT id, disabled_at IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM shares WHERE product_id = ?2 AND user_id = users.id AND end_period IS NULL) AS blocked
+     FROM users WHERE id IN (SELECT value FROM json_each(?1))`,
+  ).bind(JSON.stringify(ids), productId).all<{ id: number; blocked: number }>()).results;
   const found = new Set(rows.map((r) => r.id));
   const missing = ids.findIndex((id) => !found.has(id));
   if (missing >= 0) throw new HttpError(400, 'unknown_user', 'O usuario non existe.', `shares[${missing}]`);
   const blocked = ids.findIndex((id) => rows.some((r) => r.id === id && r.blocked));
   if (blocked >= 0) throw new HttpError(400, 'user_disabled', 'Ese usuario está desactivado.', `shares[${blocked}]`);
-  if (value.groupId !== null && member!.results.length === 0) {
-    throw new HttpError(400, 'invalid_group', 'Non es membro dese grupo.', 'groupId');
-  }
   return value;
 }
 
@@ -134,8 +128,8 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { pric
   const writes: Stmt[] = [];
   const pending = chargesInsert(db, synced, now);
   if (pending) writes.push(pending);
-  writes.push(stmt(db, 'UPDATE products SET name = ?, monthly_cost_cents = ?, billing_day = ?, group_id = ? WHERE id = ?',
-    input.name, prices.at(-1)!.monthlyCostCents, input.billingDay, input.groupId, p.id));
+  writes.push(stmt(db, 'UPDATE products SET name = ?, monthly_cost_cents = ?, billing_day = ? WHERE id = ?',
+    input.name, prices.at(-1)!.monthlyCostCents, input.billingDay, p.id));
   if (priceFrom !== null) {
     writes.push(
       stmt(db, 'DELETE FROM product_prices WHERE product_id = ?', p.id),
@@ -251,8 +245,8 @@ export function productRoutes(router: Router<Ctx>): void {
     const dueNow = comparePeriods(lastDuePeriod(now, input.billingDay), period) >= 0;
     // Al crear no hay cambio de precio: `priceFrom` se ignora y el primer tramo empieza en start_period.
     const [created] = await db.batch(compact([
-      stmt(db, 'INSERT INTO products (owner_id, name, monthly_cost_cents, billing_day, group_id, start_period, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        user.id, input.name, input.monthlyCostCents, input.billingDay, input.groupId, period, now.toISOString()),
+      stmt(db, 'INSERT INTO products (owner_id, name, monthly_cost_cents, billing_day, start_period, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        user.id, input.name, input.monthlyCostCents, input.billingDay, period, now.toISOString()),
       stmt(db, `INSERT INTO product_prices (product_id, from_period, monthly_cost_cents) VALUES (${newId}, ?, ?)`, period, input.monthlyCostCents),
       stmt(db, `INSERT INTO shares (product_id, user_id, kind, value, start_period)
                 SELECT ${newId}, j.value ->> '$.userId', j.value ->> '$.kind', j.value ->> '$.value', ? FROM json_each(?) j`,

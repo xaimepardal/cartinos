@@ -55,7 +55,7 @@ async function payload(req: Request): Promise<PushPayload> {
 
 async function createSpotify(billingDay = 1): Promise<ProductDetail> {
   const r = await xaime.post('/api/products', {
-    name: 'Spotify', monthlyCostCents: 1000, billingDay, groupId: null,
+    name: 'Spotify', monthlyCostCents: 1000, billingDay,
     shares: [{ userId: ids.andrea, kind: 'fixed', value: 200 }, { userId: ids.juan, kind: 'fixed', value: 300 }],
   });
   assert.equal(r.status, 201);
@@ -130,7 +130,7 @@ test('eventos de producto y pago: aviso correcto y nunca al actor; push tras la 
 
   // Cambio de precio y de parte, y quitar a Juan.
   const r = await xaime.patch(`/api/products/${p.id}`, {
-    name: 'Spotify', monthlyCostCents: 2000, billingDay: 1, groupId: null, shares: [{ userId: ids.andrea, kind: 'percent', value: 2500 }],
+    name: 'Spotify', monthlyCostCents: 2000, billingDay: 1, shares: [{ userId: ids.andrea, kind: 'percent', value: 2500 }],
   });
   assert.equal(r.status, 200);
   // Sin priceFrom, el precio nuevo rige desde el próximo día de pago pendiente (marzo); la parte cambia ya.
@@ -142,13 +142,13 @@ test('eventos de producto y pago: aviso correcto y nunca al actor; push tras la 
   assert.deepEqual([removed.kind, removed.title, removed.body],
     ['share_removed', 'xaime quitoute de Spotify', 'Xa non se che cobrará a partir de febreiro de 2027.']);
   await xaime.patch(`/api/products/${p.id}`, {
-    name: 'Spotify', monthlyCostCents: 2000, billingDay: 1, groupId: null, shares: [{ userId: ids.andrea, kind: 'fixed', value: 600 }],
+    name: 'Spotify', monthlyCostCents: 2000, billingDay: 1, shares: [{ userId: ids.andrea, kind: 'fixed', value: 600 }],
   });
   assert.deepEqual([(await latest(andrea)).title, (await latest(andrea)).body],
     ['A túa parte de Spotify cambiou', `Agora pagas ${eur(600)} ao mes (antes ${eur(250)}).`]);
   const before = (await list(andrea)).notifications.length;
   await xaime.patch(`/api/products/${p.id}`, {
-    name: 'Spotify Duo', monthlyCostCents: 2000, billingDay: 1, groupId: null, shares: [{ userId: ids.andrea, kind: 'fixed', value: 600 }],
+    name: 'Spotify Duo', monthlyCostCents: 2000, billingDay: 1, shares: [{ userId: ids.andrea, kind: 'fixed', value: 600 }],
   });
   assert.equal((await list(andrea)).notifications.length, before, 'sin cambios de importe no hay aviso');
 
@@ -159,25 +159,10 @@ test('eventos de producto y pago: aviso correcto y nunca al actor; push tras la 
   assert.deepEqual(await kinds(xaime), ['payment_marked', 'payment_marked']);
 });
 
-test('eventos de grupo', async () => {
-  await setup('2026-12-01T12:00:00Z');
-  const g = (await xaime.post('/api/groups', { name: 'Piso', memberIds: [ids.andrea] })).json;
-  const added = await latest(andrea);
-  assert.deepEqual([added.kind, added.title, added.body, added.url],
-    ['group_added', 'xaime engadiute ao grupo Piso', 'Membros: xaime, andrea.', `/group?id=${g.id}`]);
-  await xaime.put(`/api/groups/${g.id}/members`, { userIds: [ids.juan] });
-  assert.deepEqual([(await latest(juan)).kind, (await latest(juan)).url], ['group_added', `/group?id=${g.id}`]);
-  const removed = await latest(andrea);
-  assert.deepEqual([removed.kind, removed.title], ['group_removed', 'xaime quitoute do grupo Piso']);
-  await xaime.del(`/api/groups/${g.id}`);
-  assert.deepEqual([(await latest(juan)).kind, (await latest(juan)).title], ['group_removed', 'xaime eliminou o grupo Piso']);
-  assert.deepEqual(await kinds(xaime), []);
-});
-
 test('billing_due: a las 8 de Madrid, con y sin deuda previa, sin duplicar', async () => {
   await setup('2026-12-10T12:00:00Z');
   const r = await xaime.post('/api/products', {
-    name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, groupId: null, shares: [{ userId: ids.andrea, kind: 'fixed', value: 400 }],
+    name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.andrea, kind: 'fixed', value: 400 }],
   });
   const url = `/product?id=${r.json.id}`;
   const due = async () => (await list(andrea)).notifications.filter((n) => n.kind === 'billing_due');
@@ -214,7 +199,7 @@ test('billing_due: a las 8 de Madrid, con y sin deuda previa, sin duplicar', asy
 test('billing_due: no avisa si ya está pagado', async () => {
   await setup('2026-12-15T06:00:00Z');
   const p: ProductDetail = (await xaime.post('/api/products', {
-    name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, groupId: null, shares: [{ userId: ids.andrea, kind: 'fixed', value: 400 }],
+    name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.andrea, kind: 'fixed', value: 400 }],
   })).json;
   await andrea.post(`/api/charges/${p.shares[0]!.unpaid[0]!.id}/pay`);
   env.clock.now = new Date('2026-12-15T09:00:00Z');

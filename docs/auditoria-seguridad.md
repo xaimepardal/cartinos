@@ -4,6 +4,7 @@
 - **Revisión auditada:** `f739cf3` ("cabeceras de seguridad (CSP, frame-ancestors, nosniff) en estáticos y API")
 - **Correcciones:** aplicadas a continuación sobre el árbol de trabajo (migración `0005_security.sql`, ver [§5](#5-hallazgos-y-estado))
 - **Modelo de seguridad vigente:** [seguridad.md](seguridad.md)
+- **Nota posterior:** la funcionalidad de grupos que se menciona en esta revisión (`routes/groups.ts`, `memberIds`, rutas `/groups`) se eliminó el 2026-12-10, después de la auditoría (migración `0009_drop_groups.sql`). El texto se conserva tal cual como registro de la revisión.
 
 ## 1. Alcance
 

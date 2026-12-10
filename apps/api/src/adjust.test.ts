@@ -14,7 +14,7 @@ beforeEach(async () => {
   [xaime, andrea, juan] = [env.client(), env.client(), env.client()];
   ids = { xaime: (await xaime.register('xaime')).id, andrea: (await andrea.register('andrea')).id, juan: (await juan.register('juan')).id };
   p = (await xaime.post('/api/products', {
-    name: 'Spotify', monthlyCostCents: 1000, billingDay: 1, groupId: null,
+    name: 'Spotify', monthlyCostCents: 1000, billingDay: 1,
     shares: [{ userId: ids.andrea, kind: 'fixed', value: 200 }, { userId: ids.juan, kind: 'fixed', value: 300 }],
   })).json;
 });
@@ -126,7 +126,7 @@ test('corregir y condonar: no cuenta como deuda ni sale como pendiente; desde cu
   const jan = a.unpaid.at(-1)!;
   await xaime.patch(`/api/charges/${jan.id}`, { amountCents: 50 });
   const edited = await xaime.patch(`/api/products/${p.id}`, {
-    name: 'Spotify', monthlyCostCents: 1000, priceFrom: '2027-01', billingDay: 1, groupId: null,
+    name: 'Spotify', monthlyCostCents: 1000, priceFrom: '2027-01', billingDay: 1,
     shares: [{ userId: ids.andrea, kind: 'fixed', value: 250 }, { userId: ids.juan, kind: 'fixed', value: 300 }],
   });
   assert.equal(edited.status, 200, JSON.stringify(edited.json));

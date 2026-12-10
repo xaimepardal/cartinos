@@ -71,13 +71,12 @@ Para POST, PUT, PATCH y DELETE:
 | Producto | Propietario, participantes actuales y pasados, y admin | Propietario y admin |
 | Share de otro | Solo el propietario y el admin; el participante solo ve la suya | — |
 | Cargo | Deudor, propietario y admin | Marcar: deudor, propietario y admin. Desmarcar: propietario y admin siempre; el deudor, solo lo que marcó él. Corregir importe y dar de alta meses atrasados: propietario y admin |
-| Grupo | Miembros y admin | Administrador del grupo y admin. Salir: cualquier miembro salvo el administrador |
 | Avisos | Su destinatario | Su destinatario (marcar como leídos) |
 | Avatares | Cualquier usuario con sesión, salvo los de usuarios desactivados (404) | El propio usuario; quitarlo, también el admin |
 | VPN (regla 29) | `.conf`: solo su usuario (`/me/vpn/config`). Metadatos, notas y enlaces: su usuario y el admin | Solo el admin (subir, sustituir, eliminar, notas y enlaces). **El admin no puede leer el `.conf` de otro usuario**: no existe esa ruta |
 | `/admin/*` | Admin | Admin. Siempre queda al menos un admin activo, y un admin no puede quitarse el rol ni desactivarse a sí mismo (409) |
 
-- **Un participante solo ve sus propias deudas; nunca las de otros participantes. El propietario ve lo que le debe cada uno; el admin, todo.** Vale para productos, grupos, `/me/summary` (solo filas del propio usuario) y avisos (`charges_added`, `charge_changed` y `price_changed` solo van al propio deudor; nunca nombran a otros participantes). Test: `privacy.test.ts`.
+- **Un participante solo ve sus propias deudas; nunca las de otros participantes. El propietario ve lo que le debe cada uno; el admin, todo.** Vale para productos, `/me/summary` (solo filas del propio usuario) y avisos (`charges_added`, `charge_changed` y `price_changed` solo van al propio deudor; nunca nombran a otros participantes). Test: `privacy.test.ts`.
 - Correcciones de cargos, meses atrasados, desarchivar y borrar definitivamente: solo propietario y admin. El deudor recibe 403 y un tercero 404.
 - Si no puedes ver un recurso, la respuesta es **404**, no 403, para no revelar que existe. Si lo ves pero no puedes modificarlo, **403**.
 - En `/admin/*`, sin sesión se responde **401** y con sesión de no admin, **403 `not_admin`**.
@@ -92,7 +91,7 @@ Para POST, PUT, PATCH y DELETE:
   - meses `AAAA-MM`; cargos atrasados: ≤ 36 meses por petición, nunca futuros y como mucho 10 años atrás;
   - PIN: exactamente 4 dígitos;
   - día de pago entre 1 y 31;
-  - como mucho **50 participantes** por producto y **50 miembros** por grupo, además del creador.
+  - como mucho **50 participantes** por producto.
 - **SQL:** siempre con sentencias preparadas y parámetros. Las listas viajan como JSON a `json_each`, nunca concatenadas. Lo único interpolado son constantes del código (nombres de tabla o columna). `scripts/admin.ts` solo interpola usernames validados, ids numéricos y hexadecimal.
 - **Imágenes:** se comprueba la firma `RIFF…WEBP` y un máximo de 100 KB, contados sobre el cuerpo y no sobre `Content-Length`. Se sirven siempre como `image/webp`, con `nosniff`, CSP `default-src 'none'` y `ETag`.
 - **Cuerpos JSON:** límite de 64 KB.
@@ -150,7 +149,7 @@ Para POST, PUT, PATCH y DELETE:
 - **Almacenamiento:** KV, dentro de la cuenta de Cloudflare. Un `.json.gz` descargado hay que tratarlo como dato sensible.
 - **Permisos:** solo el admin puede crearlas, descargarlas o restaurarlas. Restaurar exige escribir RESTAURAR y antes guarda automáticamente el estado actual.
 - **Restaurar un archivo subido:**
-  - comprueba formato, versión y esquema (copias de `0003` a `0008`; a las anteriores a `0006` se les crea el tramo de precio inicial y las anteriores a `0008` se restauran sin VPN) y tamaño;
+  - comprueba formato, versión y esquema (copias de `0003` a `0009`; a las anteriores a `0006` se les crea el tramo de precio inicial, las anteriores a `0008` se restauran sin VPN y en las anteriores a `0009` se ignoran los grupos retirados) y tamaño;
   - comprueba que las url de los avisos sean rutas internas;
   - no comprueba las reglas de negocio (por ejemplo, la suma de partes): **restaura solo copias de origen fiable**.
 - **Copia automática diaria:** va en paralelo con el resto del cron y no depende de que este termine.
@@ -175,8 +174,8 @@ Para POST, PUT, PATCH y DELETE:
 |---|---|
 | Un enlace filtrado da acceso hasta que se regenera | Aceptado por diseño. Se mitiga regenerándolo desde el perfil o el admin. |
 | El primer registro tras desplegar se queda el admin | Aceptado. Regístrate nada más desplegar ([auditoría, H1](auditoria-seguridad.md)). |
-| Con el registro abierto, cualquiera que conozca la URL puede crear cuenta, ver los usernames y añadir a otros a productos y grupos | Aceptado. Por eso viene cerrado por defecto; ábrelo solo mientras se apunta la gente. |
+| Con el registro abierto, cualquiera que conozca la URL puede crear cuenta, ver los usernames y añadir a otros a productos | Aceptado. Por eso viene cerrado por defecto; ábrelo solo mientras se apunta la gente. |
 | Rate limit no global y sin límites por usuario en las rutas autenticadas | Aceptado. Si hiciera falta, usar el binding de Rate Limiting de Workers. |
 | El admin ve los enlaces de todos | Por diseño (regla 20). |
-| Sin registro de auditoría de acciones del admin | Pendiente. Los afectados reciben aviso de los cambios en sus productos y grupos. |
+| Sin registro de auditoría de acciones del admin | Pendiente. Los afectados reciben aviso de los cambios en sus productos. |
 | Cookie sin prefijo `__Host-`; AES-GCM de la clave sin AAD ligado al usuario; la restauración no valida reglas de negocio; sin HSTS con dominio propio | Defensa en profundidad no aplicada ([auditoría, I2, I3, I8, I9](auditoria-seguridad.md)). |

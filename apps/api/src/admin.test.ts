@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { AdminProductListResponse, AdminUser, AdminUserListResponse, GroupDetail, ProductDetail } from '@cartinos/shared';
+import type { AdminProductListResponse, AdminUser, AdminUserListResponse, ProductDetail } from '@cartinos/shared';
 import { fakeWebp, startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;
@@ -30,7 +30,7 @@ async function notices(c: Client): Promise<{ kind: string; title: string }[]> {
 
 async function anaProduct(): Promise<ProductDetail> {
   const r = await ana.post('/api/products', {
-    name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, groupId: null, shares: [{ userId: ids.bob, kind: 'fixed', value: 400 }],
+    name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.bob, kind: 'fixed', value: 400 }],
   });
   assert.equal(r.status, 201, JSON.stringify(r.json));
   return r.json;
@@ -42,7 +42,7 @@ test('el primer usuario es admin y el segundo no; /admin/* exige admin', async (
   for (const [method, path] of [
     ['GET', '/api/admin/users'], ['POST', '/api/admin/users'], ['GET', `/api/admin/users/${ids.bob}/access-link`],
     ['POST', `/api/admin/users/${ids.bob}/rotate-key`], ['PATCH', `/api/admin/users/${ids.bob}`], ['DELETE', `/api/admin/users/${ids.bob}/avatar`],
-    ['GET', '/api/admin/products'], ['GET', '/api/admin/groups'], ['GET', '/api/admin/settings'], ['PATCH', '/api/admin/settings'],
+    ['GET', '/api/admin/products'], ['GET', '/api/admin/settings'], ['PATCH', '/api/admin/settings'],
     ['GET', '/api/admin/backups'], ['POST', '/api/admin/backups'],
   ] as const) {
     const r = await ana.req(method, path, method === 'GET' || method === 'DELETE' ? undefined : {});
@@ -81,7 +81,7 @@ test('registro cerrado: 403 registration_closed; el admin sigue creando cuentas'
   assert.equal(link.res.headers.get('cache-control'), 'no-store');
 });
 
-test('desactivar: clave 403, sesión vieja 401, fuera del buscador y de nuevas shares/grupos; sus shares se mantienen', async () => {
+test('desactivar: clave 403, sesión vieja 401, fuera del buscador y de nuevas shares; sus shares se mantienen', async () => {
   const p = await anaProduct();
   const bobKey = keyOf((await bob.get('/api/me/access-link')).json.accessLink);
   const r = await admin.patch(`/api/admin/users/${ids.bob}`, { disabled: true });
@@ -98,16 +98,15 @@ test('desactivar: clave 403, sesión vieja 401, fuera del buscador y de nuevas s
 
   // Sigue en el producto de Ana (y su deuda), puede seguir en él al editarlo, pero no entra en uno nuevo.
   const edit = await ana.patch(`/api/products/${p.id}`, {
-    name: 'Netflix', monthlyCostCents: 1500, billingDay: 15, groupId: null, shares: [{ userId: ids.bob, kind: 'fixed', value: 400 }],
+    name: 'Netflix', monthlyCostCents: 1500, billingDay: 15, shares: [{ userId: ids.bob, kind: 'fixed', value: 400 }],
   });
   assert.equal(edit.status, 200, JSON.stringify(edit.json));
   assert.equal(edit.json.shares[0].unpaidCents, 400);
   const add = await ana.post('/api/products', {
-    name: 'HBO', monthlyCostCents: 900, billingDay: 15, groupId: null, shares: [{ userId: ids.bob, kind: 'fixed', value: 300 }],
+    name: 'HBO', monthlyCostCents: 900, billingDay: 15, shares: [{ userId: ids.bob, kind: 'fixed', value: 300 }],
   });
   assert.equal(add.status, 400);
   assert.equal(add.json.error.code, 'user_disabled');
-  assert.equal((await ana.post('/api/groups', { name: 'Casa', memberIds: [ids.bob] })).json.error.code, 'user_disabled');
 
   // Reactivar.
   assert.equal((await admin.patch(`/api/admin/users/${ids.bob}`, { disabled: false })).json.user.disabled, false);
@@ -166,13 +165,10 @@ test('bypass: el admin edita un producto ajeno y marca pagos; avisan al propieta
   assert.equal(view.ownerPartCents, 800);
   assert.deepEqual(view.shares.map((s) => [s.user.id, s.unpaidCents]), [[ids.bob, 400]]);
 
-  const body = (shares: { userId: number; kind: string; value: number }[], groupId: number | null = null) =>
-    ({ name: 'Netflix 4K', monthlyCostCents: 1800, priceFrom: '2026-12', billingDay: 15, groupId, shares });
+  const body = (shares: { userId: number; kind: string; value: number }[]) =>
+    ({ name: 'Netflix 4K', monthlyCostCents: 1800, priceFrom: '2026-12', billingDay: 15, shares });
   // Reglas del propietario intactas: Ana no puede tener share en su producto.
   assert.equal((await admin.patch(`/api/products/${p.id}`, body([{ userId: ids.ana, kind: 'fixed', value: 100 }]))).status, 400);
-  // groupId: grupo del que el propietario (no el admin) es miembro.
-  const g = (await admin.post('/api/groups', { name: 'Admins', memberIds: [ids.bob] })).json as GroupDetail;
-  assert.equal((await admin.patch(`/api/products/${p.id}`, body([{ userId: ids.bob, kind: 'fixed', value: 600 }], g.id))).json.error.code, 'invalid_group');
 
   const edited = await admin.patch(`/api/products/${p.id}`, body([{ userId: ids.bob, kind: 'fixed', value: 600 }]));
   assert.equal(edited.status, 200, JSON.stringify(edited.json));
@@ -227,30 +223,11 @@ test('bypass: el admin edita un producto ajeno y marca pagos; avisan al propieta
   assert.equal((await outsider.get(`/api/products/${p.id}`)).status, 404);
 });
 
-test('bypass en grupos: ver, renombrar, cambiar miembros y borrar un grupo ajeno', async () => {
-  const g: GroupDetail = (await ana.post('/api/groups', { name: 'Piso', memberIds: [ids.bob] })).json;
-  await ana.post('/api/products', {
-    name: 'Luz', monthlyCostCents: 6000, billingDay: 15, groupId: g.id, shares: [{ userId: ids.bob, kind: 'percent', value: 5000 }],
-  });
-  const view: GroupDetail = (await admin.get(`/api/groups/${g.id}`)).json;
-  assert.equal(view.isAdmin, true);
-  assert.equal(view.admin.id, ids.ana);
-  assert.deepEqual(view.products.map((p) => [p.name, p.isOwner, p.owedBy.length]), [['Luz', true, 1]]);
-  assert.equal((await admin.patch(`/api/groups/${g.id}`, { name: 'Casa' })).json.name, 'Casa');
-  const put = await admin.put(`/api/groups/${g.id}/members`, { userIds: [] });
-  assert.equal(put.status, 200);
-  assert.deepEqual((put.json as GroupDetail).members.map((m) => m.username), ['ana'], 'el administrador del grupo se mantiene');
-  assert.ok((await notices(bob)).some((n) => n.kind === 'group_removed' && n.title.startsWith('root')));
-  assert.equal((await admin.del(`/api/groups/${g.id}`)).status, 204);
-  assert.ok((await notices(ana)).some((n) => n.kind === 'group_removed'));
-});
-
-test('listados de admin: usuarios con contadores, todos los productos y grupos; quitar foto', async () => {
+test('listados de admin: usuarios con contadores y todos los productos; quitar foto', async () => {
   const p = await anaProduct();
-  await ana.post('/api/products', { name: 'Viejo', monthlyCostCents: 500, billingDay: 15, groupId: null, shares: [] });
+  await ana.post('/api/products', { name: 'Viejo', monthlyCostCents: 500, billingDay: 15, shares: [] });
   const old = (await ana.get('/api/products')).json.products.find((x: { name: string }) => x.name === 'Viejo');
   await ana.del(`/api/products/${old.id}`);
-  await ana.post('/api/groups', { name: 'Piso', memberIds: [ids.bob] });
   await bob.put('/api/me/avatar', fakeWebp());
 
   const users: AdminUser[] = (await admin.get('/api/admin/users')).json.users;
@@ -266,9 +243,7 @@ test('listados de admin: usuarios con contadores, todos los productos y grupos; 
   assert.deepEqual(products.products.map((x) => [x.name, x.archived, x.participants, x.debtCents, x.isOwner]),
     [['Netflix', false, 1, 400, true], ['Viejo', true, 0, 0, true]]);
   assert.equal(products.products[0]!.id, p.id);
-  const groups = (await admin.get('/api/admin/groups')).json.groups;
-  assert.deepEqual(groups.map((g: { name: string; memberCount: number; productCount: number; admin: { id: number } }) =>
-    [g.name, g.memberCount, g.productCount, g.admin.id]), [['Piso', 2, 0, ids.ana]]);
+  assert.equal((await admin.get('/api/admin/groups')).status, 404, 'ya no hay listado de grupos');
 
   const r = await admin.del(`/api/admin/users/${ids.bob}/avatar`);
   assert.equal(r.status, 200);

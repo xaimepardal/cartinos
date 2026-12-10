@@ -96,9 +96,9 @@ sequenceDiagram
   participant A as Worker
   participant D as D1
   participant P as Servicios push
-  X->>A: POST /products {name, coste, día, grupo, shares}
+  X->>A: POST /products {name, coste, día, shares}
   A->>A: validateProductInput (Σ partes ≤ coste, sin share del propietario)
-  A->>D: ¿existen los usuarios? ¿soy miembro del grupo?
+  A->>D: ¿existen los usuarios y están activos?
   A->>D: batch[INSERT products, INSERT shares (json_each),<br/>INSERT cargo si hoy ya es día de pago,<br/>INSERT notifications share_added]
   A-->>X: 201 ProductDetail
   A--)P: waitUntil → push a los participantes añadidos
@@ -220,7 +220,7 @@ sequenceDiagram
   A->>K: put(id, gz, metadata{kind, fecha, tamaño, filas})
   AD->>UI: Restaurar (escribe RESTAURAR)
   UI->>A: POST /admin/backups/:id/restore
-  A->>K: get(id) → gunzip (máx. 8 M caracteres) → validar formato, versión y migración (0003–0008,<br/>las anteriores a 0006 reciben el tramo de precio inicial de cada producto, las anteriores a 0008 sin VPN)
+  A->>K: get(id) → gunzip (máx. 8 M caracteres) → validar formato, versión y migración (0003–0009,<br/>las anteriores a 0006 reciben el tramo de precio inicial de cada producto, las anteriores a 0008 sin VPN,<br/>las anteriores a 0009 sin tablas, columna ni avisos de grupos)
   A->>K: copia pre-restore del estado actual
   A->>D: batch único: borrar sesiones y payment_events → apartar imágenes actuales →<br/>borrar tablas (salvo el estado del bloqueo del PIN) → insertar filas → reponer imágenes
   A-->>UI: 204 + Set-Cookie que caduca la sesión → todos vuelven a entrar con su enlace

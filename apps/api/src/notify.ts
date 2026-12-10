@@ -27,7 +27,6 @@ export const isAppPath = (url: unknown): url is string =>
   typeof url === 'string' && /^\/(?![/\\])[A-Za-z0-9/?=&_.-]*(#[A-Za-z0-9_-]*)?$/.test(url);
 
 export const productUrl = (id: number) => `/product?id=${id}`;
-export const groupUrl = (id: number) => `/group?id=${id}`;
 export const VPN_URL = '/perfil#vpn';
 
 /** Quien recibe y quien pide la escritura; nunca se notifica al actor. */

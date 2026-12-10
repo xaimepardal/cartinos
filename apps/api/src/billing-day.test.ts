@@ -19,7 +19,7 @@ const at = (iso: string) => (env.clock.now = new Date(iso));
 
 async function create(billingDay: number): Promise<ProductDetail> {
   const r = await xaime.post('/api/products', {
-    name: 'Netflix', monthlyCostCents: 1200, billingDay, groupId: null,
+    name: 'Netflix', monthlyCostCents: 1200, billingDay,
     shares: [{ userId: andreaId, kind: 'fixed', value: 400 }],
   });
   assert.equal(r.status, 201, JSON.stringify(r.json));
@@ -82,7 +82,7 @@ test('cambiar billingDay no toca cargos existentes', async () => {
   const p = await create(15);
   at('2026-12-20T12:00:00Z');
   const body = (billingDay: number) => ({
-    name: 'Netflix', monthlyCostCents: 1200, billingDay, groupId: null, shares: [{ userId: andreaId, kind: 'fixed', value: 400 }],
+    name: 'Netflix', monthlyCostCents: 1200, billingDay, shares: [{ userId: andreaId, kind: 'fixed', value: 400 }],
   });
   const r = await xaime.patch(`/api/products/${p.id}`, body(25));
   assert.equal(r.status, 200);

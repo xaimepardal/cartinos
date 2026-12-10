@@ -12,8 +12,10 @@ interface Props {
   noAvatar?: boolean;
   /** Oculta el botón de inicio (en la propia lista, /). */
   noHome?: boolean;
+  /** Contenedor ancho (la rejilla de tarjetas de la home en escritorio). */
+  wide?: boolean;
 }
-const { title, back, noAvatar = false, noHome = false } = Astro.props;
+const { title, back, noAvatar = false, noHome = false, wide = false } = Astro.props;
 // Botón de inicio en todas las páginas salvo la propia lista (/) y /acceso.
 const showHome = !noAvatar && !noHome;
 ---
@@ -63,9 +65,6 @@ const showHome = !noAvatar && !noHome;
       {
         !noAvatar && (
           <>
-            <a id="appbar-groups" class="icon-button" href="/groups" aria-label="Grupos" hidden>
-              <Icon name="groups" />
-            </a>
             <a id="appbar-notifications" class="icon-button" href="/notificaciones" aria-label="Avisos" hidden>
               <Icon name="notifications" />
               <span class="badge" aria-hidden="true" hidden></span>
@@ -75,7 +74,7 @@ const showHome = !noAvatar && !noHome;
         )
       }
     </header>
-    <main class="page">
+    <main class:list={['page', { 'page--wide': wide }]}>
       <slot />
     </main>
     <div id="snackbar" class="snackbar" role="status" aria-live="polite"></div>

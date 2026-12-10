@@ -44,16 +44,16 @@ export type SyncRow = {
 
 /**
  * Shares de todos los productos que ve el usuario (propios o en los que participa), con su último cargo.
- * Con `userId` null, las de todos los productos (cron). `also` añade un producto o los de un grupo (admin, regla 19).
+ * Con `userId` null, las de todos los productos (cron). `also` añade un producto (admin, regla 19).
  */
-export function readSync(db: Db, userId: number | null, also: { productId?: number; groupId?: number } = {}): Promise<SyncRow[]> {
+export function readSync(db: Db, userId: number | null, also: { productId?: number } = {}): Promise<SyncRow[]> {
   return db.prepare(
     `SELECT s.id, s.product_id, s.user_id, s.kind, s.value, s.start_period, s.end_period,
             ${pricesSql('p')} AS prices, p.archived_at, p.billing_day,
             (SELECT max(period) FROM charges c WHERE c.share_id = s.id) AS last, ${FINGERPRINT} AS fp
      FROM shares s JOIN products p ON p.id = s.product_id
-     WHERE ?1 IS NULL OR p.owner_id = ?1 OR p.id IN (SELECT product_id FROM shares WHERE user_id = ?1) OR p.id = ?2 OR p.group_id = ?3`,
-  ).bind(userId, also.productId ?? null, also.groupId ?? null).all<SyncRow>().then((r) => r.results);
+     WHERE ?1 IS NULL OR p.owner_id = ?1 OR p.id IN (SELECT product_id FROM shares WHERE user_id = ?1) OR p.id = ?2`,
+  ).bind(userId, also.productId ?? null).all<SyncRow>().then((r) => r.results);
 }
 
 /**
@@ -98,19 +98,9 @@ export async function totalsFor(db: Db, userId: number, pre: Stmt[] = []): Promi
   return { totals: { owesCents: row.owes, owedCents: row.owed }, unread: row.unread };
 }
 
-/** Regla 14: saldos por grupo (de los grupos del usuario) en los productos del grupo que ve. */
-export const groupTotalsSql = (where: string) =>
-  `SELECT p.group_id,
-          coalesce(sum(CASE WHEN s.user_id = ?1 THEN c.amount_cents END), 0) AS owes,
-          coalesce(sum(CASE WHEN p.owner_id = ?1 THEN c.amount_cents END), 0) AS owed
-   FROM charges c JOIN shares s ON s.id = c.share_id JOIN products p ON p.id = s.product_id
-   WHERE c.paid_at IS NULL AND (s.user_id = ?1 OR p.owner_id = ?1)
-     AND p.group_id IN (SELECT group_id FROM group_members WHERE user_id = ?1) ${where}
-   GROUP BY p.group_id`;
-
 // ---- Vistas (regla 9) ----
 
-type ProductJoinRow = ProductRow & { owner_username: string; owner_avatar: string | null; group_name: string | null; prices: string };
+type ProductJoinRow = ProductRow & { owner_username: string; owner_avatar: string | null; prices: string };
 /** unpaid_*: cargos no pagados; since/months excluyen los condonados (importe 0, regla 23). */
 type ShareJoinRow = {
   id: number; product_id: number; owner_id: number; user_id: number; kind: ShareKind; value: number;
@@ -143,33 +133,24 @@ export function toCharge(c: ChargeViewRow, any: boolean, viewerId: number): Char
 export const PAID_SHOWN = 12;
 
 const VISIBLE = '(p.owner_id = ?1 OR EXISTS (SELECT 1 FROM shares v WHERE v.product_id = p.id AND v.user_id = ?1))';
-/**
- * Regla 19. `Bypass`: true → sin filtro de visibilidad (`?1 = ?1` mantiene el parámetro en uso); o una condición SQL
- * que lo quita solo cuando se cumple (p. ej. que el admin no sea miembro del grupo ?2).
- */
-type Bypass = boolean | string;
-const bypassSql = (admin: Bypass) => (admin === true ? '?1 = ?1' : admin);
-const visible = (admin: Bypass) => (admin ? `(${bypassSql(admin)} OR ${VISIBLE})` : VISIBLE);
-/** Admin que no es miembro del grupo ?2: ve todos sus productos. Si es miembro, el grupo se ve como siempre (regla 13). */
-const NOT_MEMBER = 'NOT EXISTS (SELECT 1 FROM group_members gm2 WHERE gm2.group_id = ?2 AND gm2.user_id = ?1)';
+/** Regla 19: el admin no tiene filtro de visibilidad (`?1 = ?1` mantiene el parámetro en uso). */
+const visible = (admin: boolean) => (admin ? `(?1 = ?1 OR ${VISIBLE})` : VISIBLE);
 
-/** El grupo solo se muestra a sus miembros (regla 13), salvo al admin. */
-const productsSql = (where: string, admin: Bypass = false) =>
-  `SELECT p.id, p.owner_id, p.name, p.monthly_cost_cents, p.billing_day, p.group_id, p.image_updated_at, p.start_period, p.archived_at,
-          o.username AS owner_username, o.avatar_updated_at AS owner_avatar, ${pricesSql('p')} AS prices,
-          ${admin ? 'g.name' : 'CASE WHEN EXISTS (SELECT 1 FROM group_members gm WHERE gm.group_id = p.group_id AND gm.user_id = ?1) THEN g.name END'} AS group_name
-   FROM products p JOIN users o ON o.id = p.owner_id LEFT JOIN groups g ON g.id = p.group_id WHERE ${visible(admin)} ${where}
+const productsSql = (where: string, admin = false) =>
+  `SELECT p.id, p.owner_id, p.name, p.monthly_cost_cents, p.billing_day, p.image_updated_at, p.start_period, p.archived_at,
+          o.username AS owner_username, o.avatar_updated_at AS owner_avatar, ${pricesSql('p')} AS prices
+   FROM products p JOIN users o ON o.id = p.owner_id WHERE ${visible(admin)} ${where}
    ORDER BY p.name COLLATE NOCASE, p.id`;
 
 /** El propietario (y el admin) ve todas las shares; el participante, solo la suya. Saldo agregado con GROUP BY. */
-const sharesSql = (where: string, admin: Bypass = false) =>
+const sharesSql = (where: string, admin = false) =>
   `SELECT s.id, s.product_id, p.owner_id, s.user_id, s.kind, s.value, s.end_period, u.username, u.avatar_updated_at,
           coalesce(sum(c.amount_cents), 0) AS unpaid_cents,
           min(CASE WHEN c.amount_cents > 0 THEN c.period END) AS unpaid_since,
           count(CASE WHEN c.amount_cents > 0 THEN 1 END) AS unpaid_months
    FROM shares s JOIN products p ON p.id = s.product_id JOIN users u ON u.id = s.user_id
    LEFT JOIN charges c ON c.share_id = s.id AND c.paid_at IS NULL
-   WHERE (${admin ? `${bypassSql(admin)} OR ` : ''}p.owner_id = ?1 OR s.user_id = ?1) ${where} GROUP BY s.id ORDER BY s.id`;
+   WHERE (${admin ? '?1 = ?1 OR ' : ''}p.owner_id = ?1 OR s.user_id = ?1) ${where} GROUP BY s.id ORDER BY s.id`;
 
 export type ProductView = { detail: ProductDetail; summary: ProductSummary; listed: boolean };
 
@@ -216,7 +197,6 @@ function buildView(p: ProductJoinRow, shareRows: ShareJoinRow[], charges: Charge
     name: p.name,
     monthlyCostCents: cost,
     billingDay: p.billing_day,
-    group: p.group_name !== null && p.group_id !== null ? { id: p.group_id, name: p.group_name } : null,
     imageVersion: p.image_updated_at,
     owner: toUserPublic({ id: p.owner_id, username: p.owner_username, avatar_updated_at: p.owner_avatar }),
     isOwner,
@@ -235,15 +215,9 @@ function buildView(p: ProductJoinRow, shareRows: ShareJoinRow[], charges: Charge
   return { detail: { ...base, shares, prices }, summary: { ...base, owedBy }, listed };
 }
 
-/**
- * Lecturas de listViews, para añadirlas a un batch (`groupId`: solo los productos de ese grupo).
- * `admin`: todos los productos; con `groupId`, solo si el admin no es miembro del grupo.
- */
-export function listStatements(db: Db, viewerId: number, groupId: number | null = null, admin = false): Stmt[] {
-  const where = groupId === null ? '' : 'AND p.group_id = ?2';
-  const params = groupId === null ? [viewerId] : [viewerId, groupId];
-  const bypass: Bypass = admin && (groupId === null ? true : NOT_MEMBER);
-  return [stmt(db, productsSql(where, bypass), ...params), stmt(db, sharesSql(where, bypass), ...params)];
+/** Lecturas de listViews, para añadirlas a un batch. `admin`: todos los productos. */
+export function listStatements(db: Db, viewerId: number, admin = false): Stmt[] {
+  return [stmt(db, productsSql('', admin), viewerId), stmt(db, sharesSql('', admin), viewerId)];
 }
 
 /**
@@ -315,7 +289,7 @@ export async function detailView(db: Db, viewerId: number, productId: number, no
 export function findVisibleProduct(db: Db, productId: number, userId: number, admin = false): Promise<(ProductRow & { prices: string }) | null> {
   return first<ProductRow & { prices: string }>(
     db,
-    `SELECT p.id, p.owner_id, p.name, p.monthly_cost_cents, p.billing_day, p.group_id, p.image_updated_at, p.start_period, p.archived_at,
+    `SELECT p.id, p.owner_id, p.name, p.monthly_cost_cents, p.billing_day, p.image_updated_at, p.start_period, p.archived_at,
             ${pricesSql('p')} AS prices
      FROM products p WHERE p.id = ?2 AND ${visible(admin)}`,
     userId, productId,

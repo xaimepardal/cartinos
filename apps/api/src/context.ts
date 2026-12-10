@@ -29,7 +29,7 @@ export type Ctx = {
   req: Request;
   url: URL;
   user: UserRow | null;
-  /** Regla 19: el admin pasa las comprobaciones de permisos de productos, grupos y cargos. */
+  /** Regla 19: el admin pasa las comprobaciones de permisos de productos y cargos. */
   isAdmin: boolean;
   sessionHash: string | null;
   /** Lo activa notificationsInsert: tras responder se envían los push pendientes. */

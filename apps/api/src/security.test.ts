@@ -3,7 +3,7 @@
 //   node --test apps/api/src/security.test.ts
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_GROUP_MEMBERS, MAX_SHARES } from '@cartinos/shared';
+import { MAX_SHARES } from '@cartinos/shared';
 import { fakeWebp, startTestApp, type TestEnv, type TestOptions } from './test-helpers.ts';
 import { decryptAsUa, RFC8291 } from './test-push.ts';
 import { base64url } from './crypto.ts';
@@ -108,16 +108,12 @@ test('H2: antes de cada envío se revisa el host (una fila antigua o restaurada 
 
 // ---- H3 ----
 
-test('H3: límites de participantes y miembros; textos recortados; un error local de cifrado no borra la suscripción', async () => {
+test('H3: límite de participantes; textos recortados; un error local de cifrado no borra la suscripción', async () => {
   const { t, sent } = pushApp();
   const a = t.client(); const v = t.client();
   await a.register('alice'); await v.register('victim');
   const tooMany = Array.from({ length: MAX_SHARES + 1 }, (_, i) => ({ userId: i + 100, kind: 'fixed', value: 1 }));
   assert.equal((await a.post('/api/products', { name: 'x', monthlyCostCents: 1000, shares: tooMany })).json.error.code, 'too_many_shares');
-  const ids = Array.from({ length: MAX_GROUP_MEMBERS + 1 }, (_, i) => i + 100);
-  assert.equal((await a.post('/api/groups', { name: 'g', memberIds: ids })).json.error.code, 'too_many_members');
-  const g = await a.post('/api/groups', { name: 'g', memberIds: [2] });
-  assert.equal((await a.put(`/api/groups/${g.json.id}/members`, { userIds: [1, ...ids] })).json.error.code, 'too_many_members');
 
   // Un aviso enorme (p. ej. de una copia antigua) se recorta al cifrar: llega y la suscripción sigue.
   assert.equal((await v.post('/api/push/subscriptions', sub(`${FCM}victim`))).status, 204);
@@ -246,7 +242,7 @@ test('H7: url de aviso solo rutas internas: la copia con "/\\evil" se rechaza y 
     assert.equal(r.json.error.code, 'invalid_backup', url);
   }
   assert.equal((await admin.get('/api/me')).status, 200, 'no se ha restaurado nada');
-  for (const ok of ['/', '/product?id=1', '/group?id=2', '/groups', '/perfil#vpn']) assert.ok(isAppPath(ok), ok);
+  for (const ok of ['/', '/product?id=1', '/resumen', '/notificaciones', '/perfil#vpn']) assert.ok(isAppPath(ok), ok);
   assert.throws(() => notificationsInsert({ db: t.db, now: () => new Date(), pushPending: false }, 1,
     [{ userId: 2, kind: 'share_changed', title: 't', body: 'b', url: '/\\evil.example' }]));
   t.close();
@@ -388,8 +384,7 @@ test('P13: barrido IDOR: un tercero recibe 404 en todo; el participante 403 dond
   const t = startTestApp('2026-12-01T12:00:00Z');
   const A = t.client(); const B = t.client(); const C = t.client();
   await A.register('owner'); await B.register('debtor'); await C.register('stranger');
-  const g = await A.post('/api/groups', { name: 'g', memberIds: [2] });
-  const p = await A.post('/api/products', { name: 'n', monthlyCostCents: 1000, billingDay: 1, groupId: g.json.id, shares: [{ userId: 2, kind: 'fixed', value: 500 }] });
+  const p = await A.post('/api/products', { name: 'n', monthlyCostCents: 1000, billingDay: 1, shares: [{ userId: 2, kind: 'fixed', value: 500 }] });
   const pid = p.json.id;
   const share = (await A.get(`/api/products/${pid}`)).json.shares[0];
   const cid = share.unpaid[0].id;
@@ -400,13 +395,10 @@ test('P13: barrido IDOR: un tercero recibe 404 en todo; el participante 403 dond
     ['GET', `/api/products/${pid}`], ['PATCH', `/api/products/${pid}`, { name: 'x', monthlyCostCents: 1000 }], ['DELETE', `/api/products/${pid}`],
     ['GET', `/api/products/${pid}/image`], ['DELETE', `/api/products/${pid}/image`],
     ['POST', `/api/charges/${cid}/pay`], ['POST', `/api/charges/${cid}/unpay`], ['POST', `/api/shares/${share.id}/pay-all`],
-    ['GET', `/api/groups/${g.json.id}`], ['PATCH', `/api/groups/${g.json.id}`, { name: 'x' }], ['PUT', `/api/groups/${g.json.id}/members`, { userIds: [3] }],
-    ['POST', `/api/groups/${g.json.id}/leave`], ['DELETE', `/api/groups/${g.json.id}`],
     ['GET', '/api/admin/users'], ['POST', '/api/admin/backups'], ['GET', '/api/admin/backups/1/download'],
   ] as [string, string, unknown?][]) await hit('C', C, m, path, body);
   await hit('B', B, 'PATCH', `/api/products/${pid}`, { name: 'x', monthlyCostCents: 1000 });
   await hit('B', B, 'POST', `/api/charges/${cid}/unpay`);
-  await hit('B', B, 'PATCH', `/api/groups/${g.json.id}`, { name: 'x' });
   await hit('B', B, 'GET', '/api/admin/users');
   for (const [k, v] of Object.entries(res)) {
     if (k.startsWith('C ')) assert.equal(v, k.includes('/admin/') ? 403 : 404, k);

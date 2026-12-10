@@ -4,16 +4,14 @@ import {
   validateUsername,
   type MeResponse,
   type ProductListResponse,
-  type ProductSummary,
-  type GroupRef,
   type PublicSettings,
   type RegisterPinError,
   type RegisterRequest,
   type RegisterResponse,
 } from '@cartinos/shared';
-import { productItem, productTotals, totalsLine } from '../lib/products.ts';
+import { productCard } from '../lib/products.ts';
 import { createPinInput } from '../lib/pin.ts';
-import { $, api, copyText, formatUntil, h, handleError, HttpError, parseServerDate, renderQr, setAppBarMe, setAppBarUser, setFieldError } from '../lib/ui.ts';
+import { $, api, copyText, formatUntil, handleError, HttpError, parseServerDate, renderQr, setAppBarMe, setAppBarUser, setFieldError } from '../lib/ui.ts';
 
 const loading = $('#loading');
 
@@ -202,7 +200,7 @@ async function showHome(): Promise<void> {
     loading.hidden = true;
   }
   const list = $('#product-list');
-  list.replaceChildren(...renderSections(data.products));
+  list.replaceChildren(...data.products.map(productCard));
   list.hidden = data.products.length === 0;
   $('#empty').hidden = data.products.length > 0;
 
@@ -213,38 +211,6 @@ async function showHome(): Promise<void> {
   owes.classList.toggle('amount-owe', data.totals.owesCents > 0);
   owed.classList.toggle('amount-owed', data.totals.owedCents > 0);
   $('#home').hidden = false;
-}
-
-/** Secciones por grupo (por nombre) y "Sin grupo" al final. Sin grupos, lista plana. */
-function renderSections(products: ProductSummary[]): HTMLElement[] {
-  const byGroup = new Map<number, { group: GroupRef; items: ProductSummary[] }>();
-  const ungrouped: ProductSummary[] = [];
-  for (const p of products) {
-    if (!p.group) {
-      ungrouped.push(p);
-      continue;
-    }
-    const entry = byGroup.get(p.group.id) ?? { group: p.group, items: [] };
-    entry.items.push(p);
-    byGroup.set(p.group.id, entry);
-  }
-  if (byGroup.size === 0) return [h('ul', { class: 'list' }, ...products.map(productItem))];
-
-  const sections = [...byGroup.values()]
-    .sort((x, y) => x.group.name.localeCompare(y.group.name, 'gl'))
-    .map(({ group, items }) => section(group.name, `/group?id=${group.id}`, items));
-  if (ungrouped.length) sections.push(section('Sen grupo', null, ungrouped));
-  return sections;
-}
-
-function section(title: string, href: string | null, items: ProductSummary[]): HTMLElement {
-  const heading = h('h2', { class: 'product-section__title' }, href ? h('a', { href }, title) : title);
-  return h(
-    'section',
-    { class: 'product-section', 'aria-label': title },
-    h('div', { class: 'product-section__header' }, heading, totalsLine(productTotals(items), 'product-section__totals')),
-    h('ul', { class: 'list' }, ...items.map(productItem)),
-  );
 }
 
 void init();

@@ -9,15 +9,11 @@ erDiagram
   users ||--o{ sessions : "tiene"
   users ||--o{ products : "es propietario"
   users ||--o{ shares : "participa"
-  users ||--o{ group_members : "es miembro"
-  users ||--o{ groups : "administra"
   users ||--o{ notifications : "recibe"
   users ||--o{ push_subscriptions : "dispositivos"
   users ||--o{ payment_events : "recibe / provoca"
   users |o--o{ charges : "marca pagado"
   products ||--o{ payment_events : ""
-  groups ||--o{ group_members : ""
-  groups |o--o{ products : "agrupa"
   products ||--o{ shares : "se reparte en"
   products ||--|{ product_prices : "precio por tramos"
   products ||--o{ product_pauses : "meses archivados"
@@ -44,7 +40,6 @@ erDiagram
     text name
     int monthly_cost_cents "caché del último tramo"
     int billing_day "1–31"
-    int group_id FK "nullable"
     blob image
     text start_period
     text archived_at
@@ -77,15 +72,6 @@ erDiagram
     int product_id PK, FK
     text from_period PK
     text to_period
-  }
-  groups {
-    int id PK
-    int owner_id FK "administrador del grupo"
-    text name
-  }
-  group_members {
-    int group_id PK, FK
-    int user_id PK, FK
   }
   notifications {
     int id PK
@@ -131,7 +117,7 @@ erDiagram
   }
 ```
 
-El diagrama está simplificado: se omiten las columnas de auditoría y de imagen `created_at` (users, sessions, products, groups, notifications, push_subscriptions), `user_agent` (sessions), `added_at` (group_members), `avatar_mime` / `avatar_updated_at` (users) e `image_mime` / `image_updated_at` (products). El esquema completo está en `apps/api/migrations/*.sql`.
+El diagrama está simplificado: se omiten las columnas de auditoría y de imagen `created_at` (users, sessions, products, notifications, push_subscriptions), `user_agent` (sessions), `avatar_mime` / `avatar_updated_at` (users) e `image_mime` / `image_updated_at` (products). El esquema completo está en `apps/api/migrations/*.sql`.
 
 `product_prices` (regla 25) guarda el precio por tramos: un tramo rige desde `from_period` hasta el siguiente. Cada cargo usa el precio del tramo de su mes; antes del primer tramo, el primero. El "precio vigente" que muestran las vistas es el del mes del último día de pago. `products.monthly_cost_cents` se mantiene como caché del último tramo. `product_pauses` (regla 24) guarda los meses en que un producto desarchivado estuvo archivado, para no contarlos en el resumen (regla 26). `charges.adjusted_at` marca los cargos dados de alta o corregidos a mano (regla 23), que editar el producto no recalcula.
 
@@ -154,15 +140,18 @@ Fuera de D1:
 | Migración | Qué hace |
 |---|---|
 | `0001_init.sql` | users, sessions, products, shares, charges |
-| `0002_groups_notifications.sql` | Día de pago, grupos, avisos y suscripciones push; marca los cargos existentes como avisados |
+| `0002_groups_notifications.sql` | Día de pago, grupos (retirados en 0009), avisos y suscripciones push; marca los cargos existentes como avisados |
 | `0003_admin.sql` | `is_admin`, `disabled_at`, `settings`; el usuario más antiguo pasa a admin |
 | `0004_payment_events.sql` | Cola de avisos de pagos agrupados |
 | `0005_security.sql` | Registro cerrado por defecto (también en despliegues existentes) e índice para purgar sesiones caducadas |
 | `0006_prices.sql` | `product_prices` (con el tramo inicial de cada producto: su precio desde `start_period`), `product_pauses` y `charges.adjusted_at` |
 | `0007_backup_index.sql` | Índice de copias `backups` en D1 |
 | `0008_vpn.sql` | `vpn_configs`: `.conf` WireGuard, notas y enlaces por usuario, cifrados (regla 29) |
+| `0009_drop_groups.sql` | Retira los grupos: borra `groups`, `group_members`, `products.group_id` y los avisos de grupo (ver abajo) |
 
-Las copias de 0003–0005 se restauran sin pérdida: a cada producto se le crea su tramo inicial, como hace la migración. Las de 0003–0007 se restauran sin VPN (`vpn_configs` vacía).
+Las copias de 0003–0005 se restauran sin pérdida: a cada producto se le crea su tramo inicial, como hace la migración. Las de 0003–0007 se restauran sin VPN (`vpn_configs` vacía). En las de 0003–0008 se ignoran las tablas `groups` y `group_members`, la columna `products.group_id` y los avisos de grupo (lo mismo que borra 0009).
+
+**0009 y las FK.** SQLite no permite `DROP COLUMN` de una columna con `FOREIGN KEY`, así que 0009 reconstruye `products`. D1 no deja apagar las FK y el `DELETE` implícito de `DROP TABLE products` dispara los `ON DELETE CASCADE` de las hijas (`shares` → `charges`, `product_prices`, `product_pauses`, `payment_events`), aunque estén diferidas con `PRAGMA defer_foreign_keys`. Por eso la migración copia antes `products` y sus hijas a tablas auxiliares, borra y recrea `products` (mismas columnas, `CHECK`, `DEFAULT` e índice, sin `group_id`) y vuelve a insertar todas las filas con sus mismos id, padres antes que hijos; las hijas referencian `products` por nombre y siguen apuntando a la tabla nueva. Va entera en la transacción de la migración y con las FK diferidas: si quedara alguna referencia rota, falla sin cambiar nada. `migrations.test.ts` lo comprueba con datos en todas las tablas (`PRAGMA foreign_key_check` vacío e `integrity_check` ok).
 
 ## Vista de clases del dominio
 
@@ -198,10 +187,6 @@ classDiagram
     pay(by)
     unpay()
   }
-  class Group {
-    name
-    totals()
-  }
   class Notification {
     kind
     title
@@ -212,8 +197,6 @@ classDiagram
   User "1" --> "*" Share : participante
   Product "1" --> "*" Share
   Share "1" --> "*" Charge
-  Group "0..1" --> "*" Product
-  Group "*" --> "*" User : miembros
   User "1" --> "*" Notification
 ```
 
@@ -234,7 +217,6 @@ classDiagram
 | Borrar | Solo archivados sin deuda; cascada a shares, cargos, precios, pausas, eventos y avisos del producto. |
 | Quitar participante | `end_period` = mes anterior. Su deuda pendiente se mantiene. |
 | Archivar | Deja de generar cargos desde ese mes. Se muestra mientras haya deuda. |
-| Grupos | Solo organizan. Elegir un grupo precarga participantes, pero las shares son independientes del grupo. |
 
 ## Ciclo de vida de un cargo
 

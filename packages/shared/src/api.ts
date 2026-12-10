@@ -83,8 +83,6 @@ export type ProductInput = {
   priceFrom?: Period;
   /** 1–31; en meses más cortos se usa el último día. */
   billingDay: number;
-  /** Grupo del que el propietario es miembro, o null. */
-  groupId: number | null;
   shares: ShareInput[];
 };
 
@@ -104,7 +102,6 @@ export type ProductSummary = {
   name: string;
   monthlyCostCents: number;
   billingDay: number;
-  group: GroupRef | null;
   imageVersion: string | null;
   owner: UserPublic;
   isOwner: boolean;
@@ -262,30 +259,6 @@ export type AdminVpnExtrasRequest = { notes?: string; links?: VpnLink[] };
 export type AdminMessageRequest = { userIds: number[] | 'all'; title: string; body: string };
 export type AdminMessageResponse = { sent: number };
 
-// ---- Grupos ----
-
-export type GroupRef = { id: number; name: string };
-
-/** POST /groups, PATCH /groups/:id (solo name) */
-export type GroupInput = { name: string; memberIds: number[] };
-
-export type GroupSummary = GroupRef & {
-  admin: UserPublic;
-  isAdmin: boolean;
-  members: UserPublic[];
-  /** Saldos en los productos del grupo visibles para mí. */
-  totals: Totals;
-};
-
-/** GET /groups */
-export type GroupListResponse = { groups: GroupSummary[] };
-
-/** GET /groups/:id → 404 si no soy miembro. Productos: los del grupo en que soy propietario o participante. */
-export type GroupDetail = GroupSummary & { products: ProductSummary[] };
-
-/** PUT /groups/:id/members {userIds} (admin; el admin siempre se mantiene) → GroupDetail. POST /groups/:id/leave → 204. DELETE /groups/:id → 204. */
-export type GroupMembersInput = { userIds: number[] };
-
 // ---- Notificaciones ----
 
 export type NotificationKind =
@@ -297,8 +270,6 @@ export type NotificationKind =
   | 'share_changed'
   | 'share_removed'
   | 'product_archived'
-  | 'group_added'
-  | 'group_removed'
   | 'charges_added'
   | 'charge_changed'
   | 'product_unarchived'
@@ -332,8 +303,8 @@ export type PushPublicKeyResponse = { publicKey: string };
 export type PushSubscriptionInput = { endpoint: string; keys: { p256dh: string; auth: string } };
 
 // ---- Administración (todas bajo /admin, 403 not_admin si el usuario no es admin) ----
-// Además, un admin pasa todas las comprobaciones de permisos de /products, /groups, /charges y /shares
-// como si fuera el propietario o el administrador del grupo.
+// Además, un admin pasa todas las comprobaciones de permisos de /products, /charges y /shares
+// como si fuera el propietario.
 
 export type AdminUser = UserPublic & {
   isAdmin: boolean;
@@ -364,9 +335,8 @@ export type AdminUserLinkResponse = { user: AdminUser; accessLink: string };
 export type AdminUpdateUserRequest = { username?: string; isAdmin?: boolean; disabled?: boolean };
 /** DELETE /admin/users/:id/avatar → { user: AdminUser } */
 
-/** GET /admin/products → todos, incluidos archivados. GET /admin/groups → todos. */
+/** GET /admin/products → todos, incluidos archivados. */
 export type AdminProductListResponse = { products: (ProductSummary & { participants: number; debtCents: number })[] };
-export type AdminGroupListResponse = { groups: (GroupRef & { admin: UserPublic; memberCount: number; productCount: number })[] };
 
 /**
  * GET/PATCH /admin/settings. Con registro cerrado, POST /auth/register → 403 registration_closed.

@@ -1,15 +1,15 @@
-import type { AdminGroupListResponse, AdminProductListResponse, AdminSettings, AdminSettingsUpdate } from '@cartinos/shared';
+import type { AdminProductListResponse, AdminSettings, AdminSettingsUpdate } from '@cartinos/shared';
 import { adminApi } from '../lib/admin.ts';
 import { iconSvg } from '../lib/icons.ts';
 import { initPurgeDialog, purgeProduct, unarchiveProduct } from '../lib/archived.ts';
 import { adminProductItem } from '../lib/products.ts';
 import { createPinInput, PIN_LENGTH } from '../lib/pin.ts';
-import { $, formatUntil, h, handleError, HttpError, loadMe, parseServerDate, svg, toast, userAvatar } from '../lib/ui.ts';
+import { $, formatUntil, h, handleError, HttpError, loadMe, parseServerDate, svg, toast } from '../lib/ui.ts';
 import { initTabs } from '../lib/tabs.ts';
 import { initBackups } from './admin-backups.ts';
 import { initUsers } from './admin-users.ts';
 
-const TABS = ['usuarios', 'produtos', 'grupos', 'copias', 'axustes'] as const;
+const TABS = ['usuarios', 'produtos', 'copias', 'axustes'] as const;
 type Tab = (typeof TABS)[number];
 
 const loaded = new Set<Tab>();
@@ -44,7 +44,6 @@ async function init(): Promise<void> {
 function load(tab: Tab): void {
   if (tab === 'usuarios') initUsers(myId);
   else if (tab === 'produtos') void loadProducts();
-  else if (tab === 'grupos') void loadGroups();
   else if (tab === 'copias') initBackups();
   else void loadSettings();
 }
@@ -82,50 +81,6 @@ function archivedActions(p: AdminProductListResponse['products'][number]): HTMLE
     if (await purgeProduct(p)) void loadProducts();
   });
   return h('div', { class: 'backup-item__actions' }, unarchive, purge);
-}
-
-// ---- Grupos ----
-
-type AdminGroup = AdminGroupListResponse['groups'][number];
-
-function groupItem(g: AdminGroup): HTMLLIElement {
-  const members = `${g.memberCount} ${g.memberCount === 1 ? 'membro' : 'membros'}`;
-  const products = `${g.productCount} ${g.productCount === 1 ? 'produto' : 'produtos'}`;
-  return h(
-    'li',
-    null,
-    h(
-      'a',
-      { class: 'list-item', href: `/group?id=${g.id}` },
-      userAvatar(g.admin),
-      h(
-        'span',
-        { class: 'list-item__content' },
-        h('span', { class: 'list-item__headline' }, g.name),
-        h('span', { class: 'list-item__supporting' }, `Administrado por ${g.admin.id === myId ? 'ti' : g.admin.username}`),
-        h('span', { class: 'list-item__supporting' }, `${members} · ${products}`),
-      ),
-      svg(iconSvg('chevronRight')),
-    ),
-  );
-}
-
-async function loadGroups(): Promise<void> {
-  try {
-    const { groups } = await adminApi<AdminGroupListResponse>('GET', '/groups');
-    const sorted = [...groups].sort((a, b) => a.name.localeCompare(b.name, 'gl'));
-    const list = $('#group-list');
-    list.replaceChildren(...sorted.map(groupItem));
-    list.hidden = sorted.length === 0;
-    $('#groups-empty').hidden = sorted.length > 0;
-    const count = $('#groups-count');
-    count.textContent = `${sorted.length} ${sorted.length === 1 ? 'grupo' : 'grupos'}`;
-    count.hidden = sorted.length === 0;
-  } catch (err) {
-    handleError(err);
-  } finally {
-    $('#groups-loading').hidden = true;
-  }
 }
 
 // ---- Ajustes ----

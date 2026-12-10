@@ -29,17 +29,22 @@ test('un participante no ve las deudas de otro participante en ninguna ruta', as
   const x = await reg('xaime');
   const a = await reg('andrea');
   const j = await reg('juan');
-  const g = (await x.c.post('/api/groups', { name: 'Piso', memberIds: [a.id, j.id] })).json;
   const p = (await x.c.post('/api/products', {
-    name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, groupId: g.id,
+    name: 'Netflix', monthlyCostCents: 1200, billingDay: 15,
     shares: [{ userId: a.id, kind: 'fixed', value: 400 }, { userId: j.id, kind: 'fixed', value: 400 }],
   })).json;
+  // Deuda real de los dos (meses atrasados), para que haya algo que filtrar.
+  for (const s of p.shares as { id: number }[]) {
+    assert.equal((await x.c.post(`/api/shares/${s.id}/charges`, { from: '2026-01', to: '2026-02', amountCents: 400 })).status, 201);
+  }
 
-  for (const path of ['/api/products', `/api/products/${p.id}`, '/api/groups', `/api/groups/${g.id}`, '/api/me', '/api/me/summary', '/api/notifications']) {
+  for (const path of ['/api/products', `/api/products/${p.id}`, '/api/me', '/api/me/summary', '/api/notifications']) {
     const r = await a.c.get(path);
     assert.ok(r.status < 400, `${path} → ${r.status}`);
     assert.deepEqual(debtsOf(r.json, 'juan'), [], `andrea ve deudas de juan en ${path}`);
   }
+  assert.notDeepEqual(debtsOf((await a.c.get(`/api/products/${p.id}`)).json, 'andrea'), [], 'andrea sí ve su propia deuda');
+  assert.equal((await a.c.get('/api/me')).json.totals.owesCents, 1200, 'diciembre + 2 meses atrasados');
   const detail = (await a.c.get(`/api/products/${p.id}`)).json;
   assert.deepEqual(detail.shares.map((s: { user: { username: string } }) => s.user.username), ['andrea']);
   assert.equal(detail.ownerPartCents, null);
@@ -55,14 +60,14 @@ test('los avisos de cargos atrasados, correcciones y precios solo llegan al prop
   await x.register('xaime');
   const aid = (await a.register('andrea')).id, jid = (await j.register('juan')).id;
   const p = (await x.post('/api/products', {
-    name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, groupId: null,
+    name: 'Netflix', monthlyCostCents: 1200, billingDay: 15,
     shares: [{ userId: aid, kind: 'percent', value: 2500 }, { userId: jid, kind: 'percent', value: 2500 }],
   })).json;
   const share = p.shares.find((s: { user: { id: number } }) => s.user.id === aid);
   const added = (await x.post(`/api/shares/${share.id}/charges`, { from: '2026-09', to: '2026-10', amountCents: 300 })).json;
   await x.patch(`/api/charges/${added.created[0].id}`, { amountCents: 0 });
   await x.patch(`/api/products/${p.id}`, {
-    name: 'Netflix', monthlyCostCents: 1600, billingDay: 15, groupId: null,
+    name: 'Netflix', monthlyCostCents: 1600, billingDay: 15,
     shares: [{ userId: aid, kind: 'percent', value: 2500 }, { userId: jid, kind: 'percent', value: 2500 }],
   });
   const juan = (await j.get('/api/notifications')).json.notifications as { kind: string; title: string; body: string }[];

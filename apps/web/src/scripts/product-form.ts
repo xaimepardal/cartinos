@@ -9,9 +9,6 @@ import {
   shareAmountCents,
   type ProductDetail,
   type ProductInput,
-  type GroupListResponse,
-  type GroupRef,
-  type GroupSummary,
   type Period,
   type PricePoint,
   type ShareKind,
@@ -43,7 +40,6 @@ const form = $<HTMLFormElement>('#product-form');
 const nameInput = $<HTMLInputElement>('#name');
 const priceInput = $<HTMLInputElement>('#price');
 const dayInput = $<HTMLInputElement>('#billing-day');
-const groupSelect = $<HTMLSelectElement>('#group');
 const searchInput = $<HTMLInputElement>('#search');
 const results = $('#search-results');
 const participants = $('#participants');
@@ -65,28 +61,24 @@ let myId = 0;
 /** Propietario del producto (yo al crear). Nunca puede ser participante (regla 2). */
 let ownerId = 0;
 let rows: Row[] = [];
-let groups: GroupSummary[] = [];
 let newImage: { blob: Blob; url: string } | null = null;
 let imageRemoved = false;
 
 async function init(): Promise<void> {
   try {
     if (productId !== null && (!Number.isSafeInteger(productId) || productId <= 0)) return location.replace('/');
-    const [me, list, detail] = await Promise.all([
+    const [me, detail] = await Promise.all([
       loadMe(),
-      api<GroupListResponse>('GET', '/groups'),
       productId === null ? null : api<ProductDetail>('GET', `/products/${productId}`),
     ]);
     myId = me.user.id;
     ownerId = detail?.owner.id ?? myId;
-    groups = list.groups;
     if (detail) {
       existing = detail;
       // Un admin edita como si fuera el propietario (regla 19).
       if (!(existing.isOwner || me.isAdmin) || existing.archived) return location.replace(`/product?id=${detail.id}`);
       fill(existing);
     }
-    renderGroupOptions(existing?.group ?? null);
   } catch (err) {
     if (err instanceof HttpError && err.status === 404) return location.replace('/');
     return handleError(err);
@@ -287,28 +279,6 @@ attachUserSearch({
   },
 });
 
-// ---- Grupo ----
-
-function renderGroupOptions(current: GroupRef | null): void {
-  const opts = groups.map((g) => h('option', { value: String(g.id) }, g.name));
-  // Si el producto está en un grupo que ya no aparece en mi lista, se conserva tal cual.
-  if (current && !groups.some((g) => g.id === current.id)) opts.push(h('option', { value: String(current.id) }, current.name));
-  groupSelect.replaceChildren(h('option', { value: '' }, 'Sen grupo'), ...opts);
-  groupSelect.value = current ? String(current.id) : '';
-  $('#group-field').hidden = opts.length === 0;
-}
-
-groupSelect.addEventListener('change', () => {
-  const g = groups.find((x) => String(x.id) === groupSelect.value);
-  if (!g) return;
-  const present = new Set([ownerId, ...rows.map((r) => r.user.id)]);
-  const added = g.members.filter((m) => !present.has(m.id)).map((m) => addRow(m, 'fixed', ''));
-  update();
-  if (added.length) {
-    toast(added.length === 1 ? `Engadiuse ${added[0]!.user.username}: indica a súa parte` : `Engadíronse ${added.length} membros de ${g.name}: indica a súa parte`);
-  }
-});
-
 // ---- Validación y resumen en vivo ----
 
 function billingDay(): number | null {
@@ -369,7 +339,6 @@ function showServerError(err: HttpError): boolean {
   else if (f === 'monthlyCostCents') setFieldError(priceInput, err.message);
   else if (f === 'billingDay') setFieldError(dayInput, err.message);
   else if (f === 'priceFrom') setFieldError(priceFromSelect, err.message);
-  else if (f === 'groupId') toast(err.message);
   else if (f?.startsWith('shares[')) {
     const row = rows[Number(f.slice(7, -1))];
     if (!row) return false;
@@ -388,7 +357,6 @@ form.addEventListener('submit', async (e) => {
     name: nameInput.value.trim(),
     monthlyCostCents: parseEuros(priceInput.value) as number,
     billingDay: billingDay() as number,
-    groupId: groupSelect.value ? Number(groupSelect.value) : null,
     shares: rows.map((r) => ({ userId: r.user.id, kind: r.kind, value: rowValue(r) as number })),
   };
   const priceFrom = priceChange(input.monthlyCostCents).send;

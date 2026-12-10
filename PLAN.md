@@ -37,7 +37,7 @@ cartinos/
 
 Dinero siempre en **céntimos (INTEGER)**. Porcentajes en **puntos básicos** (100 % = 10000). Periodo = `'YYYY-MM'`.
 
-El esquema vigente está en `apps/api/migrations/*.sql` (0001–0008) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
+El esquema vigente está en `apps/api/migrations/*.sql` (0001–0009) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
 
 23. **Meses anteriores y correcciones** (propietario y admin): dar de alta cargos sin pagar de meses pasados (rango `from`–`to`, ≤ 36 meses, `to` ≤ mes en curso, `from` como mucho 10 años atrás, importe > 0; los meses que ya existen se omiten) y corregir el importe de un cargo no pagado (0 = condonado). Cada acción genera un único aviso al deudor (`charges_added` con nº de meses y total; `charge_changed`). La sincronización perezosa no rellena huecos hacia atrás, así que estos cargos no interfieren con la regla 5. Los cargos dados de alta o corregidos quedan marcados (`adjusted_at`): editar el producto o su precio no los recalcula (regla 6), y los atrasados no generan aviso de día de pago.
     - **Condonado** (importe 0, sin pagar): no es deuda, no sale entre los pendientes (`unpaid`) ni cuenta en "desde cuándo no paga" (regla 28); sale entre los liquidados (`paid`) con `paidAt` null y sin poder desmarcarse. Sigue sin pagar, así que se puede revertir con otro importe. "Pagar todo" no lo marca.
@@ -63,16 +63,6 @@ El esquema vigente está en `apps/api/migrations/*.sql` (0001–0008) y se descr
 
 30. **Avisos del admin**: un admin puede enviar un aviso de texto libre (título 1–120 y texto 1–400 caracteres, texto plano, con el recorte habitual) a un usuario (botón "Enviar aviso" en su ficha) o a todos ("Aviso a todos" en `/admin` → Usuarios, con confirmación). Kind `admin_message`, url `/notificaciones`; en el historial se ve con icono propio y "De: administración". No se envía a usuarios desactivados. Con `'all'` tampoco al admin que lo envía; en una lista explícita, sí si se elige a sí mismo (sirve para probar cómo llega). Un único `INSERT … SELECT` (lista vía `json_each`); el push sale con el mecanismo normal (presupuesto de 40 envíos por invocación tras responder; el resto lo reparte el cron).
 
-## Grupos
-
-Organizan productos y usuarios; no cambian quién paga ni quién debe (eso siguen siendo las shares).
-
-10. Un grupo tiene nombre (1–40) y miembros. Quien lo crea es su administrador y siempre es miembro. Solo él renombra, añade o quita miembros y borra el grupo. Cualquier miembro puede salir (el administrador no: antes debe borrarlo).
-11. Un producto puede pertenecer a **un** grupo o a ninguno. Solo el propietario del producto lo asigna, y solo a grupos de los que es miembro.
-12. Al elegir grupo en el formulario de producto, se **precargan** como participantes los demás miembros (sin importe; el usuario lo rellena o quita filas). Después las shares son independientes: añadir o quitar miembros del grupo **no** toca shares existentes.
-13. Visibilidad: un grupo lo ven sus miembros. Dentro del grupo, cada miembro ve los productos del grupo en los que es propietario o participante (regla 9 intacta). Borrar un grupo deja sus productos sin grupo.
-14. Saldos por grupo: lo que debo y me deben en los productos de ese grupo. El total general no cambia.
-
 ## Reglas de dominio (cálculo puro en `packages/shared`; cargos, permisos y vistas en `apps/api`)
 
 1. `username`: único, sin distinguir mayúsculas, `^[a-z0-9_.-]{3,24}$`. Es el único dato obligatorio.
@@ -87,16 +77,18 @@ Organizan productos y usuarios; no cambian quién paga ni quién debe (eso sigue
 8. Marcar pagado: lo puede hacer el deudor o el propietario (se guarda `paid_marked_by`). Opción "pagar todo lo pendiente" por share. **Desmarcar** (con confirmación en la web): el propietario y el admin siempre; el deudor solo los pagos que marcó él mismo. El detalle muestra los últimos 12 pagos de cada share con quién los marcó.
 9. Visibilidad: un producto lo ven su propietario y sus participantes. Cada participante ve solo su share; el propietario ve todas. **Un participante solo ve sus propias deudas; nunca las de otros participantes. El propietario ve lo que le debe cada uno; el admin, todo.** Lo mismo en avisos y en `/me/summary`.
 
+10–14. (Eliminadas: grupos, retirados el 2026-12-10)
+
 ## Administración
 
 18. Usuarios con `is_admin`. El **primer usuario registrado** es admin; más admins desde el panel o con `npm run admin -- make-admin <username>`. Siempre debe quedar al menos un admin activo, y un admin no puede desactivarse ni quitarse el rol a sí mismo.
-19. El admin **controla todo**: pasa los permisos de productos, grupos y cargos como si fuera propietario o administrador del grupo. Los avisos de esos cambios llegan a los afectados como siempre (el actor es el admin).
+19. El admin **controla todo**: pasa los permisos de productos y cargos como si fuera propietario. Los avisos de esos cambios llegan a los afectados como siempre (el actor es el admin).
 20. Usuarios: crear (devuelve enlace y QR), ver el enlace y QR de cualquiera, regenerarlo (cierra sus sesiones), renombrar, quitar foto, dar o quitar admin y **desactivar/reactivar**. No se borran usuarios: desactivar impide entrar, cierra sesiones, **borra sus suscripciones push** y los quita del buscador; su historial de cargos se conserva.
 21. Ajuste **registro abierto**, **cerrado por defecto** (migración 0005; también cierra despliegues existentes). Cerrado: solo el admin crea cuentas y la pantalla de inicio sin sesión dice "Pide tu enlace al administrador". Excepción: con la BD vacía el primer registro se permite siempre (sin PIN) y ese usuario es el admin; `/settings/public` dice entonces `openRegistration: true`. Abrirlo exige PIN (regla 27).
 
-22. **Copias de seguridad** gestionadas desde `/admin`: crear ahora, listar, descargar (`.json.gz`), restaurar (con confirmación escribiendo RESTAURAR), subir un `.json.gz` y restaurarlo, y borrar. Se guardan en **Workers KV** (binding `BACKUPS`, gratis y sin tarjeta). Automática diaria a las 03:00 de Madrid desde el cron; se conservan 14 automáticas, 5 `pre-restore` y hasta 30 manuales. Restaurar crea antes una copia `pre-restore`, reemplaza todas las tablas en un único `batch` (salvo `sessions` y `payment_events`, que se vacían, y el estado del bloqueo del PIN, que se conserva) y cierra todas las sesiones. Solo se restauran copias de migraciones compatibles sin pérdida (`COMPATIBLE_MIGRATIONS` en `backup.ts`: hoy 0003–0008; a las anteriores a 0006 se les crea el tramo de precio inicial de cada producto y las anteriores a 0008 se restauran sin VPN) y de como mucho **8 M caracteres** descomprimidas (20 MB comprimidas). Las copias **no incluyen imágenes** (avatar y producto) por el límite de CPU; al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo. D1 Time Travel (7 días) queda como red de seguridad por CLI.
+22. **Copias de seguridad** gestionadas desde `/admin`: crear ahora, listar, descargar (`.json.gz`), restaurar (con confirmación escribiendo RESTAURAR), subir un `.json.gz` y restaurarlo, y borrar. Se guardan en **Workers KV** (binding `BACKUPS`, gratis y sin tarjeta). Automática diaria a las 03:00 de Madrid desde el cron; se conservan 14 automáticas, 5 `pre-restore` y hasta 30 manuales. Restaurar crea antes una copia `pre-restore`, reemplaza todas las tablas en un único `batch` (salvo `sessions` y `payment_events`, que se vacían, y el estado del bloqueo del PIN, que se conserva) y cierra todas las sesiones. Solo se restauran copias de migraciones compatibles sin pérdida (`COMPATIBLE_MIGRATIONS` en `backup.ts`: hoy 0003–0009; a las anteriores a 0006 se les crea el tramo de precio inicial de cada producto, las anteriores a 0008 se restauran sin VPN y en las anteriores a 0009 se ignoran las tablas, la columna y los avisos de los grupos retirados) y de como mucho **8 M caracteres** descomprimidas (20 MB comprimidas). Las copias **no incluyen imágenes** (avatar y producto) por el límite de CPU; al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo. D1 Time Travel (7 días) queda como red de seguridad por CLI.
 
-Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, "Aviso a todos", y por usuario: enlace + copiar + QR, regenerar, renombrar, admin, desactivar, VPN —subir/sustituir/eliminar `.conf`, notas y enlaces— y "Enviar aviso"), **Productos** y **Grupos** (listas globales que abren `/product?id=` y `/group?id=` con permisos de edición), **Copias** (regla 22) y **Ajustes** (registro abierto).
+Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, "Aviso a todos", y por usuario: enlace + copiar + QR, regenerar, renombrar, admin, desactivar, VPN —subir/sustituir/eliminar `.conf`, notas y enlaces— y "Enviar aviso"), **Productos** (lista global que abre `/product?id=` con permisos de edición), **Copias** (regla 22) y **Ajustes** (registro abierto).
 
 ## Notificaciones
 
@@ -107,7 +99,6 @@ Web Push estándar (VAPID + cifrado `aes128gcm`, RFC 8291/8292) implementado con
     - **Pagos marcados o desmarcados** → al deudor y al propietario (salvo al que actúa). **Agrupados**: se acumulan y se envían cuando pasan 5 min sin más cambios del mismo actor hacia el mismo destinatario (o, como mucho, 30 min después del primer evento del grupo aunque siga habiendo cambios), en un solo aviso con el nº de pagos y el total (p. ej. *"andrea ha marcado 3 pagos"* — *"Total 12,00 €: Netflix (noviembre y diciembre 2026), Spotify (diciembre 2026)."*). Marcar y desmarcar el mismo cargo dentro de la ventana se anulan. Cron cada 5 min.
     - Te añaden a un producto, cambia tu parte o el precio (`price_changed`, solo si cambia tu parte, con el mes y la nueva parte), te quitan, se archiva o se desarchiva, se dan de alta meses atrasados o se corrige un cargo tuyo → al participante afectado.
     - Registro bloqueado por el PIN → a todos los admins activos (`registration_locked`).
-    - Te añaden o quitan de un grupo → al miembro.
     - Cambia tu VPN (`.conf`, notas o enlaces) → a ti (regla 29). Aviso libre del admin → a quien elija (regla 30).
 17. Solo se envía a servicios push permitidos (FCM, Mozilla, Apple, Windows; https:443, sin IP literal): en el alta, 400 `invalid_endpoint`. Si el servicio push responde 404/410, se borra esa suscripción; un 3xx (no se siguen redirecciones) o un error local (p. ej. al cifrar) no la borran. Tiempo máximo por envío: 10 s. Un endpoint que ya es de otro usuario solo cambia de dueño si coinciden sus claves (si no, 409 `subscription_conflict`).
     - **Retención de avisos**: como mucho 500 por usuario (los más recientes); los leídos de más de 180 días se purgan (cron, una vez por hora).
@@ -133,7 +124,7 @@ Sin contraseñas que recordar, códigos, SMS ni notificaciones. Cada usuario tie
 - **Regenerar enlace** (si se filtra): invalida la clave anterior y cierra todas las sesiones del usuario.
 - **Recuperación** (enlace perdido): `npm run admin -- reset-key <username> --url <url>` (vía `wrangler d1 execute`), que imprime un enlace nuevo.
 - Rate limit en `/auth/key` (y `/auth/key/check`, mismo contador) y `/auth/register` por IP (en memoria, 10/min cada una).
-- Límites: como mucho **50 participantes** por producto y **50 miembros** por grupo (además del creador).
+- Límites: como mucho **50 participantes** por producto.
 - CSRF: `SameSite=Lax` + exigir `Content-Type: application/json` + comprobar `Origin` en peticiones mutantes.
 - Todo en un módulo aislado (`apps/api/src/auth.ts`), por si más adelante se añaden passkeys.
 
@@ -167,10 +158,6 @@ Los tipos de request/response viven en `packages/shared/src/api.ts` y son el con
 | PATCH | `/charges/:id` | `{amountCents}` corrige un cargo no pagado; 0 = condonado (regla 23) |
 | POST | `/shares/:id/pay-all` | paga todo lo pendiente |
 | POST | `/shares/:id/charges` | `{from, to, amountCents}` meses anteriores sin pagar (regla 23) |
-| GET/POST | `/groups` | mis grupos con nº de miembros y saldos / crear `{name, memberIds}` |
-| GET/PATCH/DELETE | `/groups/:id` | detalle (miembros, productos visibles, saldos del grupo) / renombrar / borrar (admin) |
-| PUT | `/groups/:id/members` | reemplaza miembros `{userIds}` (admin; él siempre se mantiene) |
-| POST | `/groups/:id/leave` | salir del grupo (no admin) |
 | GET | `/push/public-key` | clave pública VAPID |
 | POST / DELETE | `/push/subscriptions` | alta `{endpoint, keys:{p256dh, auth}}` (400 `invalid_endpoint` si el servicio no está permitido, 409 `subscription_conflict` si el endpoint es de otro usuario con otras claves) / baja `{endpoint}` |
 | GET | `/notifications?before=` | historial paginado (30) + `unread` |
@@ -178,7 +165,7 @@ Los tipos de request/response viven en `packages/shared/src/api.ts` y son el con
 | GET | `/health` · `/settings/public` | comprobación de vida · registro abierto y fin del bloqueo por PIN (sin sesión) |
 | — | `/admin/*` | administración y copias de seguridad: ver `packages/shared/src/api.ts` (secciones Administración y Copias) |
 
-`ProductInput` y los productos devueltos incluyen `groupId` / `group: {id, name} | null` y `billingDay`; `ProductInput.priceFrom` y `ProductDetail.prices` (regla 25). `MeResponse` incluye `unreadNotifications`.
+`ProductInput` y los productos devueltos incluyen `billingDay` (un `groupId` de clientes antiguos se ignora); `ProductInput.priceFrom` y `ProductDetail.prices` (regla 25). `MeResponse` incluye `unreadNotifications`.
 
 Errores: `{error: {code, message}}` con el status HTTP correcto. Validación manual en `packages/shared/src/validate.ts`.
 
@@ -186,12 +173,13 @@ Errores: `{error: {code, message}}` con el status HTTP correcto. Validación man
 
 Páginas Astro estáticas, y los datos se piden por `fetch` desde `<script>` TS:
 
-Interfaz deliberadamente simple: tres pantallas principales, grupos y el perfil.
+Interfaz deliberadamente simple: tres pantallas principales y el perfil.
 
 - `/`: sin sesión, registro. Con sesión:
-  - Lista de productos (propios y en los que participo), cada uno en una fila con imagen, nombre y deuda pendiente:
+  - Productos (propios y en los que participo) en tarjetas (1 columna en móvil, 2 en escritorio; contenedor de hasta 960 px), cada una con imagen grande, nombre, precio y día de pago, y la deuda pendiente destacada:
     - Si participo: lo que **debo** yo.
-    - Si soy propietario: lo que **me deben**, desglosado por persona (avatar + importe).
+    - Si soy propietario: lo que **me deben**, desglosado por persona (chip con avatar, nombre, importe y meses).
+    - Sin deuda: "Ao día".
   - Abajo, fijo, el **total**: "Debes X €" y "Te deben Y €".
   - FAB "+" para crear un producto.
 - `/product?id=`: detalle del producto.
@@ -209,13 +197,6 @@ Interfaz deliberadamente simple: tres pantallas principales, grupos y el perfil.
   - Regenerar enlace (con diálogo de confirmación) y cerrar sesión.
   - Pestañas **Perfil** y **VPN** (`#perfil`, `#vpn`; regla 29).
 - `/acceso#k=` → canjea la clave por sesión y redirige a `/`.
-- **Grupos** (icono en la top app bar → `/groups`):
-  - `/groups`: lista de mis grupos (nombre, avatares apilados de miembros, "Debes X · Te deben Y" del grupo). FAB "+" para crear.
-  - `/group?id=`: miembros, productos del grupo (mismas filas que la home) y saldo del grupo. El administrador ve editar y borrar; el resto, "Salir del grupo".
-  - `/group/new` y `/group/edit?id=`: nombre y miembros (mismo buscador por username que el formulario de producto).
-- **Home con grupos**: productos agrupados en secciones por grupo, con subtotal en la cabecera de cada sección; "Sin grupo" al final. El total inferior sigue siendo el general.
-- **Formulario de producto**: selector de grupo opcional (solo grupos donde soy miembro). Al elegirlo, precarga como participantes a los demás miembros que no estén ya en la lista.
-
 Diseño:
 - `styles/tokens.css`: tokens Material You (`--md-sys-color-*`, `--md-sys-shape-corner-*`, `--md-sys-typescale-*`). Paleta derivada de un color semilla con `oklch()` + `color-mix()`; claro/oscuro con `light-dark()` y `color-scheme`.
 - Componentes en CSS puro: botón filled/tonal/text, card, list item, text field outlined, chip, FAB, snackbar, top app bar. Clases semánticas, sin utilidades tipo Tailwind.
@@ -246,7 +227,7 @@ Cada fase termina con `npm run check` (type-check + tests) en verde y un PR pequ
 
 **F4. Despliegue** ✅ Cloudflare Workers + D1 (ver docs/cloudflare.md).
 
-**F5. Grupos y notificaciones** ✅ (reglas 10–17).
+**F5. Grupos y notificaciones** ✅ (reglas 10–17; los grupos se retiraron el 2026-12-10, migración 0009).
 
 **F6. Administración, copias, desmarcar pagos y avisos de pagos agrupados** ✅ (reglas 8, 16 y 18–22).
 

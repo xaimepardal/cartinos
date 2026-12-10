@@ -90,12 +90,6 @@ function renderHeader(): void {
   $('#p-name').textContent = p.name;
   $('#p-price').textContent = `${formatCents(p.monthlyCostCents)} ao mes${p.archived ? ' · Arquivado' : ''}`;
   $('#p-billing').textContent = `Págase o día ${p.billingDay}`;
-  if (p.group) {
-    const g = $<HTMLAnchorElement>('#p-group');
-    g.textContent = `Grupo: ${p.group.name}`;
-    g.href = `/group?id=${p.group.id}`;
-    g.hidden = false;
-  }
   const mine = p.owner.id === me.user.id;
   $('#p-owner').textContent =
     mine && p.ownerPartCents !== null

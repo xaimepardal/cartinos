@@ -5,7 +5,6 @@ import {
   validatePin,
   validateUsername,
   type AdminBackupListResponse,
-  type AdminGroupListResponse,
   type AdminMessageResponse,
   type AdminProductListResponse,
   type AdminSettings,
@@ -299,33 +298,14 @@ export function adminRoutes(router: Router<Ctx>): void {
     return { json: { sent: changes } satisfies AdminMessageResponse };
   });
 
-  // ---- Productos y grupos ----
+  // ---- Productos ----
 
   router.add('GET', '/api/admin/products', async (ctx) => {
     const admin = requireAdmin(ctx);
     const { db } = ctx;
     const pre = [chargesInsert(db, await readSync(db, null), ctx.now())].filter((s) => s !== null);
-    const results = after(await db.batch([...pre, ...listStatements(db, admin.id, null, true)]), pre);
+    const results = after(await db.batch([...pre, ...listStatements(db, admin.id, true)]), pre);
     return { json: { products: buildAdminList(results, admin.id, ctx.now()) } satisfies AdminProductListResponse };
-  });
-
-  router.add('GET', '/api/admin/groups', async (ctx) => {
-    requireAdmin(ctx);
-    const rows = await all<{ id: number; name: string; owner_id: number; owner_username: string; owner_avatar: string | null; members: number; products: number }>(
-      ctx.db,
-      `SELECT g.id, g.name, g.owner_id, o.username AS owner_username, o.avatar_updated_at AS owner_avatar,
-              (SELECT count(*) FROM group_members m WHERE m.group_id = g.id) AS members,
-              (SELECT count(*) FROM products p WHERE p.group_id = g.id) AS products
-       FROM groups g JOIN users o ON o.id = g.owner_id ORDER BY g.name COLLATE NOCASE, g.id`,
-    );
-    const groups = rows.map((g) => ({
-      id: g.id,
-      name: g.name,
-      admin: toUserPublic({ id: g.owner_id, username: g.owner_username, avatar_updated_at: g.owner_avatar }),
-      memberCount: g.members,
-      productCount: g.products,
-    }));
-    return { json: { groups } satisfies AdminGroupListResponse };
   });
 
   // ---- Copias de seguridad (regla 22) ----

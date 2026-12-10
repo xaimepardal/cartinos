@@ -3,10 +3,10 @@ import App from '../layouts/App.astro';
 import Icon from '../components/Icon.astro';
 ---
 
-<App noHome>
+<App noHome wide>
   <p id="loading" class="loading">Cargando…</p>
 
-  <section id="register" class="stack" hidden aria-labelledby="register-title">
+  <section id="register" class="stack page__narrow" hidden aria-labelledby="register-title">
     <h2 id="register-title" class="headline">Dámosche a benvida a Cartiños</h2>
     <p id="register-intro" class="body-medium">Reparte subscricións e gastos mensuais e leva a conta de quen debe que. Só precisas un nome de usuario.</p>
     <div id="register-closed" class="card stack" role="status" hidden>
@@ -52,7 +52,7 @@ import Icon from '../components/Icon.astro';
     </div>
   </dialog>
 
-  <section id="welcome" class="stack" hidden aria-labelledby="welcome-title">
+  <section id="welcome" class="stack page__narrow" hidden aria-labelledby="welcome-title">
     <h2 id="welcome-title" class="headline">A túa ligazón persoal</h2>
     <p class="notice">
       <strong>Gárdaa agora</strong> (marcadores, xestor de contrasinais ou notas). É a túa chave: con ela entras dende calquera
@@ -70,7 +70,7 @@ import Icon from '../components/Icon.astro';
   </section>
 
   <section id="home" class="stack" hidden aria-label="Os teus produtos">
-    <div id="product-list" class="stack product-sections"></div>
+    <ul id="product-list" class="product-grid" aria-label="Produtos"></ul>
     <div id="empty" class="empty-state" hidden>
       <Icon name="receipt" />
       <p class="headline">Aínda non hai nada que repartir</p>

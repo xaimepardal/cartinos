@@ -74,10 +74,8 @@ export function setAppBarUser(user: UserPublic): void {
   link.replaceChildren(userAvatar(user, 'avatar--sm'));
   link.setAttribute('aria-label', `Perfil de ${user.username}`);
   link.hidden = false;
-  for (const id of ['appbar-groups', 'appbar-notifications']) {
-    const el = document.getElementById(id);
-    if (el) el.hidden = false;
-  }
+  const bell = document.getElementById('appbar-notifications');
+  if (bell) bell.hidden = false;
 }
 
 /** Contador de notificaciones no leídas en la campana de la barra superior. */

@@ -22,17 +22,24 @@ export interface Kv {
 export const BACKUP_FORMAT = 'cartinos-backup';
 export const BACKUP_VERSION = 1;
 /** Última migración: una copia solo se restaura sobre el mismo esquema (backup.test.ts comprueba que coincide). */
-export const SCHEMA_MIGRATION = '0008';
+export const SCHEMA_MIGRATION = '0009';
 /**
  * Migraciones anteriores cuyas copias se restauran sin pérdida: 0004 solo añade payment_events (no va en la copia),
  * 0005 solo cambia un ajuste y añade un índice, y en las de antes de 0006 (sin historial de precios) cada producto
  * recibe su único tramo (start_period, monthly_cost_cents), lo mismo que hace la migración; no tenían pausas ni cargos
  * ajustados (adjusted_at queda NULL). 0007 solo añade el índice de copias, que no va en la copia. Las anteriores a 0008
- * no tienen vpn_configs: se restauran sin VPN (la tabla queda vacía).
+ * no tienen vpn_configs: se restauran sin VPN (la tabla queda vacía). Las anteriores a 0009 traen las tablas y la
+ * columna de grupos, ya retirados: se ignoran, igual que sus avisos de grupo (lo mismo que borra la migración 0009).
  */
-export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', '0006', '0007', SCHEMA_MIGRATION]);
+export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', '0006', '0007', '0008', SCHEMA_MIGRATION]);
 const BEFORE_PRICES = new Set(['0003', '0004', '0005']);
 const BEFORE_VPN = new Set(['0003', '0004', '0005', '0006', '0007']);
+const BEFORE_DROP_GROUPS = new Set(['0003', '0004', '0005', '0006', '0007', '0008']);
+/** Tablas de 0002 retiradas en 0009: en copias anteriores se descartan. */
+const DROPPED_TABLES = ['groups', 'group_members'] as const;
+/** Avisos de los grupos retirados (0009 los borra): en copias anteriores se descartan. */
+const isDroppedNotice = (n: Row) =>
+  n.kind === 'group_added' || n.kind === 'group_removed' || (typeof n.url === 'string' && /^\/groups?(?:[/?#]|$)/.test(n.url));
 /**
  * Ajustes que no van en la copia ni se tocan al restaurar: el estado del bloqueo por PIN (regla 27). El HMAC del PIN sí
  * va (solo vale con el mismo CARTINOS_SECRET, como los enlaces).
@@ -58,9 +65,7 @@ const PREFIX = 'backup:';
 export const TABLES: { name: string; cols: string[]; blobs?: string[]; order?: string; where?: string }[] = [
   { name: 'users', cols: ['id', 'username', 'access_key_lookup', 'access_key_enc', 'created_at', 'is_admin', 'disabled_at'], blobs: ['access_key_enc'] },
   { name: 'settings', cols: ['key', 'value'], where: `key NOT IN (${EPHEMERAL_SQL})` },
-  { name: 'groups', cols: ['id', 'owner_id', 'name', 'created_at'] },
-  { name: 'group_members', cols: ['group_id', 'user_id', 'added_at'], order: 'group_id, user_id' },
-  { name: 'products', cols: ['id', 'owner_id', 'name', 'monthly_cost_cents', 'start_period', 'archived_at', 'created_at', 'billing_day', 'group_id'] },
+  { name: 'products', cols: ['id', 'owner_id', 'name', 'monthly_cost_cents', 'start_period', 'archived_at', 'created_at', 'billing_day'] },
   { name: 'product_prices', cols: ['product_id', 'from_period', 'monthly_cost_cents'], order: 'product_id, from_period' },
   { name: 'product_pauses', cols: ['product_id', 'from_period', 'to_period'], order: 'product_id, from_period' },
   { name: 'shares', cols: ['id', 'product_id', 'user_id', 'kind', 'value', 'start_period', 'end_period'] },
@@ -202,6 +207,8 @@ export async function parseBackup(data: Uint8Array): Promise<BackupFile> {
   }
   const tables = f.tables;
   if (typeof tables !== 'object' || tables === null) throw incompatible('sen táboas');
+  const legacyGroups = BEFORE_DROP_GROUPS.has(f.migration);
+  if (legacyGroups) for (const name of DROPPED_TABLES) delete tables[name];
   const known = new Set(TABLES.map((t) => t.name));
   for (const name of Object.keys(tables)) if (!known.has(name)) throw incompatible(`táboa descoñecida ${name}`);
   if (BEFORE_PRICES.has(f.migration)) {
@@ -218,6 +225,8 @@ export async function parseBackup(data: Uint8Array): Promise<BackupFile> {
     const rows = tables[t.name];
     if (!Array.isArray(rows) || !rows.every((r) => typeof r === 'object' && r !== null && !Array.isArray(r))) throw incompatible(`táboa ${t.name}`);
   }
+  // Las columnas que no están en TABLES (p. ej. products.group_id de antes de 0009) no se leen al restaurar.
+  if (legacyGroups) tables.notifications = tables.notifications!.filter((n) => !isDroppedNotice(n));
   tables.settings = tables.settings!.filter((r) => !(EPHEMERAL_SETTINGS as readonly unknown[]).includes(r.key));
   // H7: la url de un aviso acaba en un enlace y en el clic de la notificación: solo rutas internas.
   if (!tables.notifications!.every((n) => isAppPath(n.url))) {

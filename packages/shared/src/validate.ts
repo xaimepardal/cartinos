@@ -1,15 +1,13 @@
 import { PERCENT_SCALE, shareAmountCents } from './money.ts';
 import { addMonths, comparePeriods, isPeriod, type Period } from './period.ts';
-import type { AddChargesRequest, AdminMessageRequest, AdminVpnExtrasRequest, GroupInput, ProductInput, ShareInput, VpnLink } from './api.ts';
+import type { AddChargesRequest, AdminMessageRequest, AdminVpnExtrasRequest, ProductInput, ShareInput, VpnLink } from './api.ts';
 
 export const USERNAME_RE = /^[a-z0-9_.-]{3,24}$/;
 export const MAX_COST_CENTS = 10_000_000;
 export const MAX_NAME_LENGTH = 60;
-export const MAX_GROUP_NAME_LENGTH = 40;
 export const MAX_IMAGE_BYTES = 100 * 1024;
-/** Participantes por producto y miembros por grupo (además del creador). Acotan avisos y cuerpos (auditoría H3). */
+/** Participantes por producto. Acotan avisos y cuerpos (auditoría H3). */
 export const MAX_SHARES = 50;
-export const MAX_GROUP_MEMBERS = 50;
 /** Regla 23: meses por petición de cargos atrasados y antigüedad máxima del primero (respecto al mes en curso). */
 export const MAX_BACKFILL_MONTHS = 36;
 export const MAX_BACKFILL_AGE_MONTHS = 120;
@@ -73,11 +71,6 @@ export function validateProductInput(
     errors.push({ field: 'priceFrom', code: 'invalid_period', message: 'Mes non válido (AAAA-MM).' });
   }
 
-  const groupId = r.groupId ?? null;
-  if (groupId !== null && !isPositiveInt(groupId)) {
-    errors.push({ field: 'groupId', code: 'invalid_group', message: 'Grupo non válido.' });
-  }
-
   const shares = Array.isArray(r.shares) ? r.shares : [];
   if (r.shares !== undefined && !Array.isArray(r.shares)) {
     errors.push({ field: 'shares', code: 'invalid_shares', message: 'Participantes non válidos.' });
@@ -108,7 +101,6 @@ export function validateProductInput(
       name,
       monthlyCostCents: cost as number,
       billingDay: billingDay as number,
-      groupId,
       shares: shares.map(({ userId, kind, value }) => ({ userId, kind, value })),
       ...(priceFrom !== undefined ? { priceFrom } : {}),
     },
@@ -169,29 +161,6 @@ export function validatePin(raw: unknown): ValidationError | null {
   if (isPinMissing(raw)) return { field: 'pin', code: 'pin_required', message: 'Fai falta o PIN de rexistro.' };
   if (typeof raw !== 'string' || !PIN_RE.test(raw)) return { field: 'pin', code: 'invalid_pin_format', message: 'O PIN son 4 díxitos.' };
   return null;
-}
-
-export function validateGroupName(raw: unknown): ValidationError | null {
-  const name = typeof raw === 'string' ? raw.trim() : '';
-  if (name.length < 1 || name.length > MAX_GROUP_NAME_LENGTH) {
-    return { field: 'name', code: 'invalid_name', message: `Nome de 1 a ${MAX_GROUP_NAME_LENGTH} caracteres.` };
-  }
-  return null;
-}
-
-export function validateGroupInput(raw: unknown): { ok: true; value: GroupInput } | { ok: false; errors: ValidationError[] } {
-  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Partial<GroupInput>;
-  const errors: ValidationError[] = [];
-  const nameError = validateGroupName(r.name);
-  if (nameError) errors.push(nameError);
-  const ids = r.memberIds ?? [];
-  if (!Array.isArray(ids) || !ids.every(isPositiveInt) || new Set(ids).size !== ids.length) {
-    errors.push({ field: 'memberIds', code: 'invalid_members', message: 'Membros non válidos.' });
-  } else if (ids.length > MAX_GROUP_MEMBERS) {
-    errors.push({ field: 'memberIds', code: 'too_many_members', message: `Máximo ${MAX_GROUP_MEMBERS} membros.` });
-  }
-  if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, value: { name: (r.name as string).trim(), memberIds: ids } };
 }
 
 // ---- VPN WireGuard (regla 29) ----

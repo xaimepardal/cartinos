@@ -65,8 +65,9 @@ cartinos/
 ├─ packages/shared/      Contrato HTTP (api.ts) y dominio puro: dinero, periodos, historial de precios, validación
 ├─ apps/api/             Worker
 │  ├─ wrangler.jsonc     Bindings (DB, ASSETS, BACKUPS), cron, vars
-│  ├─ migrations/        0001 base · 0002 grupos y avisos · 0003 admin · 0004 cola de avisos de pagos ·
-│  │                     0005 seguridad (registro cerrado, índice de sesiones) · 0006 precios, pausas y cargos ajustados
+│  ├─ migrations/        0001 base · 0002 día de pago y avisos · 0003 admin · 0004 cola de avisos de pagos ·
+│  │                     0005 seguridad (registro cerrado, índice de sesiones) · 0006 precios, pausas y cargos ajustados ·
+│  │                     0007 índice de copias · 0008 VPN · 0009 retirada de los grupos
 │  └─ src/
 │     ├─ worker.ts       Punto de entrada (export default)
 │     ├─ app.ts          createApp(): fetch + scheduled, CSRF, sesión, despacho
@@ -85,11 +86,11 @@ cartinos/
 │     ├─ cron.ts         Tarea programada (cada 5 min)
 │     ├─ backup.ts       Copias en KV
 │     └─ routes/         users (+ /me/summary), products (+ unarchive/purge), charges (+ correcciones y atrasados),
-│                        groups, notifications, admin (+ ajustes del PIN y avisos), vpn (regla 29)
+│                        notifications, admin (+ ajustes del PIN y avisos), vpn (regla 29)
 ├─ apps/web/             Astro estático
 │  ├─ src/pages/         Una página por pantalla
 │  ├─ src/scripts/       Lógica de cada página (TS)
-│  ├─ src/lib/           api(), UI común, buscador, filas de producto, grupos, admin, iconos
+│  ├─ src/lib/           api(), UI común, buscador, tarjetas y filas de producto, admin, iconos
 │  ├─ src/components/ · src/layouts/ · src/styles/   Formularios, layout App.astro, tokens.css y components.css
 │  ├─ src/sw/sw.ts       Service Worker (compilado a public/sw.js)
 │  ├─ scripts/build-sw.ts  Compila src/sw/sw.ts → public/sw.js
@@ -169,7 +170,7 @@ classDiagram
     +autoBackup()
   }
   class Routes {
-    auth · users · products · charges · groups · notifications · admin · vpn
+    auth · users · products · charges · notifications · admin · vpn
   }
 
   worker_ts --> App
@@ -204,9 +205,8 @@ Principios:
 flowchart TB
   L["layouts/App.astro<br/>top bar · campana · registro del SW"] --> P
   subgraph P["Páginas"]
-    H["/ inicio"]
+    H["/ inicio (tarjetas)"]
     PR["/product · /product/new · /product/edit"]
-    G["/groups · /group · /group/new · /group/edit"]
     N["/notificaciones"]
     PF["/perfil"]
     A["/admin"]

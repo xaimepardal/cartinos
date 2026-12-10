@@ -13,9 +13,7 @@ import {
   shareAmountCents,
   validateProductInput,
   validateUsername,
-  validateGroupInput,
   MAX_SHARES,
-  MAX_GROUP_MEMBERS,
   MAX_BACKFILL_MONTHS,
   isPinMissing,
   normalizePrices,
@@ -117,24 +115,20 @@ test('día de pago', async () => {
   assert.ok(!isDueToday(d('2026-12-16T07:00:00Z'), 15));
 });
 
-test('validateProductInput: billingDay y groupId', () => {
+test('validateProductInput: billingDay; campos desconocidos de clientes viejos se ignoran', () => {
   const ok = validateProductInput({ name: 'X', monthlyCostCents: 100, billingDay: 15, groupId: 3, shares: [] }, 1);
-  assert.ok(ok.ok && ok.value.billingDay === 15 && ok.value.groupId === 3);
+  assert.ok(ok.ok && ok.value.billingDay === 15 && !('groupId' in ok.value));
   const def = validateProductInput({ name: 'X', monthlyCostCents: 100, shares: [] }, 1);
-  assert.ok(def.ok && def.value.billingDay === 1 && def.value.groupId === null);
+  assert.ok(def.ok && def.value.billingDay === 1);
   assert.ok(!validateProductInput({ name: 'X', monthlyCostCents: 100, billingDay: 32 }, 1).ok);
 });
 
-test('límites: como mucho MAX_SHARES participantes y MAX_GROUP_MEMBERS miembros', () => {
+test('límites: como mucho MAX_SHARES participantes', () => {
   const shares = (n: number) => Array.from({ length: n }, (_, i) => ({ userId: i + 2, kind: 'fixed' as const, value: 1 }));
   assert.equal(validateProductInput({ name: 'x', monthlyCostCents: 1000, shares: shares(MAX_SHARES) }, 1).ok, true);
   const tooMany = validateProductInput({ name: 'x', monthlyCostCents: 1000, shares: shares(MAX_SHARES + 1) }, 1);
   assert.equal(tooMany.ok, false);
   assert.equal(!tooMany.ok && tooMany.errors[0]!.code, 'too_many_shares');
-  const ids = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
-  assert.equal(validateGroupInput({ name: 'g', memberIds: ids(MAX_GROUP_MEMBERS) }).ok, true);
-  const big = validateGroupInput({ name: 'g', memberIds: ids(MAX_GROUP_MEMBERS + 1) });
-  assert.equal(!big.ok && big.errors[0]!.code, 'too_many_members');
 });
 
 test('historial de precios: priceAt, setPriceFrom (sustituye posteriores y fusiona) y pricesFrom', () => {

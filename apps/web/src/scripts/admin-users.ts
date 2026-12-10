@@ -194,7 +194,7 @@ function renderDetail(u: AdminUser): void {
   adminSwitch.disabled = isMe;
   $('#ud-admin-hint').textContent = isMe
     ? 'Non podes quitarte o rol a ti mesmo.'
-    : 'Controla usuarios, produtos, grupos, copias e axustes.';
+    : 'Controla usuarios, produtos, copias e axustes.';
   $('#ud-remove-photo').hidden = u.avatarVersion === null;
   disableBtn.hidden = isMe;
   disableBtn.replaceChildren(svg(iconSvg(u.disabled ? 'personAdd' : 'personRemove')), u.disabled ? 'Reactivar' : 'Desactivar');

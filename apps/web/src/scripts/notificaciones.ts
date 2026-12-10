@@ -11,8 +11,6 @@ const KIND_ICON: Record<NotificationKind, IconName> = {
   share_changed: 'euro',
   share_removed: 'personRemove',
   product_archived: 'archive',
-  group_added: 'groups',
-  group_removed: 'personRemove',
   charges_added: 'history',
   charge_changed: 'edit',
   product_unarchived: 'unarchive',

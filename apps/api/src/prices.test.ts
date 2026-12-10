@@ -14,7 +14,7 @@ beforeEach(async () => {
   [xaime, andrea, juan] = [env.client(), env.client(), env.client()];
   ids = { xaime: (await xaime.register('xaime')).id, andrea: (await andrea.register('andrea')).id, juan: (await juan.register('juan')).id };
   p = (await xaime.post('/api/products', {
-    name: 'Spotify', monthlyCostCents: 1000, billingDay: 1, groupId: null, priceFrom: '2030-01', // en POST se ignora
+    name: 'Spotify', monthlyCostCents: 1000, billingDay: 1, priceFrom: '2030-01', // en POST se ignora
     shares: [{ userId: ids.andrea, kind: 'percent', value: 2000 }, { userId: ids.juan, kind: 'fixed', value: 300 }],
   })).json;
 });
@@ -23,7 +23,7 @@ afterEach(() => env.close());
 const shareOf = (d: ProductDetail, userId: number): ShareDetail => d.shares.find((s) => s.user.id === userId)!;
 const notices = async (c: Client): Promise<AppNotification[]> => (await c.get('/api/notifications')).json.notifications;
 const edit = (body: Record<string, unknown>, juanValue = 300) => xaime.patch(`/api/products/${p.id}`, {
-  name: 'Spotify', billingDay: 1, groupId: null,
+  name: 'Spotify', billingDay: 1,
   shares: [{ userId: ids.andrea, kind: 'percent', value: 2000 }, { userId: ids.juan, kind: 'fixed', value: juanValue }], ...body,
 });
 const prices = (d: ProductDetail) => d.prices.map((x) => [x.from, x.monthlyCostCents]);
