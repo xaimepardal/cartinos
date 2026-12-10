@@ -156,6 +156,32 @@ export type UpdateChargeRequest = { amountCents: number };
 /** POST /shares/:id/pay-all (deudor o propietario) */
 export type PayAllResponse = { paid: number };
 
+// ---- Resumen personal (regla 26) ----
+
+export type SummaryItem = {
+  product: { id: number; name: string; imageVersion: string | null; archived: boolean };
+  role: 'participant' | 'owner';
+  /** Participante: Σ cargos pagados. Propietario: lo que le ha costado a él (Σ por mes de precio − partes de los demás). */
+  paidCents: number;
+  /** Participante: Σ cargos no pagados. Propietario: 0. */
+  owedCents: number;
+  /** Solo propietario: lo que le deben en este producto. */
+  receivableCents: number;
+  /** Parte actual del precio vigente, en puntos básicos (10000 = 100 %). Propietario: su parte (coste − Σ partes). */
+  shareBasisPoints: number;
+  /** Peso de este servicio en el total pagado por el usuario, en puntos básicos. */
+  spendBasisPoints: number;
+  /** Meses facturados contados y desde cuándo. */
+  months: number;
+  since: Period | null;
+};
+
+/** GET /me/summary → servicios propios y en los que participo (también archivados y pasados), ordenados por paidCents desc. */
+export type SummaryResponse = {
+  items: SummaryItem[];
+  totals: { paidCents: number; owedCents: number; receivableCents: number };
+};
+
 // ---- Grupos ----
 
 export type GroupRef = { id: number; name: string };
