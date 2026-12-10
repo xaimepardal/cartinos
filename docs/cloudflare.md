@@ -57,7 +57,7 @@ Volver a una versión anterior: `npx wrangler rollback --config apps/api/wrangle
 ## 4. Mantenimiento
 
 **Copias de seguridad**
-- Desde `/admin` → Copias: crear, descargar (`.json.gz`), restaurar, subir un `.json.gz` y borrar. Se guardan en KV (`BACKUPS`). Automática cada día a las 03:00 de Madrid; se conservan 14 automáticas, 30 manuales y 5 `pre-restore` (la que se crea sola antes de cada restauración). Solo se restaura una copia del mismo esquema (misma última migración). Restaurar reemplaza todas las tablas salvo `sessions` y cierra todas las sesiones: cada uno vuelve a entrar con su enlace (los enlaces son los de la copia y solo valen con el mismo `CARTINOS_SECRET`).
+- Desde `/admin` → Copias: crear, descargar (`.json.gz`), restaurar, subir un `.json.gz` y borrar. Se guardan en KV (`BACKUPS`). Automática cada día a las 03:00 de Madrid; se conservan 14 automáticas, 30 manuales y 5 `pre-restore` (la que se crea sola antes de cada restauración). Solo se restauran copias de un esquema compatible (hoy, hechas con 0003 o 0004). Restaurar reemplaza todas las tablas (salvo las imágenes actuales, que se conservan), vacía `sessions` y `payment_events` y cierra todas las sesiones: cada uno vuelve a entrar con su enlace (los enlaces son los de la copia y solo valen con el mismo `CARTINOS_SECRET`).
 - D1 Time Travel guarda 7 días en el plan gratuito. Restaurar a un momento: `npx wrangler d1 time-travel restore cartinos --timestamp=<ISO8601> --config apps/api/wrangler.jsonc`.
 - Copia fuera de Cloudflare (recomendado, p. ej. semanal desde tu homelab con cron):
   ```sh
@@ -97,7 +97,8 @@ Estado de uso: panel de Cloudflare → Workers & Pages → `cartinos` → Metric
 ## 6. Desarrollo local
 
 ```sh
-cp apps/api/.dev.vars.example apps/api/.dev.vars   # pon CARTINOS_SECRET=$(openssl rand -hex 32)
+cp apps/api/.dev.vars.example apps/api/.dev.vars
+sed -i "s/^CARTINOS_SECRET=.*/CARTINOS_SECRET=$(openssl rand -hex 32)/" apps/api/.dev.vars
 npm run dev                                        # migraciones locales + wrangler :8787 + astro :4321
 ```
 

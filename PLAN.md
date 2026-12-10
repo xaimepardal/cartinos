@@ -37,35 +37,7 @@ cartinos/
 
 Dinero siempre en **céntimos (INTEGER)**. Porcentajes en **puntos básicos** (100 % = 10000). Periodo = `'YYYY-MM'`.
 
-```sql
-users        (id INTEGER PK, username TEXT UNIQUE NOT NULL COLLATE NOCASE,
-              access_key_lookup TEXT UNIQUE NOT NULL,   -- HMAC-SHA256(secret, key)
-              access_key_enc BLOB NOT NULL,             -- AES-256-GCM(secret, key) iv|tag|ct
-              avatar BLOB NULL, avatar_mime TEXT NULL, avatar_updated_at TEXT NULL,
-              created_at TEXT)
-sessions     (token_hash TEXT PK, user_id → users, created_at, last_seen_at, user_agent)
-
-products     (id PK, owner_id → users, name, monthly_cost_cents INTEGER CHECK > 0,
-              billing_day INTEGER CHECK BETWEEN 1 AND 31 DEFAULT 1,
-              image BLOB NULL, image_mime TEXT NULL, image_updated_at TEXT NULL,
-              start_period TEXT, archived_at NULL, created_at)
-shares       (id PK, product_id → products, user_id → users,
-              kind TEXT CHECK IN ('fixed','percent'), value INTEGER CHECK > 0,
-              start_period TEXT, end_period NULL,
-              UNIQUE(product_id, user_id))
-charges      (id PK, share_id → shares, period TEXT, amount_cents INTEGER,
-              paid_at NULL, paid_marked_by NULL → users,
-              notified_at NULL,
-              UNIQUE(share_id, period))
-
-push_subscriptions (id PK, user_id → users, endpoint TEXT UNIQUE, p256dh, auth, created_at)
-notifications(id PK, user_id → users, kind, title, body, url, created_at, read_at NULL)
-
-groups       (id PK, owner_id → users, name, created_at)
-group_members(group_id → groups ON DELETE CASCADE, user_id → users, added_at,
-              PRIMARY KEY(group_id, user_id))
--- products.group_id NULL → groups ON DELETE SET NULL
-```
+El esquema vigente está en `apps/api/migrations/*.sql` (0001–0004) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
 
 ## Grupos
 
@@ -77,13 +49,13 @@ Organizan productos y usuarios; no cambian quién paga ni quién debe (eso sigue
 13. Visibilidad: un grupo lo ven sus miembros. Dentro del grupo, cada miembro ve los productos del grupo en los que es propietario o participante (regla 9 intacta). Borrar un grupo deja sus productos sin grupo.
 14. Saldos por grupo: lo que debo y me deben en los productos de ese grupo. El total general no cambia.
 
-## Reglas de dominio (en `packages/shared`, 100 % testeadas)
+## Reglas de dominio (cálculo puro en `packages/shared`; cargos, permisos y vistas en `apps/api`)
 
 1. `username`: único, sin distinguir mayúsculas, `^[a-z0-9_.-]{3,24}$`. Es el único dato obligatorio.
 2. El propietario paga el producto y **nunca tiene deuda consigo mismo**: no puede tener `share` ni `charge` en su propio producto.
 3. La suma de shares **puede ser menor** que el coste. No puede superarlo: validar `Σ importe_mes ≤ monthly_cost_cents`. La parte del propietario (`coste − Σ shares`) se calcula al vuelo y se muestra solo como dato informativo ("tu parte"); no entra en saldos ni totales.
 4. Importe mensual de una share: `fixed → value`; `percent → round_half_up(cost * value / 10000)`.
-5. **Cargos perezosos**: antes de leer saldos, `syncCharges(now)` hace `INSERT OR IGNORE` de un `charge` por share y periodo desde `start_period` hasta el último mes cuyo **día de pago** ya llegó (sin pasar `end_period` ni `archived_at`). Idempotente.
+5. **Cargos perezosos**: antes de leer saldos, `readSync` + `chargesInsert(now)` hacen `INSERT OR IGNORE` de un `charge` por share y periodo desde `start_period` hasta el último mes cuyo **día de pago** ya llegó (sin pasar `end_period` ni `archived_at`). Idempotente.
    - Día de pago del producto (`billing_day`, 1–31; en meses más cortos, el último día del mes). Fechas en hora de Madrid.
    - `start_period` de un producto o share nueva = mes actual si hoy ≤ día de pago; si no, el mes siguiente.
 6. El importe se congela en el `charge`. Editar coste o share solo recalcula cargos **no pagados del mes en curso**; los meses anteriores no se tocan.
@@ -98,7 +70,7 @@ Organizan productos y usuarios; no cambian quién paga ni quién debe (eso sigue
 20. Usuarios: crear (devuelve enlace y QR), ver el enlace y QR de cualquiera, regenerarlo (cierra sus sesiones), renombrar, quitar foto, dar o quitar admin y **desactivar/reactivar**. No se borran usuarios: desactivar impide entrar, cierra sesiones y los quita del buscador; su historial de cargos se conserva.
 21. Ajuste **registro abierto** (por defecto sí). Cerrado: solo el admin crea cuentas y la pantalla de inicio sin sesión dice "Pide tu enlace al administrador".
 
-22. **Copias de seguridad** gestionadas desde `/admin`: crear ahora, listar, descargar (`.json.gz`), restaurar (con confirmación escribiendo RESTAURAR), subir un `.json.gz` y restaurarlo, y borrar. Se guardan en **Workers KV** (binding `BACKUPS`, gratis y sin tarjeta). Automática diaria a las 03:00 de Madrid desde el cron; se conservan 14 automáticas, 5 `pre-restore` y hasta 30 manuales. Restaurar crea antes una copia `pre-restore`, reemplaza todas las tablas salvo `sessions` en un único `batch` y cierra todas las sesiones. Las copias **no incluyen imágenes** (avatar y producto) por el límite de CPU; al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo. D1 Time Travel (7 días) queda como red de seguridad por CLI.
+22. **Copias de seguridad** gestionadas desde `/admin`: crear ahora, listar, descargar (`.json.gz`), restaurar (con confirmación escribiendo RESTAURAR), subir un `.json.gz` y restaurarlo, y borrar. Se guardan en **Workers KV** (binding `BACKUPS`, gratis y sin tarjeta). Automática diaria a las 03:00 de Madrid desde el cron; se conservan 14 automáticas, 5 `pre-restore` y hasta 30 manuales. Restaurar crea antes una copia `pre-restore`, reemplaza todas las tablas en un único `batch` (salvo `sessions` y `payment_events`, que se vacían) y cierra todas las sesiones. Las copias **no incluyen imágenes** (avatar y producto) por el límite de CPU; al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo. D1 Time Travel (7 días) queda como red de seguridad por CLI.
 
 Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, y por usuario: enlace + copiar + QR, regenerar, renombrar, admin, desactivar), **Productos** y **Grupos** (listas globales que abren `/product?id=` y `/group?id=` con permisos de edición), **Copias** (regla 22) y **Ajustes** (registro abierto).
 
@@ -106,9 +78,9 @@ Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con 
 
 Web Push estándar (VAPID + cifrado `aes128gcm`, RFC 8291/8292) implementado con WebCrypto, sin librerías. Cada aviso se guarda además en `notifications` (historial en la web) y se envía a todas las suscripciones del usuario. Nunca se notifica a quien provoca el cambio.
 
-15. **Día de pago** (Cron Trigger diario, 08:00 Madrid): a cada participante con el cargo del mes sin pagar, p. ej. *"Hoy se paga Netflix a xaime. Envíale 4,00 €. Además debes 8,00 € de meses anteriores (total 12,00 €)."* (la segunda frase solo si hay deuda previa). Marca `charges.notified_at` para no repetir. El cron también genera los cargos (`syncCharges`).
+15. **Día de pago** (cron cada 5 min, desde las 08:00 de Madrid): a cada participante con el cargo del mes sin pagar, p. ej. título *"Hoy se paga Netflix"* y cuerpo *"Envíale 4,00 € a xaime. Además debes 8,00 € de meses anteriores (total 12,00 €)."* (la segunda frase solo si hay deuda previa). Marca `charges.notified_at` para no repetir. El cron también genera los cargos (`readSync` + `chargesInsert`).
 16. **Por cada cambio**:
-    - **Pagos marcados o desmarcados** → al deudor y al propietario (salvo al que actúa). **Agrupados**: se acumulan y se envían cuando pasan 5 min sin más cambios del mismo actor hacia el mismo destinatario, en un solo aviso con el nº de pagos y el total (p. ej. *"andrea ha marcado 3 pagos · 12,00 €: Netflix (nov, dic), Spotify (dic)"*). Marcar y desmarcar el mismo cargo dentro de la ventana se anulan. Cron cada 5 min.
+    - **Pagos marcados o desmarcados** → al deudor y al propietario (salvo al que actúa). **Agrupados**: se acumulan y se envían cuando pasan 5 min sin más cambios del mismo actor hacia el mismo destinatario, en un solo aviso con el nº de pagos y el total (p. ej. *"andrea ha marcado 3 pagos"* — *"Total 12,00 €: Netflix (noviembre y diciembre 2026), Spotify (diciembre 2026)."*). Marcar y desmarcar el mismo cargo dentro de la ventana se anulan. Cron cada 5 min.
     - Te añaden a un producto, cambia tu parte o el precio, te quitan, o se archiva → al participante afectado.
     - Te añaden o quitan de un grupo → al miembro.
 17. Si el servicio push responde 404/410, se borra esa suscripción.
@@ -128,13 +100,13 @@ Sin contraseñas que recordar, códigos, SMS ni notificaciones. Cada usuario tie
 - `access_key`: 32 bytes aleatorios en base64url. No incluye el username, así que cambiar de username no afecta al enlace.
 - Almacenamiento: como el usuario debe poder volver a verlo, se guarda **cifrado** (AES-256-GCM con WebCrypto; subclaves por HKDF) y se busca por HMAC. El secreto va en `CARTINOS_SECRET` (secret de Workers, 32 bytes); sin él la API responde 500. Si se pierde el secreto, todos los enlaces quedan inválidos y hay que regenerarlos con el CLI.
 - **Alta**: elegir `username`; tras crearse la cuenta se muestra el enlace con copiar y QR, y un aviso de que hay que guardarlo. Después se puede consultar siempre desde el perfil.
-- `/acceso`: el script lee `location.hash`, hace `POST /api/auth/key {key}`, el servidor responde con una cookie de sesión y el cliente limpia la URL con `history.replaceState`.
+- `/acceso`: el script lee `location.hash`, lo borra con `history.replaceState`, hace `POST /api/auth/key {key}` y, con la cookie de sesión, redirige a `/`.
 - Sesión: cookie `HttpOnly; Secure; SameSite=Lax`, 1 año. Tabla `sessions` con hash del token. Abrir el enlace en cualquier dispositivo crea una sesión nueva.
 - **Regenerar enlace** (si se filtra): invalida la clave anterior y cierra todas las sesiones del usuario.
 - **Recuperación** (enlace perdido): `npm run admin -- reset-key <username> --url <url>` (vía `wrangler d1 execute`), que imprime un enlace nuevo.
-- Rate limit en `/auth/key` por IP (en memoria, p. ej. 10/min).
+- Rate limit en `/auth/key` y `/auth/register` por IP (en memoria, 10/min cada una).
 - CSRF: `SameSite=Lax` + exigir `Content-Type: application/json` + comprobar `Origin` en peticiones mutantes.
-- Todo en un módulo `auth/` aislado, por si más adelante se añaden passkeys.
+- Todo en un módulo aislado (`apps/api/src/auth.ts`), por si más adelante se añaden passkeys.
 
 ## API (JSON, prefijo `/api`)
 
@@ -142,7 +114,7 @@ Los tipos de request/response viven en `packages/shared/src/api.ts` y son el con
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| POST | `/auth/register` | `{username}` → crea usuario + sesión, devuelve `access_key` (única vez) |
+| POST | `/auth/register` | `{username}` → crea usuario + sesión, devuelve `{user, accessLink}` (201) |
 | POST | `/auth/key` | `{key}` → sesión |
 | POST | `/auth/key/rotate` | nueva `access_key`, cierra las demás sesiones |
 | POST | `/auth/logout` | |
@@ -154,22 +126,23 @@ Los tipos de request/response viven en `packages/shared/src/api.ts` y son el con
 | GET | `/users?q=` | búsqueda por prefijo de username (para añadir participantes) |
 | GET/POST | `/products` | listar con saldos ya calculados para la home (`myDebtCents` o `owedBy: [{user, cents}]`) / crear |
 | GET/PATCH/DELETE | `/products/:id` | detalle con shares y saldos / editar (nombre, coste y shares en un `ProductInput`) / archivar |
-| PUT / DELETE / GET | `/products/:id/image` | igual que el avatar (WebP, 256 px, máx. 100 KB, `ETag`); solo el propietario escribe |
+| PUT / DELETE / GET | `/products/:id/image` | igual que el avatar (WebP, 256 px, máx. 100 KB, `ETag`); escriben el propietario y el admin |
 | POST | `/charges/:id/pay` · `/charges/:id/unpay` | reglas 8 |
 | POST | `/shares/:id/pay-all` | paga todo lo pendiente |
 | GET/POST | `/groups` | mis grupos con nº de miembros y saldos / crear `{name, memberIds}` |
 | GET/PATCH/DELETE | `/groups/:id` | detalle (miembros, productos visibles, saldos del grupo) / renombrar / borrar (admin) |
 | PUT | `/groups/:id/members` | reemplaza miembros `{userIds}` (admin; él siempre se mantiene) |
 | POST | `/groups/:id/leave` | salir del grupo (no admin) |
-
 | GET | `/push/public-key` | clave pública VAPID |
 | POST / DELETE | `/push/subscriptions` | alta `{endpoint, keys:{p256dh, auth}}` / baja `{endpoint}` |
 | GET | `/notifications?before=` | historial paginado (30) + `unread` |
 | POST | `/notifications/read` | marca todas como leídas |
+| GET | `/health` · `/settings/public` | comprobación de vida · registro abierto (sin sesión) |
+| — | `/admin/*` | administración y copias de seguridad: ver `packages/shared/src/api.ts` (secciones Administración y Copias) |
 
 `ProductInput` y los productos devueltos incluyen `groupId` / `group: {id, name} | null` y `billingDay`. `MeResponse` incluye `unreadNotifications`.
 
-Errores: `{error: {code, message}}` con el status HTTP correcto. Validación manual en `packages/shared/validate.ts`.
+Errores: `{error: {code, message}}` con el status HTTP correcto. Validación manual en `packages/shared/src/validate.ts`.
 
 ## Frontend
 
@@ -215,14 +188,14 @@ Diseño:
 Cada fase termina con `npm run check` (type-check + tests) en verde y un PR pequeño.
 
 **F0. Scaffold (1 agente, bloqueante)**
-- Workspaces, tsconfig, versiones fijadas, `.nvmrc`, scripts `dev`/`build`/`check`/`start`.
+- Workspaces, tsconfig, versiones fijadas, `.nvmrc`, scripts `dev`/`build`/`check`.
 - `packages/shared/src/api.ts` con todos los tipos del contrato.
-- CI GitHub Actions: `npm ci && npm run check && npm run build`.
+- CI GitHub Actions: `npm ci && npm run check && npm run build` y `wrangler deploy --dry-run`.
 - ✅ `npm run dev` levanta web + api; `GET /api/health` → 200.
 
 **F1. En paralelo**
 - **A, dominio + BD**: migraciones, reglas 1–7 en `shared` con tests (redondeo, periodos, sync idempotente, cambio de coste).
-- **B, sistema de diseño**: `tokens.css` + componentes + página `/styleguide` con todos los componentes en claro/oscuro.
+- **B, sistema de diseño**: `tokens.css` + componentes en claro/oscuro (la página `/styleguide` prevista no se mantuvo).
 
 **F2. En paralelo (depende de F1-A)**
 - **A, auth y perfil**: register, canje de clave, cifrado/HMAC de la clave, rotación, sesiones, logout, rate limit, CLI admin, `PATCH /me`, avatar, `GET /me/access-link`. Tests de integración contra BD `:memory:`.
@@ -234,14 +207,16 @@ Cada fase termina con `npm run check` (type-check + tests) en verde y un PR pequ
 
 **F4. Despliegue** ✅ Cloudflare Workers + D1 (ver docs/cloudflare.md).
 
-**F5. Grupos y notificaciones** (reglas 10–17).
+**F5. Grupos y notificaciones** ✅ (reglas 10–17).
+
+**F6. Administración, copias, desmarcar pagos y avisos de pagos agrupados** ✅ (reglas 8, 16 y 18–22).
 
 ## Convenciones para agentes
 
 - No añadir dependencias de runtime sin justificarlo en el PR. Dev deps permitidas: `typescript`, `astro`, `@types/node`, `wrangler`, `@cloudflare/workers-types`. Única excepción en el frontend: un generador de QR a SVG sin dependencias (p. ej. `uqr`).
 - `now` siempre inyectado (nunca `new Date()` dentro del dominio) para poder testear meses.
 - SQL siempre con statements preparados. `db.batch()` en toda escritura que toque más de una tabla. Nuevas tablas o columnas: nueva migración `migrations/000N_*.sql`, nunca editar las aplicadas.
-- Comentarios solo donde la intención no sea obvia. Sin documentación extra salvo este plan y el README mínimo.
+- Comentarios solo donde la intención no sea obvia. Sin documentación extra salvo este plan, el README y `docs/`.
 - Commits pequeños, Conventional Commits.
 
 ## Fuera de alcance

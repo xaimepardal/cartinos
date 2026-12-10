@@ -28,10 +28,10 @@ sequenceDiagram
   participant W as /acceso
   participant A as Worker
   participant D as D1
-  U->>B: abre https://…/acceso#k=CLAVE
-  Note over B: el fragmento #k= no se envía al servidor
+  U->>B: abre https://…/acceso#35;k=CLAVE
+  Note over B: el fragmento #35;k= no se envía al servidor
   B->>W: GET /acceso (sin la clave)
-  W->>W: lee location.hash
+  W->>W: lee location.hash y lo borra (history.replaceState)
   W->>A: POST /auth/key {key}
   A->>D: SELECT … WHERE access_key_lookup = HMAC(clave)
   alt no existe
@@ -41,8 +41,7 @@ sequenceDiagram
   else válido
     A->>D: INSERT sessions (sha256(token))
     A-->>W: 200 + Set-Cookie cartinos_session (HttpOnly, 1 año)
-    W->>W: history.replaceState (borra la clave de la URL)
-    W-->>U: redirige a /
+    W-->>U: location.replace('/')
   end
 ```
 
@@ -52,21 +51,28 @@ sequenceDiagram
 flowchart TD
   R[Petición] --> M{¿ruta existe?}
   M -- no --> E404[404 not_found]
+  M -- otro método --> E405[405 method_not_allowed]
   M -- sí --> C{¿mutación?}
-  C -- sí --> O{Origin == origen?}
+  C -- sí --> O{¿Origin ausente o == origen?}
   O -- no --> E403[403 bad_origin]
-  O -- sí --> T{Content-Type esperado?}
-  T -- no --> E415[415]
+  O -- sí --> D{¿DELETE?}
+  D -- sí --> S
+  D -- no --> T{Content-Type esperado?}
+  T -- no --> E415[415 unsupported_media_type]
   T -- sí --> S
   C -- no --> S[cargar sesión:<br/>cookie → sha256 → sessions JOIN users<br/>usuario activo]
   S --> H[handler de la ruta]
-  H --> P{¿permiso?<br/>propietario · participante · miembro · admin}
+  H --> U{¿sesión?}
+  U -- no --> E401[401 unauthorized]
+  U -- sí --> P{¿permiso?<br/>propietario · participante · miembro · admin}
   P -- no puede ver --> N404[404]
   P -- no puede editar --> N403[403]
   P -- sí --> B[lecturas de validación → db.batch atómico]
   B --> RSP[respuesta JSON · Cache-Control: no-store]
   B -. avisos generados .-> WU[waitUntil: enviar push]
 ```
+
+Rutas públicas (sin el paso de sesión obligatoria): `/health`, `/auth/register`, `/auth/key`, `/settings/public` y `/push/public-key`.
 
 ## 4. Crear o editar un producto
 
@@ -87,9 +93,11 @@ sequenceDiagram
 Al editar (PATCH), un único batch hace todo esto:
 1. Genera los cargos pendientes con los datos anteriores al cambio.
 2. Actualiza el producto.
-3. Aplica las altas, reactivaciones, cambios y bajas de participantes.
+3. Aplica las altas, reactivaciones y cambios de participantes, y las bajas (`end_period` = mes anterior y borrado de su cargo pendiente del mes en curso).
 4. Recalcula el cargo no pagado del mes en curso.
-5. Inserta los avisos (`share_changed`, `share_removed`…).
+5. Si hoy ya es día de pago, inserta el primer cargo de las altas y reactivaciones.
+6. Inserta los avisos (`share_added`, `share_changed`, `share_removed`; y al propietario si edita un admin).
+7. Lee el detalle que se devuelve (en el mismo batch).
 
 ## 5. Marcar un pago
 
@@ -106,7 +114,7 @@ sequenceDiagram
   A-->>Q: 200 {charge: {…, paidBy, canUnpay}}
   Note over Q,D: más marcas/desmarcas de Andrea → más eventos en la cola
   C->>D: grupos (destinatario, actor) con el último evento ≥ 5 min
-  C->>D: batch[INSERT 1 aviso por grupo, DELETE sus eventos]<br/>(solo si el grupo sigue intacto)
+  C->>D: batch[INSERT avisos (normalmente 1 por grupo, uno por sentido si hay marcas y desmarcas), DELETE sus eventos]<br/>(solo si el grupo sigue intacto)
   C--)O: push "andrea ha marcado 3 pagos" · "Total 12,00 €: Netflix (noviembre y diciembre 2026), Spotify (diciembre 2026)."
 ```
 
@@ -133,17 +141,19 @@ sequenceDiagram
   Note over A: … más tarde, un evento genera un aviso …
   A->>A: reclamar avisos (pushed_at = token)<br/>cifrar aes128gcm con p256dh/auth<br/>firmar JWT VAPID (ES256)
   A->>PS: POST endpoint (TTL 86400, Urgency normal)
-  alt 201
+  alt 2xx
     A->>A: pushed_at = ahora
-  else 404/410
+  else 404/410 o claves no válidas
     A->>A: borrar suscripción
-  else 429/5xx/red
+  else 429/5xx/red en todos los dispositivos, o sin presupuesto
     A->>A: liberar → lo reintenta el cron (máx. 48 h)
+  else otro 4xx
+    A->>A: se da por enviado (failed)
   end
   PS->>SW: push
   SW->>U: showNotification(title, body)
   U->>SW: clic
-  SW->>PF: enfoca la pestaña o abre data.url
+  SW->>PF: enfoca una pestaña de la app y navega a data.url (si no, abre una nueva)
 ```
 
 En iOS, el push solo funciona con la PWA añadida a la pantalla de inicio.
@@ -152,9 +162,9 @@ En iOS, el push solo funciona con la PWA añadida a la pantalla de inicio.
 
 ```mermaid
 flowchart TD
-  T([scheduled cada 5 min]) --> S[syncCharges global +<br/>leer avisos de pagos listos<br/>1 batch]
+  T([scheduled cada 5 min]) --> S[readSync global → 1 batch:<br/>INSERT cargos pendientes +<br/>leer cargos por avisar si ≥ 08:00 +<br/>leer avisos de pagos listos]
   S --> H8{hora Madrid ≥ 8?}
-  H8 -- sí --> BD[cargos del último día de pago<br/>sin pagar ni avisar →<br/>INSERT billing_due + notified_at<br/>mismo batch]
+  H8 -- sí --> BD[cargos del último día de pago<br/>sin pagar ni avisar →<br/>INSERT billing_due + notified_at<br/>en un 2.º batch]
   H8 -- no --> PE
   BD --> PE{¿grupos de payment_events<br/>con el último evento ≥ 5 min?}
   PE -- sí --> PG[agrupar por destinatario y actor,<br/>anular pay+unpay del mismo cargo →<br/>INSERT avisos + DELETE eventos<br/>mismo batch, si el grupo sigue intacto]
@@ -178,21 +188,21 @@ Texto del aviso del día de pago: *"Hoy se paga Netflix — Envíale 4,00 € a 
 ```mermaid
 sequenceDiagram
   actor AD as Admin
-  participant UI as /admin#copias
+  participant UI as /admin#35;copias
   participant A as Worker
   participant D as D1
   participant K as KV BACKUPS
   AD->>UI: Crear copia
   UI->>A: POST /admin/backups
-  A->>D: SELECT de cada tabla (salvo sessions e imágenes)
+  A->>D: SELECT de cada tabla (salvo sessions, payment_events e imágenes)
   A->>A: JSON → gzip (CompressionStream)
   A->>K: put(id, gz, metadata{kind, fecha, tamaño, filas})
   AD->>UI: Restaurar (escribe RESTAURAR)
   UI->>A: POST /admin/backups/:id/restore
-  A->>K: get(id) → gunzip → validar formato y versión
+  A->>K: get(id) → gunzip → validar formato, versión y migración (0003/0004)
   A->>K: copia pre-restore del estado actual
-  A->>D: batch único: apartar imágenes actuales → borrar tablas →<br/>insertar filas → reponer imágenes → borrar sesiones
-  A-->>UI: 204 → todos vuelven a entrar con su enlace
+  A->>D: batch único: borrar sesiones y payment_events → apartar imágenes actuales →<br/>borrar tablas → insertar filas → reponer imágenes
+  A-->>UI: 204 + Set-Cookie que caduca la sesión → todos vuelven a entrar con su enlace
 ```
 
 ## 9. Despliegue
