@@ -69,9 +69,9 @@ type Row = Record<string, unknown>;
 export type BackupFile = { format: string; version: number; migration: string; createdAt: string; tables: Record<string, Row[]> };
 type BackupMeta = Omit<BackupInfo, 'id'>;
 
-export const backupsUnavailable = () => new HttpError(503, 'backups_unavailable', 'No hay almacenamiento de copias (binding BACKUPS).');
-export const backupNotFound = () => new HttpError(404, 'not_found', 'Copia no encontrada.');
-const incompatible = (why: string) => new HttpError(400, 'incompatible_backup', `Copia no compatible: ${why}.`);
+export const backupsUnavailable = () => new HttpError(503, 'backups_unavailable', 'Non hai almacenamento de copias (binding BACKUPS).');
+export const backupNotFound = () => new HttpError(404, 'not_found', 'Copia non atopada.');
+const incompatible = (why: string) => new HttpError(400, 'incompatible_backup', `Copia non compatible: ${why}.`);
 
 // ---- base64 <-> hex (D1 devuelve hex() como texto y unhex() lo inserta: sin arrays de números enormes) ----
 // Bucles sobre Uint8Array y un único TextDecoder: es lo que más CPU gasta con imágenes (límite de 10 ms del plan gratuito).
@@ -150,7 +150,7 @@ async function gunzip(data: Uint8Array): Promise<string> {
     text += value;
     if (text.length > MAX_JSON_CHARS) {
       await reader.cancel();
-      throw new HttpError(413, 'body_too_large', 'La copia descomprimida es demasiado grande.');
+      throw new HttpError(413, 'body_too_large', 'A copia descomprimida é demasiado grande.');
     }
   }
 }
@@ -182,32 +182,32 @@ export async function parseBackup(data: Uint8Array): Promise<BackupFile> {
     value = JSON.parse(await gunzip(data));
   } catch (err) {
     if (err instanceof HttpError) throw err;
-    throw new HttpError(400, 'invalid_backup', 'El archivo no es una copia .json.gz válida.');
+    throw new HttpError(400, 'invalid_backup', 'O ficheiro non é unha copia .json.gz válida.');
   }
   const f = value as Partial<BackupFile> | null;
-  if (typeof f !== 'object' || f === null || f.format !== BACKUP_FORMAT) throw incompatible('formato desconocido');
+  if (typeof f !== 'object' || f === null || f.format !== BACKUP_FORMAT) throw incompatible('formato descoñecido');
   if (f.version !== BACKUP_VERSION) throw incompatible(`versión ${String(f.version)}`);
   if (typeof f.migration !== 'string' || !COMPATIBLE_MIGRATIONS.has(f.migration)) {
-    throw incompatible(`esquema ${String(f.migration)}, se esperaba ${SCHEMA_MIGRATION}`);
+    throw incompatible(`esquema ${String(f.migration)}, agardábase ${SCHEMA_MIGRATION}`);
   }
   const tables = f.tables;
-  if (typeof tables !== 'object' || tables === null) throw incompatible('sin tablas');
+  if (typeof tables !== 'object' || tables === null) throw incompatible('sen táboas');
   const known = new Set(TABLES.map((t) => t.name));
-  for (const name of Object.keys(tables)) if (!known.has(name)) throw incompatible(`tabla desconocida ${name}`);
+  for (const name of Object.keys(tables)) if (!known.has(name)) throw incompatible(`táboa descoñecida ${name}`);
   if (BEFORE_PRICES.has(f.migration)) {
-    if ('product_prices' in tables || 'product_pauses' in tables) throw incompatible(`tablas de 0006 en una copia ${f.migration}`);
+    if ('product_prices' in tables || 'product_pauses' in tables) throw incompatible(`táboas de 0006 nunha copia ${f.migration}`);
     const products = Array.isArray(tables.products) ? tables.products : [];
     tables.product_prices = products.map((p) => ({ product_id: p.id, from_period: p.start_period, monthly_cost_cents: p.monthly_cost_cents }));
     tables.product_pauses = [];
   }
   for (const t of TABLES) {
     const rows = tables[t.name];
-    if (!Array.isArray(rows) || !rows.every((r) => typeof r === 'object' && r !== null && !Array.isArray(r))) throw incompatible(`tabla ${t.name}`);
+    if (!Array.isArray(rows) || !rows.every((r) => typeof r === 'object' && r !== null && !Array.isArray(r))) throw incompatible(`táboa ${t.name}`);
   }
   tables.settings = tables.settings!.filter((r) => !(EPHEMERAL_SETTINGS as readonly unknown[]).includes(r.key));
   // H7: la url de un aviso acaba en un enlace y en el clic de la notificación: solo rutas internas.
   if (!tables.notifications!.every((n) => isAppPath(n.url))) {
-    throw new HttpError(400, 'invalid_backup', 'La copia tiene avisos con una url que no es una ruta de la app.');
+    throw new HttpError(400, 'invalid_backup', 'A copia ten avisos cunha url que non é unha ruta da app.');
   }
   return f as BackupFile;
 }
@@ -248,7 +248,7 @@ export function restoreStatements(db: Db, file: BackupFile): Stmt[] {
         const v = r[c];
         if (t.blobs?.includes(c) && typeof v === 'string') {
           const hex = base64ToHex(v);
-          if (hex === null) throw new HttpError(400, 'invalid_backup', `Base64 no válido en ${t.name}.${c}.`);
+          if (hex === null) throw new HttpError(400, 'invalid_backup', `Base64 non válido en ${t.name}.${c}.`);
           row[c] = hex;
         } else {
           row[c] = v ?? null;
@@ -320,7 +320,7 @@ export async function restore(db: Db, kv: Kv, file: BackupFile, now: Date): Prom
     await db.batch(statements);
   } catch (err) {
     console.error('restore:', err);
-    throw new HttpError(400, 'invalid_backup', 'La copia tiene datos que no encajan con el esquema; no se ha cambiado nada.');
+    throw new HttpError(400, 'invalid_backup', 'A copia ten datos que non encaixan co esquema; non se cambiou nada.');
   }
 }
 

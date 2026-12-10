@@ -3,7 +3,7 @@
 // y, cuando el último evento del grupo tiene ≥ 5 min, crea los avisos y borra los eventos en un único batch.
 import { formatCents, type NotificationKind, type Period } from '@cartinos/shared';
 import { stmt, type Db, type Stmt } from './d1.ts';
-import { clampNotice, monthLabel, productUrl } from './notify.ts';
+import { clampNotice, monthLabel, monthName, productUrl } from './notify.ts';
 
 /** Ventana de agrupación: sin cambios del mismo actor hacia el mismo destinatario durante este tiempo, se avisa. */
 export const DIGEST_DELAY_MS = 5 * 60 * 1000;
@@ -69,13 +69,13 @@ export function digestRead(db: Db, now: Date): Stmt {
 type Note = { k: NotificationKind; t: string; b: string; l: string };
 export type Digest = { u: number; a: number; ids: number[]; n: Note[] };
 
-/** Lista "a, b y c". */
-const listJoin = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`);
+/** Lista "a, b e c". */
+const listJoin = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs.at(-1)}`);
 
-/** ['2026-11', '2026-12', '2027-01'] → "noviembre y diciembre 2026, enero 2027" */
+/** ['2026-11', '2026-12', '2027-01'] → "novembro e decembro de 2026, xaneiro de 2027" */
 export function monthsLabel(periods: Period[]): string {
   const byYear = Map.groupBy([...new Set(periods)].sort(), (p) => p.slice(0, 4));
-  return [...byYear].map(([year, ps]) => `${listJoin(ps.map((p) => monthLabel(p).split(' ')[0]!))} ${year}`).join(', ');
+  return [...byYear].map(([year, ps]) => `${listJoin(ps.map(monthName))} de ${year}`).join(', ');
 }
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -97,27 +97,27 @@ function note(list: Net[], recipientIsOwner: boolean): Note {
     const e = list[0]!;
     const what = `${formatCents(e.amount_cents)} de ${monthLabel(e.period)}`;
     if (pay) {
-      if (third(e)) return { k: kind, l: url, t: `${actor} ha marcado el pago de ${e.debtor} en ${e.product}`, b: `Marcado como pagado: ${what}.` };
-      if (recipientIsOwner) return { k: kind, l: url, t: `${actor} ha pagado ${e.product}`, b: `Ha marcado como pagado ${what}.` };
-      return { k: kind, l: url, t: `${actor} ha confirmado tu pago de ${e.product}`, b: `Marcado como pagado: ${what}.` };
+      if (third(e)) return { k: kind, l: url, t: `${actor} marcou o pagamento de ${e.debtor} en ${e.product}`, b: `Marcado como pagado: ${what}.` };
+      if (recipientIsOwner) return { k: kind, l: url, t: `${actor} pagou ${e.product}`, b: `Marcou como pagado ${what}.` };
+      return { k: kind, l: url, t: `${actor} confirmou o teu pagamento de ${e.product}`, b: `Marcado como pagado: ${what}.` };
     }
-    const title = third(e) ? `${actor} ha desmarcado el pago de ${e.debtor} en ${e.product}` : `${actor} ha desmarcado un pago de ${e.product}`;
-    return { k: kind, l: url, t: title, b: `${capitalize(monthLabel(e.period))} (${formatCents(e.amount_cents)}) vuelve a estar pendiente.` };
+    const title = third(e) ? `${actor} desmarcou o pagamento de ${e.debtor} en ${e.product}` : `${actor} desmarcou un pagamento de ${e.product}`;
+    return { k: kind, l: url, t: title, b: `${capitalize(monthLabel(e.period))} (${formatCents(e.amount_cents)}) volve estar pendente.` };
   }
 
-  // Varios: "Netflix (noviembre y diciembre 2026), Spotify de bob (diciembre 2026)".
+  // Varios: "Netflix (novembro e decembro de 2026), Spotify de bob (decembro de 2026)".
   const groups = Map.groupBy(list, (e) => `${e.product_id}:${third(e) ? e.debtor_id : ''}`);
   const items = [...groups.values()]
     .map((g) => ({ label: third(g[0]!) ? `${g[0]!.product} de ${g[0]!.debtor}` : g[0]!.product, periods: g.map((e) => e.period) }))
-    .sort((a, b) => a.label.localeCompare(b.label, 'es'))
+    .sort((a, b) => a.label.localeCompare(b.label, 'gl'))
     .map((i) => `${i.label} (${monthsLabel(i.periods)})`);
-  const shown = items.length > MAX_ITEMS ? [...items.slice(0, MAX_ITEMS - 1), `${items.length - MAX_ITEMS + 1} más`] : items;
+  const shown = items.length > MAX_ITEMS ? [...items.slice(0, MAX_ITEMS - 1), `${items.length - MAX_ITEMS + 1} máis`] : items;
   const detail = listJoin(shown);
   const n = list.length;
   if (pay) {
-    return { k: kind, l: url, t: `${actor} ha ${recipientIsOwner ? 'marcado' : 'confirmado'} ${n} pagos`, b: `Total ${formatCents(total)}: ${detail}.` };
+    return { k: kind, l: url, t: `${actor} ${recipientIsOwner ? 'marcou' : 'confirmou'} ${n} pagamentos`, b: `Total ${formatCents(total)}: ${detail}.` };
   }
-  return { k: kind, l: url, t: `${actor} ha desmarcado ${n} pagos`, b: `Vuelven a estar pendientes ${formatCents(total)}: ${detail}.` };
+  return { k: kind, l: url, t: `${actor} desmarcou ${n} pagamentos`, b: `Volven estar pendentes ${formatCents(total)}: ${detail}.` };
 }
 
 /**

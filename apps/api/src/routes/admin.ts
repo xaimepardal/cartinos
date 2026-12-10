@@ -63,7 +63,7 @@ const toAdminUser = (r: AdminUserRow): AdminUser => ({
   totals: { owesCents: r.owes, owedCents: r.owed },
 });
 
-const userNotFound = () => notFound('Usuario no encontrado.');
+const userNotFound = () => notFound('Usuario non atopado.');
 
 /** `writes` y la lectura del usuario `id` en un único batch; 404 si no existe. */
 async function adminUser(ctx: Ctx, id: number, writes: Stmt[] = []): Promise<AdminUser> {
@@ -81,7 +81,7 @@ async function linkOf(ctx: Ctx, id: number): Promise<string> {
 const optionalBool = (body: Record<string, unknown>, field: string): boolean | undefined => {
   const v = body[field];
   if (v === undefined) return undefined;
-  if (typeof v !== 'boolean') throw new HttpError(400, 'invalid_value', 'Se esperaba true o false.', field);
+  if (typeof v !== 'boolean') throw new HttpError(400, 'invalid_value', 'Agardábase true ou false.', field);
   return v;
 };
 
@@ -129,12 +129,12 @@ export function adminRoutes(router: Router<Ctx>): void {
     const body = await readJson(ctx.req);
     const open = optionalBool(body, 'openRegistration');
     if (body.unlockRegistration !== undefined && body.unlockRegistration !== true) {
-      throw new HttpError(400, 'invalid_value', 'Se esperaba true.', 'unlockRegistration');
+      throw new HttpError(400, 'invalid_value', 'Agardábase true.', 'unlockRegistration');
     }
     const writes: Stmt[] = [];
     if (body.registrationPin !== undefined) {
       const invalid = validatePin(body.registrationPin);
-      if (invalid) throw badRequest({ ...invalid, field: 'registrationPin', code: 'invalid_pin_format', message: 'El PIN son 4 dígitos.' });
+      if (invalid) throw badRequest({ ...invalid, field: 'registrationPin', code: 'invalid_pin_format', message: 'O PIN son 4 díxitos.' });
       // Un PIN nuevo empieza con los fallos a 0 (el bloqueo, si lo hay, sigue hasta que se desbloquee o caduque).
       writes.push(putSetting(ctx.db, 'registration_pin', await pinHash(ctx.keys, body.registrationPin as string)), putSetting(ctx.db, 'pin_failures', '0'));
     }
@@ -144,7 +144,7 @@ export function adminRoutes(router: Router<Ctx>): void {
     if (open === true) {
       const s = await settingsState(ctx);
       if (!s.pin_set && body.registrationPin === undefined) {
-        throw new HttpError(409, 'pin_required', 'Fija antes un PIN de registro para poder abrir el registro.', 'openRegistration');
+        throw new HttpError(409, 'pin_required', 'Fixa antes un PIN de rexistro para poder abrir o rexistro.', 'openRegistration');
       }
     }
     if (open !== undefined) writes.push(putSetting(ctx.db, 'open_registration', open ? '1' : '0'));
@@ -226,9 +226,9 @@ export function adminRoutes(router: Router<Ctx>): void {
     if (!target) throw userNotFound();
     const activeAdmin = target.is_admin === 1 && target.disabled_at === null;
     const losesAdmin = activeAdmin && (isAdmin === false || disabled === true);
-    if (losesAdmin && target.others === 0) throw new HttpError(409, 'last_admin', 'Debe quedar al menos un administrador activo.');
+    if (losesAdmin && target.others === 0) throw new HttpError(409, 'last_admin', 'Debe quedar polo menos un administrador activo.');
     if (admin.id === id && (isAdmin === false || disabled === true)) {
-      throw new HttpError(409, 'self', 'No puedes quitarte el rol de administrador ni desactivarte a ti mismo.');
+      throw new HttpError(409, 'self', 'Non podes quitarte o rol de administrador nin desactivarte a ti mesmo.');
     }
 
     const now = ctx.now().toISOString();
@@ -259,7 +259,7 @@ export function adminRoutes(router: Router<Ctx>): void {
       if (isUniqueViolation(err)) throw usernameTaken();
       throw err;
     }
-    if (results[0]!.meta.changes === 0) throw new HttpError(409, 'last_admin', 'Debe quedar al menos un administrador activo.');
+    if (results[0]!.meta.changes === 0) throw new HttpError(409, 'last_admin', 'Debe quedar polo menos un administrador activo.');
     return { json: { user: toAdminUser(results.at(-1)!.results[0] as AdminUserRow) } };
   });
 
@@ -342,7 +342,7 @@ export function adminRoutes(router: Router<Ctx>): void {
   router.add('POST', '/api/admin/backups/restore-upload', async (ctx) => {
     requireAdmin(ctx);
     const kv = backups(ctx);
-    const data = await readBody(ctx.req, MAX_UPLOAD_BYTES, new HttpError(413, 'body_too_large', 'La copia supera 20 MB.'));
+    const data = await readBody(ctx.req, MAX_UPLOAD_BYTES, new HttpError(413, 'body_too_large', 'A copia supera os 20 MB.'));
     const file = await parseBackup(data);
     await restore(ctx.db, kv, file, ctx.now());
     return restoredReply(ctx);

@@ -13,7 +13,7 @@ async function init(): Promise<void> {
     $('#loading').hidden = true;
   }
   const list = $('#group-list');
-  const groups = [...data.groups].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  const groups = [...data.groups].sort((a, b) => a.name.localeCompare(b.name, 'gl'));
   list.replaceChildren(...groups.map(groupItem));
   list.hidden = groups.length === 0;
   $('#empty').hidden = groups.length > 0;
@@ -32,7 +32,7 @@ function groupItem(g: GroupSummary): HTMLLIElement {
         'span',
         { class: 'list-item__content' },
         h('span', { class: 'list-item__headline' }, g.name),
-        h('span', { class: 'list-item__supporting' }, `${n} ${n === 1 ? 'miembro' : 'miembros'}${g.isAdmin ? ' · Administras' : ''}`),
+        h('span', { class: 'list-item__supporting' }, `${n} ${n === 1 ? 'membro' : 'membros'}${g.isAdmin ? ' · Administras' : ''}`),
         totalsLine(g.totals),
       ),
       avatarStack(g.members),

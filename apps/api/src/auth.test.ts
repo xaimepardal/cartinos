@@ -165,7 +165,7 @@ test('Worker: CARTINOS_SECRET ausente o de longitud incorrecta → 500 genérico
     assert.equal(r.status, 500);
     assert.equal(r.json.error.code, 'misconfigured');
     // El detalle (qué falta) va al log, no a la respuesta.
-    assert.equal(r.json.error.message, 'Error de configuración del servidor.');
+    assert.equal(r.json.error.message, 'Erro de configuración do servidor.');
     broken.close();
   }
 });

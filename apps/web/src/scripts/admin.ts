@@ -8,7 +8,7 @@ import { $, formatUntil, h, handleError, HttpError, loadMe, parseServerDate, svg
 import { initBackups } from './admin-backups.ts';
 import { initUsers } from './admin-users.ts';
 
-const TABS = ['usuarios', 'productos', 'grupos', 'copias', 'ajustes'] as const;
+const TABS = ['usuarios', 'produtos', 'grupos', 'copias', 'axustes'] as const;
 type Tab = (typeof TABS)[number];
 
 const isTab = (s: string): s is Tab => (TABS as readonly string[]).includes(s);
@@ -56,7 +56,7 @@ function select(tab: Tab, focus: boolean): void {
 
 function load(tab: Tab): void {
   if (tab === 'usuarios') initUsers(myId);
-  else if (tab === 'productos') void loadProducts();
+  else if (tab === 'produtos') void loadProducts();
   else if (tab === 'grupos') void loadGroups();
   else if (tab === 'copias') initBackups();
   else void loadSettings();
@@ -86,14 +86,14 @@ async function loadProducts(): Promise<void> {
   try {
     const { products } = await adminApi<AdminProductListResponse>('GET', '/products');
     // Activos primero; dentro, por nombre.
-    const sorted = [...products].sort((a, b) => Number(a.archived) - Number(b.archived) || a.name.localeCompare(b.name, 'es'));
+    const sorted = [...products].sort((a, b) => Number(a.archived) - Number(b.archived) || a.name.localeCompare(b.name, 'gl'));
     const list = $('#product-list');
     list.replaceChildren(...sorted.map((p) => adminProductItem(p, p.archived ? archivedActions(p) : null)));
     list.hidden = sorted.length === 0;
     $('#products-empty').hidden = sorted.length > 0;
     const archived = sorted.filter((p) => p.archived).length;
     const count = $('#products-count');
-    count.textContent = `${sorted.length} ${sorted.length === 1 ? 'producto' : 'productos'}${archived ? ` · ${archived} archivados` : ''}`;
+    count.textContent = `${sorted.length} ${sorted.length === 1 ? 'produto' : 'produtos'}${archived ? ` · ${archived} ${archived === 1 ? 'arquivado' : 'arquivados'}` : ''}`;
     count.hidden = sorted.length === 0;
   } catch (err) {
     handleError(err);
@@ -104,11 +104,11 @@ async function loadProducts(): Promise<void> {
 
 /** Desarchivar y borrar definitivamente (regla 24) bajo la fila de un archivado. */
 function archivedActions(p: AdminProductListResponse['products'][number]): HTMLElement {
-  const unarchive = h('button', { class: 'btn btn--text', type: 'button', 'aria-label': `Desarchivar ${p.name}` }, svg(iconSvg('unarchive')), 'Desarchivar');
+  const unarchive = h('button', { class: 'btn btn--text', type: 'button', 'aria-label': `Desarquivar ${p.name}` }, svg(iconSvg('unarchive')), 'Desarquivar');
   unarchive.addEventListener('click', async () => {
     if (await unarchiveProduct(p)) void loadProducts();
   });
-  const purge = h('button', { class: 'btn btn--text btn--danger', type: 'button', 'aria-label': `Borrar ${p.name} definitivamente` }, svg(iconSvg('deleteForever')), 'Borrar definitivamente');
+  const purge = h('button', { class: 'btn btn--text btn--danger', type: 'button', 'aria-label': `Eliminar ${p.name} definitivamente` }, svg(iconSvg('deleteForever')), 'Eliminar definitivamente');
   purge.addEventListener('click', async () => {
     if (await purgeProduct(p)) void loadProducts();
   });
@@ -120,8 +120,8 @@ function archivedActions(p: AdminProductListResponse['products'][number]): HTMLE
 type AdminGroup = AdminGroupListResponse['groups'][number];
 
 function groupItem(g: AdminGroup): HTMLLIElement {
-  const members = `${g.memberCount} ${g.memberCount === 1 ? 'miembro' : 'miembros'}`;
-  const products = `${g.productCount} ${g.productCount === 1 ? 'producto' : 'productos'}`;
+  const members = `${g.memberCount} ${g.memberCount === 1 ? 'membro' : 'membros'}`;
+  const products = `${g.productCount} ${g.productCount === 1 ? 'produto' : 'produtos'}`;
   return h(
     'li',
     null,
@@ -133,7 +133,7 @@ function groupItem(g: AdminGroup): HTMLLIElement {
         'span',
         { class: 'list-item__content' },
         h('span', { class: 'list-item__headline' }, g.name),
-        h('span', { class: 'list-item__supporting' }, `Administra ${g.admin.id === myId ? 'tú' : g.admin.username}`),
+        h('span', { class: 'list-item__supporting' }, `Administrado por ${g.admin.id === myId ? 'ti' : g.admin.username}`),
         h('span', { class: 'list-item__supporting' }, `${members} · ${products}`),
       ),
       svg(iconSvg('chevronRight')),
@@ -144,7 +144,7 @@ function groupItem(g: AdminGroup): HTMLLIElement {
 async function loadGroups(): Promise<void> {
   try {
     const { groups } = await adminApi<AdminGroupListResponse>('GET', '/groups');
-    const sorted = [...groups].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    const sorted = [...groups].sort((a, b) => a.name.localeCompare(b.name, 'gl'));
     const list = $('#group-list');
     list.replaceChildren(...sorted.map(groupItem));
     list.hidden = sorted.length === 0;
@@ -178,12 +178,12 @@ function renderSettings(s: AdminSettings): void {
   $('#open-registration-hint').hidden = s.registrationPinSet;
 
   const locked = s.registrationLockedUntil !== null && parseServerDate(s.registrationLockedUntil).getTime() > Date.now();
-  const status: string[] = [s.registrationPinSet ? 'PIN configurado' : 'Sin PIN: el registro no se puede abrir'];
+  const status: string[] = [s.registrationPinSet ? 'PIN configurado' : 'Sen PIN: o rexistro non se pode abrir'];
   if (s.failedPinAttempts > 0 && !locked) status.push(`${s.failedPinAttempts} ${s.failedPinAttempts === 1 ? 'fallo seguido' : 'fallos seguidos'} de 3`);
   $('#pin-status').textContent = status.join(' · ');
   $('#pin-locked').hidden = !locked;
-  if (locked) $('#pin-locked-text').textContent = `Registro bloqueado por 3 fallos de PIN hasta ${formatUntil(parseServerDate(s.registrationLockedUntil!))}.`;
-  $('#pin-new-label').textContent = s.registrationPinSet ? 'Cambiar PIN' : 'Nuevo PIN';
+  if (locked) $('#pin-locked-text').textContent = `Rexistro bloqueado por 3 fallos de PIN ata ${formatUntil(parseServerDate(s.registrationLockedUntil!))}.`;
+  $('#pin-new-label').textContent = s.registrationPinSet ? 'Cambiar PIN' : 'Novo PIN';
 }
 
 async function loadSettings(): Promise<void> {
@@ -200,7 +200,7 @@ async function patchSettings(body: AdminSettingsUpdate): Promise<AdminSettings |
     renderSettings(s);
     return s;
   } catch (err) {
-    if (err instanceof HttpError && err.code === 'pin_required') toast('Fija antes un PIN de registro para poder abrirlo');
+    if (err instanceof HttpError && err.code === 'pin_required') toast('Fixa antes un PIN de rexistro para poder abrilo');
     else handleError(err);
     if (settings) renderSettings(settings);
     return null;
@@ -211,7 +211,7 @@ openReg.addEventListener('change', async () => {
   const want = openReg.checked;
   openReg.disabled = true;
   const s = await patchSettings({ openRegistration: want });
-  if (s) toast(s.openRegistration ? 'Registro abierto' : 'Registro cerrado: solo los administradores crean cuentas');
+  if (s) toast(s.openRegistration ? 'Rexistro aberto' : 'Rexistro pechado: só os administradores crean contas');
 });
 
 pinForm.addEventListener('submit', async (e) => {
@@ -223,7 +223,7 @@ pinForm.addEventListener('submit', async (e) => {
   const s = await patchSettings({ registrationPin: pin });
   if (s) {
     newPin.clear();
-    toast(hadPin ? 'PIN cambiado' : 'PIN guardado. Ya puedes abrir el registro.');
+    toast(hadPin ? 'PIN cambiado' : 'PIN gardado. Xa podes abrir o rexistro.');
   } else {
     newPin.error();
     pinSave.disabled = false;
@@ -235,7 +235,7 @@ $('#pin-unlock').addEventListener('click', async () => {
   btn.disabled = true;
   const s = await patchSettings({ unlockRegistration: true });
   btn.disabled = false;
-  if (s) toast('Registro desbloqueado');
+  if (s) toast('Rexistro desbloqueado');
 });
 
 initPurgeDialog();

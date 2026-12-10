@@ -16,19 +16,19 @@ export function productItem(p: ProductSummary): HTMLLIElement {
         { class: 'list-item__supporting' },
         'Debes ',
         h('span', { class: 'amount-owe' }, formatCents(p.myDebtCents)),
-        p.myDebtSince ? ` · desde ${monthLabel(p.myDebtSince)} (${monthsText(p.myDebtMonths)})` : null,
+        p.myDebtSince ? ` · dende ${monthLabel(p.myDebtSince)} (${monthsText(p.myDebtMonths)})` : null,
       ),
     );
   }
   if (p.isOwner && owedTotal > 0) {
     settled = false;
     content.append(
-      h('span', { class: 'list-item__supporting' }, 'Te deben ', h('span', { class: 'amount-owed' }, formatCents(owedTotal))),
+      h('span', { class: 'list-item__supporting' }, 'Débenche ', h('span', { class: 'amount-owed' }, formatCents(owedTotal))),
       h(
         'span',
         { class: 'chips' },
         ...debtors.map((o) => {
-          const since = o.since ? `desde ${monthLabel(o.since)} (${monthsText(o.months)})` : '';
+          const since = o.since ? `dende ${monthLabel(o.since)} (${monthsText(o.months)})` : '';
           return h(
             'span',
             { class: 'chip', title: since ? `${o.user.username}: ${formatCents(o.cents)} ${since}` : o.user.username },
@@ -41,7 +41,7 @@ export function productItem(p: ProductSummary): HTMLLIElement {
       ),
     );
   }
-  if (settled) content.append(h('span', { class: 'list-item__supporting' }, p.archived ? 'Archivado · Al día' : 'Al día'));
+  if (settled) content.append(h('span', { class: 'list-item__supporting' }, p.archived ? 'Arquivado · Ao día' : 'Ao día'));
 
   return productRow(p, content, settled);
 }
@@ -69,11 +69,11 @@ export function adminProductItem(p: AdminProduct, actions: HTMLElement | null = 
   const content = h(
     'span',
     { class: 'list-item__content' },
-    p.archived ? h('span', { class: 'list-item__title-row' }, headline, h('span', { class: 'chip chip--plain chip--small' }, 'Archivado')) : headline,
+    p.archived ? h('span', { class: 'list-item__title-row' }, headline, h('span', { class: 'chip chip--plain chip--small' }, 'Arquivado')) : headline,
     h('span', { class: 'list-item__supporting' }, `De ${p.owner.username} · ${n} ${n === 1 ? 'participante' : 'participantes'}`),
     p.debtCents > 0
-      ? h('span', { class: 'list-item__supporting' }, 'Deuda total ', h('span', { class: 'amount-owe' }, formatCents(p.debtCents)))
-      : h('span', { class: 'list-item__supporting' }, 'Al día'),
+      ? h('span', { class: 'list-item__supporting' }, 'Débeda total ', h('span', { class: 'amount-owe' }, formatCents(p.debtCents)))
+      : h('span', { class: 'list-item__supporting' }, 'Ao día'),
   );
   const li = productRow(p, content, p.archived);
   if (actions) li.append(actions);
@@ -91,14 +91,14 @@ export function productTotals(products: ProductSummary[]): Totals {
   return { owesCents, owedCents };
 }
 
-/** "Debes X · Te deben Y" con los importes coloreados si no son cero. */
+/** "Debes X · Débenche Y" con los importes coloreados si no son cero. */
 export function totalsLine(t: Totals, cls = 'list-item__supporting'): HTMLSpanElement {
   return h(
     'span',
     { class: cls },
     'Debes ',
     h('span', { class: t.owesCents > 0 ? 'amount-owe' : '' }, formatCents(t.owesCents)),
-    ' · Te deben ',
+    ' · Débenche ',
     h('span', { class: t.owedCents > 0 ? 'amount-owed' : '' }, formatCents(t.owedCents)),
   );
 }

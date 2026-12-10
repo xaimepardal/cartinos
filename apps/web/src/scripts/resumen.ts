@@ -31,13 +31,13 @@ function item(it: SummaryItem): HTMLLIElement {
   const owner = it.role === 'owner';
   const chips = [
     owner ? h('span', { class: 'chip chip--plain chip--small chip--success' }, 'Propietario') : null,
-    p.archived ? h('span', { class: 'chip chip--plain chip--small' }, 'Archivado') : null,
+    p.archived ? h('span', { class: 'chip chip--plain chip--small' }, 'Arquivado') : null,
   ];
 
   // Participante: lo que debe. Propietario: lo que le deben. Solo lo propio (regla 9).
   const pending = owner
     ? it.receivableCents > 0
-      ? h('span', null, 'Te deben ', h('span', { class: 'amount-owed' }, formatCents(it.receivableCents)))
+      ? h('span', null, 'Débenche ', h('span', { class: 'amount-owed' }, formatCents(it.receivableCents)))
       : null
     : it.owedCents > 0
       ? h('span', null, 'Debes ', h('span', { class: 'amount-owe' }, formatCents(it.owedCents)))
@@ -47,7 +47,7 @@ function item(it: SummaryItem): HTMLLIElement {
   const bar = h('span', { class: 'spend-bar', 'aria-hidden': 'true' }, h('span', { class: 'spend-bar__fill' }));
   (bar.firstElementChild as HTMLElement).style.setProperty('--spend', String(spend / 10_000));
 
-  const since = it.since ? `Desde ${monthLabel(it.since)} · ${monthsText(it.months)}` : monthsText(it.months);
+  const since = it.since ? `Dende ${monthLabel(it.since)} · ${monthsText(it.months)}` : monthsText(it.months);
 
   return h(
     'li',
@@ -63,7 +63,7 @@ function item(it: SummaryItem): HTMLLIElement {
         h(
           'span',
           { class: 'list-item__supporting' },
-          owner ? 'Te ha costado ' : 'Pagado ',
+          owner ? 'Custouche ' : 'Pagado ',
           h('strong', { class: 'summary-item__paid' }, formatCents(it.paidCents)),
           pending ? ' · ' : null,
           pending,
@@ -71,13 +71,13 @@ function item(it: SummaryItem): HTMLLIElement {
         h(
           'span',
           { class: 'list-item__supporting' },
-          `${owner ? 'Tu parte' : 'Tu parte del precio'}: ${formatPercent(it.shareBasisPoints)}`,
+          `${owner ? 'A túa parte' : 'A túa parte do prezo'}: ${formatPercent(it.shareBasisPoints)}`,
         ),
         h(
           'span',
           { class: 'spend-row' },
           bar,
-          h('span', { class: 'spend-row__label' }, `${formatPercent(spend)} de tu gasto`),
+          h('span', { class: 'spend-row__label' }, `${formatPercent(spend)} do teu gasto`),
         ),
         h('span', { class: 'list-item__supporting' }, since),
       ),

@@ -24,7 +24,7 @@ export function normalizeUsername(raw: string): string {
 
 export function validateUsername(raw: unknown): ValidationError | null {
   if (typeof raw !== 'string' || !USERNAME_RE.test(normalizeUsername(raw))) {
-    return { field: 'username', code: 'invalid_username', message: '3–24 caracteres: letras minúsculas, números, "_", "." o "-".' };
+    return { field: 'username', code: 'invalid_username', message: '3–24 caracteres: letras minúsculas, números, "_", "." ou "-".' };
   }
   return null;
 }
@@ -35,12 +35,12 @@ function isPositiveInt(v: unknown): v is number {
 
 function validateShare(s: unknown, i: number, ownerId: number): ValidationError | null {
   const field = `shares[${i}]`;
-  if (typeof s !== 'object' || s === null) return { field, code: 'invalid_share', message: 'Participante no válido.' };
+  if (typeof s !== 'object' || s === null) return { field, code: 'invalid_share', message: 'Participante non válido.' };
   const { userId, kind, value } = s as Partial<ShareInput>;
-  if (!isPositiveInt(userId)) return { field, code: 'invalid_share', message: 'Usuario no válido.' };
-  if (userId === ownerId) return { field, code: 'owner_share', message: 'El propietario no puede ser participante.' };
-  if (kind !== 'fixed' && kind !== 'percent') return { field, code: 'invalid_share', message: 'Tipo de reparto no válido.' };
-  if (!isPositiveInt(value)) return { field, code: 'invalid_share', message: 'La parte debe ser mayor que 0.' };
+  if (!isPositiveInt(userId)) return { field, code: 'invalid_share', message: 'Usuario non válido.' };
+  if (userId === ownerId) return { field, code: 'owner_share', message: 'O propietario non pode ser participante.' };
+  if (kind !== 'fixed' && kind !== 'percent') return { field, code: 'invalid_share', message: 'Tipo de reparto non válido.' };
+  if (!isPositiveInt(value)) return { field, code: 'invalid_share', message: 'A parte debe ser maior que 0.' };
   if (kind === 'percent' && value > PERCENT_SCALE) return { field, code: 'invalid_share', message: 'Máximo 100 %.' };
   return null;
 }
@@ -55,32 +55,32 @@ export function validateProductInput(
 
   const name = typeof r.name === 'string' ? r.name.trim() : '';
   if (name.length < 1 || name.length > MAX_NAME_LENGTH) {
-    errors.push({ field: 'name', code: 'invalid_name', message: `Nombre de 1 a ${MAX_NAME_LENGTH} caracteres.` });
+    errors.push({ field: 'name', code: 'invalid_name', message: `Nome de 1 a ${MAX_NAME_LENGTH} caracteres.` });
   }
 
   const cost = r.monthlyCostCents;
   if (!isPositiveInt(cost) || cost > MAX_COST_CENTS) {
-    errors.push({ field: 'monthlyCostCents', code: 'invalid_cost', message: 'Precio mensual no válido.' });
+    errors.push({ field: 'monthlyCostCents', code: 'invalid_cost', message: 'Prezo mensual non válido.' });
   }
 
   const billingDay = r.billingDay ?? 1;
   if (!isPositiveInt(billingDay) || billingDay > 31) {
-    errors.push({ field: 'billingDay', code: 'invalid_billing_day', message: 'Día de pago entre 1 y 31.' });
+    errors.push({ field: 'billingDay', code: 'invalid_billing_day', message: 'Día de pagamento entre 1 e 31.' });
   }
 
   const priceFrom = r.priceFrom;
   if (priceFrom !== undefined && !isPeriod(priceFrom)) {
-    errors.push({ field: 'priceFrom', code: 'invalid_period', message: 'Mes no válido (AAAA-MM).' });
+    errors.push({ field: 'priceFrom', code: 'invalid_period', message: 'Mes non válido (AAAA-MM).' });
   }
 
   const groupId = r.groupId ?? null;
   if (groupId !== null && !isPositiveInt(groupId)) {
-    errors.push({ field: 'groupId', code: 'invalid_group', message: 'Grupo no válido.' });
+    errors.push({ field: 'groupId', code: 'invalid_group', message: 'Grupo non válido.' });
   }
 
   const shares = Array.isArray(r.shares) ? r.shares : [];
   if (r.shares !== undefined && !Array.isArray(r.shares)) {
-    errors.push({ field: 'shares', code: 'invalid_shares', message: 'Participantes no válidos.' });
+    errors.push({ field: 'shares', code: 'invalid_shares', message: 'Participantes non válidos.' });
   }
   if (shares.length > MAX_SHARES) {
     errors.push({ field: 'shares', code: 'too_many_shares', message: `Máximo ${MAX_SHARES} participantes.` });
@@ -91,13 +91,13 @@ export function validateProductInput(
   });
   const ids = shares.map((s) => s.userId);
   if (new Set(ids).size !== ids.length) {
-    errors.push({ field: 'shares', code: 'duplicate_user', message: 'Un usuario aparece dos veces.' });
+    errors.push({ field: 'shares', code: 'duplicate_user', message: 'Un usuario aparece dúas veces.' });
   }
 
   if (errors.length === 0 && isPositiveInt(cost)) {
     const assigned = shares.reduce((sum, s) => sum + shareAmountCents(cost, s.kind, s.value), 0);
     if (assigned > cost) {
-      errors.push({ field: 'shares', code: 'over_assigned', message: 'Las partes superan el precio mensual.' });
+      errors.push({ field: 'shares', code: 'over_assigned', message: 'As partes superan o prezo mensual.' });
     }
   }
 
@@ -120,7 +120,7 @@ export function validateSharesWithinPrices(shares: readonly Pick<ShareInput, 'ki
   for (const cost of prices) {
     const assigned = shares.reduce((sum, s) => sum + shareAmountCents(cost, s.kind, s.value), 0);
     if (assigned > cost) {
-      return { field: 'shares', code: 'over_assigned', message: 'Las partes superan el precio mensual en algún mes vigente o programado.' };
+      return { field: 'shares', code: 'over_assigned', message: 'As partes superan o prezo mensual nalgún mes vixente ou programado.' };
     }
   }
   return null;
@@ -134,20 +134,20 @@ export function validateAddCharges(raw: unknown, current: Period): { ok: true; v
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Partial<AddChargesRequest>;
   const errors: ValidationError[] = [];
   const { from, to, amountCents } = r;
-  if (!isPeriod(from)) errors.push({ field: 'from', code: 'invalid_period', message: 'Mes inicial no válido (AAAA-MM).' });
-  if (!isPeriod(to)) errors.push({ field: 'to', code: 'invalid_period', message: 'Mes final no válido (AAAA-MM).' });
+  if (!isPeriod(from)) errors.push({ field: 'from', code: 'invalid_period', message: 'Mes inicial non válido (AAAA-MM).' });
+  if (!isPeriod(to)) errors.push({ field: 'to', code: 'invalid_period', message: 'Mes final non válido (AAAA-MM).' });
   if (isPeriod(from) && isPeriod(to)) {
-    if (comparePeriods(from, to) > 0) errors.push({ field: 'from', code: 'invalid_period', message: 'El mes inicial es posterior al final.' });
+    if (comparePeriods(from, to) > 0) errors.push({ field: 'from', code: 'invalid_period', message: 'O mes inicial é posterior ao final.' });
     else if (comparePeriods(to, from) >= MAX_BACKFILL_MONTHS) {
-      errors.push({ field: 'from', code: 'invalid_period', message: `Como mucho ${MAX_BACKFILL_MONTHS} meses de una vez.` });
+      errors.push({ field: 'from', code: 'invalid_period', message: `Como moito ${MAX_BACKFILL_MONTHS} meses dunha vez.` });
     }
-    if (comparePeriods(to, current) > 0) errors.push({ field: 'to', code: 'invalid_period', message: 'No se pueden dar de alta meses futuros.' });
+    if (comparePeriods(to, current) > 0) errors.push({ field: 'to', code: 'invalid_period', message: 'Non se poden dar de alta meses futuros.' });
     if (comparePeriods(from, addMonths(current, -MAX_BACKFILL_AGE_MONTHS)) < 0) {
-      errors.push({ field: 'from', code: 'invalid_period', message: `Como mucho ${MAX_BACKFILL_AGE_MONTHS / 12} años atrás.` });
+      errors.push({ field: 'from', code: 'invalid_period', message: `Como moito ${MAX_BACKFILL_AGE_MONTHS / 12} anos atrás.` });
     }
   }
   if (!isPositiveInt(amountCents) || amountCents > MAX_COST_CENTS) {
-    errors.push({ field: 'amountCents', code: 'invalid_amount', message: 'Importe no válido.' });
+    errors.push({ field: 'amountCents', code: 'invalid_amount', message: 'Importe non válido.' });
   }
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, value: { from: from as Period, to: to as Period, amountCents: amountCents as number } };
@@ -158,7 +158,7 @@ export function validateChargeAmount(raw: unknown): ValidationError | null {
   const v = (typeof raw === 'object' && raw !== null ? raw : {}) as { amountCents?: unknown };
   const a = v.amountCents;
   if (typeof a !== 'number' || !Number.isSafeInteger(a) || a < 0 || a > MAX_COST_CENTS) {
-    return { field: 'amountCents', code: 'invalid_amount', message: 'Importe no válido (0 = condonado).' };
+    return { field: 'amountCents', code: 'invalid_amount', message: 'Importe non válido (0 = condonado).' };
   }
   return null;
 }
@@ -166,15 +166,15 @@ export function validateChargeAmount(raw: unknown): ValidationError | null {
 /** Regla 27: PIN de 4 dígitos (formato; sin PIN lo decide el servidor: 403 pin_required). Ningún error de formato cuenta como fallo. */
 export const isPinMissing = (raw: unknown): boolean => raw === undefined || raw === null || raw === '';
 export function validatePin(raw: unknown): ValidationError | null {
-  if (isPinMissing(raw)) return { field: 'pin', code: 'pin_required', message: 'Hace falta el PIN de registro.' };
-  if (typeof raw !== 'string' || !PIN_RE.test(raw)) return { field: 'pin', code: 'invalid_pin_format', message: 'El PIN son 4 dígitos.' };
+  if (isPinMissing(raw)) return { field: 'pin', code: 'pin_required', message: 'Fai falta o PIN de rexistro.' };
+  if (typeof raw !== 'string' || !PIN_RE.test(raw)) return { field: 'pin', code: 'invalid_pin_format', message: 'O PIN son 4 díxitos.' };
   return null;
 }
 
 export function validateGroupName(raw: unknown): ValidationError | null {
   const name = typeof raw === 'string' ? raw.trim() : '';
   if (name.length < 1 || name.length > MAX_GROUP_NAME_LENGTH) {
-    return { field: 'name', code: 'invalid_name', message: `Nombre de 1 a ${MAX_GROUP_NAME_LENGTH} caracteres.` };
+    return { field: 'name', code: 'invalid_name', message: `Nome de 1 a ${MAX_GROUP_NAME_LENGTH} caracteres.` };
   }
   return null;
 }
@@ -186,9 +186,9 @@ export function validateGroupInput(raw: unknown): { ok: true; value: GroupInput 
   if (nameError) errors.push(nameError);
   const ids = r.memberIds ?? [];
   if (!Array.isArray(ids) || !ids.every(isPositiveInt) || new Set(ids).size !== ids.length) {
-    errors.push({ field: 'memberIds', code: 'invalid_members', message: 'Miembros no válidos.' });
+    errors.push({ field: 'memberIds', code: 'invalid_members', message: 'Membros non válidos.' });
   } else if (ids.length > MAX_GROUP_MEMBERS) {
-    errors.push({ field: 'memberIds', code: 'too_many_members', message: `Máximo ${MAX_GROUP_MEMBERS} miembros.` });
+    errors.push({ field: 'memberIds', code: 'too_many_members', message: `Máximo ${MAX_GROUP_MEMBERS} membros.` });
   }
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, value: { name: (r.name as string).trim(), memberIds: ids } };

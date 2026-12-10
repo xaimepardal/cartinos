@@ -31,7 +31,7 @@ export function attachUserSearch({ input, results, exclude, onPick }: Options): 
               });
               return h('li', null, btn);
             })
-          : [h('li', { class: 'list-item list-item__supporting' }, 'Nadie con ese nombre')]),
+          : [h('li', { class: 'list-item list-item__supporting' }, 'Ninguén con ese nome')]),
       );
       results.hidden = false;
     } catch (err) {

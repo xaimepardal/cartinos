@@ -40,8 +40,8 @@ test('desarchivar: vuelve a cobrar desde firstPeriod(hoy) sin cobrar los meses a
   assert.deepEqual(shareOf(r.json, ids.andrea).unpaid.map((c: { period: string }) => c.period), ['2026-12']);
   const [n] = await notices(andrea);
   assert.deepEqual([n!.kind, n!.title, n!.body],
-    ['product_unarchived', 'xaime ha reactivado Spotify', `Se vuelve a cobrar desde mayo 2027. Tu parte: ${eur(200)} al mes.`]);
-  assert.equal((await notices(juan))[0]!.body, `Se vuelve a cobrar desde mayo 2027. Tu parte: ${eur(300)} al mes.`);
+    ['product_unarchived', 'xaime reactivou Spotify', `Vólvese cobrar dende maio de 2027. A túa parte: ${eur(200)} ao mes.`]);
+  assert.equal((await notices(juan))[0]!.body, `Vólvese cobrar dende maio de 2027. A túa parte: ${eur(300)} ao mes.`);
   assert.ok(!(await notices(xaime)).some((x) => x.kind === 'product_unarchived'));
   assert.equal((await xaime.post(`/api/products/${p.id}/unarchive`)).status, 409);
 

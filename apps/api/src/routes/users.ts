@@ -132,7 +132,7 @@ export function userRoutes(router: Router<Ctx>): void {
     const items = [...parts.map((r) => participantItem(r, now)), ...owned.map((r) => ownerItem(r, now))];
     const totalPaid = items.reduce((n, i) => n + Math.max(0, i.paidCents), 0);
     for (const i of items) i.spendBasisPoints = bp(Math.max(0, i.paidCents), totalPaid);
-    items.sort((a, b) => b.paidCents - a.paidCents || a.product.name.localeCompare(b.product.name, 'es'));
+    items.sort((a, b) => b.paidCents - a.paidCents || a.product.name.localeCompare(b.product.name, 'gl'));
     const totals = items.reduce((t, i) => ({
       paidCents: t.paidCents + i.paidCents, owedCents: t.owedCents + i.owedCents, receivableCents: t.receivableCents + i.receivableCents,
     }), { paidCents: 0, owedCents: 0, receivableCents: 0 });

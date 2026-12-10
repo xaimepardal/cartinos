@@ -23,7 +23,7 @@ const rangeLabel = (periods: string[]) =>
 type ChargeInfo = ChargeViewRow & { debtor_id: number; owner_id: number; product_id: number; product: string; archived: number };
 
 /** Regla 24: en un archivado no se añaden meses ni se corrigen importes (pagar y desmarcar sí). */
-const archivedError = () => new HttpError(409, 'archived', 'El producto está archivado.');
+const archivedError = () => new HttpError(409, 'archived', 'O produto está arquivado.');
 
 /** Cargo con quién lo marcó; lo mismo dentro de un batch tras el UPDATE (estado final). */
 const CHARGE_SQL = `SELECT c.id, c.period, c.amount_cents, c.paid_at, c.paid_marked_by, m.username AS marker, m.avatar_updated_at AS marker_avatar,
@@ -34,7 +34,7 @@ const CHARGE_SQL = `SELECT c.id, c.period, c.amount_cents, c.paid_at, c.paid_mar
 /** Cargo visible para el deudor, el propietario o un admin; 404 para cualquier otro. */
 async function loadCharge(ctx: Ctx, id: number, userId: number): Promise<ChargeInfo> {
   const c = await first<ChargeInfo>(ctx.db, CHARGE_SQL, id);
-  if (!c || (c.debtor_id !== userId && c.owner_id !== userId && !ctx.isAdmin)) throw notFound('Cargo no encontrado.');
+  if (!c || (c.debtor_id !== userId && c.owner_id !== userId && !ctx.isAdmin)) throw notFound('Cargo non atopado.');
   return c;
 }
 
@@ -62,7 +62,7 @@ export function chargeRoutes(router: Router<Ctx>): void {
     const c = await loadCharge(ctx, id!, user.id);
     const any = canUnpayAny(ctx, c, user.id);
     if (c.paid_at === null) return { json: { charge: reply(ctx, c, user.id) } satisfies ChargeResponse };
-    if (!any && c.paid_marked_by !== user.id) throw forbidden('Solo puedes desmarcar los pagos que marcaste tú.');
+    if (!any && c.paid_marked_by !== user.id) throw forbidden('Só podes desmarcar os pagamentos que marcaches ti.');
     const { db } = ctx;
     // La misma condición en el evento y en el UPDATE: si entre medias otro lo volvió a marcar, el deudor no lo desmarca.
     const results = await db.batch(compact([
@@ -82,7 +82,7 @@ export function chargeRoutes(router: Router<Ctx>): void {
       'SELECT s.user_id, p.owner_id FROM shares s JOIN products p ON p.id = s.product_id WHERE s.id = ?',
       id!,
     );
-    if (!s || (s.user_id !== user.id && s.owner_id !== user.id && !ctx.isAdmin)) throw notFound('Participación no encontrada.');
+    if (!s || (s.user_id !== user.id && s.owner_id !== user.id && !ctx.isAdmin)) throw notFound('Participación non atopada.');
     const now = ctx.now();
     // 1) Cargos pendientes al día y lista de lo que se va a pagar; 2) pago + eventos de esos cargos.
     const pre = compact([chargesInsert(db, await readSync(db, s.owner_id), now)]);
@@ -115,8 +115,8 @@ export function chargeRoutes(router: Router<Ctx>): void {
        FROM shares s JOIN products p ON p.id = s.product_id WHERE s.id = ?`,
       id!,
     );
-    if (!s || (s.user_id !== user.id && s.owner_id !== user.id && !ctx.isAdmin)) throw notFound('Participación no encontrada.');
-    if (s.owner_id !== user.id && !ctx.isAdmin) throw forbidden('Solo el propietario puede dar de alta cargos.');
+    if (!s || (s.user_id !== user.id && s.owner_id !== user.id && !ctx.isAdmin)) throw notFound('Participación non atopada.');
+    if (s.owner_id !== user.id && !ctx.isAdmin) throw forbidden('Só o propietario pode dar de alta cargos.');
     if (s.archived) throw archivedError();
     const now = ctx.now();
     const result = validateAddCharges(await readJson(ctx.req), periodOf(now));
@@ -142,14 +142,14 @@ export function chargeRoutes(router: Router<Ctx>): void {
                   SELECT ?1, value, ?2, ?3, ?3 FROM json_each(?4)`, id!, amountCents, ts, JSON.stringify(fresh)),
         notificationsInsert(ctx, user.id, [{
           userId: s.user_id, kind: 'charges_added', url: productUrl(s.product_id),
-          title: `${user.username} ha añadido ${fresh.length === 1 ? 'un mes pendiente' : `${fresh.length} meses pendientes`} en ${s.product}`,
-          body: `${formatCents(amountCents)} al mes, ${rangeLabel(fresh)}. Total ${formatCents(amountCents * fresh.length)}.`,
+          title: `${user.username} engadiu ${fresh.length === 1 ? 'un mes pendente' : `${fresh.length} meses pendentes`} en ${s.product}`,
+          body: `${formatCents(amountCents)} ao mes, ${rangeLabel(fresh)}. Total ${formatCents(amountCents * fresh.length)}.`,
         }]),
         stmt(db, `SELECT c.id, c.period, c.amount_cents, c.paid_at, c.paid_marked_by, NULL AS marker, NULL AS marker_avatar
                   FROM charges c WHERE c.share_id = ? AND c.period IN (SELECT value FROM json_each(?)) ORDER BY c.period`, id!, JSON.stringify(fresh)),
       ]));
     } catch (err) {
-      if (isUniqueViolation(err)) throw new HttpError(409, 'conflict', 'Los cargos han cambiado mientras tanto. Vuelve a intentarlo.');
+      if (isUniqueViolation(err)) throw new HttpError(409, 'conflict', 'Os cargos cambiaron mentres tanto. Téntao de novo.');
       throw err;
     }
     const created = (results.at(-1)!.results as ChargeViewRow[]).map((c) => toCharge(c, true, user.id));
@@ -160,13 +160,13 @@ export function chargeRoutes(router: Router<Ctx>): void {
   router.add('PATCH', '/api/charges/:id', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const c = await loadCharge(ctx, id!, user.id);
-    if (c.owner_id !== user.id && !ctx.isAdmin) throw forbidden('Solo el propietario puede corregir cargos.');
+    if (c.owner_id !== user.id && !ctx.isAdmin) throw forbidden('Só o propietario pode corrixir cargos.');
     if (c.archived) throw archivedError();
     const body = await readJson(ctx.req);
     const invalid = validateChargeAmount(body);
     if (invalid) throw badRequest(invalid);
     const amount = body.amountCents as number;
-    if (c.paid_at !== null) throw new HttpError(409, 'already_paid', 'El cargo ya está pagado: desmárcalo antes de corregirlo.');
+    if (c.paid_at !== null) throw new HttpError(409, 'already_paid', 'O cargo xa está pagado: desmárcao antes de corrixilo.');
     if (amount === c.amount_cents) return { json: { charge: reply(ctx, c, user.id) } satisfies ChargeResponse };
     const { db } = ctx;
     const month = monthLabel(c.period);
@@ -175,16 +175,16 @@ export function chargeRoutes(router: Router<Ctx>): void {
       // El aviso va antes y con la misma condición que el UPDATE: si alguien lo ha pagado entre medias, ni aviso ni cambio.
       notificationsInsert(ctx, user.id, [{
         userId: c.debtor_id, kind: 'charge_changed', url: productUrl(c.product_id),
-        title: amount === 0 ? `${user.username} te ha condonado ${c.product} (${month})` : `${user.username} ha corregido tu cargo de ${c.product}`,
+        title: amount === 0 ? `${user.username} condonouche ${c.product} (${month})` : `${user.username} corrixiu o teu cargo de ${c.product}`,
         body: amount === 0
-          ? `Ya no debes los ${formatCents(c.amount_cents)} de ${month}.`
-          : `${month}: ahora ${formatCents(amount)} (antes ${formatCents(c.amount_cents)}).`,
+          ? `Xa non debes os ${formatCents(c.amount_cents)} de ${month}.`
+          : `${month}: agora ${formatCents(amount)} (antes ${formatCents(c.amount_cents)}).`,
       }], { where: unpaid, params: [id!] }),
       stmt(db, 'UPDATE charges SET amount_cents = ?, adjusted_at = ? WHERE id = ? AND paid_at IS NULL', amount, ctx.now().toISOString(), id!),
       stmt(db, CHARGE_SQL, id!),
     ]));
     const updated = results.at(-1)!.results[0] as ChargeInfo;
-    if (updated.paid_at !== null) throw new HttpError(409, 'already_paid', 'El cargo ya está pagado: desmárcalo antes de corregirlo.');
+    if (updated.paid_at !== null) throw new HttpError(409, 'already_paid', 'O cargo xa está pagado: desmárcao antes de corrixilo.');
     return { json: { charge: reply(ctx, updated, user.id) } satisfies ChargeResponse };
   });
 }

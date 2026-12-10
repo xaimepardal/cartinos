@@ -34,7 +34,7 @@ export class RateLimiter {
       this.#hits.set(key, { count: 1, resetAt: t + this.#windowMs });
       return;
     }
-    if (++entry.count > this.#limit) throw new HttpError(429, 'rate_limited', 'Demasiados intentos. Espera un minuto.');
+    if (++entry.count > this.#limit) throw new HttpError(429, 'rate_limited', 'Demasiados intentos. Agarda un minuto.');
   }
 }
 
@@ -85,8 +85,8 @@ async function userForKey(ctx: Ctx): Promise<UserRow> {
     ? await first<UserRow & { disabled_at: string | null }>(ctx.db,
       `SELECT ${USER_COLS}, disabled_at FROM users WHERE access_key_lookup = ?`, await keyLookup(ctx.keys, key))
     : null;
-  if (!user) throw new HttpError(401, 'invalid_key', 'Enlace de acceso no válido.');
-  if (user.disabled_at !== null) throw new HttpError(403, 'account_disabled', 'Tu cuenta está desactivada. Habla con el administrador.');
+  if (!user) throw new HttpError(401, 'invalid_key', 'Ligazón de acceso non válida.');
+  if (user.disabled_at !== null) throw new HttpError(403, 'account_disabled', 'A túa conta está desactivada. Fala co administrador.');
   const { disabled_at: _, ...row } = user;
   return row;
 }
@@ -125,10 +125,10 @@ export const putSetting = (db: Db, key: string, value: string): Stmt =>
   stmt(db, 'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', key, value);
 
 const lockedError = (until: string) =>
-  new HttpError(423, 'registration_locked', 'El registro está bloqueado por demasiados PIN incorrectos.', undefined, { lockedUntil: until });
-const closedError = () => new HttpError(403, 'registration_closed', 'El registro está cerrado. Pide tu enlace al administrador.');
+  new HttpError(423, 'registration_locked', 'O rexistro está bloqueado por demasiados PIN incorrectos.', undefined, { lockedUntil: until });
+const closedError = () => new HttpError(403, 'registration_closed', 'O rexistro está pechado. Pídelle a túa ligazón ao administrador.');
 
-export const usernameTaken = (): HttpError => new HttpError(409, 'username_taken', 'Ese nombre de usuario ya existe.', 'username');
+export const usernameTaken = (): HttpError => new HttpError(409, 'username_taken', 'Ese nome de usuario xa existe.', 'username');
 
 export function authRoutes(router: Router<Ctx>): void {
   router.add('POST', '/api/auth/register', async (ctx) => {
@@ -166,7 +166,7 @@ export function authRoutes(router: Router<Ctx>): void {
         const until = lockedUntil(gate, now);
         if (until) throw lockedError(until);
         // Sin PIN: 403 pin_required (la web abre entonces el modal). Con otro formato: 400. Ninguno cuenta como fallo.
-        if (isPinMissing(body.pin)) throw new HttpError(403, 'pin_required', 'Hace falta el PIN de registro.', 'pin');
+        if (isPinMissing(body.pin)) throw new HttpError(403, 'pin_required', 'Fai falta o PIN de rexistro.', 'pin');
         const pinError = validatePin(body.pin);
         if (pinError) throw badRequest(pinError);
         const hash = await pinHash(ctx.keys, body.pin as string);
@@ -177,8 +177,8 @@ export function authRoutes(router: Router<Ctx>): void {
         const justLocked = `${FAILURES} >= ${MAX_PIN_FAILURES}`;
         const notice = notificationsInsert(ctx, 0, admins.map((userId) => ({
           userId, kind: 'registration_locked' as const, url: '/admin',
-          title: 'Registro bloqueado durante 72 h',
-          body: `Se ha fallado el PIN de registro ${MAX_PIN_FAILURES} veces seguidas. Puedes desbloquearlo antes en Ajustes.`,
+          title: 'Rexistro bloqueado durante 72 h',
+          body: `Fallouse o PIN de rexistro ${MAX_PIN_FAILURES} veces seguidas. Podes desbloquealo antes en Axustes.`,
         })), { where: `${FAILURES} >= ?3`, params: [MAX_PIN_FAILURES] });
         results = await db.batch([
           ...previous,

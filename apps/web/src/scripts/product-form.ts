@@ -100,8 +100,8 @@ async function init(): Promise<void> {
 
 function setEditMode(id: number): void {
   productId = id;
-  $('#form-title').textContent = 'Editar producto';
-  document.title = 'Editar producto · Cartiños';
+  $('#form-title').textContent = 'Editar produto';
+  document.title = 'Editar produto · Cartiños';
   const back = `/product?id=${id}`;
   $<HTMLAnchorElement>('#cancel').href = back;
   document.querySelector<HTMLAnchorElement>('.top-app-bar a.icon-button')?.setAttribute('href', back);
@@ -118,8 +118,8 @@ function fill(p: ProductDetail): void {
     priceInput.value = hundredthsToInput(future.monthlyCostCents);
     const note = $('#price-scheduled');
     note.textContent =
-      `Hay un cambio programado: ${formatCents(future.monthlyCostCents)} desde ${monthLabel(future.from)} (ahora ${formatCents(p.monthlyCostCents)}). ` +
-      `Para cancelarlo, guarda ${formatCents(p.monthlyCostCents)} desde ${monthLabel(future.from)}.`;
+      `Hai un cambio programado: ${formatCents(future.monthlyCostCents)} dende ${monthLabel(future.from)} (agora ${formatCents(p.monthlyCostCents)}). ` +
+      `Para cancelalo, garda ${formatCents(p.monthlyCostCents)} dende ${monthLabel(future.from)}.`;
     note.hidden = false;
   }
   for (const s of p.shares) addRow(s.user, s.kind, hundredthsToInput(s.value));
@@ -150,7 +150,7 @@ function renderPriceFromOptions(): void {
   priceFromSelect.replaceChildren(
     ...periods.map((p) => {
       const label = monthLabel(p);
-      const extra = p === now ? ' (mes en curso)' : p === def && !future ? ' (próximo pago)' : '';
+      const extra = p === now ? ' (mes en curso)' : p === def && !future ? ' (próximo pagamento)' : '';
       return h('option', { value: p }, `${label.charAt(0).toUpperCase()}${label.slice(1)}${extra}`);
     }),
   );
@@ -233,7 +233,7 @@ function addRow(user: UserPublic, kind: ShareKind, value: string): Row {
     const r = h('input', { type: 'radio', name: `kind-${n}`, value: k, checked: kind === k, 'aria-label': label });
     return h('label', null, r, text);
   };
-  const segmented = h('span', { class: 'segmented', role: 'radiogroup', 'aria-label': `Tipo de parte de ${user.username}` }, radio('fixed', '€', 'Importe fijo'), radio('percent', '%', 'Porcentaje'));
+  const segmented = h('span', { class: 'segmented', role: 'radiogroup', 'aria-label': `Tipo de parte de ${user.username}` }, radio('fixed', '€', 'Importe fixo'), radio('percent', '%', 'Porcentaxe'));
   const remove = h('button', { class: 'icon-button', type: 'button', 'aria-label': `Quitar a ${user.username}` }, svg(iconSvg('close')));
 
   const el = h(
@@ -293,7 +293,7 @@ function renderGroupOptions(current: GroupRef | null): void {
   const opts = groups.map((g) => h('option', { value: String(g.id) }, g.name));
   // Si el producto está en un grupo que ya no aparece en mi lista, se conserva tal cual.
   if (current && !groups.some((g) => g.id === current.id)) opts.push(h('option', { value: String(current.id) }, current.name));
-  groupSelect.replaceChildren(h('option', { value: '' }, 'Sin grupo'), ...opts);
+  groupSelect.replaceChildren(h('option', { value: '' }, 'Sen grupo'), ...opts);
   groupSelect.value = current ? String(current.id) : '';
   $('#group-field').hidden = opts.length === 0;
 }
@@ -305,7 +305,7 @@ groupSelect.addEventListener('change', () => {
   const added = g.members.filter((m) => !present.has(m.id)).map((m) => addRow(m, 'fixed', ''));
   update();
   if (added.length) {
-    toast(added.length === 1 ? `Añadido ${added[0]!.user.username}: indica su parte` : `Añadidos ${added.length} miembros de ${g.name}: indica su parte`);
+    toast(added.length === 1 ? `Engadiuse ${added[0]!.user.username}: indica a súa parte` : `Engadíronse ${added.length} membros de ${g.name}: indica a súa parte`);
   }
 });
 
@@ -321,10 +321,10 @@ function billingDay(): number | null {
 function update(): boolean {
   participants.hidden = rows.length === 0;
   const cost = parseEuros(priceInput.value);
-  setFieldError(priceInput, priceInput.value && (cost === null || cost === 0) ? 'Importe no válido (p. ej. 9,99).' : null);
+  setFieldError(priceInput, priceInput.value && (cost === null || cost === 0) ? 'Importe non válido (p. ex. 9,99).' : null);
 
   const day = billingDay();
-  setFieldError(dayInput, dayInput.value && day === null ? 'Entre 1 y 31.' : null);
+  setFieldError(dayInput, dayInput.value && day === null ? 'Entre 1 e 31.' : null);
   const wasHidden = priceFromField.hidden;
   priceFromField.hidden = !priceChange(cost).show;
   if (!priceFromField.hidden && (wasHidden || !priceFromTouched)) renderPriceFromOptions();
@@ -332,20 +332,20 @@ function update(): boolean {
   let assigned = 0;
   for (const r of rows) {
     const v = rowValue(r);
-    setFieldError(r.input, r.input.value && v === null ? (r.kind === 'percent' ? 'Entre 0 y 100.' : 'Importe no válido.') : null);
+    setFieldError(r.input, r.input.value && v === null ? (r.kind === 'percent' ? 'Entre 0 e 100.' : 'Importe non válido.') : null);
     if (v === null) valid = false;
     else if (cost) assigned += shareAmountCents(cost, r.kind, v);
   }
 
   sharesError.hidden = true;
   if (!cost) {
-    summary.textContent = rows.length ? 'Indica el precio para ver el reparto.' : '';
+    summary.textContent = rows.length ? 'Indica o prezo para ver o reparto.' : '';
     summary.classList.remove('summary--error');
   } else {
     const over = assigned > cost;
     summary.textContent = over
-      ? `Asignado ${formatCents(assigned)} de ${formatCents(cost)}: supera el precio en ${formatCents(assigned - cost)}`
-      : `Asignado ${formatCents(assigned)} de ${formatCents(cost)} · ${ownerId === myId ? 'Tu parte' : `Parte de ${existing?.owner.username ?? ''}`} ${formatCents(cost - assigned)}`;
+      ? `Asignado ${formatCents(assigned)} de ${formatCents(cost)}: supera o prezo en ${formatCents(assigned - cost)}`
+      : `Asignado ${formatCents(assigned)} de ${formatCents(cost)} · ${ownerId === myId ? 'A túa parte' : `Parte de ${existing?.owner.username ?? ''}`} ${formatCents(cost - assigned)}`;
     summary.classList.toggle('summary--error', over);
     if (over) valid = false;
   }
@@ -417,7 +417,7 @@ form.addEventListener('submit', async (e) => {
     setEditMode(saved.id);
     saveBtn.disabled = false;
     handleError(err);
-    toast('Producto guardado, pero la imagen no se pudo subir. Vuelve a intentarlo.');
+    toast('Produto gardado, pero non se puido subir a imaxe. Téntao de novo.');
     return;
   }
   // Al crear se vuelve a la lista (donde aparece el producto nuevo); al editar, al detalle que se estaba editando.

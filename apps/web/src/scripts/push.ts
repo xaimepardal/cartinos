@@ -41,11 +41,11 @@ function toInput(sub: PushSubscription): PushSubscriptionInput {
   const json = sub.toJSON();
   const p256dh = json.keys?.['p256dh'];
   const auth = json.keys?.['auth'];
-  if (!json.endpoint || !p256dh || !auth) throw new Error('El navegador devolvió una suscripción incompleta.');
+  if (!json.endpoint || !p256dh || !auth) throw new Error('O navegador devolveu unha subscrición incompleta.');
   return { endpoint: json.endpoint, keys: { p256dh, auth } };
 }
 
-const DENIED = 'Has bloqueado los avisos para Cartiños. Para activarlos, permite las notificaciones de este sitio en los ajustes del navegador y recarga la página.';
+const DENIED = 'Bloqueaches os avisos para Cartiños. Para activalos, permite as notificacións deste sitio nos axustes do navegador e recarga a páxina.';
 
 let publicKey: string | null = null;
 
@@ -65,17 +65,17 @@ export async function initPush(): Promise<void> {
     return;
   }
   row.hidden = false;
-  if (!supported()) return setStatus('Este navegador no admite avisos.');
+  if (!supported()) return setStatus('Este navegador non admite avisos.');
 
   try {
     publicKey = await fetchPublicKey();
-    if (publicKey === null) return setStatus('Avisos no configurados en el servidor.');
+    if (publicKey === null) return setStatus('Avisos non configurados no servidor.');
     const sub = await (await registration()).pushManager.getSubscription();
     toggle.checked = sub !== null && Notification.permission === 'granted';
     // Reenvía la suscripción existente por si el servidor la perdió (alta idempotente por endpoint).
     if (toggle.checked && sub) api<void>('POST', '/push/subscriptions', toInput(sub)).catch(() => {});
   } catch (err) {
-    setStatus('No se pudo preparar los avisos en este navegador.');
+    setStatus('Non se puideron preparar os avisos neste navegador.');
     return handleError(err);
   }
   if (Notification.permission === 'denied') setStatus(DENIED);
@@ -90,14 +90,14 @@ async function enable(): Promise<void> {
     if (permission === 'denied') {
       setStatus(DENIED);
       toggle.disabled = true;
-    } else setStatus('No se activaron los avisos: hace falta darles permiso.');
+    } else setStatus('Non se activaron os avisos: fai falta darlles permiso.');
     return;
   }
   setStatus(null);
   publicKey ??= await fetchPublicKey();
   if (publicKey === null) {
     toggle.checked = false;
-    return setStatus('Avisos no configurados en el servidor.');
+    return setStatus('Avisos non configurados no servidor.');
   }
   await registration();
   const reg = await navigator.serviceWorker.ready; // subscribe() exige un SW activo
@@ -110,7 +110,7 @@ async function enable(): Promise<void> {
     await sub.unsubscribe().catch(() => {});
     throw err;
   }
-  toast('Avisos activados en este dispositivo');
+  toast('Avisos activados neste dispositivo');
 }
 
 /** Da de baja la suscripción de este dispositivo (local y en el servidor). */
@@ -131,7 +131,7 @@ toggle.addEventListener('change', async () => {
     if (on) await enable();
     else {
       await disablePush();
-      toast('Avisos desactivados en este dispositivo');
+      toast('Avisos desactivados neste dispositivo');
     }
   } catch (err) {
     toggle.checked = !on;

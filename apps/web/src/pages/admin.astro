@@ -10,12 +10,12 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
   <section id="admin" class="stack" hidden aria-labelledby="admin-title">
     <h2 id="admin-title" class="headline">Administración</h2>
 
-    <div class="tabs" role="tablist" aria-label="Secciones de administración">
+    <div class="tabs" role="tablist" aria-label="Seccións de administración">
       <button id="tab-usuarios" class="tab" type="button" role="tab" aria-controls="panel-usuarios" data-tab="usuarios">Usuarios</button>
-      <button id="tab-productos" class="tab" type="button" role="tab" aria-controls="panel-productos" data-tab="productos">Productos</button>
+      <button id="tab-produtos" class="tab" type="button" role="tab" aria-controls="panel-produtos" data-tab="produtos">Produtos</button>
       <button id="tab-grupos" class="tab" type="button" role="tab" aria-controls="panel-grupos" data-tab="grupos">Grupos</button>
       <button id="tab-copias" class="tab" type="button" role="tab" aria-controls="panel-copias" data-tab="copias">Copias</button>
-      <button id="tab-ajustes" class="tab" type="button" role="tab" aria-controls="panel-ajustes" data-tab="ajustes">Ajustes</button>
+      <button id="tab-axustes" class="tab" type="button" role="tab" aria-controls="panel-axustes" data-tab="axustes">Axustes</button>
     </div>
 
     <!-- Usuarios -->
@@ -37,50 +37,50 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
       </div>
       <p id="users-loading" class="loading">Cargando…</p>
       <ul id="user-list" class="list" aria-label="Usuarios" hidden></ul>
-      <p id="users-empty" class="body-medium" hidden>Nadie con ese nombre.</p>
+      <p id="users-empty" class="body-medium" hidden>Ninguén con ese nome.</p>
     </div>
 
     <!-- Productos -->
-    <div id="panel-productos" class="stack" role="tabpanel" aria-labelledby="tab-productos" hidden>
+    <div id="panel-produtos" class="stack" role="tabpanel" aria-labelledby="tab-produtos" hidden>
       <p id="products-loading" class="loading">Cargando…</p>
       <p id="products-count" class="section-title" hidden></p>
-      <ul id="product-list" class="list" aria-label="Todos los productos" hidden></ul>
-      <p id="products-empty" class="body-medium" hidden>Todavía no hay productos.</p>
+      <ul id="product-list" class="list" aria-label="Todos os produtos" hidden></ul>
+      <p id="products-empty" class="body-medium" hidden>Aínda non hai produtos.</p>
     </div>
 
     <!-- Grupos -->
     <div id="panel-grupos" class="stack" role="tabpanel" aria-labelledby="tab-grupos" hidden>
       <p id="groups-loading" class="loading">Cargando…</p>
       <p id="groups-count" class="section-title" hidden></p>
-      <ul id="group-list" class="list" aria-label="Todos los grupos" hidden></ul>
-      <p id="groups-empty" class="body-medium" hidden>Todavía no hay grupos.</p>
+      <ul id="group-list" class="list" aria-label="Todos os grupos" hidden></ul>
+      <p id="groups-empty" class="body-medium" hidden>Aínda non hai grupos.</p>
     </div>
 
     <!-- Copias -->
     <div id="panel-copias" class="stack" role="tabpanel" aria-labelledby="tab-copias" hidden>
       <div class="row">
-        <button id="backup-create" class="btn btn--filled" type="button"><Icon name="backup" />Crear copia ahora</button>
-        <button id="backup-upload" class="btn btn--outlined" type="button"><Icon name="upload" />Restaurar desde archivo</button>
+        <button id="backup-create" class="btn btn--filled" type="button"><Icon name="backup" />Crear copia agora</button>
+        <button id="backup-upload" class="btn btn--outlined" type="button"><Icon name="upload" />Restaurar dende ficheiro</button>
         <input id="backup-file" type="file" accept=".gz,application/gzip" hidden />
       </div>
       <p id="backups-loading" class="loading">Cargando…</p>
-      <ul id="backup-list" class="list" aria-label="Copias de seguridad" hidden></ul>
-      <p id="backups-empty" class="body-medium" hidden>Aún no hay copias.</p>
-      <p class="body-medium">Se hace una copia automática cada día a las 03:00 y se guardan las últimas 14.</p>
+      <ul id="backup-list" class="list" aria-label="Copias de seguridade" hidden></ul>
+      <p id="backups-empty" class="body-medium" hidden>Aínda non hai copias.</p>
+      <p class="body-medium">Faise unha copia automática cada día ás 03:00 e gárdanse as últimas 14.</p>
     </div>
 
     <!-- Ajustes -->
-    <div id="panel-ajustes" class="stack" role="tabpanel" aria-labelledby="tab-ajustes" hidden>
-      <section class="card stack" aria-label="Registro">
+    <div id="panel-axustes" class="stack" role="tabpanel" aria-labelledby="tab-axustes" hidden>
+      <section class="card stack" aria-label="Rexistro">
         <label class="switch-row">
           <span class="list-item__content">
-            <span class="list-item__headline">Registro abierto</span>
+            <span class="list-item__headline">Rexistro aberto</span>
             <span class="list-item__supporting">
-              Si está activado, cualquiera con el PIN puede crear una cuenta desde la pantalla de inicio. Si no, solo los
-              administradores crean cuentas y la pantalla de inicio indica que se pida el enlace al administrador.
+              Se está activado, calquera co PIN pode crear unha conta dende a pantalla de inicio. Se non, só os
+              administradores crean contas e a pantalla de inicio indica que se lle pida a ligazón ao administrador.
             </span>
             <span id="open-registration-hint" class="list-item__supporting settings-hint" hidden>
-              Fija un PIN de registro para poder abrirlo.
+              Fixa un PIN de rexistro para poder abrilo.
             </span>
           </span>
           <input id="open-registration" class="switch" type="checkbox" role="switch" disabled aria-describedby="open-registration-hint" />
@@ -88,23 +88,23 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
       </section>
 
       <section class="card stack" aria-labelledby="pin-settings-title">
-        <h3 id="pin-settings-title" class="list-item__headline">PIN de registro</h3>
+        <h3 id="pin-settings-title" class="list-item__headline">PIN de rexistro</h3>
         <p class="body-medium">
-          Quien se registre desde la pantalla de inicio tendrá que escribirlo. Tras 3 fallos seguidos el registro se bloquea 72 h
-          y se avisa a los administradores. Crear usuarios desde aquí no lo pide.
+          Quen se rexistre dende a pantalla de inicio terá que escribilo. Tras 3 fallos seguidos, o rexistro bloquéase 72 h
+          e avísase aos administradores. Crear usuarios dende aquí non o pide.
         </p>
         <p id="pin-status" class="pin-status" aria-live="polite"></p>
         <div id="pin-locked" class="notice stack" role="status" hidden>
           <p id="pin-locked-text"></p>
           <div class="row">
-            <button id="pin-unlock" class="btn btn--filled" type="button"><Icon name="lockOpen" />Desbloquear registro</button>
+            <button id="pin-unlock" class="btn btn--filled" type="button"><Icon name="lockOpen" />Desbloquear o rexistro</button>
           </div>
         </div>
         <form id="pin-settings-form" class="stack" novalidate>
-          <span id="pin-new-label" class="section-title">Nuevo PIN</span>
+          <span id="pin-new-label" class="section-title">Novo PIN</span>
           <div id="pin-new" role="group" aria-labelledby="pin-new-label"></div>
           <div class="row pin-settings__actions">
-            <button id="pin-save" class="btn btn--tonal" type="submit" disabled>Guardar PIN</button>
+            <button id="pin-save" class="btn btn--tonal" type="submit" disabled>Gardar PIN</button>
           </div>
         </form>
       </section>
@@ -127,8 +127,8 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
             maxlength="24"
             required
           />
-          <label class="text-field__label" for="create-username">Nombre de usuario</label>
-          <span class="text-field__supporting">Letras minúsculas, números, «_», «.» o «-».</span>
+          <label class="text-field__label" for="create-username">Nome de usuario</label>
+          <span class="text-field__supporting">Letras minúsculas, números, «_», «.» ou «-».</span>
         </div>
         <label class="checkbox-row">
           <input id="create-admin" class="checkbox" type="checkbox" />
@@ -163,11 +163,11 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
       </div>
       <p id="ud-error" class="notice" role="alert" hidden></p>
 
-      <h3 class="section-title">Enlace de acceso</h3>
+      <h3 class="section-title">Ligazón de acceso</h3>
       <div id="ud-link"><p class="body-medium">Cargando…</p></div>
-      <button id="ud-rotate" class="btn btn--outlined" type="button"><Icon name="refresh" />Regenerar enlace</button>
+      <button id="ud-rotate" class="btn btn--outlined" type="button"><Icon name="refresh" />Rexenerar a ligazón</button>
 
-      <h3 class="section-title">Nombre de usuario</h3>
+      <h3 class="section-title">Nome de usuario</h3>
       <form id="ud-rename" class="row" style="flex-wrap: nowrap; align-items: flex-start" novalidate>
         <div class="text-field" style="flex: 1; min-width: 0">
           <input
@@ -181,26 +181,26 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
             required
           />
           <label class="text-field__label" for="ud-username">Usuario</label>
-          <span class="text-field__supporting">No cambia su enlace de acceso.</span>
+          <span class="text-field__supporting">Non cambia a súa ligazón de acceso.</span>
         </div>
-        <button id="ud-rename-save" class="btn btn--tonal" type="submit" style="margin-top: 8px" disabled>Guardar</button>
+        <button id="ud-rename-save" class="btn btn--tonal" type="submit" style="margin-top: 8px" disabled>Gardar</button>
       </form>
 
       <label class="switch-row">
         <span class="list-item__content">
           <span class="list-item__headline">Administrador</span>
-          <span id="ud-admin-hint" class="list-item__supporting">Controla usuarios, productos, grupos, copias y ajustes.</span>
+          <span id="ud-admin-hint" class="list-item__supporting">Controla usuarios, produtos, grupos, copias e axustes.</span>
         </span>
         <input id="ud-admin" class="switch" type="checkbox" role="switch" />
       </label>
 
       <div class="row">
-        <button id="ud-remove-photo" class="btn btn--text" type="button"><Icon name="delete" />Quitar foto</button>
+        <button id="ud-remove-photo" class="btn btn--text" type="button"><Icon name="delete" />Quitar a foto</button>
         <button id="ud-disable" class="btn btn--text btn--danger" type="button"><Icon name="personRemove" />Desactivar</button>
       </div>
     </div>
     <div class="dialog__actions">
-      <button id="ud-close" class="btn btn--text" type="button">Cerrar</button>
+      <button id="ud-close" class="btn btn--text" type="button">Pechar</button>
     </div>
   </dialog>
 
@@ -221,13 +221,13 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
   <!-- Restaurar copia -->
   <dialog id="restore-dialog" class="dialog dialog--wide" aria-labelledby="restore-title">
     <form id="restore-form" method="dialog" novalidate>
-      <h2 id="restore-title" class="dialog__title">¿Restaurar copia?</h2>
+      <h2 id="restore-title" class="dialog__title">Restaurar a copia?</h2>
       <div class="stack">
         <p id="restore-source" class="dialog__body"></p>
         <ul class="steps">
-          <li>Se <strong>reemplazan todos los datos</strong> actuales por los de la copia.</li>
-          <li>Antes se guarda automáticamente una copia del estado actual.</li>
-          <li>Se cierran todas las sesiones: todos, también tú, tendréis que volver a entrar con vuestro enlace.</li>
+          <li><strong>Substitúense todos os datos</strong> actuais polos da copia.</li>
+          <li>Antes gárdase automaticamente unha copia do estado actual.</li>
+          <li>Péchanse todas as sesións: todos, ti tamén, teredes que volver entrar coa vosa ligazón.</li>
         </ul>
         <div class="text-field">
           <input id="restore-confirm-input" class="text-field__input" placeholder=" " autocomplete="off" autocapitalize="characters" spellcheck="false" />

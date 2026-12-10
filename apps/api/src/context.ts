@@ -47,6 +47,6 @@ export function requireUser(ctx: Ctx): UserRow {
 
 export function requireAdmin(ctx: Ctx): UserRow {
   const user = requireUser(ctx);
-  if (!ctx.isAdmin) throw new HttpError(403, 'not_admin', 'Solo para administradores.');
+  if (!ctx.isAdmin) throw new HttpError(403, 'not_admin', 'Só para administradores.');
   return user;
 }

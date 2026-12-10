@@ -19,14 +19,14 @@ const showHome = !noAvatar && !noHome;
 ---
 
 <!doctype html>
-<html lang="es">
+<html lang="gl">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f6faf7" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)" />
-    <meta name="description" content="Gastos recurrentes compartidos" />
+    <meta name="description" content="Gastos recorrentes compartidos" />
     <meta name="referrer" content="no-referrer" />
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -50,13 +50,13 @@ const showHome = !noAvatar && !noHome;
       }
       {
         showHome && (
-          <a id="appbar-home" class="icon-button" href="/" aria-label="Inicio: tus productos">
+          <a id="appbar-home" class="icon-button" href="/" aria-label="Inicio: os teus produtos">
             <Icon name="home" />
           </a>
         )
       }
       <h1 class:list={['top-app-bar__title', { 'top-app-bar__title--compact': showHome }]}><span>Cartiños</span></h1>
-      <button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Cambiar tema">
+      <button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Cambiar o tema">
         <Icon name="darkMode" />
         <Icon name="lightMode" />
       </button>
@@ -66,7 +66,7 @@ const showHome = !noAvatar && !noHome;
             <a id="appbar-groups" class="icon-button" href="/groups" aria-label="Grupos" hidden>
               <Icon name="groups" />
             </a>
-            <a id="appbar-notifications" class="icon-button" href="/notificaciones" aria-label="Notificaciones" hidden>
+            <a id="appbar-notifications" class="icon-button" href="/notificaciones" aria-label="Avisos" hidden>
               <Icon name="notifications" />
               <span class="badge" aria-hidden="true" hidden></span>
             </a>

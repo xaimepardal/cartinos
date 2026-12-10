@@ -41,7 +41,7 @@ test('cambio por defecto desde el próximo día de pago; cada cargo usa el preci
 
   const [n] = await notices(andrea);
   assert.deepEqual([n!.kind, n!.title, n!.body],
-    ['price_changed', 'Spotify cambia de precio', `Desde enero 2027 cuesta ${eur(1500)} al mes. Tu parte: ${eur(300)} (antes ${eur(200)}).`]);
+    ['price_changed', 'Spotify cambia de prezo', `Dende xaneiro de 2027 custa ${eur(1500)} ao mes. A túa parte: ${eur(300)} (antes ${eur(200)}).`]);
   assert.ok(!(await notices(juan)).some((x) => x.kind === 'price_changed'), 'la parte fija de juan no cambia');
   // El participante ve el historial, pero solo su share (regla 9).
   const view: ProductDetail = (await andrea.get(`/api/products/${p.id}`)).json;
@@ -78,7 +78,7 @@ test('mes en curso recalcula el cargo no pagado; pasado 400; programar y cancela
   assert.deepEqual(prices(cancelled), [['2026-12', 1000], ['2027-01', 1200]]);
   const [n] = await notices(andrea);
   assert.equal((await notices(andrea)).length, before + 1);
-  assert.equal(n!.body, `Desde febrero 2027 cuesta ${eur(1200)} al mes. Tu parte: ${eur(240)} (antes ${eur(260)}).`);
+  assert.equal(n!.body, `Dende febreiro de 2027 custa ${eur(1200)} ao mes. A túa parte: ${eur(240)} (antes ${eur(260)}).`);
   // Repetirlo es un no-op sin aviso.
   await edit({ monthlyCostCents: 1200, priceFrom: '2027-02' });
   assert.equal((await notices(andrea)).length, before + 1);

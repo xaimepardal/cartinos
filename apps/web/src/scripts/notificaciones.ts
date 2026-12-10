@@ -1,6 +1,6 @@
 import type { AppNotification, NotificationKind, NotificationListResponse } from '@cartinos/shared';
 import { iconSvg, type IconName } from '../lib/icons.ts';
-import { $, api, h, handleError, loadMe, parseServerDate, relativeTime, setUnreadCount, svg } from '../lib/ui.ts';
+import { $, api, formatDateTime, h, handleError, loadMe, parseServerDate, relativeTime, setUnreadCount, svg } from '../lib/ui.ts';
 
 const KIND_ICON: Record<NotificationKind, IconName> = {
   billing_due: 'event',
@@ -22,7 +22,6 @@ const KIND_ICON: Record<NotificationKind, IconName> = {
 
 const list = $('#notification-list');
 const more = $<HTMLButtonElement>('#more');
-const dateFmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeStyle: 'short' });
 let lastId: number | null = null;
 
 /**
@@ -52,9 +51,9 @@ function item(n: AppNotification): HTMLLIElement {
       h(
         'span',
         { class: 'list-item__content' },
-        h('span', { class: 'list-item__headline' }, n.read ? null : h('span', { class: 'visually-hidden' }, 'Sin leer: '), n.title),
+        h('span', { class: 'list-item__headline' }, n.read ? null : h('span', { class: 'visually-hidden' }, 'Sen ler: '), n.title),
         h('span', { class: 'list-item__supporting' }, n.body),
-        valid ? h('time', { class: 'notification__time', datetime: date.toISOString(), title: dateFmt.format(date) }, relativeTime(date)) : null,
+        valid ? h('time', { class: 'notification__time', datetime: date.toISOString(), title: formatDateTime(date) }, relativeTime(date)) : null,
       ),
       n.read ? null : h('span', { class: 'notification__dot', 'aria-hidden': 'true' }),
     ),
