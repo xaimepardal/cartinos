@@ -44,6 +44,8 @@ El esquema vigente está en `apps/api/migrations/*.sql` (0001–0004) y se descr
 
 25. **Historial de precios**: el precio de un producto se guarda por tramos (`product_prices`: producto, mes desde, precio). Cambiar el precio en el formulario pide **desde qué mes** rige (el mes en curso o uno futuro; por defecto el próximo día de pago pendiente). Cada cargo usa el precio vigente en **su** mes. Los cargos ya generados no cambian nunca, salvo el no pagado del mes en curso si el cambio rige desde ese mes (regla 6). Las partes en % siguen al precio. Las fijas no cambian, pero se valida que Σ partes ≤ precio en el tramo vigente y en los futuros. Aviso `price_changed` a los participantes con su nueva parte y el mes. El detalle muestra el historial, con el tramo futuro programado si lo hay, y se puede cancelar un cambio futuro volviendo a guardar el precio anterior desde ese mes.
 
+26. **Resumen personal** (`/resumen`, enlace en la top app bar o el perfil): por cada servicio propio o en el que participo (también archivados y pasados), cuánto he pagado en total, cuánto debo, mi % del precio vigente y el peso de ese servicio en mi gasto total; como propietario, lo que me ha costado a mí (precio de cada mes − partes de los demás, con el historial de precios) y lo que me deben. Totales abajo. Una sola petición `GET /me/summary` con consultas agregadas.
+
 ## Grupos
 
 Organizan productos y usuarios; no cambian quién paga ni quién debe (eso siguen siendo las shares).
