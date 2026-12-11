@@ -83,6 +83,20 @@ import Icon from '../components/Icon.astro';
       <span>Débenche <span id="total-owed" class="amount-owed">–</span></span>
     </div>
   </section>
+
+  <dialog id="push-prompt" class="dialog" aria-labelledby="push-prompt-title" aria-describedby="push-prompt-body">
+    <form method="dialog">
+      <h2 id="push-prompt-title" class="dialog__title">Queres avisos no móbil?</h2>
+      <p id="push-prompt-body" class="dialog__body">
+        Avisarémoste cando teñas un pago pendente, cando se marque un pago e cando cambie o prezo dun produto. Normalmente son
+        un ou dous avisos ao mes.
+      </p>
+      <div class="dialog__actions">
+        <button class="btn btn--text" value="later">Agora non</button>
+        <button id="push-prompt-ok" class="btn btn--text" type="button" autofocus>Activar avisos</button>
+      </div>
+    </form>
+  </dialog>
 </App>
 
 <script>

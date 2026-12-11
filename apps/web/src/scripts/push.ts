@@ -1,5 +1,7 @@
-import type { PushPublicKeyResponse, PushSubscriptionInput } from '@cartinos/shared';
+import { disablePush, enablePush, fetchPublicKey, isIos, isStandalone, pushSupported, registration, toInput } from '../lib/push.ts';
 import { $, api, handleError, HttpError, toast } from '../lib/ui.ts';
+
+export { disablePush };
 
 const row = $('#push-row');
 const toggle = $<HTMLInputElement>('#push-toggle');
@@ -10,54 +12,7 @@ function setStatus(text: string | null): void {
   status.hidden = !text;
 }
 
-function isIos(): boolean {
-  // iPadOS se presenta como Mac: se distingue por la pantalla táctil.
-  return /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-}
-
-function isStandalone(): boolean {
-  return (navigator as Navigator & { standalone?: boolean }).standalone === true || matchMedia('(display-mode: standalone)').matches;
-}
-
-function supported(): boolean {
-  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-}
-
-/** base64url → bytes (applicationServerKey). */
-function base64UrlToBytes(s: string): Uint8Array<ArrayBuffer> {
-  const b64 = s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=');
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-/** Registra (o recupera) el SW. Rechaza si falla, en vez de quedarse esperando a `ready`. */
-function registration(): Promise<ServiceWorkerRegistration> {
-  return navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
-}
-
-function toInput(sub: PushSubscription): PushSubscriptionInput {
-  const json = sub.toJSON();
-  const p256dh = json.keys?.['p256dh'];
-  const auth = json.keys?.['auth'];
-  if (!json.endpoint || !p256dh || !auth) throw new Error('O navegador devolveu unha subscrición incompleta.');
-  return { endpoint: json.endpoint, keys: { p256dh, auth } };
-}
-
 const DENIED = 'Bloqueaches os avisos para Cartiños. Para activalos, permite as notificacións deste sitio nos axustes do navegador e recarga a páxina.';
-
-let publicKey: string | null = null;
-
-/** null si el servidor no tiene VAPID configurado (503). */
-async function fetchPublicKey(): Promise<string | null> {
-  try {
-    return (await api<PushPublicKeyResponse>('GET', '/push/public-key')).publicKey;
-  } catch (err) {
-    if (err instanceof HttpError && err.status === 503) return null;
-    throw err;
-  }
-}
 
 export async function initPush(): Promise<void> {
   if (isIos() && !isStandalone()) {
@@ -65,11 +20,10 @@ export async function initPush(): Promise<void> {
     return;
   }
   row.hidden = false;
-  if (!supported()) return setStatus('Este navegador non admite avisos.');
+  if (!pushSupported()) return setStatus('Este navegador non admite avisos.');
 
   try {
-    publicKey = await fetchPublicKey();
-    if (publicKey === null) return setStatus('Avisos non configurados no servidor.');
+    if ((await fetchPublicKey()) === null) return setStatus('Avisos non configurados no servidor.');
     const sub = await (await registration()).pushManager.getSubscription();
     toggle.checked = sub !== null && Notification.permission === 'granted';
     // Reenvía la suscripción existente por si el servidor la perdió (alta idempotente por endpoint).
@@ -91,45 +45,17 @@ export async function initPush(): Promise<void> {
 }
 
 async function enable(): Promise<void> {
-  // requestPermission va primero, dentro del gesto del usuario (Safari lo exige).
-  const permission = await Notification.requestPermission();
-  if (permission !== 'granted') {
-    toggle.checked = false;
-    if (permission === 'denied') {
-      setStatus(DENIED);
-      toggle.disabled = true;
-    } else setStatus('Non se activaron os avisos: fai falta darlles permiso.');
-    return;
+  const result = await enablePush();
+  if (result === 'enabled') {
+    setStatus(null);
+    return toast('Avisos activados neste dispositivo');
   }
-  setStatus(null);
-  publicKey ??= await fetchPublicKey();
-  if (publicKey === null) {
-    toggle.checked = false;
-    return setStatus('Avisos non configurados no servidor.');
-  }
-  await registration();
-  const reg = await navigator.serviceWorker.ready; // subscribe() exige un SW activo
-  // Una suscripción previa con otra clave VAPID haría fallar subscribe().
-  await (await reg.pushManager.getSubscription())?.unsubscribe();
-  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(publicKey) });
-  try {
-    await api<void>('POST', '/push/subscriptions', toInput(sub));
-  } catch (err) {
-    await sub.unsubscribe().catch(() => {});
-    throw err;
-  }
-  toast('Avisos activados neste dispositivo');
-}
-
-/** Da de baja la suscripción de este dispositivo (local y en el servidor). */
-export async function disablePush(): Promise<void> {
-  if (!supported()) return;
-  const reg = await navigator.serviceWorker.getRegistration('/');
-  const sub = await reg?.pushManager.getSubscription();
-  if (!sub) return;
-  const { endpoint } = sub;
-  await sub.unsubscribe();
-  await api<void>('DELETE', '/push/subscriptions', { endpoint });
+  toggle.checked = false;
+  if (result === 'denied') {
+    setStatus(DENIED);
+    toggle.disabled = true;
+  } else if (result === 'unconfigured') setStatus('Avisos non configurados no servidor.');
+  else setStatus('Non se activaron os avisos: fai falta darlles permiso.');
 }
 
 toggle.addEventListener('change', async () => {

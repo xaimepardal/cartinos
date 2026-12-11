@@ -10,6 +10,7 @@ import {
   type RegisterResponse,
 } from '@cartinos/shared';
 import { productCard } from '../lib/products.ts';
+import { maybeAskPush } from './push-prompt.ts';
 import { createPinInput } from '../lib/pin.ts';
 import { $, api, copyText, formatUntil, handleError, HttpError, parseServerDate, renderQr, setAppBarMe, setAppBarUser, setFieldError } from '../lib/ui.ts';
 
@@ -27,6 +28,7 @@ async function init(): Promise<void> {
   }
   setAppBarMe(me);
   await showHome();
+  void maybeAskPush();
 }
 
 // ---- Registro ----
