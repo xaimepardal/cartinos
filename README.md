@@ -67,9 +67,9 @@ No perfil: foto, nome de usuario, a túa ligazón e QR (e rexeneala se se filtra
 
 ### Quedadas
 
-Menú → **Quedadas** (`/quedadas`). Crea un calendario e engade persoas. Cada unha marca os seus días como **libre** ou **ocupado** en *Marcar os meus*. En *Todos* resáltanse os días que ninguén ten ocupados, e máis forte se todos están libres. *Filtrar* mostra os días dunha persoa ou os libres para todas as que escollas. Toca un día para ver quen pode e **propoñer unha quedada**: avísase a todos e cada un vota Si ou Non.
+Menú → **Quedadas** (`/quedadas`). Ábrese o primeiro calendario; o despregable cambia a outro e o **+** crea un novo. Cada persoa marca os seus días como **libre** ou **ocupado**: tocando un día (*O teu día*) ou de seguido en *Marcar os meus*. En *Todos* o verde indica que ninguén está ocupado (máis forte se todos están libres) e o laranxa que alguén o está. *Filtrar* mostra os días dunha persoa ou os libres para todas as que escollas. Ao tocar un día ves quen pode e podes **propoñer unha quedada** (o día queda raiado): avísase a todos e cada un vota Si ou Non.
 
-Exemplo: bruno e carla xa marcaron o mes seguinte; ana marca o 5, o 12 e o 18, ve que o 12 está libre para os tres e propón *Cea de Nadal*.
+Exemplo: bruno e carla xa marcaron o mes seguinte; ana marca o 5 e o 18 en *Marcar os meus*, toca o 12, márcao libre, ve que o está para os tres e propón *Cea de Nadal*.
 
 <img src="docs/gifs/quedadas.gif" width="300" alt="Marcar días libres e propoñer unha quedada">
 

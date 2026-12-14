@@ -331,14 +331,13 @@ await scene('vpn', 'bruno', async (page) => {
 const day = (n) => `#grid button.cal-day:not(.cal-day--other):text-is("${n}")`;
 await scene('quedadas', 'ana', async (page) => {
   await page.ready('/quedadas');
-  await click(page, '#calendar-list a');
-  await page.waitForTimeout(1000);
   await click(page, '#next-month');
   await click(page, 'label:has-text("Marcar os meus")');
-  for (const n of [5, 12, 18]) await click(page, day(n));
+  for (const n of [5, 18]) await click(page, day(n));
   await click(page, 'label:has-text("Todos")');
   await page.waitForTimeout(800);
   await click(page, day(12));
+  await click(page, '#day-body button:text-is("Libre")');
   await type(page, '#meetup-title', 'Cea de Nadal');
   await click(page, '#propose-ok');
   await page.waitForTimeout(1200);
