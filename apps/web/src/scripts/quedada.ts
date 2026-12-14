@@ -126,9 +126,8 @@ function renderGrid(): void {
       : [swatch('Libre', '--md-sys-color-primary'), busySwatch('Ocupado')]), meetup);
 }
 
-async function mark(d: Day): Promise<void> {
+async function mark(d: Day, brush = radio('brush') as Brush): Promise<void> {
   if (d < today()) return toast('Non se poden marcar días pasados.');
-  const brush = radio('brush') as Brush;
   const mine = idx.get(me) ?? new Map<Day, DayStatus>();
   idx.set(me, mine);
   const prev = mine.get(d);
@@ -170,18 +169,40 @@ function renderFilter(): void {
 
 // ---- Día e quedadas ----
 
-function openDay(d: Day): void {
+/** O meu estado nese día: calquera membro, admin ou non, márcase aquí ou en "Marcar os meus". */
+function myDayRow(d: Day): HTMLElement {
+  const current = idx.get(me)?.get(d) ?? 'clear';
+  const option = (value: Brush, label: string) => {
+    const b = h('button', { type: 'button', class: 'btn btn--outlined', 'aria-pressed': String(current === value) }, label);
+    b.addEventListener('click', async () => {
+      await mark(d, value);
+      renderDayBody(d);
+    });
+    return b;
+  };
+  return h('div', { class: 'stack' },
+    h('p', { class: 'body-medium' }, h('strong', null, 'O teu día:')),
+    h('div', { class: 'vote-row', role: 'group', 'aria-label': 'O teu día' },
+      option('free', 'Libre'), option('busy', 'Ocupado'), option('clear', 'Sen marcar')));
+}
+
+function renderDayBody(d: Day): void {
   const all = cal.members.map((m) => m.user.id);
   const by = (s: DayStatus | undefined) => all.filter((u) => idx.get(u)?.get(d) === s);
-  $('#day-title').textContent = dayLabel(d, true).replace(/^./, (c) => c.toUpperCase());
   const line = (label: string, ids: number[]) => h('p', { class: 'body-medium' }, h('strong', null, `${label} (${ids.length}): `), names(ids));
   const meetups = cal.meetups.filter((m) => m.day === d);
   $('#day-body').replaceChildren(
+    ...(d >= today() ? [myDayRow(d)] : []),
     line('Libres', by('free')),
     line('Ocupados', by('busy')),
     line('Sen marcar', by(undefined)),
     ...(meetups.length ? [h('ul', { class: 'list' }, ...meetups.map(meetupItem))] : []),
   );
+}
+
+function openDay(d: Day): void {
+  $('#day-title').textContent = dayLabel(d, true).replace(/^./, (c) => c.toUpperCase());
+  renderDayBody(d);
   const future = d >= today();
   $('#propose').hidden = !future;
   $('#propose-ok').hidden = !future;
