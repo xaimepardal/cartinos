@@ -20,6 +20,7 @@ const KIND_ICON: Record<NotificationKind, IconName> = {
   vpn_removed: 'vpnKey',
   admin_message: 'campaign',
   credit_refunded: 'savings',
+  meetup_proposed: 'event',
 };
 
 const list = $('#notification-list');

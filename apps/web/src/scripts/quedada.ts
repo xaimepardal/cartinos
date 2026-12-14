@@ -1,0 +1,337 @@
+// Regla 32: un calendario de quedadas. Vistas: todos (ninguén ocupado), filtro por persoas (todas libres) e as miñas marcas.
+import {
+  addMonths,
+  availableForAll,
+  countDay,
+  freeForAll,
+  indexMarks,
+  monthGrid,
+  todayOf,
+  WEEKDAYS_GL,
+  type CalendarDetail,
+  type Day,
+  type DayStatus,
+  type MarkIndex,
+  type Meetup,
+  type Period,
+} from '@cartinos/shared';
+import { iconSvg } from '../lib/icons.ts';
+import { $, api, confirmDialog, h, handleError, loadMe, monthLabel, svg, toast, userAvatar } from '../lib/ui.ts';
+import { attachUserSearch } from '../lib/user-search.ts';
+import { dayLabel } from '../lib/calendar.ts';
+
+type Mode = 'all' | 'filter' | 'mine';
+type Brush = DayStatus | 'clear';
+
+const id = Number(new URLSearchParams(location.search).get('id'));
+let me = 0;
+let cal: CalendarDetail;
+let idx: MarkIndex = new Map();
+let month: Period;
+let mode: Mode = 'all';
+const selected = new Set<number>();
+
+const grid = $('#grid');
+const dayDialog = $<HTMLDialogElement>('#day-dialog');
+const radio = (name: string) => ($<HTMLInputElement>(`input[name=${name}]:checked`).value);
+const nameOf = (userId: number) => cal.members.find((m) => m.user.id === userId)?.user.username ?? 'alguén';
+const names = (ids: number[]) => (ids.length ? ids.map(nameOf).join(', ') : '—');
+const today = () => todayOf(new Date());
+
+async function load(): Promise<void> {
+  cal = await api<CalendarDetail>('GET', `/calendars/${id}${month ? `?month=${month}` : ''}`);
+  month = cal.month;
+  idx = indexMarks(cal.marks);
+  for (const s of selected) if (!cal.members.some((m) => m.user.id === s)) selected.delete(s);
+  render();
+}
+
+const reload = () => load().catch(handleError);
+
+function render(): void {
+  $('#calendar-name').textContent = cal.name;
+  document.title = `${cal.name} · Cartiños`;
+  $('#rename').hidden = !cal.isAdmin;
+  $('#delete').hidden = !cal.isAdmin;
+  $('#add-member').hidden = !cal.isAdmin;
+  renderGrid();
+  renderFilter();
+  renderMeetups();
+  renderMembers();
+}
+
+// ---- Calendario ----
+
+/** Clase de cor e descrición accesible dun día segundo a vista. */
+function dayState(d: Day): { cls: string | null; text: string } {
+  const all = cal.members.map((m) => m.user.id);
+  if (mode === 'mine') {
+    const s = idx.get(me)?.get(d);
+    return { cls: s ?? null, text: s === 'free' ? 'libre' : s === 'busy' ? 'ocupado' : 'sen marcar' };
+  }
+  if (mode === 'filter' && selected.size === 1) {
+    const [only] = selected;
+    const s = idx.get(only!)?.get(d);
+    return { cls: s ?? null, text: `${nameOf(only!)}: ${s === 'free' ? 'libre' : s === 'busy' ? 'ocupado' : 'sen marcar'}` };
+  }
+  if (mode === 'filter') {
+    const c = countDay(idx, selected.size ? [...selected] : all, d);
+    return { cls: freeForAll(c) ? 'free' : null, text: freeForAll(c) ? 'libre para todas' : `${c.free} libres` };
+  }
+  const c = countDay(idx, all, d);
+  return {
+    cls: freeForAll(c) ? 'free' : availableForAll(c) ? 'ok' : null,
+    text: `${c.free} libres, ${c.busy} ocupados, ${c.unmarked} sen marcar`,
+  };
+}
+
+function renderGrid(): void {
+  $('#month-label').textContent = monthLabel(month);
+  const meetupDays = new Set(cal.meetups.map((m) => m.day));
+  const t = today();
+  const cells: HTMLElement[] = WEEKDAYS_GL.map((w) => h('span', { class: 'cal-grid__weekday', 'aria-hidden': 'true' }, w.slice(0, 2)));
+  for (const d of monthGrid(month)) {
+    const { cls, text } = dayState(d);
+    const extra = meetupDays.has(d) ? ', hai quedada proposta' : '';
+    const btn = h('button', { type: 'button', class: 'cal-day', 'aria-label': `${dayLabel(d)}: ${text}${extra}` }, String(Number(d.slice(8))));
+    btn.classList.toggle('cal-day--other', !d.startsWith(month));
+    btn.classList.toggle('cal-day--past', d < t);
+    btn.classList.toggle('cal-day--today', d === t);
+    btn.classList.toggle('cal-day--meetup', meetupDays.has(d));
+    // Os días pasados non levan cor: xa non se pode quedar.
+    if (cls && d >= t) btn.classList.add(`cal-day--${cls}`);
+    btn.addEventListener('click', () => (mode === 'mine' ? mark(d) : openDay(d)));
+    cells.push(btn);
+  }
+  grid.replaceChildren(...cells);
+
+  const swatch = (label: string, v: string) => {
+    const s = h('span', null, label);
+    s.style.setProperty('--swatch', `var(${v})`);
+    return s;
+  };
+  const free = swatch('Libre', '--md-sys-color-primary');
+  const busy = swatch('Ocupado', '--md-sys-color-error-container');
+  $('#legend').replaceChildren(...(mode === 'all'
+    ? [swatch('Todos libres', '--md-sys-color-primary'), swatch('Ninguén ocupado', '--md-sys-color-primary-container')]
+    : mode === 'filter' && selected.size !== 1 ? [swatch('Libre para todas', '--md-sys-color-primary')] : [free, busy]));
+}
+
+async function mark(d: Day): Promise<void> {
+  if (d < today()) return toast('Non se poden marcar días pasados.');
+  const brush = radio('brush') as Brush;
+  const mine = idx.get(me) ?? new Map<Day, DayStatus>();
+  idx.set(me, mine);
+  const prev = mine.get(d);
+  if (brush === 'clear') mine.delete(d);
+  else mine.set(d, brush);
+  renderGrid();
+  try {
+    await api('PUT', `/calendars/${id}/marks`, { days: [d], status: brush === 'clear' ? null : brush });
+    cal.marks = [...cal.marks.filter((m) => !(m.userId === me && m.day === d)), ...(brush === 'clear' ? [] : [{ userId: me, day: d, status: brush }])];
+  } catch (err) {
+    if (prev) mine.set(d, prev);
+    else mine.delete(d);
+    renderGrid();
+    handleError(err);
+  }
+}
+
+function renderFilter(): void {
+  $('#filter-bar').hidden = mode !== 'filter';
+  $('#mine-bar').hidden = mode !== 'mine';
+  const chip = (label: string, pressed: boolean, onClick: () => void) => {
+    const b = h('button', { type: 'button', class: 'chip chip--plain chip--action', 'aria-pressed': String(pressed) }, label);
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  $('#filter-chips').replaceChildren(
+    chip('Todas', selected.size === 0, () => {
+      selected.clear();
+      renderFilter();
+      renderGrid();
+    }),
+    ...cal.members.map((m) => chip(m.user.username, selected.has(m.user.id), () => {
+      if (!selected.delete(m.user.id)) selected.add(m.user.id);
+      renderFilter();
+      renderGrid();
+    })),
+  );
+}
+
+// ---- Día e quedadas ----
+
+function openDay(d: Day): void {
+  const all = cal.members.map((m) => m.user.id);
+  const by = (s: DayStatus | undefined) => all.filter((u) => idx.get(u)?.get(d) === s);
+  $('#day-title').textContent = dayLabel(d, true).replace(/^./, (c) => c.toUpperCase());
+  const line = (label: string, ids: number[]) => h('p', { class: 'body-medium' }, h('strong', null, `${label} (${ids.length}): `), names(ids));
+  const meetups = cal.meetups.filter((m) => m.day === d);
+  $('#day-body').replaceChildren(
+    line('Libres', by('free')),
+    line('Ocupados', by('busy')),
+    line('Sen marcar', by(undefined)),
+    ...(meetups.length ? [h('ul', { class: 'list' }, ...meetups.map(meetupItem))] : []),
+  );
+  const future = d >= today();
+  $('#propose').hidden = !future;
+  $('#propose-ok').hidden = !future;
+  $<HTMLInputElement>('#meetup-title').value = '';
+  dayDialog.returnValue = '';
+  dayDialog.showModal();
+  dayDialog.addEventListener('close', async () => {
+    if (dayDialog.returnValue !== 'propose') return;
+    try {
+      await api<Meetup>('POST', `/calendars/${id}/meetups`, { day: d, title: $<HTMLInputElement>('#meetup-title').value.trim() });
+      toast('Quedada proposta');
+      await load();
+    } catch (err) {
+      handleError(err);
+    }
+  }, { once: true });
+}
+
+function meetupItem(m: Meetup): HTMLLIElement {
+  const mine = m.yes.includes(me) ? 'yes' : m.no.includes(me) ? 'no' : null;
+  const vote = (answer: 'yes' | 'no', label: string) => {
+    const b = h('button', { type: 'button', class: 'btn btn--outlined', 'aria-pressed': String(mine === answer) }, `${label} (${m[answer].length})`);
+    b.addEventListener('click', async () => {
+      try {
+        await api('PUT', `/calendars/${id}/meetups/${m.id}/vote`, { answer: mine === answer ? null : answer });
+        await load();
+        if (dayDialog.open) dayDialog.close();
+      } catch (err) {
+        handleError(err);
+      }
+    });
+    return b;
+  };
+  const canDelete = cal.isAdmin || m.proposedBy === me;
+  const del = canDelete ? h('button', { type: 'button', class: 'icon-button', 'aria-label': `Borrar a quedada ${m.title}` }, svg(iconSvg('delete'))) : null;
+  del?.addEventListener('click', async () => {
+    if (!(await ask('Borrar a quedada?', `«${m.title}» do ${dayLabel(m.day)}. Bórranse tamén os votos.`))) return;
+    try {
+      await api('DELETE', `/calendars/${id}/meetups/${m.id}`);
+      await load();
+    } catch (err) {
+      handleError(err);
+    }
+  });
+  return h('li', { class: 'list-item' },
+    h('span', { class: 'list-item__content' },
+      h('span', { class: 'list-item__headline' }, m.title),
+      h('span', { class: 'list-item__supporting' }, `${dayLabel(m.day)} · propúxoa ${nameOf(m.proposedBy)}`),
+      h('span', { class: 'list-item__supporting' }, `Si: ${names(m.yes)} · Non: ${names(m.no)}`),
+      h('span', { class: 'vote-row' }, vote('yes', 'Si'), vote('no', 'Non'))),
+    del);
+}
+
+function renderMeetups(): void {
+  const upcoming = cal.meetups.filter((m) => m.day >= today());
+  $('#meetup-list').replaceChildren(...upcoming.map(meetupItem));
+  $('#meetup-list').hidden = upcoming.length === 0;
+  $('#meetups-empty').hidden = upcoming.length > 0;
+}
+
+// ---- Persoas ----
+
+function renderMembers(): void {
+  $('#member-list').replaceChildren(...cal.members.map((m) => {
+    const actions: HTMLElement[] = [];
+    if (cal.isAdmin) {
+      const toggle = h('button', { type: 'button', class: 'btn btn--text' }, m.isAdmin ? 'Quitar admin' : 'Facer admin');
+      toggle.addEventListener('click', () => act(() => api('PATCH', `/calendars/${id}/members/${m.user.id}`, { isAdmin: !m.isAdmin })));
+      actions.push(toggle);
+      if (m.user.id !== me) {
+        const remove = h('button', { type: 'button', class: 'icon-button', 'aria-label': `Quitar a ${m.user.username}` }, svg(iconSvg('personRemove')));
+        remove.addEventListener('click', async () => {
+          if (await ask(`Quitar a ${m.user.username}?`, 'Bórranse as súas marcas e votos neste calendario.')) {
+            await act(() => api('DELETE', `/calendars/${id}/members/${m.user.id}`));
+          }
+        });
+        actions.push(remove);
+      }
+    }
+    return h('li', { class: 'list-item' },
+      userAvatar(m.user, 'avatar--sm'),
+      h('span', { class: 'list-item__content' },
+        h('span', { class: 'list-item__headline' }, m.user.username),
+        m.isAdmin ? h('span', { class: 'list-item__supporting' }, 'Administrador') : null),
+      ...actions);
+  }));
+}
+
+async function act(fn: () => Promise<unknown>): Promise<void> {
+  try {
+    await fn();
+    await load();
+  } catch (err) {
+    handleError(err);
+  }
+}
+
+function ask(title: string, body: string): Promise<boolean> {
+  $('#confirm-title').textContent = title;
+  $('#confirm-body').textContent = body;
+  return confirmDialog($<HTMLDialogElement>('#confirm-dialog'));
+}
+
+// ---- Eventos ----
+
+for (const input of document.querySelectorAll<HTMLInputElement>('input[name=mode]')) {
+  input.addEventListener('change', () => {
+    mode = radio('mode') as Mode;
+    renderFilter();
+    renderGrid();
+  });
+}
+$('#prev-month').addEventListener('click', () => ((month = addMonths(month, -1)), reload()));
+$('#next-month').addEventListener('click', () => ((month = addMonths(month, 1)), reload()));
+
+$('#rename').addEventListener('click', async () => {
+  const input = $<HTMLInputElement>('#rename-input');
+  input.value = cal.name;
+  if (!(await confirmDialog($<HTMLDialogElement>('#rename-dialog')))) return;
+  await act(() => api('PATCH', `/calendars/${id}`, { name: input.value.trim() }));
+});
+
+$('#leave').addEventListener('click', async () => {
+  if (!(await ask('Saír do calendario?', 'Bórranse as túas marcas e votos. Se es a última persoa, bórrase o calendario.'))) return;
+  try {
+    await api('DELETE', `/calendars/${id}/members/${me}`);
+    location.href = '/quedadas';
+  } catch (err) {
+    handleError(err);
+  }
+});
+
+$('#delete').addEventListener('click', async () => {
+  if (!(await ask('Borrar o calendario?', 'Bórranse para todos as marcas e as quedadas. Non se pode desfacer.'))) return;
+  try {
+    await api('DELETE', `/calendars/${id}`);
+    location.href = '/quedadas';
+  } catch (err) {
+    handleError(err);
+  }
+});
+
+attachUserSearch({
+  input: $<HTMLInputElement>('#search'),
+  results: $('#search-results'),
+  exclude: () => new Set(cal.members.map((m) => m.user.id)),
+  onPick: (u) => void act(() => api('POST', `/calendars/${id}/members`, { userId: u.id })),
+});
+
+async function init(): Promise<void> {
+  try {
+    me = (await loadMe()).user.id;
+    await load();
+    $('#calendar').hidden = false;
+  } catch (err) {
+    handleError(err);
+  } finally {
+    $('#loading').hidden = true;
+  }
+}
+
+void init();

@@ -337,7 +337,8 @@ export type NotificationKind =
   | 'vpn_updated'
   | 'vpn_removed'
   | 'admin_message'
-  | 'credit_refunded';
+  | 'credit_refunded'
+  | 'meetup_proposed';
 
 export type AppNotification = {
   id: number;

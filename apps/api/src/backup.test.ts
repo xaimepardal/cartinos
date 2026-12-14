@@ -251,10 +251,10 @@ test('regla 31: lo pagado y el saldo a favor van en la copia; las copias 0003–
   assert.equal((await admin.post(`/api/shares/${share}/advance`, { amountCents: 900 })).json.creditCents, 100);
   const before = await snapshot();
   const file = await gunzipJson(await download(((await admin.post('/api/admin/backups')).json as BackupInfo).id));
-  assert.equal(file.migration, '0010');
+  assert.equal(file.migration, SCHEMA_MIGRATION);
   assert.deepEqual(file.tables.shares.map((r: { credit_cents: number }) => r.credit_cents), [100]);
 
-  // Ida y vuelta 0010: igual.
+  // Ida y vuelta: igual.
   assert.equal((await upload(admin, await gzip(JSON.stringify(file)))).status, 204);
   await relogin();
   assert.deepEqual(await snapshot(), before);

@@ -1946,3 +1946,226 @@ fieldset.segmented {
   pointer-events: none;
   opacity: 0.9;
 }
+
+/* ---- Navegación principal (regla 32): na barra en pantallas anchas, caixón lateral en móbil ---- */
+
+.app-nav {
+  display: none;
+}
+
+.nav-drawer {
+  margin: 0;
+  width: min(85vw, 320px);
+  height: 100dvh;
+  max-height: none;
+  padding: 16px 12px;
+  border: 0;
+  border-radius: 0 var(--md-sys-shape-corner-large) var(--md-sys-shape-corner-large) 0;
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+}
+
+.nav-drawer[open] {
+  animation: nav-drawer-in var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing-emphasized-decelerate);
+}
+
+.nav-drawer::backdrop {
+  background: color-mix(in oklch, var(--md-sys-color-scrim) 40%, transparent);
+}
+
+@keyframes nav-drawer-in {
+  from { transform: translateX(-100%); }
+}
+
+.nav-drawer__brand {
+  padding: 8px 16px 16px;
+  font: var(--md-sys-typescale-title-large);
+}
+
+.nav-drawer__list {
+  display: grid;
+  gap: 4px;
+}
+
+.nav-drawer__link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 16px;
+  border-radius: var(--md-sys-shape-corner-full);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-label-large);
+  text-decoration: none;
+}
+
+.nav-drawer__link:hover {
+  background: color-mix(in oklch, var(--md-sys-color-on-surface) var(--md-sys-state-hover), transparent);
+}
+
+.nav-drawer__link[aria-current='page'] {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+@media (min-width: 720px) {
+  .nav-open {
+    display: none;
+  }
+
+  .top-app-bar__title {
+    flex: 0 1 auto;
+  }
+
+  .app-nav:not([hidden]) {
+    display: flex;
+    flex: 1;
+    gap: 4px;
+  }
+
+  .app-nav__link {
+    display: grid;
+    place-items: center;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: var(--md-sys-shape-corner-full);
+    color: var(--md-sys-color-on-surface-variant);
+    font: var(--md-sys-typescale-label-large);
+    text-decoration: none;
+  }
+
+  .app-nav__link:hover {
+    background: color-mix(in oklch, var(--md-sys-color-on-surface) var(--md-sys-state-hover), transparent);
+  }
+
+  .app-nav__link[aria-current='page'] {
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+  }
+}
+
+/* ---- Calendario de quedadas (regla 32) ---- */
+
+.cal-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cal-toolbar__month {
+  font: var(--md-sys-typescale-title-medium);
+}
+
+.cal-toolbar__month::first-letter {
+  text-transform: uppercase;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cal-grid__weekday {
+  padding-bottom: 4px;
+  text-align: center;
+  font: var(--md-sys-typescale-label-medium);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.cal-day {
+  --cal-bg: var(--md-sys-color-surface);
+  --cal-fg: var(--md-sys-color-on-surface);
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(40px, 11vw, 56px);
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--cal-bg);
+  color: var(--cal-fg);
+  font: var(--md-sys-typescale-title-small);
+  cursor: pointer;
+}
+
+.cal-day:hover {
+  background: color-mix(in oklch, var(--md-sys-color-on-surface) var(--md-sys-state-hover), var(--cal-bg));
+}
+
+.cal-day:focus-visible {
+  outline-offset: 2px;
+}
+
+.cal-day--other { opacity: 0.4; }
+.cal-day--past { opacity: 0.45; }
+.cal-day--today { box-shadow: inset 0 0 0 2px var(--md-sys-color-primary); }
+
+/* Dispoñible (ninguén ocupado): verde suave; todos libres: verde forte. Ocupado: erro. */
+.cal-day--ok {
+  --cal-bg: var(--md-sys-color-primary-container);
+  --cal-fg: var(--md-sys-color-on-primary-container);
+}
+
+.cal-day--free {
+  --cal-bg: var(--md-sys-color-primary);
+  --cal-fg: var(--md-sys-color-on-primary);
+}
+
+.cal-day--busy {
+  --cal-bg: var(--md-sys-color-error-container);
+  --cal-fg: var(--md-sys-color-on-error-container);
+}
+
+/* Punto: hai quedada proposta ese día. */
+.cal-day--meetup::after {
+  content: '';
+  position: absolute;
+  bottom: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font: var(--md-sys-typescale-body-small);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.cal-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  border-radius: 4px;
+  background: var(--swatch);
+}
+
+.chip[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.stack > .segmented {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.vote-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn[aria-pressed='true'] {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}

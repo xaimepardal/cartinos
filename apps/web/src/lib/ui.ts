@@ -76,6 +76,11 @@ export function setAppBarUser(user: UserPublic): void {
   link.hidden = false;
   const bell = document.getElementById('appbar-notifications');
   if (bell) bell.hidden = false;
+  // La navegación entre secciones solo tiene sentido con sesión.
+  for (const id of ['app-nav', 'nav-open']) {
+    const el = document.getElementById(id);
+    if (el) el.hidden = false;
+  }
 }
 
 /** Contador de notificaciones no leídas en la campana de la barra superior. */
