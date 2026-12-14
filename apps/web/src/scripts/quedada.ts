@@ -9,6 +9,8 @@ import {
   todayOf,
   WEEKDAYS_GL,
   type CalendarDetail,
+  type CalendarListResponse,
+  type CalendarSummary,
   type Day,
   type DayStatus,
   type MarkIndex,
@@ -23,11 +25,13 @@ import { dayLabel } from '../lib/calendar.ts';
 type Mode = 'all' | 'filter' | 'mine';
 type Brush = DayStatus | 'clear';
 
-const id = Number(new URLSearchParams(location.search).get('id'));
+let id = 0;
+let calendars: CalendarSummary[] = [];
+const select = $<HTMLSelectElement>('#calendar-select');
 let me = 0;
 let cal: CalendarDetail;
 let idx: MarkIndex = new Map();
-let month: Period;
+let month: Period | undefined;
 let mode: Mode = 'all';
 const selected = new Set<number>();
 
@@ -49,8 +53,7 @@ async function load(): Promise<void> {
 const reload = () => load().catch(handleError);
 
 function render(): void {
-  $('#calendar-name').textContent = cal.name;
-  document.title = `${cal.name} · Cartiños`;
+  renderSelect();
   $('#rename').hidden = !cal.isAdmin;
   $('#delete').hidden = !cal.isAdmin;
   $('#add-member').hidden = !cal.isAdmin;
@@ -86,15 +89,15 @@ function dayState(d: Day): { cls: string | null; text: string } {
 }
 
 function renderGrid(): void {
-  $('#month-label').textContent = monthLabel(month);
+  $('#month-label').textContent = monthLabel(cal.month);
   const meetupDays = new Set(cal.meetups.map((m) => m.day));
   const t = today();
   const cells: HTMLElement[] = WEEKDAYS_GL.map((w) => h('span', { class: 'cal-grid__weekday', 'aria-hidden': 'true' }, w.slice(0, 2)));
-  for (const d of monthGrid(month)) {
+  for (const d of monthGrid(cal.month)) {
     const { cls, text } = dayState(d);
     const extra = meetupDays.has(d) ? ', hai quedada proposta' : '';
     const btn = h('button', { type: 'button', class: 'cal-day', 'aria-label': `${dayLabel(d)}: ${text}${extra}` }, String(Number(d.slice(8))));
-    btn.classList.toggle('cal-day--other', !d.startsWith(month));
+    btn.classList.toggle('cal-day--other', !d.startsWith(cal.month));
     btn.classList.toggle('cal-day--past', d < t);
     btn.classList.toggle('cal-day--today', d === t);
     btn.classList.toggle('cal-day--meetup', meetupDays.has(d));
@@ -291,14 +294,17 @@ for (const input of document.querySelectorAll<HTMLInputElement>('input[name=mode
     renderGrid();
   });
 }
-$('#prev-month').addEventListener('click', () => ((month = addMonths(month, -1)), reload()));
-$('#next-month').addEventListener('click', () => ((month = addMonths(month, 1)), reload()));
+$('#prev-month').addEventListener('click', () => ((month = addMonths(cal.month, -1)), reload()));
+$('#next-month').addEventListener('click', () => ((month = addMonths(cal.month, 1)), reload()));
 
 $('#rename').addEventListener('click', async () => {
   const input = $<HTMLInputElement>('#rename-input');
   input.value = cal.name;
   if (!(await confirmDialog($<HTMLDialogElement>('#rename-dialog')))) return;
-  await act(() => api('PATCH', `/calendars/${id}`, { name: input.value.trim() }));
+  await act(async () => {
+    await api('PATCH', `/calendars/${id}`, { name: input.value.trim() });
+    await loadList();
+  });
 });
 
 $('#leave').addEventListener('click', async () => {
@@ -328,10 +334,56 @@ attachUserSearch({
   onPick: (u) => void act(() => api('POST', `/calendars/${id}/members`, { userId: u.id })),
 });
 
+// ---- Varios calendarios: o primeiro por defecto, despregable e crear ----
+
+async function loadList(): Promise<void> {
+  calendars = (await api<CalendarListResponse>('GET', '/calendars')).calendars;
+}
+
+function renderSelect(): void {
+  select.replaceChildren(...calendars.map((c) => h('option', { value: String(c.id) }, c.name)));
+  select.value = String(id);
+}
+
+/** Cambia de calendario (mes en curso e sen filtro). */
+async function show(calendarId: number): Promise<void> {
+  id = calendarId;
+  month = undefined;
+  selected.clear();
+  history.replaceState(null, '', `/quedadas?id=${id}`);
+  await load();
+}
+
+select.addEventListener('change', () => void show(Number(select.value)).catch(handleError));
+
+const createDialog = $<HTMLDialogElement>('#create-dialog');
+for (const btn of document.querySelectorAll('.new-calendar')) {
+  btn.addEventListener('click', async () => {
+    const input = $<HTMLInputElement>('#create-name');
+    input.value = '';
+    if (!(await confirmDialog(createDialog)) || !input.value.trim()) return;
+    try {
+      const created = await api<CalendarDetail>('POST', '/calendars', { name: input.value.trim() });
+      await loadList();
+      $('#empty').hidden = true;
+      await show(created.id);
+      $('#calendar').hidden = false;
+    } catch (err) {
+      handleError(err);
+    }
+  });
+}
+
 async function init(): Promise<void> {
   try {
-    me = (await loadMe()).user.id;
-    await load();
+    const [m] = await Promise.all([loadMe(), loadList()]);
+    me = m.user.id;
+    if (calendars.length === 0) {
+      $('#empty').hidden = false;
+      return;
+    }
+    const wanted = Number(new URLSearchParams(location.search).get('id'));
+    await show(calendars.some((c) => c.id === wanted) ? wanted : calendars[0]!.id);
     $('#calendar').hidden = false;
   } catch (err) {
     handleError(err);
@@ -341,3 +393,13 @@ async function init(): Promise<void> {
 }
 
 void init();
+
+// Enter nun campo dun diálogo fai a acción principal (en method=dialog o primeiro botón, Cancelar, gañaría).
+for (const [dialogId, value] of [['create-dialog', 'confirm'], ['rename-dialog', 'confirm'], ['day-dialog', 'propose']] as const) {
+  const dialog = $<HTMLDialogElement>(`#${dialogId}`);
+  dialog.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement)) return;
+    e.preventDefault();
+    dialog.close(value);
+  });
+}

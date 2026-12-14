@@ -1,38 +1,8 @@
 ---
 import App from '../layouts/App.astro';
-import Icon from '../components/Icon.astro';
+import Quedadas from '../components/Quedadas.astro';
 ---
 
 <App title="Quedadas">
-  <p id="loading" class="loading">Cargando…</p>
-
-  <section id="calendars" class="stack" hidden aria-labelledby="calendars-title">
-    <h2 id="calendars-title" class="headline">Quedadas</h2>
-    <ul id="calendar-list" class="list" aria-label="Calendarios"></ul>
-    <div id="empty" class="empty-state" hidden>
-      <Icon name="groups" />
-      <p class="headline">Aínda non tes calendarios</p>
-      <p class="body-medium">Crea un co botón +, engade a xente e marcade os días libres para atopar cando quedar.</p>
-    </div>
-    <button id="new-calendar" class="fab" type="button" aria-label="Novo calendario"><Icon name="add" /></button>
-  </section>
-
-  <dialog id="create-dialog" class="dialog" aria-labelledby="create-title">
-    <form id="create-form" method="dialog" novalidate>
-      <h2 id="create-title" class="dialog__title">Novo calendario</h2>
-      <div class="text-field">
-        <input id="calendar-name" class="text-field__input" placeholder=" " maxlength="60" autocomplete="off" required />
-        <label class="text-field__label" for="calendar-name">Nome</label>
-        <span class="text-field__supporting">Despois poderás engadir a xente.</span>
-      </div>
-      <div class="dialog__actions">
-        <button class="btn btn--text" value="cancel" formnovalidate>Cancelar</button>
-        <button id="create-ok" class="btn btn--text" value="confirm">Crear</button>
-      </div>
-    </form>
-  </dialog>
+  <Quedadas />
 </App>
-
-<script>
-  import '../scripts/quedadas.ts';
-</script>

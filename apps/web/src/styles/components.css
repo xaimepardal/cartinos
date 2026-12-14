@@ -2180,3 +2180,7 @@ fieldset.segmented {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
+
+.day-propose {
+  margin-top: 16px;
+}
