@@ -15,6 +15,13 @@ interface Props {
   wide?: boolean;
 }
 const { title, back, noAvatar = false, wide = false } = Astro.props;
+// Sección activa da navegación principal (regla 32).
+const path = Astro.url.pathname;
+const section = /^\/quedadas?(\/|$)/.test(path) ? 'quedadas' : /^\/(product|resumen)?(\/|$)/.test(path) ? 'subs' : null;
+const NAV = [
+  { id: 'subs', href: '/', label: 'Subscricións', icon: 'receipt' },
+  { id: 'quedadas', href: '/quedadas', label: 'Quedadas', icon: 'groups' },
+] as const;
 ---
 
 <!doctype html>
@@ -42,6 +49,13 @@ const { title, back, noAvatar = false, wide = false } = Astro.props;
     <div class="beta-ribbon" aria-hidden="true">En probas</div>
     <header class="top-app-bar">
       {
+        !noAvatar && !back && (
+          <button id="nav-open" class="icon-button nav-open" type="button" aria-label="Menú" aria-controls="nav-drawer" hidden>
+            <Icon name="menu" />
+          </button>
+        )
+      }
+      {
         back ? (
           <a class="icon-button" href={back} aria-label="Volver">
             <Icon name="back" />
@@ -49,6 +63,17 @@ const { title, back, noAvatar = false, wide = false } = Astro.props;
         ) : null
       }
       <h1 class="top-app-bar__title"><a class="top-app-bar__brand" href="/" title="Inicio"><Logo /></a></h1>
+      {
+        !noAvatar && (
+          <nav id="app-nav" class="app-nav" aria-label="Secciones" hidden>
+            {NAV.map((n) => (
+              <a class="app-nav__link" href={n.href} aria-current={section === n.id ? 'page' : undefined}>
+                {n.label}
+              </a>
+            ))}
+          </nav>
+        )
+      }
       <button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Cambiar o tema">
         <Icon name="darkMode" />
         <Icon name="lightMode" />
@@ -65,6 +90,21 @@ const { title, back, noAvatar = false, wide = false } = Astro.props;
         )
       }
     </header>
+    {
+      !noAvatar && (
+        <dialog id="nav-drawer" class="nav-drawer" aria-label="Menú">
+          <div class="nav-drawer__brand"><Logo /></div>
+          <nav class="nav-drawer__list" aria-label="Secciones">
+            {NAV.map((n) => (
+              <a class="nav-drawer__link" href={n.href} aria-current={section === n.id ? 'page' : undefined}>
+                <Icon name={n.icon} />
+                {n.label}
+              </a>
+            ))}
+          </nav>
+        </dialog>
+      )
+    }
     <main class:list={['page', { 'page--wide': wide }]}>
       <slot />
     </main>
@@ -72,6 +112,7 @@ const { title, back, noAvatar = false, wide = false } = Astro.props;
     <script>
       import '../scripts/sw-register.ts';
       import '../scripts/theme.ts';
+      import '../scripts/nav.ts';
     </script>
   </body>
 </html>
