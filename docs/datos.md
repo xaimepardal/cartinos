@@ -137,8 +137,8 @@ Fuera de D1:
 | Almacén | Contenido |
 |---|---|
 | KV `BACKUPS` | Contenido de las copias `.json.gz` (sin imágenes). El listado sale de la tabla `backups` de D1 (migración 0007), porque `kv.list` es eventualmente consistente. Los metadatos (tipo, fecha, tamaño, filas) permiten listarlas sin leerlas. |
-| Secrets del Worker | `CARTINOS_SECRET`, `VAPID_PRIVATE_KEY` |
-| Vars del Worker | `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` |
+| Secrets del Worker | `CARTINOS_SECRET`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` |
+| Vars del Worker | `VAPID_PUBLIC_KEY` |
 
 ## Migraciones
 

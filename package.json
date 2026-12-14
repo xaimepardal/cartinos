@@ -31,5 +31,6 @@
   "allowScripts": {
     "esbuild": true,
     "workerd": true
-  }
+  },
+  "license": "MIT"
 }

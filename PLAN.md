@@ -2,7 +2,7 @@
 
 Gastos recurrentes compartidos. Un usuario crea un producto (p. ej. Spotify 10 €/mes), asigna a otros usuarios una parte (importe fijo o %) y la app acumula cada mes lo que cada uno debe hasta que se marca como pagado.
 
-Repo: `xaimepardal/cartinos` (privado).
+Repo: `xaimepardal/cartinos`.
 
 ## Restricciones
 
