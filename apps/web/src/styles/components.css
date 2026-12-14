@@ -2104,7 +2104,7 @@ fieldset.segmented {
 .cal-day--past { opacity: 0.45; }
 .cal-day--today { box-shadow: inset 0 0 0 2px var(--md-sys-color-primary); }
 
-/* Dispoñible (ninguén ocupado): verde suave; todos libres: verde forte. Ocupado: erro. */
+/* Dispoñible (ninguén ocupado): verde suave; todos libres: verde forte. Alguén ocupado: laranxa. */
 .cal-day--ok {
   --cal-bg: var(--md-sys-color-primary-container);
   --cal-fg: var(--md-sys-color-on-primary-container);
@@ -2116,11 +2116,15 @@ fieldset.segmented {
 }
 
 .cal-day--busy {
-  --cal-bg: var(--md-sys-color-error-container);
-  --cal-fg: var(--md-sys-color-on-error-container);
+  --cal-bg: light-dark(oklch(86% 0.11 62), oklch(45% 0.11 55));
+  --cal-fg: light-dark(oklch(30% 0.08 50), oklch(94% 0.04 62));
 }
 
-/* Punto: hai quedada proposta ese día. */
+/* Raiado diagonal e punto: hai quedada proposta ese día. */
+.cal-day--meetup {
+  background-image: repeating-linear-gradient(-45deg, color-mix(in oklch, currentColor 30%, transparent) 0 3px, transparent 3px 9px);
+}
+
 .cal-day--meetup::after {
   content: '';
   position: absolute;
@@ -2129,6 +2133,10 @@ fieldset.segmented {
   height: 6px;
   border-radius: 50%;
   background: currentColor;
+}
+
+.cal-legend .cal-legend__meetup::before {
+  background: repeating-linear-gradient(-45deg, var(--md-sys-color-on-surface-variant) 0 2px, transparent 2px 5px);
 }
 
 .cal-legend {

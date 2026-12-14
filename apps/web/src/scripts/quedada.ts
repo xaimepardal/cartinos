@@ -76,11 +76,11 @@ function dayState(d: Day): { cls: string | null; text: string } {
   }
   if (mode === 'filter') {
     const c = countDay(idx, selected.size ? [...selected] : all, d);
-    return { cls: freeForAll(c) ? 'free' : null, text: freeForAll(c) ? 'libre para todas' : `${c.free} libres` };
+    return { cls: freeForAll(c) ? 'free' : c.busy > 0 ? 'busy' : null, text: `${c.free} libres, ${c.busy} ocupados` };
   }
   const c = countDay(idx, all, d);
   return {
-    cls: freeForAll(c) ? 'free' : availableForAll(c) ? 'ok' : null,
+    cls: freeForAll(c) ? 'free' : availableForAll(c) ? 'ok' : 'busy',
     text: `${c.free} libres, ${c.busy} ocupados, ${c.unmarked} sen marcar`,
   };
 }
@@ -110,11 +110,17 @@ function renderGrid(): void {
     s.style.setProperty('--swatch', `var(${v})`);
     return s;
   };
-  const free = swatch('Libre', '--md-sys-color-primary');
-  const busy = swatch('Ocupado', '--md-sys-color-error-container');
+  const busySwatch = (label: string) => {
+    const el = h('span', null, label);
+    el.style.setProperty('--swatch', 'light-dark(oklch(86% 0.11 62), oklch(45% 0.11 55))');
+    return el;
+  };
+  const meetup = h('span', { class: 'cal-legend__meetup' }, 'Quedada');
   $('#legend').replaceChildren(...(mode === 'all'
-    ? [swatch('Todos libres', '--md-sys-color-primary'), swatch('Ninguén ocupado', '--md-sys-color-primary-container')]
-    : mode === 'filter' && selected.size !== 1 ? [swatch('Libre para todas', '--md-sys-color-primary')] : [free, busy]));
+    ? [swatch('Todos libres', '--md-sys-color-primary'), swatch('Ninguén ocupado', '--md-sys-color-primary-container'), busySwatch('Alguén ocupado')]
+    : mode === 'filter' && selected.size !== 1
+      ? [swatch('Libres todas', '--md-sys-color-primary'), busySwatch('Alguén ocupado')]
+      : [swatch('Libre', '--md-sys-color-primary'), busySwatch('Ocupado')]), meetup);
 }
 
 async function mark(d: Day): Promise<void> {
