@@ -8,8 +8,9 @@ console.log(`VAPID_PUBLIC_KEY=${publicKey}
 VAPID_PRIVATE_KEY=${privateKey}
 
 Producción:
-  1. apps/api/wrangler.jsonc → "vars": { "VAPID_PUBLIC_KEY": "${publicKey}", "VAPID_SUBJECT": "mailto:<tu email>" }
+  1. apps/api/wrangler.jsonc → "vars": { "VAPID_PUBLIC_KEY": "${publicKey}" }
   2. echo '${privateKey}' | npx wrangler secret put VAPID_PRIVATE_KEY ${config}
+     echo 'mailto:<tu email>' | npx wrangler secret put VAPID_SUBJECT ${config}
   3. npm run deploy
 
 Local: copia las dos líneas de arriba en apps/api/.dev.vars.

@@ -1,0 +1,317 @@
+// Graba los GIF del README (docs/gifs/*.gif) contra `npm run dev` con la BD local vacía.
+//   rm -rf apps/api/.wrangler && npm run dev
+//   npm i --no-save playwright && npx playwright install chromium   # una vez
+//   node scripts/gifs.mjs [escena…]                                 # requiere ffmpeg
+// Playwright no es dependencia del repo: solo hace falta para regenerar los GIF.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+
+const BASE = process.env.BASE_URL ?? 'http://localhost:4321';
+const OUT = 'docs/gifs';
+const SIZE = { width: 390, height: 760 };
+const only = process.argv.slice(2);
+
+// Cursor visible con onda al pulsar, sin la barra de Astro dev y sin el modal de avisos push.
+const INIT = () => {
+  localStorage.setItem('cartinos.pushPrompt', String(Date.now()));
+  addEventListener('DOMContentLoaded', () => {
+    const css = document.createElement('style');
+    css.textContent = `astro-dev-toolbar{display:none!important}
+      #gif-cursor{position:fixed;z-index:2147483647;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;
+        background:rgba(0,0,0,.35);border:2px solid #fff;pointer-events:none;transition:transform .15s;left:-50px;top:-50px}
+      #gif-cursor.down{transform:scale(.7);background:rgba(0,0,0,.55)}`;
+    document.head.append(css);
+    const c = document.createElement('div');
+    c.id = 'gif-cursor';
+    document.body.append(c);
+    const pos = sessionStorage.getItem('gif-cursor');
+    if (pos) [c.style.left, c.style.top] = JSON.parse(pos);
+    addEventListener('mousemove', (e) => {
+      c.style.left = `${e.clientX}px`;
+      c.style.top = `${e.clientY}px`;
+      sessionStorage.setItem('gif-cursor', JSON.stringify([c.style.left, c.style.top]));
+    }, true);
+    addEventListener('mousedown', () => c.classList.add('down'), true);
+    addEventListener('mouseup', () => c.classList.remove('down'), true);
+  });
+};
+
+const browser = await chromium.launch();
+const tmp = mkdtempSync(join(tmpdir(), 'cartinos-gifs-'));
+mkdirSync(OUT, { recursive: true });
+
+const sessions = {};
+
+async function api(ctx, method, path, body) {
+  const res = await ctx.request.fetch(BASE + path, {
+    method,
+    headers: { 'content-type': 'application/json', origin: BASE },
+    data: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok()) throw new Error(`${method} ${path} → ${res.status()} ${await res.text()}`);
+  return res.status() === 204 ? null : res.json();
+}
+
+async function login(link) {
+  const ctx = await browser.newContext();
+  await api(ctx, 'POST', '/api/auth/key', { key: new URL(link).hash.slice(3) });
+  const state = await ctx.storageState();
+  await ctx.close();
+  return state;
+}
+
+async function scene(name, user, fn) {
+  if (only.length && !only.includes(name)) return;
+  const dir = join(tmp, name);
+  const ctx = await browser.newContext({
+    viewport: SIZE, locale: 'gl-ES', timezoneId: 'Europe/Madrid', colorScheme: 'light',
+    storageState: user ? sessions[user] : undefined,
+    recordVideo: { dir, size: SIZE },
+  });
+  await ctx.addInitScript(INIT);
+  const page = await ctx.newPage();
+  const t0 = Date.now();
+  let start = 0;
+  page.ready = async (path) => {
+    await page.goto(BASE + path);
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(300);
+    start = (Date.now() - t0) / 1000;
+    await page.waitForTimeout(700);
+  };
+  await fn(page);
+  await page.waitForTimeout(1500);
+  const video = await page.video().path();
+  await ctx.close();
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(start), '-i', video, '-vf',
+    'fps=12,scale=360:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle',
+    join(OUT, `${name}.gif`)]);
+  console.log(`${OUT}/${name}.gif`);
+}
+
+// Acciones con el cursor moviéndose de verdad, para que el GIF se pueda seguir.
+async function click(page, selector) {
+  const el = page.locator(selector).first();
+  await el.scrollIntoViewIfNeeded();
+  const box = await el.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 18 });
+  await page.waitForTimeout(250);
+  await page.mouse.down();
+  await page.waitForTimeout(90);
+  await page.mouse.up();
+  await page.waitForTimeout(600);
+}
+async function type(page, selector, text) {
+  await click(page, selector);
+  await page.locator(selector).first().pressSequentially(text, { delay: 70 });
+  await page.waitForTimeout(400);
+}
+async function scroll(page, dy) {
+  for (let i = 0; i < 10; i++) { await page.mouse.wheel(0, dy / 10); await page.waitForTimeout(40); }
+  await page.waitForTimeout(500);
+}
+
+// ---- Escenas ----
+
+// 1. Primer acceso: el primer usuario es el administrador.
+{
+  const ctx = await browser.newContext();
+  const settings = await api(ctx, 'GET', '/api/settings/public');
+  await ctx.close();
+  if (!settings.openRegistration) throw new Error('La BD local no está vacía: para `npm run dev`, rm -rf apps/api/.wrangler y vuelve a arrancar.');
+}
+await scene('primer-acceso', null, async (page) => {
+  await page.ready('/');
+  await type(page, '#username', 'ana');
+  await click(page, '#register-form button[type=submit]');
+  await page.waitForTimeout(2500);
+  sessions.ana = await page.context().storageState();
+  await click(page, '#welcome-continue');
+  await page.waitForTimeout(1200);
+});
+if (!sessions.ana) {
+  const ctx = await browser.newContext();
+  await api(ctx, 'POST', '/api/auth/register', { username: 'ana' });
+  sessions.ana = await ctx.storageState();
+  await ctx.close();
+}
+
+// 2. El admin crea las cuentas de los demás y les pasa su enlace.
+const links = {};
+await scene('crear-usuarios', 'ana', async (page) => {
+  await page.ready('/admin');
+  for (const u of ['bruno', 'carla']) {
+    await click(page, '#create-open');
+    await type(page, '#create-username', u);
+    await click(page, '#create-submit');
+    await page.waitForTimeout(1500);
+    links[u] = await page.locator('#create-link input').first().inputValue().catch(() => undefined);
+    await click(page, '#create-close');
+  }
+  await page.waitForTimeout(800);
+});
+{
+  const ctx = await browser.newContext({ storageState: sessions.ana });
+  for (const u of ['bruno', 'carla']) {
+    if (!links[u]) links[u] = (await api(ctx, 'POST', '/api/admin/users', { username: u })).accessLink;
+    sessions[u] = await login(links[u]);
+  }
+  await ctx.close();
+}
+
+// Datos de partida (fuera de cámara): ana paga Spotify con bruno y carla, y bruno paga la luz con ana.
+const ids = {};
+{
+  const ana = await browser.newContext({ storageState: sessions.ana });
+  const bruno = await browser.newContext({ storageState: sessions.bruno });
+  const users = (await api(ana, 'GET', '/api/admin/users')).users;
+  for (const u of users) ids[u.username] = u.id;
+  const spotify = await api(ana, 'POST', '/api/products', {
+    name: 'Spotify Familiar', monthlyCostCents: 1799, billingDay: 5,
+    shares: [{ userId: ids.bruno, kind: 'fixed', value: 450 }, { userId: ids.carla, kind: 'fixed', value: 450 }],
+  });
+  ids.spotify = spotify.id;
+  for (const s of spotify.shares) {
+    await api(ana, 'POST', `/api/shares/${s.id}/charges`, { from: '2026-08', to: '2026-11', amountCents: 450 });
+  }
+  const luz = await api(bruno, 'POST', '/api/products', {
+    name: 'Luz do piso', monthlyCostCents: 6000, billingDay: 10,
+    shares: [{ userId: ids.ana, kind: 'percent', value: 5000 }],
+  });
+  await api(bruno, 'POST', `/api/shares/${luz.shares[0].id}/charges`, { from: '2026-10', to: '2026-11', amountCents: 3000 });
+  await ana.close();
+  await bruno.close();
+}
+
+// 3. Crear un producto y repartirlo.
+await scene('crear-producto', 'ana', async (page) => {
+  await page.ready('/');
+  await click(page, 'a[href="/product/new"]');
+  await page.waitForTimeout(800);
+  await type(page, '#name', 'Netflix');
+  await type(page, '#price', '17,99');
+  await page.locator('#billing-day').fill('');
+  await type(page, '#billing-day', '15');
+  for (const u of ['bruno', 'carla']) {
+    await type(page, '#search', u.slice(0, 2));
+    await page.waitForTimeout(600);
+    await click(page, `#search-results li:has-text("${u}") >> nth=0`);
+  }
+  const rows = page.locator('#participants > li');
+  await click(page, `#participants > li >> nth=0 >> input[value=percent] >> xpath=..`);
+  await type(page, '#participants > li >> nth=0 >> input[inputmode=decimal]', '33');
+  await click(page, '#participants > li >> nth=1 >> input[value=percent] >> xpath=..');
+  await type(page, '#participants > li >> nth=1 >> input[inputmode=decimal]', '33');
+  await page.waitForTimeout(800);
+  void rows;
+  await click(page, '#save');
+  await page.waitForTimeout(2000);
+});
+
+// 4. Propietario: ver quién debe qué y marcar pagos.
+await scene('pagos', 'ana', async (page) => {
+  await page.ready('/');
+  await click(page, '.product-grid li:has-text("Spotify") a');
+  await page.waitForTimeout(1200);
+  await scroll(page, 250);
+  await click(page, '[aria-label^="Marcar"][aria-label*="agosto"] >> nth=0');
+  await page.waitForTimeout(1000);
+  await click(page, 'button:has-text("Marcar todo") >> nth=1');
+  await page.waitForTimeout(1500);
+  await scroll(page, 500);
+});
+
+// 5. Participante: entra con su enlace y paga por adelantado.
+await scene('participante', 'bruno', async (page) => {
+  await page.ready('/');
+  await page.waitForTimeout(800);
+  await click(page, '.product-grid li:has-text("Spotify") a');
+  await page.waitForTimeout(1000);
+  await click(page, 'button:has-text("Pagar por adiantado")');
+  await click(page, '#advance-months label:has-text("3")');
+  await page.waitForTimeout(1200);
+  await click(page, '#advance-ok');
+  await page.waitForTimeout(1500);
+  await scroll(page, 400);
+});
+
+// 6. Meses anteriores y corrección de un importe (0 = condonar).
+await scene('meses-anteriores', 'bruno', async (page) => {
+  await page.ready('/');
+  await click(page, '.product-grid li:has-text("Luz") a');
+  await page.waitForTimeout(1000);
+  await click(page, 'button:has-text("Engadir meses anteriores")');
+  await page.selectOption('#from-month', { index: 6 });
+  await page.waitForTimeout(400);
+  await page.selectOption('#to-month', { index: 8 });
+  await page.waitForTimeout(1200);
+  await click(page, '#add-charges-ok');
+  await page.waitForTimeout(1200);
+  await click(page, '[aria-label^="Editar o importe"] >> nth=0');
+  await page.locator('#edit-amount').fill('');
+  await type(page, '#edit-amount', '0');
+  await click(page, '#edit-charge-ok');
+  await page.waitForTimeout(1500);
+});
+
+// 7. Resumen personal.
+await scene('resumen', 'ana', async (page) => {
+  await page.ready('/perfil');
+  await click(page, 'a[href="/resumen"]');
+  await page.waitForTimeout(1500);
+  await scroll(page, 600);
+});
+
+// 8. Avisos y perfil (enlace de acceso, tema).
+await scene('avisos-perfil', 'ana', async (page) => {
+  await page.ready('/');
+  await click(page, '#appbar-notifications');
+  await page.waitForTimeout(1500);
+  await click(page, '#appbar-avatar');
+  await page.waitForTimeout(1200);
+  await scroll(page, 450);
+  await scroll(page, -450);
+  await click(page, '#theme-toggle');
+  await page.waitForTimeout(1200);
+});
+
+// 9. Administración: copias de seguridad y registro con PIN.
+await scene('admin', 'ana', async (page) => {
+  await page.ready('/admin');
+  await click(page, '#tab-copias');
+  await click(page, '#backup-create');
+  await page.waitForTimeout(2500);
+  await click(page, '#tab-axustes');
+  await click(page, '#pin-new input >> nth=0');
+  await page.keyboard.type('2468', { delay: 180 });
+  await page.waitForTimeout(400);
+  await click(page, '#pin-save');
+  await page.waitForTimeout(800);
+  await click(page, '#open-registration');
+  await page.waitForTimeout(1500);
+});
+
+// 10. VPN: el admin sube un .conf a un usuario, que lo ve como QR en su perfil.
+{
+  const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64');
+  const conf = `[Interface]\nPrivateKey = ${key()}\nAddress = 10.8.0.2/32\nDNS = 1.1.1.1\n\n[Peer]\nPublicKey = ${key()}\nEndpoint = vpn.example.org:51820\nAllowedIPs = 0.0.0.0/0\n`;
+  const ana = await browser.newContext({ storageState: sessions.ana });
+  await api(ana, 'PUT', `/api/admin/users/${ids.bruno}/vpn`, { fileName: 'casa.conf', config: conf });
+  await api(ana, 'PATCH', `/api/admin/users/${ids.bruno}/vpn`, {
+    notes: 'Instala WireGuard e escanea o QR.', links: [{ label: 'WireGuard', url: 'https://www.wireguard.com/install/' }],
+  });
+  await ana.close();
+}
+await scene('vpn', 'bruno', async (page) => {
+  await page.ready('/perfil#vpn');
+  await page.waitForTimeout(800);
+  await click(page, '#vpn-qr-show');
+  await page.waitForTimeout(1500);
+  await scroll(page, 400);
+});
+
+await browser.close();
+rmSync(tmp, { recursive: true, force: true });
