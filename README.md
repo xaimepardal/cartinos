@@ -1,6 +1,6 @@
 # Cartiños
 
-Gastos recorrentes compartidos (Spotify, Netflix, a luz…): quen paga, canto lle debe cada un e que meses faltan. PWA en galego, sen contrasinais: cada persoa entra coa súa ligazón persoal.
+Gastos recorrentes compartidos (Spotify, Netflix, a luz…): quen paga, canto lle debe cada un e que meses faltan. E **quedadas**: calendarios compartidos para atopar un día libre para todos. PWA en galego, sen contrasinais: cada persoa entra coa súa ligazón persoal.
 
 Cloudflare Workers + D1 + KV e web estática con Astro, sen frameworks de UI. Funciona enteira en local, sen conta de Cloudflare. Documentación técnica en [docs/](docs/README.md); regras de dominio en [PLAN.md](PLAN.md).
 
@@ -64,6 +64,14 @@ A campá mostra o historial: alta nun produto, cambios de prezo, pagos marcados 
 No perfil: foto, nome de usuario, a túa ligazón e QR (e rexeneala se se filtra) e tema claro/escuro.
 
 <img src="docs/gifs/avisos-perfil.gif" width="300" alt="Historial de avisos, perfil e tema escuro">
+
+### Quedadas
+
+Menú → **Quedadas** (`/quedadas`). Crea un calendario e engade persoas. Cada unha marca os seus días como **libre** ou **ocupado** en *Marcar os meus*. En *Todos* resáltanse os días que ninguén ten ocupados, e máis forte se todos están libres. *Filtrar* mostra os días dunha persoa ou os libres para todas as que escollas. Toca un día para ver quen pode e **propoñer unha quedada**: avísase a todos e cada un vota Si ou Non.
+
+Exemplo: bruno e carla xa marcaron o mes seguinte; ana marca o 5, o 12 e o 18, ve que o 12 está libre para os tres e propón *Cea de Nadal*.
+
+<img src="docs/gifs/quedadas.gif" width="300" alt="Marcar días libres e propoñer unha quedada">
 
 ### Administración: copias, rexistro e PIN
 

@@ -313,5 +313,37 @@ await scene('vpn', 'bruno', async (page) => {
   await scroll(page, 400);
 });
 
+// 11. Quedadas: bruno y carla ya marcaron sus días del mes que viene; ana marca los suyos, propone y vota.
+{
+  const [y, m] = new Date().toISOString().slice(0, 7).split('-').map(Number);
+  const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+  const days = (...ds) => ds.map((d) => `${next}-${String(d).padStart(2, '0')}`);
+  const ana = await browser.newContext({ storageState: sessions.ana });
+  const cal = await api(ana, 'POST', '/api/calendars', { name: 'Cea do grupo', memberIds: [ids.bruno, ids.carla] });
+  await ana.close();
+  for (const [user, free, busy] of [['bruno', [3, 4, 5, 10, 11, 12, 17, 18], [6, 13]], ['carla', [4, 5, 11, 12, 18, 19], [3, 10, 17]]]) {
+    const ctx = await browser.newContext({ storageState: sessions[user] });
+    await api(ctx, 'PUT', `/api/calendars/${cal.id}/marks`, { days: days(...free), status: 'free' });
+    await api(ctx, 'PUT', `/api/calendars/${cal.id}/marks`, { days: days(...busy), status: 'busy' });
+    await ctx.close();
+  }
+}
+const day = (n) => `#grid button.cal-day:not(.cal-day--other):text-is("${n}")`;
+await scene('quedadas', 'ana', async (page) => {
+  await page.ready('/quedadas');
+  await click(page, '#calendar-list a');
+  await page.waitForTimeout(1000);
+  await click(page, '#next-month');
+  await click(page, 'label:has-text("Marcar os meus")');
+  for (const n of [5, 12, 18]) await click(page, day(n));
+  await click(page, 'label:has-text("Todos")');
+  await page.waitForTimeout(800);
+  await click(page, day(12));
+  await type(page, '#meetup-title', 'Cea de Nadal');
+  await click(page, '#propose-ok');
+  await page.waitForTimeout(1200);
+  await scroll(page, 500);
+});
+
 await browser.close();
 rmSync(tmp, { recursive: true, force: true });
