@@ -1,4 +1,4 @@
-import type { AppNotification, NotificationKind, NotificationListResponse } from '@cartinos/shared';
+import type { AppNotification, NotificationKind, NotificationListResponse } from '@colegas/shared';
 import { iconSvg, type IconName } from '../lib/icons.ts';
 import { $, api, formatDateTime, h, handleError, loadMe, parseServerDate, relativeTime, setUnreadCount, svg } from '../lib/ui.ts';
 

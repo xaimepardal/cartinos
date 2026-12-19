@@ -3,7 +3,7 @@
 //   node --test apps/api/src/security.test.ts
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_SHARES } from '@cartinos/shared';
+import { MAX_SHARES } from '@colegas/shared';
 import { fakeWebp, startTestApp, type TestEnv, type TestOptions } from './test-helpers.ts';
 import { decryptAsUa, RFC8291 } from './test-push.ts';
 import { base64url } from './crypto.ts';
@@ -72,7 +72,7 @@ test('H2: el alta de suscripción solo acepta https de servicios push conocidos 
   await a.register('alice');
   for (const ep of [
     'https://127.0.0.1/admin/reset', 'https://10.0.0.1/x', 'https://2130706433/x', 'https://0x7f.1/x', 'https://[::1]/x',
-    'https://api.example-internal.corp/hook?token=1', 'https://cartinos.example.workers.dev/api/auth/logout',
+    'https://api.example-internal.corp/hook?token=1', 'https://colegas.example.workers.dev/api/auth/logout',
     'http://fcm.googleapis.com/fcm/send/x', 'https://fcm.googleapis.com:8443/fcm/send/x', 'https://u:p@fcm.googleapis.com/fcm/send/x',
     'https://fcm.googleapis.com.evil.example/x', 'https://evil.example/fcm.googleapis.com', 'https://notify.windows.com.evil.example/x',
   ]) {

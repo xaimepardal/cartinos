@@ -13,7 +13,7 @@ import {
   type PricePoint,
   type ShareKind,
   type UserPublic,
-} from '@cartinos/shared';
+} from '@colegas/shared';
 import { iconSvg } from '../lib/icons.ts';
 import { attachUserSearch } from '../lib/user-search.ts';
 import {
@@ -93,7 +93,7 @@ async function init(): Promise<void> {
 function setEditMode(id: number): void {
   productId = id;
   $('#form-title').textContent = 'Editar produto';
-  document.title = 'Editar produto · Cartiños';
+  document.title = 'Editar produto · Colegas';
   const back = `/product?id=${id}`;
   $<HTMLAnchorElement>('#cancel').href = back;
   document.querySelector<HTMLAnchorElement>('.top-app-bar a.icon-button')?.setAttribute('href', back);

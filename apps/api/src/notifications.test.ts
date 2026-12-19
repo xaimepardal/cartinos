@@ -1,6 +1,6 @@
 import { afterEach, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatCents, type AppNotification, type NotificationListResponse, type ProductDetail, type PushPayload } from '@cartinos/shared';
+import { formatCents, type AppNotification, type NotificationListResponse, type ProductDetail, type PushPayload } from '@colegas/shared';
 import { startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 import { decryptAsUa, RFC8291 } from './test-push.ts';
 import { generateVapidKeys } from './webpush.ts';

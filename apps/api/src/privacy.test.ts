@@ -2,7 +2,7 @@
 // El propietario ve lo que le debe cada uno (es su cobro) y el admin lo ve todo (regla 19).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatCents } from '@cartinos/shared';
+import { formatCents } from '@colegas/shared';
 import { startTestApp, type Client } from './test-helpers.ts';
 
 /** Busca en una respuesta cualquier objeto con importes ligado a `username`. */

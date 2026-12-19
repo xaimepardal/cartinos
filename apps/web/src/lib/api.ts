@@ -1,4 +1,4 @@
-import type { ApiError } from '@cartinos/shared';
+import type { ApiError } from '@colegas/shared';
 
 export class HttpError extends Error {
   readonly status: number;

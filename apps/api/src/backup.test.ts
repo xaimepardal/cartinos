@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { BackupInfo } from '@cartinos/shared';
+import type { BackupInfo } from '@colegas/shared';
 import { BACKUP_METADATA_TABLES, base64ToHex, gzip, hexToBase64, NOT_BACKED_UP, RETENTION, SCHEMA_MIGRATION, TABLES } from './backup.ts';
 import { fakeWebp, startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
@@ -96,7 +96,7 @@ test('crear, listar, descargar y borrar; no admin 403', async () => {
   const res = await admin.raw('GET', `/api/admin/backups/${info.id}/download`);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('content-type'), 'application/gzip');
-  assert.equal(res.headers.get('content-disposition'), 'attachment; filename="cartinos-2026-12-15-1300.json.gz"');
+  assert.equal(res.headers.get('content-disposition'), 'attachment; filename="colegas-2026-12-15-1300.json.gz"');
   const data = new Uint8Array(await res.arrayBuffer());
   assert.equal(data.byteLength, info.sizeBytes);
   const file = await gunzipJson(data);

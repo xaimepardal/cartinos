@@ -22,7 +22,7 @@ export function accessLinkPanel(link: string, username: string): HTMLDivElement 
     const share = h('button', { class: 'icon-button', type: 'button', 'aria-label': 'Compartir a ligazón' }, svg(iconSvg('share')));
     share.addEventListener('click', async () => {
       try {
-        await navigator.share({ title: 'Cartiños', text: `A túa ligazón de acceso a Cartiños, ${username}:`, url: link });
+        await navigator.share({ title: 'Colegas', text: `A túa ligazón de acceso a Colegas, ${username}:`, url: link });
       } catch (err) {
         // Cancelar el diálogo de compartir no es un error.
         if (!(err instanceof DOMException && err.name === 'AbortError')) toast('Non se puido compartir a ligazón');

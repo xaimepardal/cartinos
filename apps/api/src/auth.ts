@@ -1,4 +1,4 @@
-import { isPinMissing, normalizeUsername, validatePin, validateUsername, type KeyLoginResponse, type RegisterResponse, type RotateKeyResponse } from '@cartinos/shared';
+import { isPinMissing, normalizeUsername, validatePin, validateUsername, type KeyLoginResponse, type RegisterResponse, type RotateKeyResponse } from '@colegas/shared';
 import { requireUser, type Ctx } from './context.ts';
 import { first, run, stmt, type Db, type Stmt } from './d1.ts';
 import { accessLink, keyLookup, newAccessKey, pinHash, randomToken, sha256 } from './crypto.ts';
@@ -6,7 +6,7 @@ import { notificationsInsert } from './notify.ts';
 import { badRequest, HttpError, isUniqueViolation, parseCookies, readJson, type Reply, type Router } from './http.ts';
 import { toUserPublic, USER_COLS, type UserRow } from './model.ts';
 
-export const SESSION_COOKIE = 'cartinos_session';
+export const SESSION_COOKIE = 'colegas_session';
 const SESSION_MAX_AGE = 365 * 24 * 3600;
 const TOUCH_INTERVAL_MS = 24 * 3600 * 1000;
 /** Una sesión sin uso durante este tiempo deja de valer (y el cron la borra). */

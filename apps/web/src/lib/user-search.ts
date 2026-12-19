@@ -1,4 +1,4 @@
-import type { UserPublic, UserSearchResponse } from '@cartinos/shared';
+import type { UserPublic, UserSearchResponse } from '@colegas/shared';
 import { api, debounce, h, handleError, userAvatar } from './ui.ts';
 
 type Options = {

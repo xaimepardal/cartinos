@@ -1,4 +1,4 @@
-import type { UserPublic } from '@cartinos/shared';
+import type { UserPublic } from '@colegas/shared';
 
 export type UserRow = { id: number; username: string; avatar_updated_at: string | null };
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AdminUser, AppNotification, MyVpnResponse } from '@cartinos/shared';
+import type { AdminUser, AppNotification, MyVpnResponse } from '@colegas/shared';
 import { gzip } from './backup.ts';
 import { startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
@@ -67,7 +67,7 @@ test('el admin sube la VPN, el usuario la ve y la descarga; cifrada en reposo', 
   env.clock.now = new Date('2026-12-16T09:00:00Z');
   const other = CONF.replace('10.8.0.2', '10.8.0.3');
   const r2 = await put(admin, ids.ana, { fileName: '../../etc/passwd', config: other });
-  assert.equal(r2.json.vpn.fileName, 'cartinos.conf');
+  assert.equal(r2.json.vpn.fileName, 'colegas.conf');
   assert.equal(r2.json.vpn.updatedAt, '2026-12-16T09:00:00.000Z');
   assert.equal(await (await ana.raw('GET', '/api/me/vpn/config')).text(), other.replaceAll('\r\n', '\n'));
   assert.equal((await env.db.prepare('SELECT count(*) AS n FROM vpn_configs').first<{ n: number }>())!.n, 1);

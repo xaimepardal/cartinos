@@ -1,7 +1,7 @@
 // Cron Trigger (cada 5 min): cargos de todos los productos, avisos de día de pago (regla 15) desde las 08:00 de Madrid,
 // avisos de pagos agrupados (regla 16) y envío de los push pendientes. 2–7 consultas en total. Todo es idempotente:
 // varias ejecuciones (o dos a la vez) no duplican cargos ni avisos.
-import { addMonths, formatCents, lastDuePeriod, localDate, TIME_ZONE } from '@cartinos/shared';
+import { addMonths, formatCents, lastDuePeriod, localDate, TIME_ZONE } from '@colegas/shared';
 import { stmt, type Db } from './d1.ts';
 import { readSync, syncWrites } from './ledger.ts';
 import { clampNotice, productUrl } from './notify.ts';

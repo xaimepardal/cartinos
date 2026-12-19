@@ -15,7 +15,7 @@ import {
   type ShareDetail,
   type ShareKind,
   type Totals,
-} from '@cartinos/shared';
+} from '@colegas/shared';
 import { first, stmt, type Db, type Stmt, type StmtResult } from './d1.ts';
 import { toUserPublic, type ProductRow } from './model.ts';
 

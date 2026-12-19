@@ -1,4 +1,4 @@
-import { formatDecimal, type AdminBackupListResponse, type BackupInfo } from '@cartinos/shared';
+import { formatDecimal, type AdminBackupListResponse, type BackupInfo } from '@colegas/shared';
 import { adminApi, ask, BACKUP_KIND_LABEL, formatBytes, formatDateTime } from '../lib/admin.ts';
 import { iconSvg } from '../lib/icons.ts';
 import { $, confirmDialog, h, handleError, HttpError, parseServerDate, relativeTime, svg, toast } from '../lib/ui.ts';

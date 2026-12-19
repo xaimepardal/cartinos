@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { CalendarDetail } from '@cartinos/shared';
+import type { CalendarDetail } from '@colegas/shared';
 import { startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;

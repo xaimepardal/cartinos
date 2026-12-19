@@ -1,6 +1,6 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  "name": "cartinos",
+  "name": "colegas",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-09",
   "workers_dev": true,
@@ -9,8 +9,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "cartinos",
-      // `npx wrangler d1 create cartinos` y pega aquí el id.
+      "database_name": "colegas",
+      // `npx wrangler d1 create colegas` y pega aquí el id (este aún es el de la D1 `cartinos` hasta migrar).
       "database_id": "3289990a-49a1-4660-8529-1b83cae9d7bc",
       "migrations_dir": "migrations"
     }

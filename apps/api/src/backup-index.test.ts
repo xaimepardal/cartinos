@@ -2,7 +2,7 @@
 // una copia recién creada debe salir al momento y una borrada debe desaparecer al momento.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { BackupInfo } from '@cartinos/shared';
+import type { BackupInfo } from '@colegas/shared';
 import { startTestApp } from './test-helpers.ts';
 
 async function setup() {

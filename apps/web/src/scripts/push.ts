@@ -12,7 +12,7 @@ function setStatus(text: string | null): void {
   status.hidden = !text;
 }
 
-const DENIED = 'Bloqueaches os avisos para Cartiños. Para activalos, permite as notificacións deste sitio nos axustes do navegador e recarga a páxina.';
+const DENIED = 'Bloqueaches os avisos para Colegas. Para activalos, permite as notificacións deste sitio nos axustes do navegador e recarga a páxina.';
 
 export async function initPush(): Promise<void> {
   if (isIos() && !isStandalone()) {

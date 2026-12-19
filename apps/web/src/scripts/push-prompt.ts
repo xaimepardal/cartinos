@@ -3,7 +3,7 @@ import { $, handleError, toast } from '../lib/ui.ts';
 
 /** Tras «Agora non» no se vuelve a preguntar en este dispositivo hasta pasados estos días. */
 const SNOOZE_DAYS = 30;
-const KEY = 'cartinos.pushPrompt';
+const KEY = 'colegas.pushPrompt';
 
 function snoozed(): boolean {
   try {

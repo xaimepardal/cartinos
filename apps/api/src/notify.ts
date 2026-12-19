@@ -1,11 +1,11 @@
 // Historial de notificaciones (regla 16). Las filas se insertan dentro del batch del cambio que las provoca;
 // el envío push va aparte (push.ts), después de la respuesta o desde el cron.
-import type { NotificationKind } from '@cartinos/shared';
+import type { NotificationKind } from '@colegas/shared';
 import { stmt, type Db, type Stmt } from './d1.ts';
 
 export type NotificationItem = { userId: number; kind: NotificationKind; title: string; body: string; url: string };
 
-export { monthLabel, monthName } from '@cartinos/shared';
+export { monthLabel, monthName } from '@colegas/shared';
 
 /** H3: límites de texto de un aviso (caracteres), aplicados al guardar y otra vez al cifrar el push. */
 export const MAX_NOTICE_TITLE = 120;

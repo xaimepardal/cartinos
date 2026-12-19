@@ -1,4 +1,4 @@
-import { formatCents, formatPercent, type SummaryItem, type SummaryResponse } from '@cartinos/shared';
+import { formatCents, formatPercent, type SummaryItem, type SummaryResponse } from '@colegas/shared';
 import { $, api, h, handleError, loadMe, monthLabel, monthsText, productThumb } from '../lib/ui.ts';
 
 async function init(): Promise<void> {

@@ -1,4 +1,4 @@
-import type { KeyLoginResponse, MeResponse } from '@cartinos/shared';
+import type { KeyLoginResponse, MeResponse } from '@colegas/shared';
 import { $, api, HttpError } from '../lib/ui.ts';
 
 function showFailure(err: unknown): void {

@@ -8,7 +8,7 @@ import {
   validateVpnExtras,
   type MyVpnResponse,
   type VpnLink,
-} from '@cartinos/shared';
+} from '@colegas/shared';
 import { requireAdmin, requireUser, type Ctx } from '../context.ts';
 import { first, stmt, toBytes, type Stmt } from '../d1.ts';
 import { decryptText, encryptText, type Keys } from '../crypto.ts';
@@ -128,7 +128,7 @@ export function vpnRoutes(router: Router<Ctx>): void {
       userId: id!,
       kind: 'vpn_removed',
       title: 'Eliminouse a túa VPN',
-      body: `${admin.username} eliminou a túa configuración WireGuard de Cartiños.`,
+      body: `${admin.username} eliminou a túa configuración WireGuard de Colegas.`,
       url: VPN_URL,
     }], { where: 'EXISTS (SELECT 1 FROM vpn_configs WHERE user_id = ?3 AND config_enc IS NOT NULL)', params: [id!] });
     const results = await ctx.db.batch(compact([

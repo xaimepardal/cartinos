@@ -1,4 +1,4 @@
-import { formatDecimal, MAX_IMAGE_BYTES, monthLabel, monthName, monthNameOf, periodOf, type MeResponse, type Period, type UserPublic } from '@cartinos/shared';
+import { formatDecimal, MAX_IMAGE_BYTES, monthLabel, monthName, monthNameOf, periodOf, type MeResponse, type Period, type UserPublic } from '@colegas/shared';
 import { renderSVG } from 'uqr';
 import { api, HttpError } from './api.ts';
 

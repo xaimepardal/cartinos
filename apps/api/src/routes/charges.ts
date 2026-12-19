@@ -17,7 +17,7 @@ import {
   type PayAllResponse,
   type RefundResponse,
   type ShareKind,
-} from '@cartinos/shared';
+} from '@colegas/shared';
 import { requireUser, type Ctx } from '../context.ts';
 import { first, stmt } from '../d1.ts';
 import { badRequest, forbidden, HttpError, isUniqueViolation, notFound, readJson, type Router } from '../http.ts';

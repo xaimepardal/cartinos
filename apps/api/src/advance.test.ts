@@ -8,7 +8,7 @@ import {
   type ProductListResponse,
   type ShareDetail,
   type SummaryResponse,
-} from '@cartinos/shared';
+} from '@colegas/shared';
 import { startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;

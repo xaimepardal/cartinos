@@ -9,11 +9,11 @@ if (!existsSync('apps/api/.dev.vars')) {
 }
 // wrangler exige que exista el directorio de assets; en desarrollo las páginas las sirve astro dev.
 mkdirSync('apps/web/dist', { recursive: true });
-execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'cartinos', '--local', ...config], { stdio: 'inherit' });
+execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'colegas', '--local', ...config], { stdio: 'inherit' });
 
 const procs = [
   spawn('npx', ['wrangler', 'dev', '--port', '8787', ...config], { stdio: 'inherit' }),
-  spawn('npm', ['run', 'dev', '-w', '@cartinos/web'], { stdio: 'inherit' }),
+  spawn('npm', ['run', 'dev', '-w', '@colegas/web'], { stdio: 'inherit' }),
 ];
 
 const stop = () => procs.forEach((p) => p.kill('SIGTERM'));

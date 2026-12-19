@@ -2,7 +2,7 @@
 // el estado del bloqueo del PIN (EPHEMERAL_SETTINGS) y `payment_events` (cola de avisos efímera, ver NOT_BACKED_UP) y sin imágenes (avatares y productos): son lo que más CPU cuesta y el plan gratuito da 10 ms por invocación.
 // Al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo (mismo id).
 // Los metadatos de KV (BackupMeta) permiten listar sin leer los valores.
-import { TIME_ZONE, type BackupInfo, type BackupKind } from '@cartinos/shared';
+import { TIME_ZONE, type BackupInfo, type BackupKind } from '@colegas/shared';
 import { all, first, stmt, type Db, type Stmt } from './d1.ts';
 import { HttpError } from './http.ts';
 import { isAppPath } from './notify.ts';
@@ -398,7 +398,7 @@ export async function restore(db: Db, kv: Kv, file: BackupFile, now: Date): Prom
 const madridStamp = (d: Date) =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
 
-export const backupFilename = (id: string) => `cartinos-${madridStamp(new Date(Number(id))).replace(' ', '-').replace(':', '')}.json.gz`;
+export const backupFilename = (id: string) => `colegas-${madridStamp(new Date(Number(id))).replace(' ', '-').replace(':', '')}.json.gz`;
 
 /** Cron: a las 03:00 de Madrid, una copia 'auto' si aún no hay una de hoy. */
 export async function autoBackup(db: Db, kv: Kv, now: Date, hour: number): Promise<BackupInfo | null> {

@@ -20,7 +20,7 @@ Este documento describe lo que hace el código. El detalle de la última revisi�
 | Clave del enlace | Solo en el enlace del usuario (fragmento `#k=`) | En D1 se guardan `HMAC-SHA256` (para buscar) y `AES-256-GCM` (para poder mostrarla otra vez). Las subclaves se derivan con HKDF de `CARTINOS_SECRET`. |
 | `CARTINOS_SECRET` | Secret del Worker | Nunca sale del Worker. Si se filtra junto con la BD, se pueden descifrar los enlaces. Si se pierde, ningún enlace vale. Si falta o es incorrecto, la API responde 500 `misconfigured` con un mensaje genérico; el detalle va al log. |
 | PIN de registro | Solo lo conoce quien lo fija (admin) y a quien se lo diga | En D1 solo `HMAC-SHA256` con una subclave HKDF propia (`cartinos/registration-pin/mac`) de `CARTINOS_SECRET`; nunca en claro ni en respuestas. Sin el secreto, el HMAC de 4 dígitos no se puede probar offline. |
-| Token de sesión | Cookie `cartinos_session` | `HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS, `Max-Age` de 1 año. En D1 solo `SHA-256(token)`. |
+| Token de sesión | Cookie `colegas_session` | `HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS, `Max-Age` de 1 año. En D1 solo `SHA-256(token)`. |
 | Configuración VPN (`.conf` WireGuard, con la clave privada del cliente), notas y enlaces | D1 (`vpn_configs`) y copias | `AES-256-GCM` con una subclave HKDF propia (`cartinos/vpn/enc`), formato `iv \| tag \| ct`. Nunca en claro en D1, en las copias ni en logs. Ver abajo. |
 | `VAPID_PRIVATE_KEY` | Secret del Worker | Firma los envíos push. Si cambia, todas las suscripciones dejan de valer. |
 | Claves push del navegador (`p256dh`, `auth`) | D1 | Solo sirven para cifrar avisos hacia ese dispositivo. |
@@ -97,7 +97,7 @@ Para POST, PUT, PATCH y DELETE:
 - **Imágenes:** se comprueba la firma `RIFF…WEBP` y un máximo de 100 KB, contados sobre el cuerpo y no sobre `Content-Length`. Se sirven siempre como `image/webp`, con `nosniff`, CSP `default-src 'none'` y `ETag`.
 - **Cuerpos JSON:** límite de 64 KB.
 - **Copias subidas:** 20 MB comprimidas y **8 M caracteres descomprimidas** (si no, 413). Las url de los avisos tienen que ser rutas internas.
-- **VPN (regla 29):** `.conf` UTF-8 ≤ 8 KB sin bytes nulos, con `[Interface]` (`PrivateKey` base64 de 32 bytes, `Address`) y ≥ 1 `[Peer]` (`PublicKey` base64 de 32 bytes, `Endpoint` host:puerto); nombre de archivo saneado (`[A-Za-z0-9._-]`, `.conf`, ≤ 64; si no, `cartinos.conf`), también al servirlo en `Content-Disposition`. Notas ≤ 2000 caracteres de texto plano; enlaces ≤ 10, solo `https://` sin credenciales (se vuelven a filtrar al leer y en el navegador).
+- **VPN (regla 29):** `.conf` UTF-8 ≤ 8 KB sin bytes nulos, con `[Interface]` (`PrivateKey` base64 de 32 bytes, `Address`) y ≥ 1 `[Peer]` (`PublicKey` base64 de 32 bytes, `Endpoint` host:puerto); nombre de archivo saneado (`[A-Za-z0-9._-]`, `.conf`, ≤ 64; si no, `colegas.conf`), también al servirlo en `Content-Disposition`. Notas ≤ 2000 caracteres de texto plano; enlaces ≤ 10, solo `https://` sin credenciales (se vuelven a filtrar al leer y en el navegador).
 - **Avisos del admin (regla 30):** título ≤ 120 y texto ≤ 400, texto plano; destinatarios `'all'` o 1–500 ids.
 - **Textos de avisos:** título ≤ 120 caracteres y cuerpo ≤ 400, recortados con "…" al guardar y otra vez al cifrar el push. La url tiene que ser una ruta interna (`/…` sin `//` ni `\`, con fragmento opcional como `/perfil#vpn`).
 

@@ -1,6 +1,6 @@
 // Perfil → VPN (regla 29). El .conf solo se pide al pulsar "Mostrar QR" (o al descargarlo) y no se guarda: el QR se
 // borra del DOM al ocultarlo, al cambiar de pestaña y al salir de la página.
-import { safeHttpsUrl, type MyVpnResponse, type VpnLink } from '@cartinos/shared';
+import { safeHttpsUrl, type MyVpnResponse, type VpnLink } from '@colegas/shared';
 import { renderSVG } from 'uqr';
 import { formatBytes } from '../lib/admin.ts';
 import { iconSvg } from '../lib/icons.ts';

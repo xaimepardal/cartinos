@@ -54,7 +54,7 @@ sequenceDiagram
     A-->>W: 403 account_disabled
   else válido
     A->>D: batch[DELETE la sesión anterior de la cookie, INSERT sessions (sha256(token))]
-    A-->>W: 200 + Set-Cookie cartinos_session (HttpOnly, 1 año)
+    A-->>W: 200 + Set-Cookie colegas_session (HttpOnly, 1 año)
     W-->>U: location.replace('/')
   end
 ```

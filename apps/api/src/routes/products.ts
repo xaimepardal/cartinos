@@ -18,7 +18,7 @@ import {
   type ProductInput,
   type ProductListResponse,
   type PurgeProductRequest,
-} from '@cartinos/shared';
+} from '@colegas/shared';
 import { requireUser, type Ctx } from '../context.ts';
 import { first, stmt, type Stmt } from '../d1.ts';
 import { badRequest, forbidden, HttpError, notFound, readJson, type Reply, type Router } from '../http.ts';

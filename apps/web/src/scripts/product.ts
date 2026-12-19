@@ -25,7 +25,7 @@ import {
   type Period,
   type ShareDetail,
   type UpdateChargeRequest,
-} from '@cartinos/shared';
+} from '@colegas/shared';
 import { initPurgeDialog, purgeProduct, unarchiveProduct } from '../lib/archived.ts';
 import { iconSvg } from '../lib/icons.ts';
 import {
@@ -95,7 +95,7 @@ function notFound(): void {
 
 function renderHeader(): void {
   const p = product;
-  document.title = `${p.name} · Cartiños`;
+  document.title = `${p.name} · Colegas`;
   $('#p-thumb').replaceChildren(productThumb(p, 'avatar--lg'));
   $('#p-name').textContent = p.name;
   $('#p-price').textContent = `${formatCents(p.monthlyCostCents)} ao mes${p.archived ? ' · Arquivado' : ''}`;

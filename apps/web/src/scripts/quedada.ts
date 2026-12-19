@@ -16,7 +16,7 @@ import {
   type MarkIndex,
   type Meetup,
   type Period,
-} from '@cartinos/shared';
+} from '@colegas/shared';
 import { iconSvg } from '../lib/icons.ts';
 import { $, api, confirmDialog, h, handleError, loadMe, monthLabel, svg, toast, userAvatar } from '../lib/ui.ts';
 import { attachUserSearch } from '../lib/user-search.ts';

@@ -1899,7 +1899,7 @@ fieldset.segmented {
   margin-top: 0;
 }
 
-/* Logotipo (Logo.astro): texto real; a moeda fai de til do ñ. */
+/* Logotipo (Logo.astro). */
 .top-app-bar__brand {
   color: var(--md-sys-color-primary);
   text-decoration: none;
@@ -1910,26 +1910,18 @@ fieldset.segmented {
   outline-offset: 2px;
 }
 .logo {
-  display: inline-block;
-  padding-top: 0.25em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
   font-size: 1.5rem;
   font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 1;
 }
-.logo--large {
-  font-size: 3rem;
-}
-.logo__n {
-  position: relative;
-  display: inline-block;
-}
-.logo__coin {
-  position: absolute;
-  bottom: 0.68em;
-  left: 56%;
-  width: 0.82em;
-  transform: translateX(-50%) rotate(-8deg);
+.logo__hand {
+  width: 1.1em;
+  height: 1.1em;
+  flex: none;
 }
 
 /* Cinta "En probas" na esquina superior esquerda: non intercepta clics. Quitala en App.astro ao saír de probas. */

@@ -5,7 +5,7 @@ import {
   type RotateKeyResponse,
   type UpdateMeResponse,
   type UserPublic,
-} from '@cartinos/shared';
+} from '@colegas/shared';
 import { initTabs } from '../lib/tabs.ts';
 import { disablePush, initPush } from './push.ts';
 import { hideQr, loadVpn } from './perfil-vpn.ts';

@@ -1,4 +1,4 @@
-import { firstPeriod, type ProductDetail, type PurgeProductRequest } from '@cartinos/shared';
+import { firstPeriod, type ProductDetail, type PurgeProductRequest } from '@colegas/shared';
 import { $, api, confirmDialog, handleError, HttpError, monthLabel, toast } from './ui.ts';
 
 type Archived = { id: number; name: string; billingDay: number };
