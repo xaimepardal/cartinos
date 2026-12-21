@@ -19,7 +19,7 @@ Só se pide un nome de usuario. A conta queda ligada a unha **ligazón persoal**
 
 ### Usuarios (admin)
 
-`/admin` → **Usuarios** → *Crear usuario*. Devolve a ligazón e o QR da nova conta para pasárllela. Desde a ficha de cada usuario: ver ou rexenerar a ligazón, renomear, facer admin, desactivar, enviarlle un aviso ou subirlle unha VPN.
+`/admin` → **Usuarios** → *Crear usuario*. Devolve a ligazón e o QR da nova conta para pasárllela. Desde a ficha de cada usuario: ver ou rexenerar a ligazón, renomear, facer admin, desactivar ou enviarlle un aviso.
 
 <img src="docs/gifs/crear-usuarios.gif" width="300" alt="O admin crea os usuarios bruno e carla">
 
@@ -53,6 +53,18 @@ Se alguén xa debía de antes de usar a app: **Engadir meses anteriores** (rango
 
 <img src="docs/gifs/meses-anteriores.gif" width="300" alt="Engadir xullo–setembro e condonar xullo">
 
+### Administradores da subscrición
+
+Quen a crea é o administrador inicial. No detalle, en **Administradores e VPN**, pode facer admin a outros participantes: editan a subscrición, xestionan os pagos e poñen as VPN coma el.
+
+<img src="docs/gifs/administradores.gif" width="300" alt="Facer admin a bruno e subirlle a VPN">
+
+### VPN WireGuard
+
+En cada subscrición, os administradores soben un `.conf` a cada persoa (gárdase cifrado) con notas e ligazóns opcionais. Cadaquén descarga o seu ou escanea o QR no detalle da subscrición.
+
+<img src="docs/gifs/vpn.gif" width="300" alt="QR da VPN no detalle da subscrición">
+
 ### Resumo persoal
 
 Perfil → **O teu resumo**: por servizo, canto pagaches, canto debes, canto che custou como propietario e que peso ten no teu gasto total.
@@ -85,17 +97,10 @@ Exemplo: bruno apuntou a gasolina; ana engade a cea a partes iguais e marca o qu
 
 ### Administración: copias, rexistro e PIN
 
-- **Produtos**: todos, con permisos de propietario.
 - **Copias**: crear, descargar (`.json.gz`), restaurar, subir e borrar. Copia automática diaria ás 03:00.
 - **Axustes**: PIN de rexistro de 4 díxitos e rexistro aberto. Tras 3 PIN erróneos o rexistro bloquéase 72 h e avísase aos admins.
 
 <img src="docs/gifs/admin.gif" width="300" alt="Crear unha copia, fixar o PIN e abrir o rexistro">
-
-### VPN WireGuard
-
-O admin sobe un `.conf` a un usuario (gárdase cifrado) con notas e ligazóns opcionais. O usuario descárgao ou escanea o QR desde Perfil → **VPN**.
-
-<img src="docs/gifs/vpn.gif" width="300" alt="QR da VPN no perfil">
 
 ## Probala en local (sen conta de Cloudflare)
 

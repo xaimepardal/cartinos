@@ -22,7 +22,7 @@ export interface Kv {
 export const BACKUP_FORMAT = 'colegas-backup';
 export const BACKUP_VERSION = 1;
 /** Última migración: una copia solo se restaura sobre el mismo esquema (backup.test.ts comprueba que coincide). */
-export const SCHEMA_MIGRATION = '0012';
+export const SCHEMA_MIGRATION = '0015';
 /**
  * Migraciones anteriores cuyas copias se restauran sin pérdida: 0004 solo añade payment_events (no va en la copia),
  * 0005 solo cambia un ajuste y añade un índice, y en las de antes de 0006 (sin historial de precios) cada producto
@@ -31,9 +31,10 @@ export const SCHEMA_MIGRATION = '0012';
  * no tienen vpn_configs: se restauran sin VPN (la tabla queda vacía). Las anteriores a 0009 traen las tablas y la
  * columna de grupos, ya retirados: se ignoran, igual que sus avisos de grupo (lo mismo que borra la migración 0009).
  * Las anteriores a 0010 no tienen lo pagado ni el saldo a favor (regla 31): los cargos pagados quedan con
- * paid_cents = amount_cents y el saldo a 0, como en la migración. Las anteriores a 0011 no tienen quedadas, ni las anteriores a 0012 botes (tablas vacías).
+ * paid_cents = amount_cents y el saldo a 0, como en la migración. Las anteriores a 0011 no tienen quedadas, ni las anteriores a 0012 botes, ni
+ * las anteriores a 0015 administradores ni VPN por suscripción (tablas vacías).
  */
-export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', SCHEMA_MIGRATION]);
+export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', SCHEMA_MIGRATION]);
 const BEFORE_PRICES = new Set(['0003', '0004', '0005']);
 const BEFORE_VPN = new Set(['0003', '0004', '0005', '0006', '0007']);
 const BEFORE_DROP_GROUPS = new Set(['0003', '0004', '0005', '0006', '0007', '0008']);
@@ -42,6 +43,8 @@ const BEFORE_MEETUPS = new Set([...BEFORE_ADVANCE, '0010']);
 const MEETUP_TABLES = ['calendars', 'calendar_members', 'calendar_marks', 'meetups', 'meetup_votes'] as const;
 const BEFORE_POTS = new Set([...BEFORE_MEETUPS, '0011']);
 const POT_TABLES = ['pots', 'pot_members', 'pot_expenses', 'pot_splits'] as const;
+const BEFORE_PRODUCT_ADMINS = new Set([...BEFORE_POTS, '0012']);
+const PRODUCT_ADMIN_TABLES = ['product_admins', 'product_vpns'] as const;
 /** Tablas de 0002 retiradas en 0009: en copias anteriores se descartan. */
 const DROPPED_TABLES = ['groups', 'group_members'] as const;
 /** Avisos de los grupos retirados (0009 los borra): en copias anteriores se descartan. */
@@ -82,7 +85,7 @@ export const TABLES: { name: string; cols: string[]; blobs?: string[]; order?: s
   },
   { name: 'push_subscriptions', cols: ['id', 'user_id', 'endpoint', 'p256dh', 'auth', 'created_at'] },
   { name: 'notifications', cols: ['id', 'user_id', 'kind', 'title', 'body', 'url', 'created_at', 'read_at', 'pushed_at'] },
-  // Regla 29: el .conf y las notas y enlaces van cifrados (subclave de COLEGAS_SECRET); solo sirven con el mismo secreto.
+  // VPN por usuario, sin uso desde 0015: el .conf y las notas y enlaces van cifrados (subclave de COLEGAS_SECRET); solo sirven con el mismo secreto.
   {
     name: 'vpn_configs',
     cols: ['user_id', 'file_name', 'config_enc', 'size_bytes', 'config_updated_at', 'extras_enc', 'updated_at', 'updated_by'],
@@ -102,6 +105,14 @@ export const TABLES: { name: string; cols: string[]; blobs?: string[]; order?: s
     cols: ['id', 'pot_id', 'kind', 'title', 'day', 'amount_cents', 'paid_by', 'created_by', 'created_at', 'charge_id', 'ticket_type'],
   },
   { name: 'pot_splits', cols: ['expense_id', 'user_id', 'amount_cents'], order: 'expense_id, user_id' },
+  // Regla 36.
+  { name: 'product_admins', cols: ['product_id', 'user_id', 'added_at'], order: 'product_id, user_id' },
+  {
+    name: 'product_vpns',
+    cols: ['product_id', 'user_id', 'file_name', 'config_enc', 'size_bytes', 'config_updated_at', 'extras_enc', 'updated_at', 'updated_by'],
+    blobs: ['config_enc', 'extras_enc'],
+    order: 'product_id, user_id',
+  },
 ];
 
 type Row = Record<string, unknown>;
@@ -250,6 +261,9 @@ export async function parseBackup(data: Uint8Array): Promise<BackupFile> {
   }
   if (BEFORE_POTS.has(f.migration)) {
     for (const name of POT_TABLES) tables[name] = [];
+  }
+  if (BEFORE_PRODUCT_ADMINS.has(f.migration)) {
+    for (const name of PRODUCT_ADMIN_TABLES) tables[name] = [];
   }
   for (const t of TABLES) {
     const rows = tables[t.name];

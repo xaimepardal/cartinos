@@ -21,13 +21,13 @@ export const clampNotice = (title: string, body: string) => ({ title: clampText(
 
 /**
  * H7: url de aviso = ruta interna de la app ("/…", sin "//" ni "\" y solo con caracteres de las rutas que genera el código),
- * con un fragmento opcional (p. ej. "/perfil#vpn").
+ * con un fragmento opcional (p. ej. "/product?id=1#vpn").
  */
 export const isAppPath = (url: unknown): url is string =>
   typeof url === 'string' && /^\/(?![/\\])[A-Za-z0-9/?=&_.-]*(#[A-Za-z0-9_-]*)?$/.test(url);
 
 export const productUrl = (id: number) => `/product?id=${id}`;
-export const VPN_URL = '/perfil#vpn';
+export const vpnUrl = (productId: number) => `${productUrl(productId)}#vpn`;
 
 /** Quien recibe y quien pide la escritura; nunca se notifica al actor. */
 export type Notifier = { db: Db; now: () => Date; pushPending: boolean };

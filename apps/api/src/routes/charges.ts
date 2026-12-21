@@ -21,7 +21,7 @@ import {
 import { requireUser, type Ctx } from '../context.ts';
 import { first, stmt } from '../d1.ts';
 import { badRequest, forbidden, HttpError, isUniqueViolation, notFound, readJson, type Router } from '../http.ts';
-import { after, creditApply, creditSql, parsePrices, pricesSql, readSync, syncWrites, toCharge, type ChargeViewRow } from '../ledger.ts';
+import { adminsSql, after, creditApply, creditSql, isProductAdmin, parsePrices, pricesSql, readSync, syncWrites, toCharge, type ChargeViewRow } from '../ledger.ts';
 import { paymentEventsInsert, paymentRecipients } from '../payment-events.ts';
 import { compact, monthLabel, notificationsInsert, productUrl } from '../notify.ts';
 
@@ -31,6 +31,7 @@ const rangeLabel = (periods: string[]) =>
 
 type ChargeInfo = ChargeViewRow & {
   debtor_id: number; owner_id: number; product_id: number; product: string; archived: number; billing_day: number; share_id: number;
+  admins: string;
 };
 
 /** Regla 24: en un archivado no se añaden meses ni se corrigen importes (pagar y desmarcar sí). */
@@ -39,35 +40,37 @@ const archivedError = () => new HttpError(409, 'archived', 'O produto está arqu
 /** Cargo con quién lo marcó; lo mismo dentro de un batch tras el UPDATE (estado final). */
 const CHARGE_SQL = `SELECT c.id, c.period, c.amount_cents, c.paid_cents, c.from_credit_cents, c.paid_at, c.paid_marked_by,
             m.username AS marker, m.avatar_updated_at AS marker_avatar, c.share_id,
-            s.user_id AS debtor_id, p.owner_id, p.id AS product_id, p.name AS product, p.archived_at IS NOT NULL AS archived, p.billing_day
+            s.user_id AS debtor_id, p.owner_id, p.id AS product_id, p.name AS product, p.archived_at IS NOT NULL AS archived, p.billing_day,
+            ${adminsSql('p')} AS admins
      FROM charges c JOIN shares s ON s.id = c.share_id JOIN products p ON p.id = s.product_id
      LEFT JOIN users m ON m.id = c.paid_marked_by WHERE c.id = ?`;
+
+/** Propietario, administrador de la suscripción (regla 36) o admin de la app (regla 19). */
+const manages = (ctx: Ctx, p: { owner_id: number; admins: string }, userId: number) => ctx.isAdmin || isProductAdmin(p, userId);
 
 /** Cargo visible para el deudor, el propietario o un admin; 404 para cualquier otro. */
 async function loadCharge(ctx: Ctx, id: number, userId: number): Promise<ChargeInfo> {
   const c = await first<ChargeInfo>(ctx.db, CHARGE_SQL, id);
-  if (!c || (c.debtor_id !== userId && c.owner_id !== userId && !ctx.isAdmin)) throw notFound('Cargo non atopado.');
+  if (!c || (c.debtor_id !== userId && !manages(ctx, c, userId))) throw notFound('Cargo non atopado.');
   return c;
 }
 
-/** Regla 8: el propietario y el admin desmarcan siempre; el deudor, solo lo que marcó él. */
-const canUnpayAny = (ctx: Ctx, c: ChargeInfo, userId: number) => c.owner_id === userId || ctx.isAdmin;
-const reply = (ctx: Ctx, c: ChargeInfo, userId: number): Charge => toCharge(c, canUnpayAny(ctx, c, userId), userId);
+const reply = (ctx: Ctx, c: ChargeInfo, userId: number): Charge => toCharge(c, manages(ctx, c, userId), userId);
 
 /** Share visible para el deudor, el propietario o un admin; 404 para cualquier otro (también otro participante). */
 type ShareInfo = {
   user_id: number; owner_id: number; product_id: number; product: string; archived: number; kind: ShareKind; value: number;
-  start_period: string; end_period: string | null; billing_day: number; prices: string;
+  start_period: string; end_period: string | null; billing_day: number; prices: string; admins: string;
 };
 async function loadShare(ctx: Ctx, id: number, userId: number): Promise<ShareInfo> {
   const s = await first<ShareInfo>(
     ctx.db,
     `SELECT s.user_id, p.owner_id, p.id AS product_id, p.name AS product, p.archived_at IS NOT NULL AS archived,
-            s.kind, s.value, s.start_period, s.end_period, p.billing_day, ${pricesSql('p')} AS prices
+            s.kind, s.value, s.start_period, s.end_period, p.billing_day, ${pricesSql('p')} AS prices, ${adminsSql('p')} AS admins
      FROM shares s JOIN products p ON p.id = s.product_id WHERE s.id = ?`,
     id,
   );
-  if (!s || (s.user_id !== userId && s.owner_id !== userId && !ctx.isAdmin)) throw notFound('Participación non atopada.');
+  if (!s || (s.user_id !== userId && !manages(ctx, s, userId))) throw notFound('Participación non atopada.');
   return s;
 }
 
@@ -90,7 +93,8 @@ export function chargeRoutes(router: Router<Ctx>): void {
   router.add('POST', '/api/charges/:id/unpay', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const c = await loadCharge(ctx, id!, user.id);
-    const any = canUnpayAny(ctx, c, user.id);
+    // Regla 8: quien administra desmarca siempre; el deudor, solo lo que marcó él.
+    const any = manages(ctx, c, user.id);
     if (c.paid_at === null) return { json: { charge: reply(ctx, c, user.id) } satisfies ChargeResponse };
     if (!any && c.paid_marked_by !== user.id) throw forbidden('Só podes desmarcar os pagamentos que marcaches ti.');
     if (c.paid_marked_by === null && c.from_credit_cents > 0) throw new HttpError(409, 'paid_by_credit', 'Pagouse co saldo a favor: non se pode desmarcar.');
@@ -151,14 +155,8 @@ export function chargeRoutes(router: Router<Ctx>): void {
   router.add('POST', '/api/shares/:id/charges', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const { db } = ctx;
-    const s = await first<{ user_id: number; owner_id: number; product_id: number; product: string; archived: number }>(
-      db,
-      `SELECT s.user_id, p.owner_id, p.id AS product_id, p.name AS product, p.archived_at IS NOT NULL AS archived
-       FROM shares s JOIN products p ON p.id = s.product_id WHERE s.id = ?`,
-      id!,
-    );
-    if (!s || (s.user_id !== user.id && s.owner_id !== user.id && !ctx.isAdmin)) throw notFound('Participación non atopada.');
-    if (s.owner_id !== user.id && !ctx.isAdmin) throw forbidden('Só o propietario pode dar de alta cargos.');
+    const s = await loadShare(ctx, id!, user.id);
+    if (!manages(ctx, s, user.id)) throw forbidden('Só un administrador da subscrición pode dar de alta cargos.');
     if (s.archived) throw archivedError();
     const now = ctx.now();
     const result = validateAddCharges(await readJson(ctx.req), periodOf(now));
@@ -202,7 +200,7 @@ export function chargeRoutes(router: Router<Ctx>): void {
   router.add('PATCH', '/api/charges/:id', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const c = await loadCharge(ctx, id!, user.id);
-    if (c.owner_id !== user.id && !ctx.isAdmin) throw forbidden('Só o propietario pode corrixir cargos.');
+    if (!manages(ctx, c, user.id)) throw forbidden('Só un administrador da subscrición pode corrixir cargos.');
     if (c.archived) throw archivedError();
     const body = await readJson(ctx.req);
     const invalid = validateChargeAmount(body);
@@ -317,7 +315,7 @@ export function chargeRoutes(router: Router<Ctx>): void {
   router.add('POST', '/api/shares/:id/refund', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const s = await loadShare(ctx, id!, user.id);
-    if (s.owner_id !== user.id && !ctx.isAdmin) throw forbidden('Só o propietario pode devolver o saldo.');
+    if (!manages(ctx, s, user.id)) throw forbidden('Só un administrador da subscrición pode devolver o saldo.');
     const { db } = ctx;
     const avail = (await first<{ credit: number }>(db, `SELECT ${creditSql('s')} AS credit FROM shares s WHERE s.id = ?`, id!))!.credit;
     if (avail <= 0) return { json: { refundedCents: 0 } satisfies RefundResponse };

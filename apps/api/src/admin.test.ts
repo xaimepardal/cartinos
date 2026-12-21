@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { AdminProductListResponse, AdminUser, AdminUserListResponse, ProductDetail } from '@colegas/shared';
+import type { AdminUser, AdminUserListResponse, ProductDetail } from '@colegas/shared';
 import { fakeWebp, startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;
@@ -42,7 +42,7 @@ test('el primer usuario es admin y el segundo no; /admin/* exige admin', async (
   for (const [method, path] of [
     ['GET', '/api/admin/users'], ['POST', '/api/admin/users'], ['GET', `/api/admin/users/${ids.bob}/access-link`],
     ['POST', `/api/admin/users/${ids.bob}/rotate-key`], ['PATCH', `/api/admin/users/${ids.bob}`], ['DELETE', `/api/admin/users/${ids.bob}/avatar`],
-    ['GET', '/api/admin/products'], ['GET', '/api/admin/settings'], ['PATCH', '/api/admin/settings'],
+    ['GET', '/api/admin/settings'], ['PATCH', '/api/admin/settings'],
     ['GET', '/api/admin/backups'], ['POST', '/api/admin/backups'],
   ] as const) {
     const r = await ana.req(method, path, method === 'GET' || method === 'DELETE' ? undefined : {});
@@ -223,8 +223,8 @@ test('bypass: el admin edita un producto ajeno y marca pagos; avisan al propieta
   assert.equal((await outsider.get(`/api/products/${p.id}`)).status, 404);
 });
 
-test('listados de admin: usuarios con contadores y todos los productos; quitar foto', async () => {
-  const p = await anaProduct();
+test('listados de admin: usuarios con contadores; quitar foto', async () => {
+  await anaProduct();
   await ana.post('/api/products', { name: 'Viejo', monthlyCostCents: 500, billingDay: 15, shares: [] });
   const old = (await ana.get('/api/products')).json.products.find((x: { name: string }) => x.name === 'Viejo');
   await ana.del(`/api/products/${old.id}`);
@@ -239,10 +239,6 @@ test('listados de admin: usuarios con contadores y todos los productos; quitar f
   assert.equal(b.lastSeenAt, '2026-12-15T12:00:00.000Z');
   assert.ok(b.avatarVersion);
 
-  const products: AdminProductListResponse = (await admin.get('/api/admin/products')).json;
-  assert.deepEqual(products.products.map((x) => [x.name, x.archived, x.participants, x.debtCents, x.isOwner]),
-    [['Netflix', false, 1, 400, true], ['Viejo', true, 0, 0, true]]);
-  assert.equal(products.products[0]!.id, p.id);
   assert.equal((await admin.get('/api/admin/groups')).status, 404, 'ya no hay listado de grupos');
 
   const r = await admin.del(`/api/admin/users/${ids.bob}/avatar`);

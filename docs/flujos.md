@@ -278,32 +278,32 @@ Como todo se decide dentro del batch (una transacción), dos intentos simultáne
 
 ```mermaid
 sequenceDiagram
-  actor AD as Admin
-  participant W as Web (/admin, /perfil#35;vpn)
+  actor AD as Administrador de la suscripción
+  participant W as Web (/product)
   participant A as Worker
   participant D as D1
   actor U as Usuario
-  AD->>W: Ficha de U → Subir .conf
+  AD->>W: VPN de U → Subir .conf
   W->>W: file.text() + validateVpnConfig (mismo código que el servidor)
-  W->>A: PUT /admin/users/:id/vpn {fileName, config}
+  W->>A: PUT /products/:id/members/:userId/vpn {fileName, config}
   A->>A: validar → AES-GCM(k_vpn, config)
-  A->>D: batch: UPSERT vpn_configs + aviso vpn_updated (no al actor) + SELECT
+  A->>D: batch: UPSERT product_vpns + aviso vpn_updated (no al actor) + SELECT
   A-->>W: {vpn, notes, links} (sin contenido)
   AD->>W: Notas e ligazóns → Gardar
-  W->>A: PATCH /admin/users/:id/vpn {notes, links}
+  W->>A: PATCH /products/:id/members/:userId/vpn {notes, links}
   A->>D: batch: UPSERT extras_enc cifrado + un aviso si algo cambió
-  U->>W: Perfil → VPN
-  W->>A: GET /me/vpn
+  U->>W: Detalle de la suscripción
+  W->>A: GET /products/:id/vpn
   A-->>W: {vpn, notes, links} (no-store)
   U->>W: Descargar .conf (enlace a la API)
-  W->>A: GET /me/vpn/config
+  W->>A: GET /products/:id/vpn/config
   A-->>U: text/plain, attachment, no-store
   U->>W: Mostrar QR
-  W->>A: GET /me/vpn/config (fetch, no-store)
-  W->>W: uqr → SVG en el DOM (se borra al ocultar, cambiar de pestaña o salir)
+  W->>A: GET /products/:id/vpn/config (fetch, no-store)
+  W->>W: uqr → SVG en el DOM (se borra al ocultar o salir)
 ```
 
-El admin no tiene ruta para leer el `.conf` de otro usuario: solo metadatos, notas y enlaces. `DELETE` borra el `.conf` (aviso `vpn_removed`) y conserva notas y enlaces.
+Un administrador no tiene ruta para leer el `.conf` de otra persona: solo metadatos, notas y enlaces. `DELETE` borra el `.conf` (aviso `vpn_removed`) y conserva notas y enlaces.
 
 ## 13. Aviso del admin (regla 30)
 

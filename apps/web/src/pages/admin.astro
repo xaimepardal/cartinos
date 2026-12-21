@@ -1,7 +1,6 @@
 ---
 import App from '../layouts/App.astro';
 import Icon from '../components/Icon.astro';
-import ArchivedDialogs from '../components/ArchivedDialogs.astro';
 ---
 
 <App title="Administración" back="/perfil">
@@ -12,7 +11,6 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
 
     <div class="tabs" role="tablist" aria-label="Seccións de administración">
       <button id="tab-usuarios" class="tab" type="button" role="tab" aria-controls="panel-usuarios" data-tab="usuarios">Usuarios</button>
-      <button id="tab-produtos" class="tab" type="button" role="tab" aria-controls="panel-produtos" data-tab="produtos">Produtos</button>
       <button id="tab-copias" class="tab" type="button" role="tab" aria-controls="panel-copias" data-tab="copias">Copias</button>
       <button id="tab-axustes" class="tab" type="button" role="tab" aria-controls="panel-axustes" data-tab="axustes">Axustes</button>
     </div>
@@ -38,14 +36,6 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
       <p id="users-loading" class="loading">Cargando…</p>
       <ul id="user-list" class="list" aria-label="Usuarios" hidden></ul>
       <p id="users-empty" class="body-medium" hidden>Ninguén con ese nome.</p>
-    </div>
-
-    <!-- Productos -->
-    <div id="panel-produtos" class="stack" role="tabpanel" aria-labelledby="tab-produtos" hidden>
-      <p id="products-loading" class="loading">Cargando…</p>
-      <p id="products-count" class="section-title" hidden></p>
-      <ul id="product-list" class="list" aria-label="Todos os produtos" hidden></ul>
-      <p id="products-empty" class="body-medium" hidden>Aínda non hai produtos.</p>
     </div>
 
     <!-- Copias -->
@@ -159,39 +149,6 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
       <div id="ud-link"><p class="body-medium">Cargando…</p></div>
       <button id="ud-rotate" class="btn btn--outlined" type="button"><Icon name="refresh" />Rexenerar a ligazón</button>
 
-      <h3 class="section-title">VPN</h3>
-      <div class="vpn-file">
-        <Icon name="vpnKey" />
-        <span class="list-item__content">
-          <span id="ud-vpn-name" class="list-item__headline">Cargando…</span>
-          <span id="ud-vpn-date" class="list-item__supporting"></span>
-        </span>
-      </div>
-      <p id="ud-vpn-error" class="error-text vpn-admin__error" role="alert"></p>
-      <div class="row">
-        <button id="ud-vpn-upload" class="btn btn--outlined" type="button" disabled><Icon name="upload" /><span>Subir .conf</span></button>
-        <button id="ud-vpn-delete" class="btn btn--text btn--danger" type="button" hidden><Icon name="delete" />Eliminar</button>
-        <input id="ud-vpn-file" type="file" accept=".conf,text/plain" hidden />
-      </div>
-      <p class="body-medium">Configuración de cliente WireGuard. Só a pode descargar o propio usuario, dende o seu perfil.</p>
-
-      <form id="ud-vpn-extras" class="stack" novalidate>
-        <div class="text-field">
-          <textarea id="ud-vpn-notes" class="text-field__input" placeholder=" " rows="4" aria-describedby="ud-vpn-notes-count"></textarea>
-          <label class="text-field__label" for="ud-vpn-notes">Notas para o usuario</label>
-          <span id="ud-vpn-notes-count" class="text-field__supporting char-count"></span>
-        </div>
-        <span class="section-title">Ligazóns</span>
-        <div id="ud-vpn-links" class="stack"></div>
-        <div class="row">
-          <button id="ud-vpn-link-add" class="btn btn--text" type="button"><Icon name="add" />Engadir ligazón</button>
-        </div>
-        <p id="ud-vpn-extras-error" class="error-text vpn-admin__error" role="alert"></p>
-        <div class="row pin-settings__actions">
-          <button id="ud-vpn-extras-save" class="btn btn--tonal" type="submit" disabled>Gardar notas e ligazóns</button>
-        </div>
-      </form>
-
       <h3 class="section-title">Avisos</h3>
       <div class="row">
         <button id="ud-message" class="btn btn--outlined" type="button"><Icon name="campaign" />Enviar aviso</button>
@@ -219,7 +176,7 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
       <label class="switch-row">
         <span class="list-item__content">
           <span class="list-item__headline">Administrador</span>
-          <span id="ud-admin-hint" class="list-item__supporting">Controla usuarios, produtos, copias e axustes.</span>
+          <span id="ud-admin-hint" class="list-item__supporting">Controla usuarios, copias e axustes, e pode abrir calquera subscrición.</span>
         </span>
         <input id="ud-admin" class="switch" type="checkbox" role="switch" />
       </label>
@@ -270,8 +227,6 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
       </div>
     </form>
   </dialog>
-
-  <ArchivedDialogs />
 
   <!-- Restaurar copia -->
   <dialog id="restore-dialog" class="dialog dialog--wide" aria-labelledby="restore-title">

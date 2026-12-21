@@ -30,7 +30,9 @@ import {
   dueParams,
   dueSql,
   findVisibleProduct,
+  isProductAdmin,
   listViews,
+  type LoadedProduct,
   parsePrices,
   readSync,
   refundAheadStatements,
@@ -67,11 +69,11 @@ async function readProductInput(ctx: Ctx, ownerId: number, productId = 0): Promi
   return value;
 }
 
-/** Producto en el que el usuario puede escribir: 404 si no lo ve, 403 si no es el propietario (el admin siempre puede). */
-async function loadOwnedProduct(ctx: Ctx, id: number, userId: number): Promise<ProductRow & { prices: string }> {
+/** Producto que el usuario administra (regla 36; el admin de la app, todos): 404 si no lo ve, 403 si no lo administra. */
+async function loadOwnedProduct(ctx: Ctx, id: number, userId: number): Promise<LoadedProduct> {
   const p = await findVisibleProduct(ctx.db, id, userId, ctx.isAdmin);
   if (!p) throw productNotFound();
-  if (p.owner_id !== userId && !ctx.isAdmin) throw forbidden('Só o propietario pode modificar o produto.');
+  if (!ctx.isAdmin && !isProductAdmin(p, userId)) throw forbidden('Só un administrador da subscrición pode modificala.');
   return p;
 }
 
@@ -119,7 +121,7 @@ export function nextPrices(p: ProductRow & { prices: string }, input: ProductInp
  * pendientes con los datos de antes del cambio. Cambiar el día de pago no toca cargos existentes: solo afecta a los siguientes.
  */
 async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { prices: string }, input: ProductInput, now: Date): Promise<Stmt[]> {
-  // `owner` es quien hace el cambio: el propietario o un admin (regla 19), que firma los avisos.
+  // `owner` es quien hace el cambio: el propietario o un admin (reglas 19 y 36), que firma los avisos.
   const { db } = ctx;
   const current = lastDuePeriod(now, p.billing_day);
   const first = firstPeriod(now, input.billingDay);
@@ -231,6 +233,9 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { pric
       ...refundAheadStatements(db, [row.id], now),
       stmt(db, 'UPDATE shares SET end_period = ? WHERE id = ?', addMonths(current, -1), row.id),
       stmt(db, 'DELETE FROM charges WHERE share_id = ? AND period >= ? AND paid_at IS NULL', row.id, current),
+      // Regla 36: al salir deja de administrarla y pierde su VPN.
+      stmt(db, 'DELETE FROM product_admins WHERE product_id = ? AND user_id = ?', p.id, row.user_id),
+      stmt(db, 'DELETE FROM product_vpns WHERE product_id = ? AND user_id = ?', p.id, row.user_id),
     );
     notices.push({
       userId: row.user_id, kind: 'share_removed', url,
@@ -433,6 +438,25 @@ export function productRoutes(router: Router<Ctx>): void {
       if (still?.refund) throw new HttpError(409, 'has_refund', 'Aínda hai saldo a favor por devolver neste produto.');
     }
     return { status: 204 };
+  });
+
+  /** Regla 36: nombra o quita administradores entre los participantes activos. El propietario lo es siempre. */
+  router.add('PATCH', '/api/products/:id/members/:userId', async (ctx, { id, userId }) => {
+    const user = requireUser(ctx);
+    const p = await loadOwnedProduct(ctx, id!, user.id);
+    const { isAdmin } = await readJson(ctx.req);
+    if (typeof isAdmin !== 'boolean') throw new HttpError(400, 'invalid_admin', 'isAdmin debe ser true ou false.', 'isAdmin');
+    if (userId === p.owner_id) throw new HttpError(409, 'owner', 'Quen creou a subscrición é sempre administrador.');
+    const { db } = ctx;
+    const member = await first(db, 'SELECT 1 FROM shares WHERE product_id = ? AND user_id = ? AND end_period IS NULL', p.id, userId!);
+    if (!member) throw notFound('Esa persoa non participa na subscrición.');
+    // Repite la condición: si lo quitan entre medias, no queda de administrador.
+    const write = isAdmin
+      ? stmt(db, `INSERT OR IGNORE INTO product_admins (product_id, user_id, added_at)
+                  SELECT product_id, user_id, ?3 FROM shares WHERE product_id = ?1 AND user_id = ?2 AND end_period IS NULL`,
+        p.id, userId!, ctx.now().toISOString())
+      : stmt(db, 'DELETE FROM product_admins WHERE product_id = ? AND user_id = ?', p.id, userId!);
+    return detailReply(await detailView(db, user.id, p.id, ctx.now(), [write], ctx.isAdmin));
   });
 
   router.add('GET', '/api/products/:id/image', async (ctx, { id }) => {

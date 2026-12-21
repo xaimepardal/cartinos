@@ -296,19 +296,37 @@ await scene('admin', 'ana', async (page) => {
   await page.waitForTimeout(1500);
 });
 
-// 10. VPN: el admin sube un .conf a un usuario, que lo ve como QR en su perfil.
+// 10. Administradores y VPN: ana nombra a bruno y le sube un .conf, que él ve como QR en la suscripción.
+let vpnProduct;
 {
   const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64');
   const conf = `[Interface]\nPrivateKey = ${key()}\nAddress = 10.8.0.2/32\nDNS = 1.1.1.1\n\n[Peer]\nPublicKey = ${key()}\nEndpoint = vpn.example.org:51820\nAllowedIPs = 0.0.0.0/0\n`;
   const ana = await browser.newContext({ storageState: sessions.ana });
-  await api(ana, 'PUT', `/api/admin/users/${ids.bruno}/vpn`, { fileName: 'casa.conf', config: conf });
-  await api(ana, 'PATCH', `/api/admin/users/${ids.bruno}/vpn`, {
+  const p = await api(ana, 'POST', '/api/products', {
+    name: 'Servidor da casa', monthlyCostCents: 900, billingDay: 1,
+    shares: [ids.bruno, ids.carla].map((userId) => ({ userId, kind: 'fixed', value: 300 })),
+  });
+  vpnProduct = `/product?id=${p.id}`;
+  await scene('administradores', 'ana', async (page) => {
+    await page.ready(vpnProduct);
+    await scroll(page, 500);
+    await click(page, '#members li:nth-child(2) >> text=Facer admin');
+    await page.waitForTimeout(1200);
+    await click(page, '#members li:nth-child(2) >> text=VPN');
+    await page.waitForTimeout(800);
+    await page.locator('#mv-file').setInputFiles({ name: 'casa.conf', mimeType: 'text/plain', buffer: Buffer.from(conf) });
+    await page.waitForTimeout(1800);
+    await click(page, '#mv-close');
+  });
+  const vpnApi = `/api/products/${p.id}/members/${ids.bruno}/vpn`;
+  await api(ana, 'PUT', vpnApi, { fileName: 'casa.conf', config: conf });
+  await api(ana, 'PATCH', vpnApi, {
     notes: 'Instala WireGuard e escanea o QR.', links: [{ label: 'WireGuard', url: 'https://www.wireguard.com/install/' }],
   });
   await ana.close();
 }
 await scene('vpn', 'bruno', async (page) => {
-  await page.ready('/perfil#vpn');
+  await page.ready(`${vpnProduct}#vpn`);
   await page.waitForTimeout(800);
   await click(page, '#vpn-qr-show');
   await page.waitForTimeout(1500);

@@ -6,7 +6,6 @@ import {
   validateUsername,
   type AdminBackupListResponse,
   type AdminMessageResponse,
-  type AdminProductListResponse,
   type AdminSettings,
   type AdminUser,
   type AdminUserLinkResponse,
@@ -22,7 +21,7 @@ import { accessLink, decryptKey, newAccessKey } from '../crypto.ts';
 import { badRequest, HttpError, isUniqueViolation, notFound, readBody, readJson, type Reply, type Router } from '../http.ts';
 import { lockedUntil, putSetting, SETTINGS_STATE_SQL, sessionCookie, usernameTaken, type SettingsState } from '../auth.ts';
 import { pinHash } from '../crypto.ts';
-import { after, buildAdminList, listStatements, readSync, syncWrites } from '../ledger.ts';
+import { after, readSync, syncWrites } from '../ledger.ts';
 import { toUserPublic } from '../model.ts';
 import {
   backupFilename,
@@ -39,14 +38,13 @@ import {
 
 type AdminUserRow = {
   id: number; username: string; avatar_updated_at: string | null; is_admin: number; disabled_at: string | null; created_at: string;
-  last_seen_at: string | null; owned_products: number; participations: number; owes: number; owed: number; has_vpn: number; push_devices: number;
+  last_seen_at: string | null; owned_products: number; participations: number; owes: number; owed: number; push_devices: number;
 };
 
 /** Usuarios con sus contadores y saldos en una sola consulta (subconsultas correlacionadas, sin N+1). */
 const adminUsersSql = (where: string) =>
   `SELECT u.id, u.username, u.avatar_updated_at, u.is_admin, u.disabled_at, u.created_at,
           (SELECT max(last_seen_at) FROM sessions WHERE user_id = u.id) AS last_seen_at,
-          EXISTS (SELECT 1 FROM vpn_configs WHERE user_id = u.id AND config_enc IS NOT NULL) AS has_vpn,
           (SELECT count(*) FROM push_subscriptions WHERE user_id = u.id) AS push_devices,
           (SELECT count(*) FROM products WHERE owner_id = u.id AND archived_at IS NULL) AS owned_products,
           (SELECT count(*) FROM shares s JOIN products p ON p.id = s.product_id
@@ -64,7 +62,6 @@ const toAdminUser = (r: AdminUserRow): AdminUser => ({
   createdAt: r.created_at,
   lastSeenAt: r.last_seen_at,
   ownedProducts: r.owned_products,
-  hasVpn: r.has_vpn === 1,
   pushDevices: r.push_devices,
   participations: r.participations,
   totals: { owesCents: r.owes, owedCents: r.owed },
@@ -300,16 +297,6 @@ export function adminRoutes(router: Router<Ctx>): void {
     );
     if (changes > 0) ctx.pushPending = true;
     return { json: { sent: changes } satisfies AdminMessageResponse };
-  });
-
-  // ---- Productos ----
-
-  router.add('GET', '/api/admin/products', async (ctx) => {
-    const admin = requireAdmin(ctx);
-    const { db } = ctx;
-    const pre = syncWrites(db, await readSync(db, null, ctx.now()), ctx.now());
-    const results = after(await db.batch([...pre, ...listStatements(db, admin.id, ctx.now(), true)]), pre);
-    return { json: { products: buildAdminList(results, admin.id, ctx.now()) } satisfies AdminProductListResponse };
   });
 
   // ---- Copias de seguridad (regla 22) ----

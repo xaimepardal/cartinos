@@ -21,7 +21,7 @@ Este documento describe lo que hace el código. El detalle de la última revisi�
 | `COLEGAS_SECRET` | Secret del Worker | Nunca sale del Worker. Si se filtra junto con la BD, se pueden descifrar los enlaces. Si se pierde, ningún enlace vale. Si falta o es incorrecto, la API responde 500 `misconfigured` con un mensaje genérico; el detalle va al log. |
 | PIN de registro | Solo lo conoce quien lo fija (admin) y a quien se lo diga | En D1 solo `HMAC-SHA256` con una subclave HKDF propia (`colegas/registration-pin/mac`) de `COLEGAS_SECRET`; nunca en claro ni en respuestas. Sin el secreto, el HMAC de 4 dígitos no se puede probar offline. |
 | Token de sesión | Cookie `colegas_session` | `HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS, `Max-Age` de 1 año. En D1 solo `SHA-256(token)`. |
-| Configuración VPN (`.conf` WireGuard, con la clave privada del cliente), notas y enlaces | D1 (`vpn_configs`) y copias | `AES-256-GCM` con una subclave HKDF propia (`colegas/vpn/enc`), formato `iv \| tag \| ct`. Nunca en claro en D1, en las copias ni en logs. Ver abajo. |
+| Configuración VPN (`.conf` WireGuard, con la clave privada del cliente), notas y enlaces | D1 (`product_vpns`) y copias | `AES-256-GCM` con una subclave HKDF propia (`colegas/vpn/enc`), formato `iv \| tag \| ct`. Nunca en claro en D1, en las copias ni en logs. Ver abajo. |
 | `VAPID_PRIVATE_KEY` | Secret del Worker | Firma los envíos push. Si cambia, todas las suscripciones dejan de valer. |
 | Claves push del navegador (`p256dh`, `auth`) | D1 | Solo sirven para cifrar avisos hacia ese dispositivo. |
 
@@ -74,11 +74,11 @@ Para POST, PUT, PATCH y DELETE:
 | Adelantos y saldo a favor (regla 31) | Los de una share: su deudor, el propietario y el admin; nunca otro participante | Pagar por adelantado: deudor, propietario y admin (cualquier otro, incluido otro participante, recibe el mismo 404 que una share que no existe). Marcar el saldo como devuelto: propietario y admin (el deudor, 403) |
 | Avisos | Su destinatario | Su destinatario (marcar como leídos) |
 | Avatares | Cualquier usuario con sesión, salvo los de usuarios desactivados (404) | El propio usuario; quitarlo, también el admin |
-| VPN (regla 29) | `.conf`: solo su usuario (`/me/vpn/config`). Metadatos, notas y enlaces: su usuario y el admin | Solo el admin (subir, sustituir, eliminar, notas y enlaces). **El admin no puede leer el `.conf` de otro usuario**: no existe esa ruta |
+| VPN (regla 29) | `.conf`: solo su usuario (`/products/:id/vpn/config`), mientras participe. Metadatos, notas y enlaces: su usuario y los administradores de la suscripción | Solo los administradores de la suscripción (el admin de la app, si no lo es, no). **Nadie puede leer el `.conf` de otro usuario**: no existe esa ruta |
 | `/admin/*` | Admin | Admin. Siempre queda al menos un admin activo, y un admin no puede quitarse el rol ni desactivarse a sí mismo (409) |
 
-- **Un participante solo ve sus propias deudas; nunca las de otros participantes. El propietario ve lo que le debe cada uno; el admin, todo.** Vale para productos, `/me/summary` (solo filas del propio usuario) y avisos (`charges_added`, `charge_changed` y `price_changed` solo van al propio deudor; nunca nombran a otros participantes). Test: `privacy.test.ts`.
-- Correcciones de cargos, meses atrasados, desarchivar y borrar definitivamente: solo propietario y admin. El deudor recibe 403 y un tercero 404.
+- **Un participante solo ve sus propias deudas; nunca las de otros participantes. El propietario y los administradores de la suscripción (regla 36) ven lo que debe cada uno; el admin, todo.** Vale para productos, `/me/summary` (solo filas del propio usuario) y avisos (`charges_added`, `charge_changed` y `price_changed` solo van al propio deudor; nunca nombran a otros participantes). Test: `privacy.test.ts`.
+- Correcciones de cargos, meses atrasados, desarchivar y borrar definitivamente: solo propietario, administradores de la suscripción y admin. El deudor recibe 403 y un tercero 404.
 - Si no puedes ver un recurso, la respuesta es **404**, no 403, para no revelar que existe. Si lo ves pero no puedes modificarlo, **403**.
 - En `/admin/*`, sin sesión se responde **401** y con sesión de no admin, **403 `not_admin`**.
 
@@ -99,7 +99,7 @@ Para POST, PUT, PATCH y DELETE:
 - **Copias subidas:** 20 MB comprimidas y **8 M caracteres descomprimidas** (si no, 413). Las url de los avisos tienen que ser rutas internas.
 - **VPN (regla 29):** `.conf` UTF-8 ≤ 8 KB sin bytes nulos, con `[Interface]` (`PrivateKey` base64 de 32 bytes, `Address`) y ≥ 1 `[Peer]` (`PublicKey` base64 de 32 bytes, `Endpoint` host:puerto); nombre de archivo saneado (`[A-Za-z0-9._-]`, `.conf`, ≤ 64; si no, `colegas.conf`), también al servirlo en `Content-Disposition`. Notas ≤ 2000 caracteres de texto plano; enlaces ≤ 10, solo `https://` sin credenciales (se vuelven a filtrar al leer y en el navegador).
 - **Avisos del admin (regla 30):** título ≤ 120 y texto ≤ 400, texto plano; destinatarios `'all'` o 1–500 ids.
-- **Textos de avisos:** título ≤ 120 caracteres y cuerpo ≤ 400, recortados con "…" al guardar y otra vez al cifrar el push. La url tiene que ser una ruta interna (`/…` sin `//` ni `\`, con fragmento opcional como `/perfil#vpn`).
+- **Textos de avisos:** título ≤ 120 caracteres y cuerpo ≤ 400, recortados con "…" al guardar y otra vez al cifrar el push. La url tiene que ser una ruta interna (`/…` sin `//` ni `\`, con fragmento opcional como `/product?id=1#vpn`).
 
 ## Cabeceras HTTP
 
@@ -158,10 +158,10 @@ Para POST, PUT, PATCH y DELETE:
 ## VPN WireGuard (regla 29)
 
 - **Cifrado en reposo:** el `.conf` y el JSON de notas y enlaces se cifran con AES-256-GCM (subclave HKDF `colegas/vpn/enc` de `COLEGAS_SECRET`, IV aleatorio). En D1 y en las copias no aparece ni el texto ni la `PrivateKey` (test `vpn.test.ts`). Sin el mismo secreto, una copia restaurada no se puede descifrar.
-- **Quién ve qué:** el `.conf` solo lo lee su usuario (`GET /me/vpn/config`). El admin lo sube, sustituye o elimina y ve metadatos (nombre, fecha, tamaño), notas y enlaces, pero **no hay ninguna ruta** que le devuelva el contenido de otro usuario. Un usuario desactivado no puede leerla (401). El contenido nunca se registra en logs ni va en avisos.
+- **Quién ve qué:** el `.conf` solo lo lee su usuario (`GET /products/:id/vpn/config`). Los administradores de la suscripción lo suben, sustituyen o eliminan y ven metadatos (nombre, fecha, tamaño), notas y enlaces, pero **no hay ninguna ruta** que les devuelva el contenido de otro usuario. Un usuario desactivado no puede leerla (401). El contenido nunca se registra en logs ni va en avisos.
 - **Respuestas:** `Cache-Control: no-store` en todas; el `.conf` va como `text/plain; charset=utf-8` con `Content-Disposition: attachment`, `nosniff` y la CSP `default-src 'none'` de la API.
-- **En el navegador:** el QR se genera localmente (uqr) solo al pulsar "Mostrar QR", con el aviso de que contiene la clave privada, y se borra del DOM al ocultarlo, al cambiar de pestaña, al pasar a segundo plano y al salir. Las notas se pintan con `textContent` y los enlaces con `target="_blank" rel="noopener noreferrer"`.
-- **Riesgo residual:** el admin puede sustituir el `.conf` por otro (por ejemplo, con otro `Endpoint`); el usuario recibe aviso de cada cambio. Quien controle la cuenta de Cloudflare (BD + secreto) puede descifrarlo, igual que los enlaces.
+- **En el navegador:** el QR se genera localmente (uqr) solo al pulsar "Mostrar QR", con el aviso de que contiene la clave privada, y se borra del DOM al ocultarlo, al pasar a segundo plano y al salir. Las notas se pintan con `textContent` y los enlaces con `target="_blank" rel="noopener noreferrer"`.
+- **Riesgo residual:** un administrador puede sustituir el `.conf` por otro (por ejemplo, con otro `Endpoint`); el usuario recibe aviso de cada cambio. Quien controle la cuenta de Cloudflare (BD + secreto) puede descifrarlo, igual que los enlaces.
 
 ## Avisos del admin (regla 30)
 

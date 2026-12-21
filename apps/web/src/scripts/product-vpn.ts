@@ -1,5 +1,5 @@
-// Perfil → VPN (regla 29). El .conf solo se pide al pulsar "Mostrar QR" (o al descargarlo) y no se guarda: el QR se
-// borra del DOM al ocultarlo, al cambiar de pestaña y al salir de la página.
+// A miña VPN nunha subscrición (regla 29). El .conf solo se pide al pulsar "Mostrar QR" (o al descargarlo) y no se guarda:
+// el QR se borra del DOM al ocultarlo y al salir de la página.
 import { safeHttpsUrl, type MyVpnResponse, type VpnLink } from '@colegas/shared';
 import { renderSVG } from 'uqr';
 import { formatBytes } from '../lib/admin.ts';
@@ -10,13 +10,18 @@ const qrBox = $('#vpn-qr-box');
 const qr = $('#vpn-qr');
 const showBtn = $<HTMLButtonElement>('#vpn-qr-show');
 let showSeq = 0;
+let path = '';
 
-/** Estado de la VPN; se vuelve a pedir cada vez que se abre la pestaña (el admin puede haberla cambiado). */
-export async function loadVpn(): Promise<void> {
+/** La sección solo se ve si hay VPN, notas o enlaces. */
+export async function loadVpn(productId: number): Promise<void> {
+  path = `/products/${productId}/vpn`;
+  $<HTMLAnchorElement>('#vpn-download').href = `/api${path}/config`;
   try {
-    render(await api<MyVpnResponse>('GET', '/me/vpn'));
+    render(await api<MyVpnResponse>('GET', path));
   } catch (err) {
-    handleError(err);
+    // 404: el admin de la app mirando una suscripción en la que no participa.
+    if (!(err instanceof HttpError && err.status === 404)) return handleError(err);
+    $('#vpn').hidden = true;
   }
 }
 
@@ -38,8 +43,7 @@ function linkItem(l: VpnLink): HTMLLIElement | null {
 }
 
 function render({ vpn, notes, links }: MyVpnResponse): void {
-  $('#vpn-loading').hidden = true;
-  $('#vpn-empty').hidden = vpn !== null;
+  $('#vpn').hidden = vpn === null && notes === '' && links.length === 0;
   $('#vpn-info').hidden = vpn === null;
   // Texto plano (textContent): nunca HTML.
   $('#vpn-notes').textContent = notes;
@@ -54,7 +58,7 @@ function render({ vpn, notes, links }: MyVpnResponse): void {
 }
 
 /** Oculta el QR y lo quita del DOM (también invalida un "Mostrar QR" en curso). */
-export function hideQr(): void {
+function hideQr(): void {
   showSeq++;
   qr.replaceChildren();
   qr.removeAttribute('role');
@@ -68,7 +72,7 @@ async function showQr(): Promise<void> {
   const mine = ++showSeq;
   showBtn.disabled = true;
   try {
-    const res = await fetch('/api/me/vpn/config', { credentials: 'same-origin', cache: 'no-store' });
+    const res = await fetch(`/api${path}/config`, { credentials: 'same-origin', cache: 'no-store' });
     if (!res.ok) {
       const body = res.headers.get('content-type')?.includes('application/json') ? await res.json() : null;
       throw new HttpError(res.status, body);
@@ -87,7 +91,7 @@ async function showQr(): Promise<void> {
   } catch (err) {
     if (err instanceof HttpError && err.status === 404) {
       toast('Xa non tes VPN configurada');
-      void loadVpn();
+      render(await api<MyVpnResponse>('GET', path));
     } else {
       handleError(err);
     }
