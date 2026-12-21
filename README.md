@@ -136,6 +136,8 @@ openssl rand -hex 32 > ~/colegas-secret.txt    # gárdao fóra do repo
 npx wrangler secret put COLEGAS_SECRET --config apps/api/wrangler.jsonc < ~/colegas-secret.txt
 npm run vapid                                   # opcional, push: indica onde vai cada clave e o VAPID_SUBJECT
 npm run db:migrate:remote
+# responsable e email que saen en /privacidade (o ficheiro non vai ao repo)
+printf 'PRIVACY_CONTROLLER="Nome Apelidos"\nPRIVACY_EMAIL=privacy@example.com\n' > apps/web/.env
 npm run deploy
 ```
 

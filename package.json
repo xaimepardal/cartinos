@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "node scripts/dev.ts",
     "build": "npm run build -w @colegas/web",
-    "deploy": "npm run build && wrangler deploy --config apps/api/wrangler.jsonc",
+    "deploy": "REQUIRE_PRIVACY=1 npm run build && wrangler deploy --config apps/api/wrangler.jsonc",
     "db:migrate:local": "wrangler d1 migrations apply colegas-app --local --config apps/api/wrangler.jsonc",
     "db:migrate:remote": "wrangler d1 migrations apply colegas-app --remote --config apps/api/wrangler.jsonc",
     "admin": "node scripts/admin.ts",
