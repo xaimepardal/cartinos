@@ -1,8 +1,8 @@
 # Cartiños
 
-Gastos recorrentes compartidos (Spotify, Netflix, a luz…): quen paga, canto lle debe cada un e que meses faltan. E **quedadas**: calendarios compartidos para atopar un día libre para todos. PWA en galego, sen contrasinais: cada persoa entra coa súa ligazón persoal.
+Gastos recorrentes compartidos (Spotify, Netflix, a luz…): quen paga, canto lle debe cada un e que meses faltan. E **quedadas**: calendarios compartidos para atopar un día libre para todos. E **botes**: gastos dun grupo (viaxes, ceas) e quen lle debe a quen co mínimo de pagamentos. PWA en galego, sen contrasinais: cada persoa entra coa súa ligazón persoal.
 
-Cloudflare Workers + D1 + KV e web estática con Astro, sen frameworks de UI. Funciona enteira en local, sen conta de Cloudflare. Documentación técnica en [docs/](docs/README.md); regras de dominio en [PLAN.md](PLAN.md).
+Cloudflare Workers + D1 + KV + R2 e web estática con Astro, sen frameworks de UI. Funciona enteira en local, sen conta de Cloudflare. Documentación técnica en [docs/](docs/README.md); regras de dominio en [PLAN.md](PLAN.md).
 
 - [Funcionalidades](#funcionalidades)
 - [Probala en local](#probala-en-local-sen-conta-de-cloudflare)
@@ -73,6 +73,14 @@ Exemplo: bruno e carla xa marcaron o mes seguinte; ana marca o 5 e o 18 en *Marc
 
 <img src="docs/gifs/quedadas.gif" width="300" alt="Marcar días libres e propoñer unha quedada">
 
+### Botes
+
+Menú → **Botes** (`/botes`). Ao crear un escolles se é **privado** (cada un só ve os seus gastos e o que debe ou lle deben) ou **público** (todos ven todo). *Engadir gasto* ou *Engadir ticket* (PDF, JPEG ou PNG): importe total, quen pagou e reparto a **partes iguais** (todos ou os que escollas) ou **cada un o seu**. Arriba, o teu saldo e os pagamentos mínimos para cuadrar; *Marcar pagado* pódeo facer quen paga ou quen cobra e avísase ao outro. *Engadir débedas de subscrición* trae ao bote os cargos sen pagar dos teus produtos (en Subscricións quedan pagados).
+
+Exemplo: bruno apuntou a gasolina; ana engade a cea a partes iguais e marca o que lle paga carla.
+
+<img src="docs/gifs/botes.gif" width="300" alt="Engadir un gasto a un bote e marcar un pagamento">
+
 ### Administración: copias, rexistro e PIN
 
 - **Produtos**: todos, con permisos de propietario.
@@ -89,7 +97,7 @@ O admin sobe un `.conf` a un usuario (gárdase cifrado) con notas e ligazóns op
 
 ## Probala en local (sen conta de Cloudflare)
 
-`wrangler dev` simula Workers, D1 e KV en local (miniflare): non fai falta `wrangler login` nin conta. Require Node 26 (`nvm install` le `.nvmrc`).
+`wrangler dev` simula Workers, D1, KV e R2 en local (miniflare): non fai falta `wrangler login` nin conta. Require Node 26 (`nvm install` le `.nvmrc`).
 
 ```sh
 git clone https://github.com/xaimepardal/cartinos.git && cd cartinos

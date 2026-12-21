@@ -344,5 +344,31 @@ await scene('quedadas', 'ana', async (page) => {
   await scroll(page, 500);
 });
 
+// 12. Botes: bruno xa apuntou a gasolina; ana engade a cea a partes iguais e marca o pagamento que lle toca.
+{
+  const ana = await browser.newContext({ storageState: sessions.ana });
+  const pot = await api(ana, 'POST', '/api/pots', { name: 'Fin de semana en Ons', visibility: 'public', memberIds: [ids.bruno, ids.carla] });
+  await ana.close();
+  const bruno = await browser.newContext({ storageState: sessions.bruno });
+  await api(bruno, 'POST', `/api/pots/${pot.id}/expenses`, {
+    title: 'Gasolina', day: new Date().toISOString().slice(0, 10), amountCents: 4500, paidBy: ids.bruno,
+    split: { mode: 'equal', userIds: [ids.ana, ids.bruno, ids.carla] },
+  });
+  await bruno.close();
+}
+await scene('botes', 'ana', async (page) => {
+  await page.ready('/botes');
+  await page.waitForTimeout(800);
+  await click(page, '#add-expense');
+  await type(page, '#e-title', 'Cea no porto');
+  await type(page, '#e-amount', '96');
+  await click(page, '#expense-dialog button[value=confirm]');
+  await page.waitForTimeout(1500);
+  await click(page, '#transfer-list button');
+  await click(page, '#confirm-dialog button[value=confirm]');
+  await page.waitForTimeout(1200);
+  await scroll(page, 500);
+});
+
 await browser.close();
 rmSync(tmp, { recursive: true, force: true });

@@ -8,6 +8,7 @@ export interface Env {
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
   BACKUPS?: KVNamespace;
+  FILES?: R2Bucket;
 }
 
 export default createApp() satisfies ExportedHandler<Env>;

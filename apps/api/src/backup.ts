@@ -22,7 +22,7 @@ export interface Kv {
 export const BACKUP_FORMAT = 'cartinos-backup';
 export const BACKUP_VERSION = 1;
 /** Última migración: una copia solo se restaura sobre el mismo esquema (backup.test.ts comprueba que coincide). */
-export const SCHEMA_MIGRATION = '0011';
+export const SCHEMA_MIGRATION = '0012';
 /**
  * Migraciones anteriores cuyas copias se restauran sin pérdida: 0004 solo añade payment_events (no va en la copia),
  * 0005 solo cambia un ajuste y añade un índice, y en las de antes de 0006 (sin historial de precios) cada producto
@@ -31,15 +31,17 @@ export const SCHEMA_MIGRATION = '0011';
  * no tienen vpn_configs: se restauran sin VPN (la tabla queda vacía). Las anteriores a 0009 traen las tablas y la
  * columna de grupos, ya retirados: se ignoran, igual que sus avisos de grupo (lo mismo que borra la migración 0009).
  * Las anteriores a 0010 no tienen lo pagado ni el saldo a favor (regla 31): los cargos pagados quedan con
- * paid_cents = amount_cents y el saldo a 0, como en la migración. Las anteriores a 0011 no tienen quedadas (tablas vacías).
+ * paid_cents = amount_cents y el saldo a 0, como en la migración. Las anteriores a 0011 no tienen quedadas, ni las anteriores a 0012 botes (tablas vacías).
  */
-export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', SCHEMA_MIGRATION]);
+export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', SCHEMA_MIGRATION]);
 const BEFORE_PRICES = new Set(['0003', '0004', '0005']);
 const BEFORE_VPN = new Set(['0003', '0004', '0005', '0006', '0007']);
 const BEFORE_DROP_GROUPS = new Set(['0003', '0004', '0005', '0006', '0007', '0008']);
 const BEFORE_ADVANCE = new Set([...BEFORE_DROP_GROUPS, '0009']);
 const BEFORE_MEETUPS = new Set([...BEFORE_ADVANCE, '0010']);
 const MEETUP_TABLES = ['calendars', 'calendar_members', 'calendar_marks', 'meetups', 'meetup_votes'] as const;
+const BEFORE_POTS = new Set([...BEFORE_MEETUPS, '0011']);
+const POT_TABLES = ['pots', 'pot_members', 'pot_expenses', 'pot_splits'] as const;
 /** Tablas de 0002 retiradas en 0009: en copias anteriores se descartan. */
 const DROPPED_TABLES = ['groups', 'group_members'] as const;
 /** Avisos de los grupos retirados (0009 los borra): en copias anteriores se descartan. */
@@ -92,6 +94,14 @@ export const TABLES: { name: string; cols: string[]; blobs?: string[]; order?: s
   { name: 'calendar_marks', cols: ['calendar_id', 'user_id', 'day', 'status'], order: 'calendar_id, user_id, day' },
   { name: 'meetups', cols: ['id', 'calendar_id', 'day', 'title', 'proposed_by', 'created_at'] },
   { name: 'meetup_votes', cols: ['meetup_id', 'user_id', 'answer'], order: 'meetup_id, user_id' },
+  // Regla 33. Os tickets están en R2 e non van na copia.
+  { name: 'pots', cols: ['id', 'name', 'visibility', 'created_by', 'created_at'] },
+  { name: 'pot_members', cols: ['pot_id', 'user_id', 'is_admin', 'added_at'], order: 'pot_id, user_id' },
+  {
+    name: 'pot_expenses',
+    cols: ['id', 'pot_id', 'kind', 'title', 'day', 'amount_cents', 'paid_by', 'created_by', 'created_at', 'charge_id', 'ticket_type'],
+  },
+  { name: 'pot_splits', cols: ['expense_id', 'user_id', 'amount_cents'], order: 'expense_id, user_id' },
 ];
 
 type Row = Record<string, unknown>;
@@ -238,6 +248,9 @@ export async function parseBackup(data: Uint8Array): Promise<BackupFile> {
   if (BEFORE_MEETUPS.has(f.migration)) {
     for (const name of MEETUP_TABLES) tables[name] = [];
   }
+  if (BEFORE_POTS.has(f.migration)) {
+    for (const name of POT_TABLES) tables[name] = [];
+  }
   for (const t of TABLES) {
     const rows = tables[t.name];
     if (!Array.isArray(rows) || !rows.every((r) => typeof r === 'object' && r !== null && !Array.isArray(r))) throw incompatible(`táboa ${t.name}`);
@@ -264,7 +277,7 @@ export async function parseBackup(data: Uint8Array): Promise<BackupFile> {
  * e inserta las filas por tabla con json_each, en trozos que respetan el límite de tamaño de parámetro de D1.
  * Las tablas usan INTEGER PRIMARY KEY sin AUTOINCREMENT: no hay sqlite_sequence que ajustar.
  */
-/** Columnas de imagen que no van en la copia y se conservan al restaurar. */
+/** Columnas de imagen que no van en la copia y se conservan al restaurar (los avatares en R2 solo tienen la versión). */
 const IMAGES = [
   { table: 'users', data: 'avatar', mime: 'avatar_mime', at: 'avatar_updated_at' },
   { table: 'products', data: 'image', mime: 'image_mime', at: 'image_updated_at' },
@@ -276,7 +289,7 @@ export function restoreStatements(db: Db, file: BackupFile): Stmt[] {
     ...NOT_BACKED_UP.map((t) => stmt(db, `DELETE FROM ${t}`)),
     stmt(db, `DROP TABLE IF EXISTS ${KEEP}`),
     stmt(db, `CREATE TABLE ${KEEP} (tbl TEXT NOT NULL, id INTEGER NOT NULL, data BLOB, mime TEXT, at TEXT)`),
-    ...IMAGES.map((i) => stmt(db, `INSERT INTO ${KEEP} SELECT '${i.table}', id, ${i.data}, ${i.mime}, ${i.at} FROM ${i.table} WHERE ${i.data} IS NOT NULL`)),
+    ...IMAGES.map((i) => stmt(db, `INSERT INTO ${KEEP} SELECT '${i.table}', id, ${i.data}, ${i.mime}, ${i.at} FROM ${i.table} WHERE ${i.at} IS NOT NULL`)),
   ];
   for (const t of [...TABLES].reverse()) out.push(stmt(db, `DELETE FROM ${t.name}${t.where ? ` WHERE ${t.where}` : ''}`));
   for (const t of TABLES) {

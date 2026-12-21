@@ -143,9 +143,11 @@ test('ida y vuelta: copia → cambios → restaurar deja los datos iguales, cons
   assert.equal((await env.db.prepare('SELECT count(*) AS n FROM sessions').first<{ n: number }>())!.n, 0);
   assert.equal((await ana.get('/api/me')).status, 401, 'todas las sesiones cerradas');
   const img = await env.db.prepare(
-    `SELECT (SELECT length(avatar) FROM users WHERE id = ?) AS avatar, (SELECT length(image) FROM products WHERE id = ?) AS image`,
+    `SELECT (SELECT avatar_updated_at IS NOT NULL FROM users WHERE id = ?) AS avatar, (SELECT length(image) FROM products WHERE id = ?) AS image`,
   ).bind(ids.admin, p.id).first<{ avatar: number; image: number }>();
-  assert.deepEqual(img, { avatar: 301, image: 200 }, 'imágenes actuales conservadas');
+  // El avatar está en R2: se conserva su versión.
+  assert.deepEqual(img, { avatar: 1, image: 200 }, 'imágenes actuales conservadas');
+  assert.equal(env.files.store.get(`avatars/${ids.admin}`)!.value.length, 301);
 
   await relogin();
   const file = await gunzipJson(await download(backup.id));
