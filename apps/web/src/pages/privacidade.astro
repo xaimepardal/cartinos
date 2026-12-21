@@ -21,6 +21,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
     <ul>
       <li><strong>Conta:</strong> nome de usuario, email, claves de acceso (a parte pública das passkeys) e, se a pos, a foto.</li>
       <li><strong>O que apuntas na app:</strong> subscricións, partes, débedas e pagos; gastos de botes e os seus tickets; calendarios, días libres ou ocupados, propostas e votos; convites.</li>
+      <li><strong>Condicións, bloqueos e denuncias:</strong> cando aceptaches as condicións de uso, a quen bloqueaches e as denuncias que fas ou che fan (unha copia do nome ou título denunciado, o motivo, o que se conta e o resultado).</li>
       <li><strong>Avisos:</strong> o historial e, se activas os avisos push, o identificador do teu dispositivo.</li>
       <li><strong>VPN:</strong> se che configuran unha, a configuración, as notas e as ligazóns, cifradas.</li>
       <li><strong>Datos técnicos:</strong> sesións abertas (data de uso e navegador), enderezo IP e rexistros das peticións.</li>
@@ -29,15 +30,17 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
 
     <h2>Para que e con que base legal</h2>
     <ul>
-      <li><strong>Prestar o servizo</strong> (conta, gastos, calendarios, avisos dentro da app e emails de acceso): execución do contrato contigo. Sen nome de usuario e email non podes ter conta.</li>
+      <li><strong>Prestar o servizo</strong> (conta, gastos, calendarios, avisos dentro da app, emails de acceso, condicións de uso e bloqueos): execución do contrato contigo. Sen nome de usuario e email non podes ter conta.</li>
       <li><strong>Avisos push:</strong> o teu consentimento, que podes retirar no perfil.</li>
       <li><strong>Seguridade, copias e resolución de fallos:</strong> interese lexítimo en protexer o servizo.</li>
+      <li><strong>Denuncias:</strong> interese lexítimo en protexer a quen usa a app e obrigas legais sobre contido ilícito.</li>
     </ul>
     <p>Non hai publicidade, analítica, elaboración de perfís nin decisións automatizadas, e non vendemos datos.</p>
 
     <h2>Quen os ve</h2>
     <ul>
       <li><strong>Outros membros:</strong> o teu nome de usuario e a foto, e o que compartes con eles. O email non o ven. Nunha subscrición, o propietario e os administradores que se nomeen ven e xestionan o que debe e pagou cada un, e poñen, cambian ou borran a VPN de cada persoa e ven as súas notas e ligazóns; os demais só ven a súa parte. Nun bote privado cada un ve o seu; nun público, todos ven todo. Nun calendario, todos ven os días e os votos.</li>
+      <li><strong>As denuncias</strong> só as ven os administradores: a quen denuncias non se lle di que fuches ti. A quen bloqueas non se lle avisa.</li>
       <li><strong>O administrador da app:</strong> pode ver e corrixir todo, tamén os emails e os botes privados, agás o ficheiro da VPN doutra persoa, que a app non lle mostra a el nin aos administradores da subscrición.</li>
       <li><strong>Provedores:</strong> Cloudflare (aloxamento, base de datos, ficheiros e copias), Resend (envío de emails) e, se activas os avisos push, o servizo do teu navegador (Google, Apple, Mozilla ou Microsoft), que recibe o contido cifrado.</li>
     </ul>
@@ -64,12 +67,14 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>Sesións:</strong> ata que as pechas ou pasan 400 días sen uso.</li>
       <li><strong>Códigos de acceso:</strong> 24 horas.</li>
       <li><strong>Avisos:</strong> os lidos, 180 días; como máximo, os 500 máis recentes.</li>
+      <li><strong>Bloqueos:</strong> ata que os quitas ou un dos dous elimina a conta.</li>
+      <li><strong>Denuncias:</strong> ata revisalas e 180 días máis.</li>
       <li><strong>Rexistros técnicos:</strong> 7 días como máximo.</li>
       <li><strong>Copias de seguridade:</strong> 30 días como máximo.</li>
     </ul>
 
     <h2>Eliminar a conta</h2>
-    <p>Podes facelo ti no perfil ou seguindo <a href="/eliminar-conta">estas instrucións</a>. É inmediato: bórranse o email, o nome, a foto, as claves de acceso, as sesións, os avisos, a VPN, os teus días e votos, e os calendarios e botes nos que estabas só.</p>
+    <p>Podes facelo ti no perfil ou seguindo <a href="/eliminar-conta">estas instrucións</a>. É inmediato: bórranse o email, o nome, a foto, as claves de acceso, as sesións, os avisos, a VPN, os teus días e votos, os bloqueos, as denuncias que fixeches, as que hai sobre a túa conta, e os calendarios e botes nos que estabas só. As denuncias sobre contido teu que segue á vista doutros mantéñense ata cumprir o seu prazo.</p>
     <p>Para non descadrar as contas dos demais, consérvanse sen o teu nome («Usuario eliminado») as subscricións, os cargos, os pagos, os gastos, os tickets compartidos e as quedadas que propuxeches. Os avisos que xa recibiron outros poden seguir mencionándote ata que se borren.</p>
     <p>Os teus datos seguen ademais nas copias de seguridade de toda a aplicación durante 30 días como máximo. Se nese prazo hai que restaurar unha, a túa conta vólvese eliminar: para iso gardamos eses 30 días só o seu identificador interno e a data de alta.</p>
 
@@ -105,6 +110,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
     <ul>
       <li><strong>Cuenta:</strong> nombre de usuario, email, claves de acceso (la parte pública de las passkeys) y, si la pones, la foto.</li>
       <li><strong>Lo que apuntas en la app:</strong> suscripciones, partes, deudas y pagos; gastos de botes y sus tickets; calendarios, días libres u ocupados, propuestas y votos; invitaciones.</li>
+      <li><strong>Condiciones, bloqueos y denuncias:</strong> cuándo aceptaste las condiciones de uso, a quién has bloqueado y las denuncias que haces o te hacen (una copia del nombre o título denunciado, el motivo, lo que se cuenta y el resultado).</li>
       <li><strong>Avisos:</strong> el historial y, si activas los avisos push, el identificador de tu dispositivo.</li>
       <li><strong>VPN:</strong> si te configuran una, la configuración, las notas y los enlaces, cifrados.</li>
       <li><strong>Datos técnicos:</strong> sesiones abiertas (fecha de uso y navegador), dirección IP y registros de las peticiones.</li>
@@ -113,15 +119,17 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
 
     <h2>Para qué y con qué base legal</h2>
     <ul>
-      <li><strong>Prestar el servicio</strong> (cuenta, gastos, calendarios, avisos dentro de la app y emails de acceso): ejecución del contrato contigo. Sin nombre de usuario y email no puedes tener cuenta.</li>
+      <li><strong>Prestar el servicio</strong> (cuenta, gastos, calendarios, avisos dentro de la app, emails de acceso, condiciones de uso y bloqueos): ejecución del contrato contigo. Sin nombre de usuario y email no puedes tener cuenta.</li>
       <li><strong>Avisos push:</strong> tu consentimiento, que puedes retirar en el perfil.</li>
       <li><strong>Seguridad, copias y resolución de fallos:</strong> interés legítimo en proteger el servicio.</li>
+      <li><strong>Denuncias:</strong> interés legítimo en proteger a quien usa la app y obligaciones legales sobre contenido ilícito.</li>
     </ul>
     <p>No hay publicidad, analítica, elaboración de perfiles ni decisiones automatizadas, y no vendemos datos.</p>
 
     <h2>Quién los ve</h2>
     <ul>
       <li><strong>Otros miembros:</strong> tu nombre de usuario y la foto, y lo que compartes con ellos. El email no lo ven. En una suscripción, el propietario y los administradores que se nombren ven y gestionan lo que debe y pagó cada uno, y ponen, cambian o borran la VPN de cada persona y ven sus notas y enlaces; los demás solo ven su parte. En un bote privado cada uno ve lo suyo; en uno público, todos ven todo. En un calendario, todos ven los días y los votos.</li>
+      <li><strong>Las denuncias</strong> solo las ven los administradores: a quien denuncias no se le dice que fuiste tú. A quien bloqueas no se le avisa.</li>
       <li><strong>El administrador de la app:</strong> puede ver y corregir todo, también los emails y los botes privados, salvo el archivo de la VPN de otra persona, que la app no le muestra a él ni a los administradores de la suscripción.</li>
       <li><strong>Proveedores:</strong> Cloudflare (alojamiento, base de datos, archivos y copias), Resend (envío de emails) y, si activas los avisos push, el servicio de tu navegador (Google, Apple, Mozilla o Microsoft), que recibe el contenido cifrado.</li>
     </ul>
@@ -148,12 +156,14 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>Sesiones:</strong> hasta que las cierras o pasan 400 días sin uso.</li>
       <li><strong>Códigos de acceso:</strong> 24 horas.</li>
       <li><strong>Avisos:</strong> los leídos, 180 días; como máximo, los 500 más recientes.</li>
+      <li><strong>Bloqueos:</strong> hasta que los quitas o uno de los dos elimina la cuenta.</li>
+      <li><strong>Denuncias:</strong> hasta revisarlas y 180 días más.</li>
       <li><strong>Registros técnicos:</strong> 7 días como máximo.</li>
       <li><strong>Copias de seguridad:</strong> 30 días como máximo.</li>
     </ul>
 
     <h2>Eliminar la cuenta</h2>
-    <p>Puedes hacerlo tú en el perfil o siguiendo <a href="/eliminar-conta">estas instrucciones</a>. Es inmediato: se borran el email, el nombre, la foto, las claves de acceso, las sesiones, los avisos, la VPN, tus días y votos, y los calendarios y botes en los que estabas solo.</p>
+    <p>Puedes hacerlo tú en el perfil o siguiendo <a href="/eliminar-conta">estas instrucciones</a>. Es inmediato: se borran el email, el nombre, la foto, las claves de acceso, las sesiones, los avisos, la VPN, tus días y votos, los bloqueos, las denuncias que hiciste, las que hay sobre tu cuenta, y los calendarios y botes en los que estabas solo. Las denuncias sobre contenido tuyo que sigue a la vista de otros se mantienen hasta cumplir su plazo.</p>
     <p>Para no descuadrar las cuentas de los demás, se conservan sin tu nombre («Usuario eliminado») las suscripciones, los cargos, los pagos, los gastos, los tickets compartidos y las quedadas que propusiste. Los avisos que ya recibieron otros pueden seguir mencionándote hasta que se borren.</p>
     <p>Tus datos siguen además en las copias de seguridad de toda la aplicación durante 30 días como máximo. Si en ese plazo hay que restaurar una, tu cuenta se vuelve a eliminar: para eso guardamos esos 30 días solo su identificador interno y la fecha de alta.</p>
 

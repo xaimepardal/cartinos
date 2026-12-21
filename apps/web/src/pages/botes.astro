@@ -2,6 +2,7 @@
 // Regla 33: botes (/botes?id=N, a URL dos avisos).
 import App from '../layouts/App.astro';
 import Icon from '../components/Icon.astro';
+import ReportDialog from '../components/ReportDialog.astro';
 import UserSearch from '../components/UserSearch.astro';
 ---
 
@@ -50,6 +51,7 @@ import UserSearch from '../components/UserSearch.astro';
       <button id="toggle-visibility" class="btn btn--text" type="button" hidden></button>
       <button id="leave" class="btn btn--text btn--danger" type="button">Saír do bote</button>
       <button id="delete" class="btn btn--text btn--danger" type="button" hidden>Borrar o bote</button>
+      <button id="report" class="btn btn--text" type="button" hidden>Denunciar o bote</button>
     </div>
   </section>
 
@@ -167,6 +169,8 @@ import UserSearch from '../components/UserSearch.astro';
       </div>
     </form>
   </dialog>
+
+  <ReportDialog />
 </App>
 
 <script>

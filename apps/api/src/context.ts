@@ -42,6 +42,8 @@ export type Ctx = {
   user: UserRow | null;
   /** Regla 19: el admin pasa las comprobaciones de permisos de productos y cargos. */
   isAdmin: boolean;
+  /** Aceptó las condiciones vigentes (regla 37). */
+  termsAccepted: boolean;
   /** false: cuenta anterior a la regla 27, que aún no lo añadió. */
   hasEmail: boolean;
   sessionHash: string | null;

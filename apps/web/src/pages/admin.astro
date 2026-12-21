@@ -12,6 +12,7 @@ import AdminDialogs from '../components/AdminDialogs.astro';
 
     <div class="tabs" role="tablist" aria-label="Seccións de administración">
       <button id="tab-usuarios" class="tab" type="button" role="tab" aria-controls="panel-usuarios" data-tab="usuarios">Usuarios</button>
+      <button id="tab-denuncias" class="tab" type="button" role="tab" aria-controls="panel-denuncias" data-tab="denuncias">Denuncias</button>
       <button id="tab-copias" class="tab" type="button" role="tab" aria-controls="panel-copias" data-tab="copias">Copias</button>
       <button id="tab-axustes" class="tab" type="button" role="tab" aria-controls="panel-axustes" data-tab="axustes">Axustes</button>
     </div>
@@ -38,6 +39,14 @@ import AdminDialogs from '../components/AdminDialogs.astro';
       <p id="users-loading" class="loading">Cargando…</p>
       <ul id="user-list" class="list" aria-label="Usuarios" hidden></ul>
       <p id="users-empty" class="body-medium" hidden>Ninguén coincide.</p>
+    </div>
+
+    <!-- Denuncias (regla 37) -->
+    <div id="panel-denuncias" class="stack" role="tabpanel" aria-labelledby="tab-denuncias" hidden>
+      <p id="reports-loading" class="loading">Cargando…</p>
+      <ul id="report-list" class="list" aria-label="Denuncias" hidden></ul>
+      <p id="reports-empty" class="body-medium" hidden>Non hai denuncias.</p>
+      <p class="body-medium">As revisadas bórranse aos 180 días.</p>
     </div>
 
     <!-- Copias -->

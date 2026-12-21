@@ -16,6 +16,7 @@ import { vpnRoutes } from './routes/vpn.ts';
 import { calendarRoutes } from './routes/calendars.ts';
 import { potRoutes } from './routes/pots.ts';
 import { invitationRoutes } from './routes/invitations.ts';
+import { moderationRoutes } from './routes/moderation.ts';
 import { moveAvatars } from './files.ts';
 import { autoBackup } from './backup.ts';
 import { madridHour, runCron } from './cron.ts';
@@ -64,6 +65,7 @@ accountRoutes(router);
 calendarRoutes(router);
 potRoutes(router);
 invitationRoutes(router);
+moderationRoutes(router);
 
 /** Digital Asset Links: sen el, a TWA de Android mostra a barra de URL. */
 function assetLinks(env: AppEnv): Response {
@@ -91,6 +93,13 @@ function checkCsrf(req: Request, url: URL): void {
   const expected = /\/(avatar|image)$/.test(url.pathname) && req.method === 'PUT' ? 'image/webp'
     : url.pathname === '/api/admin/backups/restore-upload' ? 'application/gzip' : 'application/json';
   if (mediaType(req) !== expected) throw new HttpError(415, 'unsupported_media_type', `Agardábase Content-Type ${expected}.`);
+}
+
+/** Regla 37: sen aceptar as condicións vixentes só se pode ler, saír e eliminar a conta. */
+function checkTerms(ctx: Ctx): void {
+  if (!ctx.user || ctx.termsAccepted || !MUTATING.has(ctx.req.method)) return;
+  if (/^\/api\/(auth|push)\/|^\/api\/me\/(terms|delete)$/.test(ctx.url.pathname)) return;
+  throw new HttpError(403, 'terms_required', 'Antes tes que aceptar as condicións de uso.');
 }
 
 export function createApp(opts: AppOptions = {}) {
@@ -131,12 +140,13 @@ export function createApp(opts: AppOptions = {}) {
         if (!match) throw new HttpError(404, 'not_found', 'Ruta non atopada.');
         checkCsrf(request, url);
         const ctx: Ctx = {
-          db: env.DB, keys: await keysFor(env.COLEGAS_SECRET), now, limiter, req: request, url, user: null, isAdmin: false, hasEmail: false, sessionHash: null, renewCookie: null,
+          db: env.DB, keys: await keysFor(env.COLEGAS_SECRET), now, limiter, req: request, url, user: null, isAdmin: false, hasEmail: false, termsAccepted: false, sessionHash: null, renewCookie: null,
           pushPending: false, vapid: () => loadVapid(env), backups: env.BACKUPS ?? null, files: env.FILES ?? null,
           sendMail: mailer(env, mailFetch),
         };
         Object.assign(ctx, await loadSession(env.DB, now(), request));
         renewCookie = ctx.renewCookie;
+        checkTerms(ctx);
         reply = await match.handler(ctx, match.params);
         // Los avisos ya están en el historial; el push sale después de responder (y si falla, lo reintenta el cron).
         if (ctx.pushPending && exec?.waitUntil) {

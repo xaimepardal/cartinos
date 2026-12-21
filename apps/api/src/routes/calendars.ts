@@ -255,7 +255,8 @@ export function calendarRoutes(router: Router<Ctx>): void {
     const title = body.title === undefined || body.title === null ? '' : typeof body.title === 'string' ? body.title.trim() : null;
     if (title === null || title.length > MAX_MEETUP_TITLE) throw bad('invalid_title', `Título de como moito ${MAX_MEETUP_TITLE} caracteres.`, 'title');
     const cal = await membership(ctx, id!, user.id);
-    const members = await all<{ user_id: number }>(ctx.db, 'SELECT user_id FROM calendar_members WHERE calendar_id = ?', id!);
+    // Regla 37: a quen bloqueou a quen propón non se lle avisa.
+    const members = await all<{ user_id: number }>(ctx.db, 'SELECT user_id FROM calendar_members WHERE calendar_id = ? AND user_id NOT IN (SELECT blocker_id FROM blocks WHERE blocked_id = ?)', id!, user.id);
     const { db } = ctx;
     const finalTitle = title || 'Quedada';
     const [ins] = await db.batch(compact([

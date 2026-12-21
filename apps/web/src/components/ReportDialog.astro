@@ -1,0 +1,32 @@
+---
+// Regra 37: denunciar ou bloquear. Ábreo flagButton() de lib/moderation.ts.
+import { MAX_REPORT_DETAILS, REPORT_REASONS } from '@colegas/shared';
+---
+
+<dialog id="report-dialog" class="dialog dialog--wide" aria-labelledby="report-title">
+  <form id="report-form" class="stack" novalidate>
+    <h2 id="report-title" class="dialog__title"></h2>
+    <div class="text-field">
+      <select id="report-reason" class="text-field__input text-field__select">
+        <option value="">Escolle un motivo</option>
+        {Object.entries(REPORT_REASONS).map(([value, label]) => <option value={value}>{label}</option>)}
+      </select>
+      <label class="text-field__label" for="report-reason">Motivo</label>
+    </div>
+    <div class="text-field">
+      <textarea id="report-details" class="text-field__input" placeholder=" " rows="3" maxlength={MAX_REPORT_DETAILS}></textarea>
+      <label class="text-field__label" for="report-details">Que pasou? (opcional)</label>
+    </div>
+    <label id="report-block-row" class="checkbox-row">
+      <input id="report-block" class="checkbox" type="checkbox" />
+      <span id="report-block-label"></span>
+    </label>
+    <p class="body-medium">Revísao un administrador e avisarémoste do resultado. Non se lle di a ninguén que fuches ti. <a href="/condicions">Condicións de uso</a></p>
+    <p id="report-error" class="error-text" role="alert"></p>
+    <div class="dialog__actions">
+      <button id="report-cancel" class="btn btn--text" type="button">Cancelar</button>
+      <button id="report-only-block" class="btn btn--text" type="button">Só bloquear</button>
+      <button id="report-send" class="btn btn--text btn--danger" type="submit" disabled>Denunciar</button>
+    </div>
+  </form>
+</dialog>

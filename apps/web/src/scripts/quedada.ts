@@ -20,6 +20,7 @@ import {
 import { iconSvg } from '../lib/icons.ts';
 import { pendingInviteItem } from '../lib/invitations.ts';
 import { $, api, confirmDialog, h, handleError, loadMe, monthLabel, svg, toast, userAvatar } from '../lib/ui.ts';
+import { flagButton, flagPerson, initReports, openReport } from '../lib/moderation.ts';
 import { attachUserSearch } from '../lib/user-search.ts';
 import { dayLabel } from '../lib/calendar.ts';
 
@@ -66,6 +67,7 @@ function render(): void {
   $('#rename').hidden = !cal.isAdmin;
   $('#delete').hidden = !cal.isAdmin;
   $('#add-member').hidden = !cal.isAdmin;
+  $('#report').hidden = cal.isAdmin;
   renderGrid();
   renderFilter();
   renderMeetups();
@@ -278,6 +280,7 @@ function meetupItem(m: Meetup): HTMLLIElement {
       h('span', { class: 'list-item__supporting' }, `${dayLabel(m.day)} · propúxoa ${nameOf(m.proposedBy)}`),
       h('span', { class: 'list-item__supporting' }, `Si: ${names(m.yes)} · Non: ${names(m.no)}`),
       h('span', { class: 'vote-row' }, vote('yes', 'Si'), vote('no', 'Non'))),
+    m.proposedBy === me || !isMember(me) ? null : flagButton({ type: 'meetup', id: m.id, name: m.title, person: cal.members.find((x) => x.user.id === m.proposedBy)?.user ?? null }),
     del);
 }
 
@@ -292,7 +295,7 @@ function renderMeetups(): void {
 
 function renderMembers(): void {
   $('#member-list').replaceChildren(...[...cal.members.map((m) => {
-    const actions: HTMLElement[] = [];
+    const actions: HTMLElement[] = m.user.id === me || !isMember(me) ? [] : [flagPerson(m.user)];
     if (cal.isAdmin) {
       const toggle = h('button', { type: 'button', class: 'btn btn--text' }, m.isAdmin ? 'Quitar admin' : 'Facer admin');
       toggle.addEventListener('click', () => act(() => api('PATCH', `/calendars/${id}/members/${m.user.id}`, { isAdmin: !m.isAdmin })));
@@ -362,6 +365,9 @@ $('#leave').addEventListener('click', async () => {
     handleError(err);
   }
 });
+
+$('#report').addEventListener('click', () => openReport({ type: 'calendar', id, name: cal.name, person: null }));
+initReports();
 
 $('#delete').addEventListener('click', async () => {
   if (!(await ask('Borrar o calendario?', 'Bórranse para todos as marcas e as quedadas. Non se pode desfacer.'))) return;

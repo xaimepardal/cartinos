@@ -39,6 +39,9 @@ export type CronResult = { billingDue: number; paymentDigests: number; purged: n
 export const MAX_NOTIFICATIONS_PER_USER = 500;
 export const READ_NOTIFICATION_MAX_AGE_MS = 180 * 24 * 3600 * 1000;
 
+/** /privacidade promete 180 días. */
+export const RESOLVED_REPORT_MAX_AGE_MS = 180 * 24 * 3600 * 1000;
+
 /**
  * H5/H10: purga de sesiones cuya cookie ya no existe (400 días sin uso) y de avisos (leídos de más de 180 días y, por usuario, los que
  * pasen de los 500 más recientes). Un batch; el cron lo ejecuta una vez por hora (primer pase de cada hora).
@@ -48,6 +51,7 @@ export async function purge(db: Db, now: Date): Promise<number> {
     stmt(db, 'DELETE FROM sessions WHERE last_seen_at <= ?', sessionCutoff(now)),
     stmt(db, 'DELETE FROM notifications WHERE user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)'),
     stmt(db, 'DELETE FROM login_codes WHERE created_at <= ?', new Date(now.getTime() - CODE_RETENTION_MS).toISOString()),
+    stmt(db, 'DELETE FROM reports WHERE resolved_at < ?', new Date(now.getTime() - RESOLVED_REPORT_MAX_AGE_MS).toISOString()),
     stmt(db, 'DELETE FROM passkey_challenges WHERE expires_at <= ?', now.toISOString()),
     stmt(db, 'DELETE FROM notifications WHERE read_at IS NOT NULL AND created_at < ?',
       new Date(now.getTime() - READ_NOTIFICATION_MAX_AGE_MS).toISOString()),

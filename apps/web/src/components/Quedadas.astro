@@ -1,6 +1,7 @@
 ---
 // Regla 32: vista de Quedadas (/quedadas e /quedada?id=N, a URL dos avisos).
 import Icon from './Icon.astro';
+import ReportDialog from './ReportDialog.astro';
 import UserSearch from './UserSearch.astro';
 ---
 
@@ -65,6 +66,7 @@ import UserSearch from './UserSearch.astro';
     <div class="row">
       <button id="leave" class="btn btn--text btn--danger" type="button">Saír do calendario</button>
       <button id="delete" class="btn btn--text btn--danger" type="button" hidden>Borrar o calendario</button>
+      <button id="report" class="btn btn--text" type="button" hidden>Denunciar o calendario</button>
     </div>
   </section>
 
@@ -131,6 +133,8 @@ import UserSearch from './UserSearch.astro';
       </div>
     </form>
   </dialog>
+
+<ReportDialog />
 
 <script>
   import '../scripts/quedada.ts';

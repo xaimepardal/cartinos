@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { TERMS_VERSION } from '@colegas/shared';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -61,7 +62,7 @@ test('registro cerrado: 403 registration_closed; el admin sigue creando cuentas'
   const r = await anon.post('/api/auth/email/start', { email: 'nadie@example.com' });
   assert.equal(r.status, 200, 'no revela que no hay cuenta');
   assert.equal(env.mails.length, sent, 'pero no envía nada');
-  assert.equal((await anon.post('/api/auth/register', { username: 'nuevo', ticket: 'x' })).json.error.code, 'registration_closed');
+  assert.equal((await anon.post('/api/auth/register', { username: 'nuevo', ticket: 'x', terms: TERMS_VERSION })).json.error.code, 'registration_closed');
   assert.equal((await anon.get('/api/me')).status, 401);
 
   const created = await admin.post('/api/admin/users', { username: 'Nuevo', email: 'nuevo@example.com', isAdmin: true });

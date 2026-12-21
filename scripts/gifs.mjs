@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { TERMS_VERSION } from '../packages/shared/src/moderation.ts';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:4321';
 const OUT = 'docs/gifs';
@@ -142,6 +143,7 @@ await scene('primer-acceso', null, async (page) => {
   await page.keyboard.type(await mailCode('ana@example.com'), { delay: 160 });
   await page.waitForSelector('#register:not([hidden])');
   await type(page, '#username', 'ana');
+  await click(page, '#register-terms');
   await click(page, '#register-form button[type=submit]');
   await page.waitForSelector('#offer:not([hidden])');
   await page.waitForTimeout(1500);
@@ -152,7 +154,7 @@ await scene('primer-acceso', null, async (page) => {
 if (!sessions.ana) {
   const ctx = await browser.newContext();
   const { ticket } = await verify(ctx, 'ana@example.com');
-  await api(ctx, 'POST', '/api/auth/register', { username: 'ana', ticket });
+  await api(ctx, 'POST', '/api/auth/register', { username: 'ana', ticket, terms: TERMS_VERSION });
   sessions.ana = await ctx.storageState();
   await ctx.close();
 }
@@ -178,6 +180,7 @@ await scene('crear-usuarios', 'ana', async (page) => {
     if (!users.some((u) => u.username === username)) await api(ana, 'POST', '/api/admin/users', { username, email });
     const ctx = await browser.newContext();
     await verify(ctx, email);
+    await api(ctx, 'POST', '/api/me/terms', { version: TERMS_VERSION });
     sessions[username] = await ctx.storageState();
     await ctx.close();
   }
@@ -465,6 +468,22 @@ await scene('ficha-usuario', 'ana', async (page) => {
   await page.waitForTimeout(600);
   await click(page, '#calendar-list a');
   await page.waitForTimeout(1500);
+});
+
+// 14. carla denuncia o gasto de bruno e bloquéao.
+await scene('denuncias', 'carla', async (page) => {
+  await page.ready('/botes');
+  await page.waitForTimeout(800);
+  await click(page, '[aria-label="Denunciar Gasolina"]');
+  await page.selectOption('#report-reason', { index: 1 });
+  await page.waitForTimeout(800);
+  await click(page, 'label:has(#report-block)');
+  await click(page, '#report-send');
+  await page.waitForTimeout(1500);
+  await click(page, '#appbar-avatar');
+  await page.waitForTimeout(800);
+  await page.locator('#block-list').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1000);
 });
 
 await browser.close();

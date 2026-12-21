@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_IMAGE_BYTES } from '@colegas/shared';
+import { TERMS_VERSION, MAX_IMAGE_BYTES } from '@colegas/shared';
 import { createApp } from './app.ts';
 import { codeOf, fakeWebp, startTestApp, type TestEnv } from './test-helpers.ts';
 
@@ -27,7 +27,7 @@ test('registro y sesión en otro dispositivo', async () => {
 
   const me = await a.get('/api/me');
   assert.equal(me.status, 200);
-  assert.deepEqual(me.json, { user: r.json.user, totals: { owesCents: 0, owedCents: 0 }, unreadNotifications: 0, isAdmin: true, hasEmail: true, hidden: false });
+  assert.deepEqual(me.json, { user: r.json.user, totals: { owesCents: 0, owedCents: 0 }, unreadNotifications: 0, isAdmin: true, hasEmail: true, termsAccepted: true, hidden: false });
 
   const b = env.client();
   assert.equal((await b.get('/api/me')).status, 401);
@@ -40,7 +40,7 @@ test('username duplicado (sin distinguir mayúsculas) → 409; inválido → 400
   const r = await env.client().signUp('DUPE');
   assert.equal(r.status, 409);
   assert.equal(r.json.error.code, 'username_taken');
-  const bad = await env.client().post('/api/auth/register', { username: 'a!' });
+  const bad = await env.client().post('/api/auth/register', { username: 'a!', terms: TERMS_VERSION });
   assert.equal(bad.status, 400);
   assert.equal(bad.json.error.field, 'username');
 

@@ -153,7 +153,7 @@ export function userRoutes(router: Router<Ctx>): void {
     const pending = syncWrites(ctx.db, await readSync(ctx.db, user.id, ctx.now()), ctx.now());
     const { totals, unread } = await totalsFor(ctx.db, user.id, pending);
     const me = await first<{ hidden: number }>(ctx.db, 'SELECT hidden FROM users WHERE id = ?', user.id);
-    const json: MeResponse = { user: toUserPublic(user), totals, unreadNotifications: unread, isAdmin: ctx.isAdmin, hasEmail: ctx.hasEmail, hidden: me!.hidden === 1 };
+    const json: MeResponse = { user: toUserPublic(user), totals, unreadNotifications: unread, isAdmin: ctx.isAdmin, hasEmail: ctx.hasEmail, termsAccepted: ctx.termsAccepted, hidden: me!.hidden === 1 };
     return { json };
   });
 

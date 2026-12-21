@@ -24,7 +24,7 @@ export interface Kv {
 export const BACKUP_FORMAT = 'colegas-backup';
 export const BACKUP_VERSION = 1;
 /** Última migración: una copia solo se restaura sobre el mismo esquema (backup.test.ts comprueba que coincide). */
-export const SCHEMA_MIGRATION = '0015';
+export const SCHEMA_MIGRATION = '0016';
 /**
  * Migraciones anteriores cuyas copias se restauran sin pérdida: 0004 solo añade payment_events (no va en la copia),
  * 0005 solo cambia un ajuste y añade un índice, y en las de antes de 0006 (sin historial de precios) cada producto
@@ -35,9 +35,9 @@ export const SCHEMA_MIGRATION = '0015';
  * paid_cents = amount_cents y el saldo a 0, como en la migración. Las anteriores a 0011 no tienen quedadas, ni las anteriores a 0012 botes (tablas vacías).
  * Las anteriores a 0013 no tienen emails ni passkeys (se conservan los actuales, ver ACCOUNTS); sus claves de acceso y
  * sus ajustes de registro (con PIN) se ignoran. Las anteriores a 0014 no tienen invitaciones y `hidden` queda a 0. Las anteriores a 0015 no
- * tienen administradores ni VPN por suscripción; su VPN por usuario se descarta, como en la migración.
+ * tienen administradores ni VPN por suscripción; su VPN por usuario se descarta, como en la migración. Las anteriores a 0016 no tienen bloqueos ni denuncias y piden aceptar las condiciones.
  */
-export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', SCHEMA_MIGRATION]);
+export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', SCHEMA_MIGRATION]);
 const BEFORE_PRICES = new Set(['0003', '0004', '0005']);
 const BEFORE_DROP_GROUPS = new Set(['0003', '0004', '0005', '0006', '0007', '0008']);
 const BEFORE_ADVANCE = new Set([...BEFORE_DROP_GROUPS, '0009']);
@@ -50,6 +50,7 @@ const POT_TABLES = ['pots', 'pot_members', 'pot_expenses', 'pot_splits'] as cons
 const BEFORE_INVITATIONS = new Set([...BEFORE_ACCOUNTS, '0013']);
 const BEFORE_PRODUCT_ADMINS = new Set([...BEFORE_INVITATIONS, '0014']);
 const PRODUCT_ADMIN_TABLES = ['product_admins', 'product_vpns'] as const;
+const BEFORE_MODERATION = new Set([...BEFORE_PRODUCT_ADMINS, '0015']);
 /** Tablas de 0002 retiradas en 0009: en copias anteriores se descartan. */
 const DROPPED_TABLES = ['groups', 'group_members'] as const;
 /** Avisos de los grupos retirados (0009 los borra): en copias anteriores se descartan. */
@@ -77,7 +78,7 @@ const PREFIX = 'backup:';
 
 /** Tablas en orden de inserción (padres antes que hijos); se borran en orden inverso. Columnas BLOB aparte. */
 export const TABLES: { name: string; cols: string[]; blobs?: string[]; order?: string; where?: string }[] = [
-  { name: 'users', cols: ['id', 'username', 'handle', 'created_at', 'is_admin', 'disabled_at', 'email', 'deleted_at', 'hidden'] },
+  { name: 'users', cols: ['id', 'username', 'handle', 'created_at', 'is_admin', 'disabled_at', 'email', 'deleted_at', 'hidden', 'terms_version', 'terms_accepted_at'] },
   { name: 'passkeys', cols: ['id', 'user_id', 'credential_id', 'public_key', 'alg', 'name', 'created_at', 'last_used_at'], blobs: ['public_key'] },
   { name: 'settings', cols: ['key', 'value'], where: `key NOT IN (${EPHEMERAL_SQL})` },
   { name: 'products', cols: ['id', 'owner_id', 'name', 'monthly_cost_cents', 'start_period', 'archived_at', 'created_at', 'billing_day'] },
@@ -113,6 +114,12 @@ export const TABLES: { name: string; cols: string[]; blobs?: string[]; order?: s
     cols: ['product_id', 'user_id', 'file_name', 'config_enc', 'size_bytes', 'config_updated_at', 'extras_enc', 'updated_at', 'updated_by'],
     blobs: ['config_enc', 'extras_enc'],
     order: 'product_id, user_id',
+  },
+  // Regla 37.
+  { name: 'blocks', cols: ['blocker_id', 'blocked_id', 'created_at'], order: 'blocker_id, blocked_id' },
+  {
+    name: 'reports',
+    cols: ['id', 'reporter_id', 'type', 'target_id', 'author_id', 'label', 'reason', 'details', 'created_at', 'resolved_at', 'resolved_by', 'outcome'],
   },
 ];
 
@@ -265,6 +272,7 @@ export async function parseBackup(data: Uint8Array): Promise<BackupFile> {
   }
   if (BEFORE_ACCOUNTS.has(f.migration)) tables.passkeys = [];
   if (BEFORE_INVITATIONS.has(f.migration)) tables.invitations = [];
+  if (BEFORE_MODERATION.has(f.migration)) tables.blocks = tables.reports = [];
   for (const t of TABLES) {
     const rows = tables[t.name];
     if (!Array.isArray(rows) || !rows.every((r) => typeof r === 'object' && r !== null && !Array.isArray(r))) throw incompatible(`táboa ${t.name}`);

@@ -1,6 +1,7 @@
 // Regla 27: cuentas con email y passkeys.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { TERMS_VERSION } from '@colegas/shared';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { base64url, fromBase64 } from './crypto.ts';
@@ -20,11 +21,11 @@ test('registro con código, y después entrar con código o con enlace', async (
   const v = await c.post('/api/auth/email/verify', { challenge: s.json.challenge, code: codeOf(t.mails[0]!) });
   assert.equal(v.json.email, 'ana@example.com');
   assert.equal(v.res.headers.get('set-cookie'), null, 'sin cuenta aún no hay sesión');
-  const r = await c.post('/api/auth/register', { username: 'Ana', ticket: v.json.ticket });
+  const r = await c.post('/api/auth/register', { username: 'Ana', ticket: v.json.ticket, terms: TERMS_VERSION });
   assert.equal(r.status, 201);
   assert.equal((await c.get('/api/me')).json.isAdmin, true);
   assert.deepEqual((await c.get('/api/me/account')).json, { email: 'ana@example.com' });
-  assert.equal((await t.client().post('/api/auth/register', { username: 'otra', ticket: v.json.ticket })).json.error.code, 'ticket_expired');
+  assert.equal((await t.client().post('/api/auth/register', { username: 'otra', ticket: v.json.ticket, terms: TERMS_VERSION })).json.error.code, 'ticket_expired');
 
   assert.equal((await t.client().verifyEmail('ANA@example.com')).json.user.username, 'ana');
 
@@ -109,14 +110,14 @@ test('registro: nombre o email repetidos → 409; el ticket sirve para reintenta
   const c = t.client();
   const { ticket } = (await c.verifyEmail('bob@example.com')).json;
   const second = (await t.client().verifyEmail('bob@example.com')).json.ticket;
-  assert.equal((await c.post('/api/auth/register', { username: 'ANA', ticket })).json.error.code, 'username_taken');
-  assert.equal((await c.post('/api/auth/register', { username: 'bob', ticket })).status, 201);
+  assert.equal((await c.post('/api/auth/register', { username: 'ANA', ticket, terms: TERMS_VERSION })).json.error.code, 'username_taken');
+  assert.equal((await c.post('/api/auth/register', { username: 'bob', ticket, terms: TERMS_VERSION })).status, 201);
   assert.equal((await c.get('/api/me')).json.isAdmin, false);
-  assert.equal((await t.client().post('/api/auth/register', { username: 'bob2', ticket: second })).json.error.code, 'email_taken');
+  assert.equal((await t.client().post('/api/auth/register', { username: 'bob2', ticket: second, terms: TERMS_VERSION })).json.error.code, 'email_taken');
   const old = (await t.client().verifyEmail('eva@example.com')).json.ticket;
   later(t, 30 * 60_000);
-  assert.equal((await t.client().post('/api/auth/register', { username: 'eva', ticket: old })).json.error.code, 'ticket_expired');
-  assert.equal((await t.client().post('/api/auth/register', { username: 'eva' })).json.error.code, 'ticket_expired');
+  assert.equal((await t.client().post('/api/auth/register', { username: 'eva', ticket: old, terms: TERMS_VERSION })).json.error.code, 'ticket_expired');
+  assert.equal((await t.client().post('/api/auth/register', { username: 'eva', terms: TERMS_VERSION })).json.error.code, 'ticket_expired');
   t.close();
 });
 

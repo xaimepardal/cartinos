@@ -72,6 +72,7 @@ Para POST, PUT, PATCH y DELETE:
 | Avisos | Su destinatario | Su destinatario (marcar como leídos) |
 | Avatares | Cualquier usuario con sesión, salvo los de usuarios desactivados (404) | El propio usuario; quitarlo, también el admin |
 | VPN (regla 29) | `.conf`: solo su usuario (`/products/:id/vpn/config`), mientras participe. Metadatos, notas y enlaces: su usuario y los administradores de la suscripción | Solo los administradores de la suscripción (el admin de la app, si no lo es, no). **Nadie puede leer el `.conf` de otro usuario**: no existe esa ruta |
+| Bloqueos y denuncias (regla 37) | Bloqueos: solo quien los puso (el admin tampoco los ve). Denuncias: solo los admins de la app | Denunciar exige poder ver el contenido (si no, 404) |
 | `/admin/*` | Admin | Admin. Siempre queda al menos un admin activo, y un admin no puede quitarse el rol ni desactivarse a sí mismo (409) |
 
 - **Un participante solo ve sus propias deudas; nunca las de otros participantes. El propietario y los administradores de la suscripción (regla 36) ven lo que debe cada uno; el admin, todo.** Vale para productos, `/me/summary` (solo filas del propio usuario) y avisos (`charges_added`, `charge_changed` y `price_changed` solo van al propio deudor; nunca nombran a otros participantes). Test: `privacy.test.ts`.

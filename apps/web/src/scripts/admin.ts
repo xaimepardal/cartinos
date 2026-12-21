@@ -3,9 +3,10 @@ import { adminApi } from '../lib/admin.ts';
 import { $, handleError, loadMe, toast } from '../lib/ui.ts';
 import { initTabs } from '../lib/tabs.ts';
 import { initBackups } from './admin-backups.ts';
+import { initReports } from './admin-reports.ts';
 import { initUsers } from './admin-users.ts';
 
-const TABS = ['usuarios', 'copias', 'axustes'] as const;
+const TABS = ['usuarios', 'denuncias', 'copias', 'axustes'] as const;
 type Tab = (typeof TABS)[number];
 
 const loaded = new Set<Tab>();
@@ -39,6 +40,7 @@ async function init(): Promise<void> {
 
 function load(tab: Tab): void {
   if (tab === 'usuarios') initUsers(myId);
+  else if (tab === 'denuncias') initReports();
   else if (tab === 'copias') initBackups();
   else void loadSettings();
 }

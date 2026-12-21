@@ -18,6 +18,7 @@ import {
 import { iconSvg } from '../lib/icons.ts';
 import { pendingInviteItem } from '../lib/invitations.ts';
 import { $, api, confirmDialog, h, handleError, hundredthsToInput, loadMe, setFieldError, svg, toast, userAvatar } from '../lib/ui.ts';
+import { flagButton, flagPerson, initReports, openReport } from '../lib/moderation.ts';
 import { attachUserSearch } from '../lib/user-search.ts';
 
 let id = 0;
@@ -27,6 +28,8 @@ let pot: PotDetail;
 const select = $<HTMLSelectElement>('#pot-select');
 
 const people = (): UserPublic[] => [...pot.members.map((m) => m.user), ...pot.others];
+/** O admin da app pode abrir botes alleos: aí non denuncia, xestiona. */
+const isMember = () => pot.members.some((m) => m.user.id === me);
 const nameOf = (userId: number) => (userId === me ? 'ti' : people().find((u) => u.id === userId)?.username ?? 'alguén');
 /** "21/12" (e o ano se non é o actual). */
 const shortDay = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}${d.slice(0, 4) === todayOf(new Date()).slice(0, 4) ? '' : `/${d.slice(0, 4)}`}`;
@@ -58,6 +61,7 @@ function render(): void {
   $('#rename').hidden = !pot.isAdmin;
   $('#delete').hidden = !pot.isAdmin;
   $('#add-member').hidden = !pot.isAdmin;
+  $('#report').hidden = pot.isAdmin;
   const toggle = $('#toggle-visibility');
   toggle.hidden = !pot.isAdmin;
   toggle.textContent = pot.visibility === 'private' ? 'Facer público' : 'Facer privado';
@@ -118,6 +122,9 @@ function expenseItem(e: Expense): HTMLLIElement {
     ? `${shortDay(e.day)} · ${nameOf(e.paidBy)} → ${nameOf(e.splits[0]?.userId ?? 0)}`
     : `${shortDay(e.day)} · pagou ${nameOf(e.paidBy)}${mine > 0 ? ` · a túa parte ${formatCents(mine)}` : ''}`;
   const actions: HTMLElement[] = [];
+  if (e.kind === 'expense' && e.createdBy !== me && isMember()) {
+    actions.push(flagButton({ type: 'expense', id: e.id, name: e.title, person: pot.members.find((m) => m.user.id === e.createdBy)?.user ?? null }));
+  }
   if (e.ticket) {
     actions.push(h('a', { class: 'icon-button', href: `/api/pots/${id}/expenses/${e.id}/ticket`, target: '_blank', rel: 'noopener', 'aria-label': `Ver o ticket de ${e.title}` },
       svg(iconSvg('receipt'))));
@@ -307,7 +314,7 @@ $('#import').addEventListener('click', async () => {
 
 function renderMembers(): void {
   $('#member-list').replaceChildren(...[...pot.members.map((m) => {
-    const actions: HTMLElement[] = [];
+    const actions: HTMLElement[] = m.user.id === me || !isMember() ? [] : [flagPerson(m.user)];
     if (pot.isAdmin) {
       const toggle = h('button', { type: 'button', class: 'btn btn--text' }, m.isAdmin ? 'Quitar admin' : 'Facer admin');
       toggle.addEventListener('click', () => void act(() => api('PATCH', `/pots/${id}/members/${m.user.id}`, { isAdmin: !m.isAdmin })));
@@ -360,6 +367,9 @@ $('#leave').addEventListener('click', async () => {
     handleError(err);
   }
 });
+
+$('#report').addEventListener('click', () => openReport({ type: 'pot', id, name: pot.name, person: null }));
+initReports();
 
 $('#delete').addEventListener('click', async () => {
   if (!(await ask('Borrar o bote?', 'Bórranse para todos os gastos e tickets; as débedas de subscrición traídas volven quedar pendentes. Non se pode desfacer.'))) return;

@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from '@colegas/shared';
 import { createApp } from './app.ts';
 import { toHex } from './crypto.ts';
 import type { AppEnv } from './context.ts';
@@ -157,17 +158,19 @@ export class Client {
   put = (path: string, body?: unknown) => this.req('PUT', path, body);
   del = (path: string) => this.req('DELETE', path);
 
-  /** Verifica `email` desde una IP propia y devuelve la respuesta de /auth/email/verify. */
-  async verifyEmail(email: string) {
+  /** Verifica `email` desde una IP propia (y, si ya tiene cuenta, acepta las condiciones) y devuelve la respuesta de /auth/email/verify. */
+  async verifyEmail(email: string, acceptTerms = true) {
     const headers = { 'cf-connecting-ip': `test-${crypto.randomUUID()}` };
     const start = await this.req('POST', '/api/auth/email/start', { email }, headers);
     if (start.status !== 200) return start;
-    return this.req('POST', '/api/auth/email/verify', { challenge: start.json.challenge, code: codeOf(this.#mails.at(-1)!) }, headers);
+    const r = await this.req('POST', '/api/auth/email/verify', { challenge: start.json.challenge, code: codeOf(this.#mails.at(-1)!) }, headers);
+    if (r.status === 200 && r.json.user && acceptTerms) await this.post('/api/me/terms', { version: TERMS_VERSION });
+    return r;
   }
 
   async signUp(username: string, email = `${crypto.randomUUID()}@example.com`) {
     const v = await this.verifyEmail(email);
-    return v.status === 200 ? this.post('/api/auth/register', { username, ticket: v.json.ticket }) : v;
+    return v.status === 200 ? this.post('/api/auth/register', { username, ticket: v.json.ticket, terms: TERMS_VERSION }) : v;
   }
 
   /** Cuenta nueva con sesión abierta. */

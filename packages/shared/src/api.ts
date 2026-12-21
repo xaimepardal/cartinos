@@ -38,8 +38,8 @@ export type EmailCheckResponse = { email: string; user: UserPublic | null };
 export type EmailVerifyRequest = { challenge: string; code: string } | { token: string };
 export type EmailVerifyResponse = { user: UserPublic } | { ticket: string; email: string };
 
-/** POST /auth/register → 201 + cookie de sesión. 409 username_taken | email_taken; 401 ticket_expired; 403 registration_closed. */
-export type RegisterRequest = { username: string; ticket: string };
+/** POST /auth/register → 201 + cookie de sesión. `terms`: TERMS_VERSION aceptada (400 terms_required). 409 username_taken | email_taken; 401 ticket_expired; 403 registration_closed. */
+export type RegisterRequest = { username: string; ticket: string; terms: string };
 export type RegisterResponse = { user: UserPublic };
 
 /** GET /me/account; POST /me/email/verify {challenge, code} (409 email_taken). */
@@ -68,7 +68,7 @@ export type LoginResponse = { user: UserPublic };
 export type DeleteAccountRequest = { username: string };
 
 /** GET /me → 200 | 401 */
-export type MeResponse = { user: UserPublic; totals: Totals; unreadNotifications: number; isAdmin: boolean; hasEmail: boolean; hidden: boolean };
+export type MeResponse = { user: UserPublic; totals: Totals; unreadNotifications: number; isAdmin: boolean; hasEmail: boolean; termsAccepted: boolean; hidden: boolean };
 
 /** PATCH /me → 200 | 409 username_taken. `hidden`: no sale en las búsquedas ni se le puede invitar (regla 35). */
 export type UpdateMeRequest = { username?: string; hidden?: boolean };
@@ -375,7 +375,10 @@ export type NotificationKind =
   | 'pot_visibility'
   | 'invitation'
   | 'invitation_accepted'
-  | 'invitation_rejected';
+  | 'invitation_rejected'
+  | 'report_received'
+  | 'report_resolved'
+  | 'content_removed';
 
 export type AppNotification = {
   id: number;

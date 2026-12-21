@@ -3,7 +3,7 @@
 //   node --test apps/api/src/security.test.ts
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_SHARES } from '@colegas/shared';
+import { TERMS_VERSION, MAX_SHARES } from '@colegas/shared';
 import { fakeWebp, startTestApp, type TestEnv, type TestOptions } from './test-helpers.ts';
 import { decryptAsUa, RFC8291 } from './test-push.ts';
 import { base64url } from './crypto.ts';
@@ -60,7 +60,7 @@ test('H1: el primero en registrarse es el admin; con el registro cerrado no entr
   const late = t.client();
   const { ticket } = (await late.verifyEmail('late@example.com')).json;
   await owner.patch('/api/admin/settings', { openRegistration: false });
-  const r = await late.post('/api/auth/register', { username: 'late', ticket });
+  const r = await late.post('/api/auth/register', { username: 'late', ticket, terms: TERMS_VERSION });
   assert.equal(r.status, 403);
   assert.equal(r.json.error.code, 'registration_closed');
   assert.equal((await t.client().verifyEmail('owner@example.com')).json.user.username, 'owner', 'quien ya tiene cuenta sí entra');

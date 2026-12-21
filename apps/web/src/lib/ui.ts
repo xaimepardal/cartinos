@@ -102,6 +102,11 @@ export function setAppBarMe(me: MeResponse): void {
 /** GET /me y pinta la barra superior. */
 export async function loadMe(): Promise<MeResponse> {
   const me = await api<MeResponse>('GET', '/me');
+  // Regla 37: se aceptan en el inicio; el perfil queda abierto para poder salir o eliminar la cuenta.
+  if (!me.termsAccepted && !/^\/perfil\/?$/.test(location.pathname)) {
+    location.replace('/');
+    return new Promise(() => {});
+  }
   setAppBarMe(me);
   return me;
 }

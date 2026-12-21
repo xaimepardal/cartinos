@@ -5,6 +5,8 @@ import type { ShareKind } from './money.ts';
 export type Invitation = {
   id: number;
   type: 'product' | 'calendar' | 'pot';
+  /** Id do produto, calendario ou bote. */
+  targetId: number;
   name: string;
   from: UserPublic;
   /** Só en produtos: a parte que se acepta. */

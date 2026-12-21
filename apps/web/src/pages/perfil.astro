@@ -65,6 +65,17 @@ import Icon from '../components/Icon.astro';
         </span>
         <input id="hidden-toggle" class="switch" type="checkbox" role="switch" />
       </label>
+      <h3 class="list-item__headline">Persoas bloqueadas</h3>
+      <p class="body-medium">Ningún dos dous poderá buscar nin invitar ao outro. Non se lle avisa. O que xa compartides segue igual.</p>
+      <ul id="block-list" class="list" aria-label="Persoas bloqueadas" hidden></ul>
+      <form id="block-form" class="row" style="flex-wrap: nowrap; align-items: flex-start" novalidate>
+        <div class="text-field" style="flex: 1; min-width: 0">
+          <input id="block-username" class="text-field__input" placeholder=" " autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24" />
+          <label class="text-field__label" for="block-username">Nome de usuario</label>
+          <span class="text-field__supporting"></span>
+        </div>
+        <button class="btn btn--tonal" type="submit" style="margin-top: 8px">Bloquear</button>
+      </form>
     </section>
 
     <section id="push" class="card stack" aria-labelledby="push-title">
@@ -106,7 +117,7 @@ import Icon from '../components/Icon.astro';
           <Icon name="shield" />
           <span class="list-item__content">
             <span class="list-item__headline">Administración</span>
-            <span class="list-item__supporting">Usuarios, copias e axustes</span>
+            <span class="list-item__supporting">Usuarios, denuncias, copias e axustes</span>
           </span>
           <Icon name="chevronRight" />
         </a>
@@ -123,7 +134,7 @@ import Icon from '../components/Icon.astro';
     </section>
 
     <button id="delete-account" class="btn btn--text btn--danger" type="button"><Icon name="delete" />Eliminar a conta</button>
-    <p class="body-medium" style="text-align: center"><a href="/privacidade">Política de privacidade</a></p>
+    <p class="body-medium" style="text-align: center"><a href="/condicions">Condicións de uso</a> · <a href="/privacidade">Política de privacidade</a></p>
   </div>
 
   <dialog id="passkey-dialog" class="dialog" aria-labelledby="passkey-dialog-title">

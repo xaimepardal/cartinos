@@ -1,11 +1,14 @@
 import {
   formatCents,
   normalizeUsername,
+  TERMS_VERSION,
   validateUsername,
+  type AcceptTermsRequest,
   type EmailVerifyResponse,
   type MeResponse,
   type ProductListResponse,
   type PublicSettings,
+  type RegisterRequest,
   type RegisterResponse,
 } from '@colegas/shared';
 import { initEmailCode } from '../lib/email-code.ts';
@@ -29,10 +32,33 @@ async function init(): Promise<void> {
     return;
   }
   setAppBarMe(me);
+  if (!me.termsAccepted) await askTerms();
   if (shouldOfferPasskey()) await offerPasskey(me);
   $('#add-email').hidden = me.hasEmail;
   await showHome();
   void maybeAskPush();
+}
+
+/** Se resuelve al aceptar las condiciones (regla 37). */
+function askTerms(): Promise<void> {
+  loading.hidden = true;
+  $('#terms').hidden = false;
+  const check = $<HTMLInputElement>('#terms-check');
+  const accept = $<HTMLButtonElement>('#terms-accept');
+  check.addEventListener('change', () => (accept.disabled = !check.checked));
+  return new Promise((resolve) => {
+    accept.addEventListener('click', async () => {
+      accept.disabled = true;
+      try {
+        await api<void>('POST', '/me/terms', { version: TERMS_VERSION } satisfies AcceptTermsRequest);
+        $('#terms').hidden = true;
+        resolve();
+      } catch (err) {
+        accept.disabled = false;
+        handleError(err);
+      }
+    });
+  });
 }
 
 // ---- Entrar y registrarse (regla 27) ----
@@ -76,6 +102,8 @@ function showRegister(ticket: string): void {
   const form = $<HTMLFormElement>('#register-form');
   const input = $<HTMLInputElement>('#username');
   const submit = $<HTMLButtonElement>('button[type=submit]', form);
+  const terms = $<HTMLInputElement>('#register-terms');
+  const ready = () => validateUsername(input.value) === null && terms.checked;
   // Recargar la página no debe obligar a pedir otro código.
   saveTicket(ticket);
   $('#register').hidden = false;
@@ -83,15 +111,16 @@ function showRegister(ticket: string): void {
 
   input.addEventListener('input', () => {
     const err = validateUsername(input.value);
-    submit.disabled = err !== null;
+    submit.disabled = !ready();
     setFieldError(input, input.value && err ? err.message : null);
   });
+  terms.addEventListener('change', () => (submit.disabled = !ready()));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (validateUsername(input.value)) return;
+    if (!ready()) return;
     submit.disabled = true;
     try {
-      await api<RegisterResponse>('POST', '/auth/register', { username: normalizeUsername(input.value), ticket });
+      await api<RegisterResponse>('POST', '/auth/register', { username: normalizeUsername(input.value), ticket, terms: TERMS_VERSION } satisfies RegisterRequest);
       takeTicket();
       offerPasskeyNext();
       location.reload();

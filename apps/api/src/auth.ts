@@ -1,4 +1,4 @@
-import { normalizeUsername, validateUsername, type RegisterResponse } from '@colegas/shared';
+import { normalizeUsername, TERMS_VERSION, validateUsername, type RegisterResponse } from '@colegas/shared';
 import { requireUser, type Ctx } from './context.ts';
 import { first, run, stmt, type Db, type Stmt } from './d1.ts';
 import { newHandle, randomToken, sha256 } from './crypto.ts';
@@ -42,13 +42,13 @@ export class RateLimiter {
 export const clientIp = (req: Request): string => req.headers.get('cf-connecting-ip') ?? 'unknown';
 
 /** Sesión de un usuario activo (las de desactivados no valen aunque queden filas). `renewCookie`: toca renovar la cookie. */
-export async function loadSession(db: Db, now: Date, req: Request): Promise<{ user: UserRow; isAdmin: boolean; hasEmail: boolean; sessionHash: string; renewCookie: string | null } | null> {
+export async function loadSession(db: Db, now: Date, req: Request): Promise<{ user: UserRow; isAdmin: boolean; hasEmail: boolean; termsAccepted: boolean; sessionHash: string; renewCookie: string | null } | null> {
   const token = parseCookies(req.headers.get('cookie'))[SESSION_COOKIE];
   if (!token) return null;
   const hash = await sha256(token);
-  const row = await first<UserRow & { last_seen_at: string; is_admin: number; has_email: number }>(
+  const row = await first<UserRow & { last_seen_at: string; is_admin: number; has_email: number; terms_version: string | null }>(
     db,
-    `SELECT u.id, u.username, u.avatar_updated_at, u.is_admin, u.email IS NOT NULL AS has_email, s.last_seen_at
+    `SELECT u.id, u.username, u.avatar_updated_at, u.is_admin, u.email IS NOT NULL AS has_email, u.terms_version, s.last_seen_at
      FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.last_seen_at > ? AND u.disabled_at IS NULL`,
     hash, sessionCutoff(now),
   );
@@ -57,8 +57,8 @@ export async function loadSession(db: Db, now: Date, req: Request): Promise<{ us
   if (touch) {
     await run(db, 'UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?', now.toISOString(), hash);
   }
-  const { last_seen_at: _, is_admin, has_email, ...user } = row;
-  return { user, isAdmin: is_admin === 1, hasEmail: has_email === 1, sessionHash: hash, renewCookie: touch ? sessionCookie(new URL(req.url), token, SESSION_MAX_AGE) : null };
+  const { last_seen_at: _, is_admin, has_email, terms_version, ...user } = row;
+  return { user, isAdmin: is_admin === 1, hasEmail: has_email === 1, termsAccepted: terms_version === TERMS_VERSION, sessionHash: hash, renewCookie: touch ? sessionCookie(new URL(req.url), token, SESSION_MAX_AGE) : null };
 }
 
 export const sessionCookie = (url: URL, token: string, maxAge: number): string =>
@@ -113,6 +113,7 @@ export function authRoutes(router: Router<Ctx>): void {
     const body = await readJson(ctx.req);
     const invalid = validateUsername(body.username);
     if (invalid) throw badRequest(invalid);
+    if (body.terms !== TERMS_VERSION) throw new HttpError(400, 'terms_required', 'Tes que aceptar as condicións de uso.', 'terms');
     const username = normalizeUsername(body.username as string);
     const { db } = ctx;
     const nowIso = ctx.now().toISOString();
@@ -123,9 +124,9 @@ export function authRoutes(router: Router<Ctx>): void {
     try {
       // Atómico: el usuario solo se crea con un ticket vigente, y la sesión y el gasto del ticket, solo si se creó.
       [inserted] = await db.batch([
-        stmt(db, `INSERT INTO users (username, handle, created_at, is_admin, email)
-                  SELECT ?1, ?2, ?3, NOT EXISTS (SELECT 1 FROM users), email FROM login_codes
-                  WHERE ticket_hash = ?4 AND expires_at > ?3 AND ${OPEN_SQL}`, username, handle, nowIso, ticket),
+        stmt(db, `INSERT INTO users (username, handle, created_at, is_admin, email, terms_version, terms_accepted_at)
+                  SELECT ?1, ?2, ?3, NOT EXISTS (SELECT 1 FROM users), email, ?5, ?3 FROM login_codes
+                  WHERE ticket_hash = ?4 AND expires_at > ?3 AND ${OPEN_SQL}`, username, handle, nowIso, ticket, TERMS_VERSION),
         stmt(db, `INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, user_agent)
                   SELECT ?1, id, ?2, ?2, ?3 FROM users WHERE handle = ?4`, session.hash, session.ts, session.ua, handle),
         stmt(db, `UPDATE login_codes SET ticket_hash = NULL WHERE ticket_hash = ?1 AND EXISTS (SELECT 1 FROM users WHERE handle = ?2)`,

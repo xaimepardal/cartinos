@@ -45,7 +45,7 @@ import {
 } from '../ledger.ts';
 import { nextVersion, type ProductRow, type UserRow } from '../model.ts';
 import { compact, monthLabel, notificationsInsert, productUrl, type NotificationItem } from '../notify.ts';
-import { INVITATIONS_URL, notInvitable } from './invitations.ts';
+import { blockedSql, INVITATIONS_URL, notInvitable } from './invitations.ts';
 
 const productNotFound = () => notFound('Produto non atopado.');
 
@@ -61,11 +61,11 @@ async function readProductInput(ctx: Ctx, ownerId: number, productId = 0): Promi
   const ids = value.shares.map((s) => s.userId);
   if (ids.length === 0) return value;
   const rows = (await ctx.db.prepare(
-    `SELECT id, username, disabled_at IS NULL AND hidden = 0 AS open,
+    `SELECT id, username, disabled_at IS NULL AND hidden = 0 AND NOT ${blockedSql('?3')} AS open,
        EXISTS (SELECT 1 FROM shares WHERE product_id = ?2 AND user_id = users.id AND end_period IS NULL)
          OR EXISTS (SELECT 1 FROM invitations WHERE product_id = ?2 AND user_id = users.id) AS known
      FROM users WHERE id IN (SELECT value FROM json_each(?1))`,
-  ).bind(JSON.stringify(ids), productId).all<{ id: number; username: string; open: number; known: number }>()).results;
+  ).bind(JSON.stringify(ids), productId, ctx.user!.id).all<{ id: number; username: string; open: number; known: number }>()).results;
   const byId = new Map(rows.map((r) => [r.id, r]));
   const missing = value.shares.findIndex((s) => {
     const u = byId.get(s.userId);

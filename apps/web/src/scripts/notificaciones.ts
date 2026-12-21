@@ -8,6 +8,7 @@ import {
   type NotificationListResponse,
 } from '@colegas/shared';
 import { iconSvg, type IconName } from '../lib/icons.ts';
+import { flagButton, initReports } from '../lib/moderation.ts';
 import { $, api, formatDateTime, h, handleError, loadMe, parseServerDate, relativeTime, setUnreadCount, svg, userAvatar } from '../lib/ui.ts';
 
 const KIND_ICON: Record<NotificationKind, IconName> = {
@@ -35,6 +36,9 @@ const KIND_ICON: Record<NotificationKind, IconName> = {
   invitation: 'personAdd',
   invitation_accepted: 'check',
   invitation_rejected: 'close',
+  report_received: 'flag',
+  report_resolved: 'flag',
+  content_removed: 'flag',
 };
 
 const list = $('#notification-list');
@@ -112,7 +116,8 @@ function invitationItem(i: Invitation): HTMLLIElement {
         answer('Rexeitar', 'btn--outlined', async () => {
           await api('DELETE', `/invitations/${i.id}`);
           await loadInvitations();
-        }))));
+        }))),
+    flagButton({ type: i.type, id: i.targetId, name: i.name, person: i.from }));
 }
 
 async function loadInvitations(): Promise<void> {
@@ -161,4 +166,5 @@ more.addEventListener('click', async () => {
   }
 });
 
+initReports(() => void loadInvitations().catch(handleError));
 void init();

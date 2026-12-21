@@ -13,7 +13,7 @@ import Icon from '../components/Icon.astro';
     <p id="login-closed" class="notice" role="status" hidden>O rexistro está pechado: só poden entrar as contas que xa existen.</p>
     <EmailCode submit="Continuar" />
     <button id="login-passkey" class="btn btn--outlined" type="button" hidden><Icon name="vpnKey" />Entrar cunha passkey</button>
-    <p class="body-medium" style="text-align: center"><a href="/privacidade">Política de privacidade</a></p>
+    <p class="body-medium" style="text-align: center"><a href="/condicions">Condicións de uso</a> · <a href="/privacidade">Política de privacidade</a></p>
   </section>
 
   <section id="register" class="stack page__narrow" hidden aria-labelledby="register-title">
@@ -36,8 +36,25 @@ import Icon from '../components/Icon.astro';
         <label class="text-field__label" for="username">Nome de usuario</label>
         <span id="username-support" class="text-field__supporting">Letras minúsculas, números, «_», «.» ou «-».</span>
       </div>
+      <label class="checkbox-row">
+        <input id="register-terms" class="checkbox" type="checkbox" required />
+        <span class="body-medium">Teño 14 anos ou máis e acepto as <a href="/condicions" target="_blank">condicións de uso</a>.</span>
+      </label>
       <button class="btn btn--filled" type="submit" disabled>Crear a conta</button>
+      <p class="body-medium">Como tratamos os teus datos: <a href="/privacidade" target="_blank">política de privacidade</a>.</p>
     </form>
+  </section>
+
+  <!-- Contas creadas polo admin e cambios nas condicións (regra 37) -->
+  <section id="terms" class="stack page__narrow" hidden aria-labelledby="terms-title">
+    <h2 id="terms-title" class="headline">Condicións de uso</h2>
+    <p class="body-medium">Para seguir usando Colegas, le e acepta as <a href="/condicions" target="_blank">condicións de uso</a>. Como tratamos os teus datos: <a href="/privacidade" target="_blank">política de privacidade</a>.</p>
+    <label class="checkbox-row">
+      <input id="terms-check" class="checkbox" type="checkbox" />
+      <span class="body-medium">Teño 14 anos ou máis e acepto as condicións de uso.</span>
+    </label>
+    <button id="terms-accept" class="btn btn--filled" type="button" disabled>Continuar</button>
+    <p class="body-medium">Se non queres aceptalas, podes pechar a sesión ou eliminar a conta no <a href="/perfil">perfil</a>.</p>
   </section>
 
   <section id="offer" class="stack page__narrow" hidden aria-labelledby="offer-title">

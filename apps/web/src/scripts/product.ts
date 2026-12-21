@@ -29,6 +29,7 @@ import {
 import { initPurgeDialog, purgeProduct, unarchiveProduct } from '../lib/archived.ts';
 import { iconSvg } from '../lib/icons.ts';
 import { pendingInviteItem } from '../lib/invitations.ts';
+import { flagButton, flagPerson, initReports } from '../lib/moderation.ts';
 import {
   $,
   api,
@@ -115,6 +116,9 @@ function renderHeader(): void {
       ? `A túa parte: ${formatCents(p.ownerPartCents)}`
       : `De ${p.owner.username}${p.ownerPartCents !== null ? ` · a súa parte: ${formatCents(p.ownerPartCents)}` : ''}`;
   $('#admin-view').hidden = !canManage() || mine;
+  if (!mine && p.shares.some((s) => s.user.id === me.user.id)) {
+    $('#p-report').replaceChildren(flagButton({ type: 'product', id: p.id, name: p.name, person: p.owner }));
+  }
 
   $('#owner-actions').hidden = !canManage();
   if (canManage()) {
@@ -179,6 +183,7 @@ function shareCard(s: ShareDetail): HTMLElement {
   );
   const items: (HTMLElement | null)[] = [header];
 
+  if (product.isAdmin && s.active && s.user.id !== me.user.id) header.append(flagPerson(s.user));
   if (s.unpaid.length === 0) {
     header.append(h('span', { class: 'chip chip--plain chip--success' }, svg(iconSvg('check')), 'Ao día'));
   } else {
@@ -521,6 +526,7 @@ $('#purge-btn').addEventListener('click', async () => {
   if (await purgeProduct(product)) location.href = '/';
 });
 initPurgeDialog();
+initReports();
 
 // ---- Historial de precios (regla 25) ----
 

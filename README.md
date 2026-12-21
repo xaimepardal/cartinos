@@ -13,7 +13,7 @@ Cloudflare Workers + D1 + KV + R2 e web estática con Astro, sen frameworks de U
 
 ### Entrar e crear a conta
 
-Escribes o teu email e chega un **código de 6 cifras** e unha **ligazón** (en Android abre a app). Se é a primeira vez, escolles o nome de usuario. Despois podes crear unha **passkey** para entrar coa pegada, a cara ou o PIN. A sesión queda aberta ata que a peches. Calquera pode rexistrarse e só xestiona o seu; **o primeiro usuario é o administrador**.
+Escribes o teu email e chega un **código de 6 cifras** e unha **ligazón** (en Android abre a app). Se é a primeira vez, escolles o nome de usuario e aceptas as [condicións de uso](https://colegasapp.com/condicions). Despois podes crear unha **passkey** para entrar coa pegada, a cara ou o PIN. A sesión queda aberta ata que a peches. Calquera pode rexistrarse e só xestiona o seu; **o primeiro usuario é o administrador**.
 
 <img src="docs/gifs/primer-acceso.gif" width="300" alt="Rexistro co código recibido por email">
 
@@ -53,6 +53,14 @@ Para engadir a alguén a un produto, calendario ou bote hai que escribir o seu *
 Perfil → Privacidade → **Non recibir invitacións**: non apareces nas buscas e ninguén pode invitarte. Segues no que xa participas.
 
 <img src="docs/gifs/invitaciones.gif" width="300" alt="bruno acepta a invitación a Netflix e desactiva as invitacións no perfil">
+
+### Denunciar e bloquear
+
+A bandeira <kbd>⚑</kbd> dun produto, calendario, quedada, bote, gasto ou persoa abre a **denuncia**: escolles o motivo e chégalles aos administradores, que a revisan en `/admin` → **Denuncias**. Avísante do resultado e a outra persoa non sabe quen foi.
+
+Dende aí ou en Perfil → Privacidade → **Persoas bloqueadas** podes **bloquear** a alguén: ningún dos dous poderá buscar nin invitar ao outro. O que xa compartides segue igual.
+
+<img src="docs/gifs/denuncias.gif" width="300" alt="carla denuncia un gasto dun bote e bloquea a quen o apuntou">
 
 ### Pagos (propietario)
 

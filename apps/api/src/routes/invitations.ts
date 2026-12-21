@@ -31,10 +31,15 @@ type GroupType = keyof typeof GROUPS;
 export const notInvitable = (field: string) =>
   new HttpError(400, 'unknown_user', 'Non hai ninguén con ese nome ou non admite invitacións.', field);
 
+/** `users.id` e `me` están bloqueados, en calquera dos dous sentidos (regla 37). */
+export const blockedSql = (me: string) =>
+  `EXISTS (SELECT 1 FROM blocks WHERE (blocker_id, blocked_id) IN (VALUES (users.id, ${me}), (${me}, users.id)))`;
+
 /** Usuario co nome exacto que se pode atopar e invitar. */
 export async function findInvitable(ctx: Ctx, username: unknown): Promise<UserRow | null> {
   if (typeof username !== 'string') return null;
-  return first<UserRow>(ctx.db, `SELECT ${USER_COLS} FROM users WHERE username = ? AND disabled_at IS NULL AND hidden = 0`, normalizeUsername(username));
+  return first<UserRow>(ctx.db, `SELECT ${USER_COLS} FROM users WHERE username = ?1 AND disabled_at IS NULL AND hidden = 0 AND NOT ${blockedSql('?2')}`,
+    normalizeUsername(username), ctx.user!.id);
 }
 
 export const pendingStatement = (db: Db, type: GroupType, id: number): Stmt =>
@@ -90,7 +95,7 @@ function startOf(r: InvitationRow, now: Date): string {
 function toInvitation(r: InvitationRow, now: Date): Invitation {
   const type = typeOf(r);
   return {
-    id: r.id, type, name: r.name,
+    id: r.id, type, targetId: (r.product_id ?? r.calendar_id ?? r.pot_id)!, name: r.name,
     from: toUserPublic({ id: r.invited_by, username: r.from_username, avatar_updated_at: r.from_avatar }),
     share: type !== 'product' ? null
       : { monthlyCents: shareAmountCents(priceAt(parsePrices(r.prices), startOf(r, now)), r.share_kind, r.share_value), billingDay: r.billing_day },

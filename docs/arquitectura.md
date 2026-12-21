@@ -67,7 +67,7 @@ colegas-app/
 │  ├─ wrangler.jsonc     Bindings (DB, ASSETS, BACKUPS), cron, vars
 │  ├─ migrations/        0001 base · 0002 día de pago y avisos · 0003 admin · 0004 cola de avisos de pagos ·
 │  │                     0005 seguridad (registro cerrado, índice de sesiones) · 0006 precios, pausas y cargos ajustados ·
-│  │                     0007 índice de copias · 0008 VPN · 0009 retirada de los grupos · … · 0015 administradores
+│  │                     0007 índice de copias · 0008 VPN · 0009 retirada de los grupos · … · 0015 administradores · 0016 moderación
 │  │                     y VPN por suscripción
 │  └─ src/
 │     ├─ worker.ts       Punto de entrada (export default)

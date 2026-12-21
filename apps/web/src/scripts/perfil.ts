@@ -8,6 +8,7 @@ import {
 } from '@colegas/shared';
 import { initAccess } from './perfil-acceso.ts';
 import { disablePush, initPush } from './push.ts';
+import { loadBlocks } from './perfil-bloqueos.ts';
 import { $, api, handleError, HttpError, loadMe, processImage, setAppBarUser, setFieldError, toast, userAvatar } from '../lib/ui.ts';
 
 const usernameInput = $<HTMLInputElement>('#username');
@@ -30,6 +31,7 @@ async function init(): Promise<void> {
   $('#loading').hidden = true;
   $('#profile').hidden = false;
   void initPush();
+  void loadBlocks().catch(handleError);
 }
 
 function setUser(u: UserPublic): void {

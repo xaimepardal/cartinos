@@ -1,6 +1,7 @@
 ---
 import App from '../layouts/App.astro';
 import Icon from '../components/Icon.astro';
+import ReportDialog from '../components/ReportDialog.astro';
 import ArchivedDialogs from '../components/ArchivedDialogs.astro';
 ---
 
@@ -22,6 +23,7 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
           <p id="p-billing" class="body-medium"></p>
           <p id="p-owner" class="body-medium"></p>
         </div>
+        <span id="p-report" style="margin-left: auto"></span>
       </div>
       <div id="owner-actions" class="row" hidden>
         <a id="edit-link" class="btn btn--tonal" href="#"><Icon name="edit" />Editar</a>
@@ -98,6 +100,7 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
   </section>
 
   <ArchivedDialogs />
+  <ReportDialog />
 
   <!-- Regla 36: VPN dunha persoa, para os administradores -->
   <dialog id="mv-dialog" class="dialog dialog--wide" aria-labelledby="mv-title">
