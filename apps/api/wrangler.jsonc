@@ -4,6 +4,8 @@
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-09",
   "workers_dev": true,
+  // Dominio propio (zona en la misma cuenta de Cloudflare): wrangler crea el DNS y el certificado.
+  "routes": [{ "pattern": "colegasapp.com", "custom_domain": true }],
   "preview_urls": false,
   "observability": { "enabled": true },
   "d1_databases": [
@@ -30,10 +32,13 @@
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     // `npm run vapid` genera el par. Vacía = sin push (solo historial en la web).
-    "VAPID_PUBLIC_KEY": "BKro4vdQjaeeZLD5mkjisG9Oo7th92zE5EqCG-VMwpk9wFp2dCIvVg3LuU3HyhJqAxRtrD-KpMB0FpFnjg73JRg"
+    "VAPID_PUBLIC_KEY": "BKro4vdQjaeeZLD5mkjisG9Oo7th92zE5EqCG-VMwpk9wFp2dCIvVg3LuU3HyhJqAxRtrD-KpMB0FpFnjg73JRg",
+    // applicationId da app Android (TWA). Non se pode cambiar despois de publicala en Google Play.
+    "ANDROID_PACKAGE": "com.colegasapp.app"
   }
   // Secrets (local: apps/api/.dev.vars):
   //   COLEGAS_SECRET:   `npx wrangler secret put COLEGAS_SECRET --config apps/api/wrangler.jsonc`
   //   VAPID_PRIVATE_KEY: `npx wrangler secret put VAPID_PRIVATE_KEY --config apps/api/wrangler.jsonc`
   //   VAPID_SUBJECT:     `npx wrangler secret put VAPID_SUBJECT --config apps/api/wrangler.jsonc` (mailto:<email>; secret para no publicar el email)
+  //   ANDROID_CERT_SHA256: huellas SHA-256 separadas por comas (clave de subida + firma de Google Play). Sin ella, assetlinks.json da 404.
 }

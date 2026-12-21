@@ -20,7 +20,7 @@ flowchart LR
     SW["Service Worker /sw.js"]
   end
 
-  subgraph CF["Cloudflare (colegas-app.&lt;sub&gt;.workers.dev)"]
+  subgraph CF["Cloudflare (colegasapp.com)"]
     EDGE["Edge HTTPS :443"]
     ASSETS["Static Assets<br/>apps/web/dist"]
     W["Worker<br/>fetch() · scheduled()"]
