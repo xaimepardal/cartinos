@@ -229,14 +229,9 @@ test('copias: la VPN va cifrada y se restaura; las copias anteriores a 0008 se r
 
   await admin.del(`/api/admin/users/${ids.ana}/vpn`);
   const upload = (data: Uint8Array) => admin.req('POST', '/api/admin/backups/restore-upload', data, { 'content-type': 'application/gzip' });
-  const relogin = async (c: Client, username: string) => {
-    const link = (await admin.get(`/api/admin/users/${ids[username as keyof typeof ids]}/access-link`)).json.accessLink as string;
-    assert.equal((await c.post('/api/auth/key', { key: new URL(link).hash.slice(3) })).status, 200);
-  };
-  const adminKey = new URL((await admin.get('/api/me/access-link')).json.accessLink).hash.slice(3);
   assert.equal((await admin.post(`/api/admin/backups/${backup.id}/restore`)).status, 204);
-  assert.equal((await admin.post('/api/auth/key', { key: adminKey })).status, 200);
-  await relogin(ana, 'ana');
+  assert.equal((await admin.verifyEmail('root@example.com')).status, 200);
+  await ana.verifyEmail('ana@example.com');
   assert.equal((await myVpn(ana))?.fileName, 'casa.conf');
   assert.equal(await (await ana.raw('GET', '/api/me/vpn/config')).text(), CONF_LF, 'se descifra con el mismo secreto');
   assert.deepEqual((await ana.get('/api/me/vpn')).json.links, [{ label: 'Wiki', url: 'https://wiki.example.com/' }]);
@@ -247,6 +242,6 @@ test('copias: la VPN va cifrada y se restaura; las copias anteriores a 0008 se r
   const withVpn = await upload(await gzip(JSON.stringify({ ...file, migration: '0007' })));
   assert.equal(withVpn.json.error.code, 'incompatible_backup');
   assert.equal((await upload(await gzip(JSON.stringify({ ...file, migration: '0007', tables: old })))).status, 204);
-  assert.equal((await admin.post('/api/auth/key', { key: adminKey })).status, 200);
+  assert.equal((await admin.verifyEmail('root@example.com')).status, 200);
   assert.equal((await env.db.prepare('SELECT count(*) AS n FROM vpn_configs').first<{ n: number }>())!.n, 0);
 });

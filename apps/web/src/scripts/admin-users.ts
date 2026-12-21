@@ -1,5 +1,7 @@
 import {
   formatCents,
+  normalizeEmail,
+  validateEmail,
   normalizeUsername,
   validateUsername,
   validateAdminMessage,
@@ -17,12 +19,11 @@ import {
   type VpnInfo,
   type VpnLink,
   type AdminCreateUserRequest,
+  type AdminCreateUserResponse,
   type AdminUpdateUserRequest,
   type AdminUser,
-  type AdminUserLinkResponse,
   type AdminUserListResponse,
 } from '@colegas/shared';
-import { accessLinkPanel } from '../lib/access-link.ts';
 import { adminApi, adminUserErrorText, ask, formatBytes, formatDateTime } from '../lib/admin.ts';
 import { iconSvg } from '../lib/icons.ts';
 import { $, debounce, h, handleError, HttpError, parseServerDate, relativeTime, setFieldError, svg, toast, userAvatar } from '../lib/ui.ts';
@@ -63,6 +64,7 @@ async function loadUsers(): Promise<void> {
 function chipsFor(u: AdminUser): HTMLElement[] {
   const chips: HTMLElement[] = [];
   if (u.isAdmin) chips.push(h('span', { class: 'chip chip--plain chip--small chip--success' }, 'Admin'));
+  if (u.email === null) chips.push(h('span', { class: 'chip chip--plain chip--small', title: 'Sen email non pode volver entrar' }, 'Sen email'));
   if (u.disabled) chips.push(h('span', { class: 'chip chip--plain chip--small chip--error' }, 'Desactivado'));
   chips.push(
     u.pushDevices > 0
@@ -114,12 +116,14 @@ function userItem(u: AdminUser): HTMLLIElement {
 const createDialog = $<HTMLDialogElement>('#create-dialog');
 const createForm = $<HTMLFormElement>('#create-form');
 const createInput = $<HTMLInputElement>('#create-username');
+const createEmail = $<HTMLInputElement>('#create-email');
 const createAdmin = $<HTMLInputElement>('#create-admin');
 const createSubmit = $<HTMLButtonElement>('#create-submit');
 
 $('#create-open').addEventListener('click', () => {
   createForm.reset();
   setFieldError(createInput, null);
+  setFieldError(createEmail, null);
   createSubmit.disabled = true;
   createForm.hidden = false;
   $('#create-done').hidden = true;
@@ -129,28 +133,34 @@ $('#create-open').addEventListener('click', () => {
 $('#create-cancel').addEventListener('click', () => createDialog.close());
 $('#create-close').addEventListener('click', () => createDialog.close());
 
-createInput.addEventListener('input', () => {
-  const err = validateUsername(createInput.value);
-  createSubmit.disabled = err !== null;
-  setFieldError(createInput, createInput.value && err ? err.message : null);
-});
+const createValid = () => validateUsername(createInput.value) === null && validateEmail(createEmail.value) === null;
+for (const [input, validate] of [[createInput, validateUsername], [createEmail, validateEmail]] as const) {
+  input.addEventListener('input', () => {
+    createSubmit.disabled = !createValid();
+    // El email a medio escribir no es un error: se avisa al salir del campo.
+    setFieldError(input, input === createInput && input.value ? validate(input.value)?.message ?? null : null);
+  });
+}
+createEmail.addEventListener('blur', () => setFieldError(createEmail, createEmail.value.trim() ? validateEmail(createEmail.value)?.message ?? null : null));
 
 createForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (validateUsername(createInput.value)) return;
+  if (!createValid()) return;
   createSubmit.disabled = true;
-  const body: AdminCreateUserRequest = { username: normalizeUsername(createInput.value), isAdmin: createAdmin.checked };
+  const body: AdminCreateUserRequest = { username: normalizeUsername(createInput.value), email: normalizeEmail(createEmail.value), isAdmin: createAdmin.checked };
   try {
-    const res = await adminApi<AdminUserLinkResponse>('POST', '/users', body);
+    const res = await adminApi<AdminCreateUserResponse>('POST', '/users', body);
     createForm.hidden = true;
-    $('#create-done-text').textContent = `Envíalle esta ligazón a ${res.user.username}: é a súa chave para entrar. Poderás volver vela dende a súa ficha.`;
-    $('#create-link').replaceChildren(accessLinkPanel(res.accessLink, res.user.username));
+    const { username, email } = res.user;
+    $('#create-done-text').textContent = res.invited
+      ? `Enviámoslle unha invitación a ${email}.` : `Non se puido enviar a invitación. Dille a ${username} que entre con ${email}.`;
     $('#create-done').hidden = false;
     $('#create-close').focus();
     void loadUsers();
   } catch (err) {
     createSubmit.disabled = false;
-    if (err instanceof HttpError && err.status === 409) setFieldError(createInput, 'Ese nome xa existe.');
+    if (err instanceof HttpError && err.field === 'email') setFieldError(createEmail, err.message);
+    else if (err instanceof HttpError && err.status === 409) setFieldError(createInput, 'Ese nome xa existe.');
     else if (err instanceof HttpError && err.field === 'username') setFieldError(createInput, err.message);
     else handleError(err);
   }
@@ -162,10 +172,11 @@ const dialog = $<HTMLDialogElement>('#user-dialog');
 const errorBox = $('#ud-error');
 const renameInput = $<HTMLInputElement>('#ud-username');
 const renameSave = $<HTMLButtonElement>('#ud-rename-save');
+const emailInput = $<HTMLInputElement>('#ud-email');
+const emailSave = $<HTMLButtonElement>('#ud-email-save');
 const adminSwitch = $<HTMLInputElement>('#ud-admin');
 const disableBtn = $<HTMLButtonElement>('#ud-disable');
 let current: AdminUser | null = null;
-let linkSeq = 0;
 let changed = false;
 
 function openDetail(u: AdminUser): void {
@@ -174,13 +185,17 @@ function openDetail(u: AdminUser): void {
   setFieldError(renameInput, null);
   showError(null);
   renderDetail(u);
-  void loadLink(u.id);
   void loadVpn(u.id);
   dialog.showModal();
   $<HTMLButtonElement>('#ud-close').focus();
 }
 
 function renderDetail(u: AdminUser): void {
+  if (current?.id !== u.id || current.email !== u.email || !dialog.open) {
+    emailInput.value = u.email ?? '';
+    setFieldError(emailInput, null);
+    emailSave.disabled = true;
+  }
   current = u;
   const isMe = u.id === myId;
   $('#ud-avatar').replaceChildren(userAvatar(u, 'avatar--md'));
@@ -212,21 +227,6 @@ function showError(message: string | null): void {
   if (message) errorBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
-async function loadLink(id: number): Promise<void> {
-  const mine = ++linkSeq;
-  const box = $('#ud-link');
-  box.replaceChildren(h('p', { class: 'body-medium' }, 'Cargando…'));
-  try {
-    const res = await adminApi<AdminUserLinkResponse>('GET', `/users/${id}/access-link`);
-    if (mine !== linkSeq) return;
-    box.replaceChildren(accessLinkPanel(res.accessLink, res.user.username));
-  } catch (err) {
-    if (mine !== linkSeq) return;
-    box.replaceChildren(h('p', { class: 'error-text' }, 'Non se puido cargar a ligazón.'));
-    handleError(err);
-  }
-}
-
 /** PATCH con el error legible dentro del diálogo. Devuelve el usuario actualizado o null. */
 async function patch(body: AdminUpdateUserRequest): Promise<AdminUser | null> {
   if (!current) return null;
@@ -245,7 +245,6 @@ async function patch(body: AdminUpdateUserRequest): Promise<AdminUser | null> {
 }
 
 dialog.addEventListener('close', () => {
-  linkSeq++;
   vpnSeq++;
   if (changed) void loadUsers();
 });
@@ -271,6 +270,24 @@ $('#ud-rename').addEventListener('submit', async (e) => {
     renameSave.disabled = false;
     if (err instanceof HttpError && err.code === 'username_taken') setFieldError(renameInput, 'Ese nome xa existe.');
     else if (err instanceof HttpError && err.field === 'username') setFieldError(renameInput, err.message);
+    else handleError(err);
+  }
+});
+
+emailInput.addEventListener('input', () => {
+  setFieldError(emailInput, null);
+  emailSave.disabled = validateEmail(emailInput.value) !== null || normalizeEmail(emailInput.value) === current?.email;
+});
+
+$('#ud-email-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (emailSave.disabled) return;
+  emailSave.disabled = true;
+  try {
+    if (await patch({ email: normalizeEmail(emailInput.value) })) toast('Email actualizado');
+  } catch (err) {
+    emailSave.disabled = false;
+    if (err instanceof HttpError && err.field === 'email') setFieldError(emailInput, err.message);
     else handleError(err);
   }
 });
@@ -302,32 +319,11 @@ $('#ud-remove-photo').addEventListener('click', async () => {
   }
 });
 
-$('#ud-rotate').addEventListener('click', async () => {
-  const u = current;
-  if (!u) return;
-  const ok = await ask(
-    'Rexenerar a ligazón?',
-    `A ligazón actual de ${u.username} deixará de funcionar e pecharanse todas as súas sesións. Terás que enviarlle a nova.`,
-    'Rexenerar',
-  );
-  if (!ok) return;
-  try {
-    const res = await adminApi<AdminUserLinkResponse>('POST', `/users/${u.id}/rotate-key`);
-    linkSeq++;
-    changed = true;
-    renderDetail(res.user);
-    $('#ud-link').replaceChildren(accessLinkPanel(res.accessLink, res.user.username));
-    toast('Ligazón rexenerada');
-  } catch (err) {
-    handleError(err);
-  }
-});
-
 disableBtn.addEventListener('click', async () => {
   const u = current;
   if (!u) return;
   const ok = u.disabled
-    ? await ask('Reactivar o usuario?', `${u.username} poderá volver entrar coa súa ligazón e aparecerá de novo no buscador.`, 'Reactivar', false)
+    ? await ask('Reactivar o usuario?', `${u.username} poderá volver entrar e aparecerá de novo no buscador.`, 'Reactivar', false)
     : await ask(
         'Desactivar o usuario?',
         `${u.username} non poderá entrar, pecharanse as súas sesións e deixará de aparecer no buscador. O seu historial de cargos consérvase.`,

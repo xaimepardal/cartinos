@@ -4,7 +4,7 @@ export class HttpError extends Error {
   readonly status: number;
   readonly code: string;
   readonly field: string | undefined;
-  /** Cuerpo de error completo (algunos traen datos extra, p. ej. RegisterPinError). */
+  /** Cuerpo de error completo. */
   readonly body: ApiError | null;
   constructor(status: number, body: ApiError | null) {
     super(body?.error.message ?? `HTTP ${status}`);

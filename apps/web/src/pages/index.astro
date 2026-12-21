@@ -1,22 +1,24 @@
 ---
 import App from '../layouts/App.astro';
+import EmailCode from '../components/EmailCode.astro';
 import Icon from '../components/Icon.astro';
 ---
 
 <App wide>
   <p id="loading" class="loading">Cargando…</p>
 
+  <section id="login" class="stack page__narrow" hidden aria-labelledby="login-title">
+    <h2 id="login-title" class="headline">Dámosche a benvida a Colegas</h2>
+    <p id="login-intro" class="body-medium">Reparte subscricións e gastos e leva a conta de quen debe que. Entra ou crea a túa conta co email: sen contrasinais.</p>
+    <p id="login-closed" class="notice" role="status" hidden>O rexistro está pechado: só poden entrar as contas que xa existen.</p>
+    <EmailCode submit="Continuar" />
+    <button id="login-passkey" class="btn btn--outlined" type="button" hidden><Icon name="vpnKey" />Entrar cunha passkey</button>
+    <p class="body-medium" style="text-align: center"><a href="/privacidade">Privacidade</a></p>
+  </section>
+
   <section id="register" class="stack page__narrow" hidden aria-labelledby="register-title">
-    <h2 id="register-title" class="headline">Dámosche a benvida a Colegas</h2>
-    <p id="register-intro" class="body-medium">Reparte subscricións e gastos mensuais e leva a conta de quen debe que. Só precisas un nome de usuario.</p>
-    <div id="register-closed" class="card stack" role="status" hidden>
-      <p class="list-item__headline">O rexistro está pechado.</p>
-      <p class="body-medium">Pídelle a túa ligazón ao administrador.</p>
-    </div>
-    <div id="register-locked" class="card stack" role="status" hidden>
-      <p class="list-item__headline">O rexistro está bloqueado.</p>
-      <p id="register-locked-text" class="body-medium"></p>
-    </div>
+    <h2 id="register-title" class="headline">Escolle o teu nome</h2>
+    <p class="body-medium">É como te verán os demais. Poderás cambialo cando queiras.</p>
     <form id="register-form" class="stack" novalidate>
       <div class="text-field">
         <input
@@ -34,42 +36,19 @@ import Icon from '../components/Icon.astro';
         <label class="text-field__label" for="username">Nome de usuario</label>
         <span id="username-support" class="text-field__supporting">Letras minúsculas, números, «_», «.» ou «-».</span>
       </div>
-      <button class="btn btn--filled" type="submit" disabled>Continuar</button>
+      <button class="btn btn--filled" type="submit" disabled>Crear a conta</button>
     </form>
   </section>
 
-  <dialog id="pin-dialog" class="dialog" aria-labelledby="pin-title" aria-describedby="pin-help">
-    <div>
-      <h2 id="pin-title" class="dialog__title">PIN de rexistro</h2>
-      <div class="stack">
-        <p id="pin-help" class="dialog__body">Escribe o PIN de 4 díxitos que che deu o administrador.</p>
-        <div id="pin-boxes" role="group" aria-label="PIN de rexistro"></div>
-        <p id="pin-message" class="pin-message" role="alert"></p>
-      </div>
-      <div class="dialog__actions">
-        <button id="pin-cancel" class="btn btn--text" type="button">Cancelar</button>
-      </div>
-    </div>
-  </dialog>
-
-  <section id="welcome" class="stack page__narrow" hidden aria-labelledby="welcome-title">
-    <h2 id="welcome-title" class="headline">A túa ligazón persoal</h2>
-    <p class="notice">
-      <strong>Gárdaa agora</strong> (marcadores, xestor de contrasinais ou notas). É a túa chave: con ela entras dende calquera
-      dispositivo. Poderás volver vela no teu perfil.
-    </p>
-    <div class="row">
-      <div class="text-field" style="flex: 1">
-        <input id="welcome-link" class="text-field__input" placeholder=" " readonly />
-        <label class="text-field__label" for="welcome-link">Ligazón de acceso</label>
-      </div>
-      <button id="welcome-copy" class="icon-button" type="button" aria-label="Copiar a ligazón"><Icon name="copy" /></button>
-    </div>
-    <div id="welcome-qr" class="qr"></div>
-    <button id="welcome-continue" class="btn btn--filled" type="button">Continuar</button>
+  <section id="offer" class="stack page__narrow" hidden aria-labelledby="offer-title">
+    <h2 id="offer-title" class="headline">Entra sen agardar o email</h2>
+    <p class="body-medium">Crea unha passkey e a próxima vez entra coa pegada, a cara ou o PIN deste dispositivo.</p>
+    <button id="offer-create" class="btn btn--filled" type="button"><Icon name="vpnKey" />Crear unha passkey</button>
+    <button id="offer-skip" class="btn btn--text" type="button">Agora non</button>
   </section>
 
   <section id="home" class="stack" hidden aria-label="Os teus produtos">
+    <p id="add-email" class="notice" hidden>As ligazóns de acceso xa non funcionan. <a href="/perfil">Engade o teu email</a> antes de pechar a sesión ou non poderás volver entrar.</p>
     <ul id="product-list" class="product-grid" aria-label="Produtos"></ul>
     <div id="empty" class="empty-state" hidden>
       <Icon name="receipt" />

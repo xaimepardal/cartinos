@@ -55,12 +55,13 @@ async function api(ctx, method, path, body) {
   return res.status() === 204 ? null : res.json();
 }
 
-async function login(link) {
-  const ctx = await browser.newContext();
-  await api(ctx, 'POST', '/api/auth/key', { key: new URL(link).hash.slice(3) });
-  const state = await ctx.storageState();
-  await ctx.close();
-  return state;
+/** Código del último email que recibió `to` (servidor de correo de scripts/dev-mail.ts). */
+const mailCode = async (to) => /\d{6}/.exec((await (await fetch(`http://127.0.0.1:8788/?to=${to}`)).json()).text)[0];
+
+/** Entra (o verifica el email) fuera de cámara. */
+async function verify(ctx, email) {
+  const { challenge } = await api(ctx, 'POST', '/api/auth/email/start', { email });
+  return api(ctx, 'POST', '/api/auth/email/verify', { challenge, code: await mailCode(email) });
 }
 
 async function scene(name, user, fn) {
@@ -119,47 +120,59 @@ async function scroll(page, dy) {
 // 1. Primer acceso: el primer usuario es el administrador.
 {
   const ctx = await browser.newContext();
-  const settings = await api(ctx, 'GET', '/api/settings/public');
+  const res = await verify(ctx, 'ana@example.com');
   await ctx.close();
-  if (!settings.openRegistration) throw new Error('La BD local no está vacía: para `npm run dev`, rm -rf apps/api/.wrangler y vuelve a arrancar.');
+  if (!res.ticket) throw new Error('La BD local no está vacía: para `npm run dev`, rm -rf apps/api/.wrangler y vuelve a arrancar.');
 }
 await scene('primer-acceso', null, async (page) => {
   await page.ready('/');
+  await type(page, '#email', 'ana@example.com');
+  await click(page, '#email-submit');
+  await page.waitForSelector('#email-code:not([hidden])');
+  await page.waitForTimeout(1200);
+  await page.keyboard.type(await mailCode('ana@example.com'), { delay: 160 });
+  await page.waitForSelector('#register:not([hidden])');
   await type(page, '#username', 'ana');
   await click(page, '#register-form button[type=submit]');
-  await page.waitForTimeout(2500);
+  await page.waitForSelector('#offer:not([hidden])');
+  await page.waitForTimeout(1500);
   sessions.ana = await page.context().storageState();
-  await click(page, '#welcome-continue');
+  await click(page, '#offer-skip');
   await page.waitForTimeout(1200);
 });
 if (!sessions.ana) {
   const ctx = await browser.newContext();
-  await api(ctx, 'POST', '/api/auth/register', { username: 'ana' });
+  const { ticket } = await verify(ctx, 'ana@example.com');
+  await api(ctx, 'POST', '/api/auth/register', { username: 'ana', ticket });
   sessions.ana = await ctx.storageState();
   await ctx.close();
 }
 
-// 2. El admin crea las cuentas de los demás y les pasa su enlace.
-const links = {};
+// 2. El admin crea las cuentas de los demás y les invita por email.
 await scene('crear-usuarios', 'ana', async (page) => {
   await page.ready('/admin');
   for (const u of ['bruno', 'carla']) {
     await click(page, '#create-open');
     await type(page, '#create-username', u);
+    await type(page, '#create-email', `${u}@example.com`);
     await click(page, '#create-submit');
     await page.waitForTimeout(1500);
-    links[u] = await page.locator('#create-link input').first().inputValue().catch(() => undefined);
     await click(page, '#create-close');
   }
   await page.waitForTimeout(800);
 });
 {
-  const ctx = await browser.newContext({ storageState: sessions.ana });
-  for (const u of ['bruno', 'carla']) {
-    if (!links[u]) links[u] = (await api(ctx, 'POST', '/api/admin/users', { username: u })).accessLink;
-    sessions[u] = await login(links[u]);
+  const ana = await browser.newContext({ storageState: sessions.ana });
+  const { users } = await api(ana, 'GET', '/api/admin/users');
+  for (const username of ['bruno', 'carla']) {
+    const email = `${username}@example.com`;
+    if (!users.some((u) => u.username === username)) await api(ana, 'POST', '/api/admin/users', { username, email });
+    const ctx = await browser.newContext();
+    await verify(ctx, email);
+    sessions[username] = await ctx.storageState();
+    await ctx.close();
   }
-  await ctx.close();
+  await ana.close();
 }
 
 // Datos de partida (fuera de cámara): ana paga Spotify con bruno y carla, y bruno paga la luz con ana.
@@ -226,7 +239,7 @@ await scene('pagos', 'ana', async (page) => {
   await scroll(page, 500);
 });
 
-// 5. Participante: entra con su enlace y paga por adelantado.
+// 5. Participante: paga por adelantado.
 await scene('participante', 'bruno', async (page) => {
   await page.ready('/');
   await page.waitForTimeout(800);
@@ -267,7 +280,7 @@ await scene('resumen', 'ana', async (page) => {
   await scroll(page, 600);
 });
 
-// 8. Avisos y perfil (enlace de acceso, tema).
+// 8. Avisos y perfil (email, passkeys, sesión, tema).
 await scene('avisos-perfil', 'ana', async (page) => {
   await page.ready('/');
   await click(page, '#appbar-notifications');
@@ -280,17 +293,13 @@ await scene('avisos-perfil', 'ana', async (page) => {
   await page.waitForTimeout(1200);
 });
 
-// 9. Administración: copias de seguridad y registro con PIN.
+// 9. Administración: copias de seguridad y registro.
 await scene('admin', 'ana', async (page) => {
   await page.ready('/admin');
   await click(page, '#tab-copias');
   await click(page, '#backup-create');
   await page.waitForTimeout(2500);
   await click(page, '#tab-axustes');
-  await click(page, '#pin-new input >> nth=0');
-  await page.keyboard.type('2468', { delay: 180 });
-  await page.waitForTimeout(400);
-  await click(page, '#pin-save');
   await page.waitForTimeout(800);
   await click(page, '#open-registration');
   await page.waitForTimeout(1500);

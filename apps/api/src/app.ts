@@ -2,11 +2,15 @@ import { TICKET_TYPES } from '@colegas/shared';
 import { deriveKeys, parseSecret, type Keys } from './crypto.ts';
 import { errorReply, HttpError, mediaType, Router, toResponse, type Reply } from './http.ts';
 import { authRoutes, loadSession, RateLimiter } from './auth.ts';
+import { emailRoutes } from './email-login.ts';
+import { mailer } from './mail.ts';
+import { passkeyRoutes } from './passkeys.ts';
 import { userRoutes } from './routes/users.ts';
 import { productRoutes } from './routes/products.ts';
 import { chargeRoutes } from './routes/charges.ts';
 import { notificationRoutes } from './routes/notifications.ts';
 import { adminRoutes } from './routes/admin.ts';
+import { accountRoutes } from './account.ts';
 import { vpnRoutes } from './routes/vpn.ts';
 import { calendarRoutes } from './routes/calendars.ts';
 import { potRoutes } from './routes/pots.ts';
@@ -20,10 +24,12 @@ import type { AppEnv, Ctx } from './context.ts';
 export type AppOptions = {
   /** Reloj inyectable (tests). */
   now?: () => Date;
-  /** Intentos por minuto e IP en /auth/key y /auth/register. */
+  /** Intentos por minuto e IP en cada ruta de /auth. */
   rateLimit?: number;
   /** fetch hacia los servicios push (tests). */
   pushFetch?: FetchFn;
+  /** fetch hacia Resend (tests). */
+  mailFetch?: FetchFn;
   /** Tiempo máximo de cada envío push (tests; por defecto PUSH_TIMEOUT_MS). */
   pushTimeoutMs?: number;
 };
@@ -43,12 +49,15 @@ const API_SECURITY_HEADERS = {
 const router = new Router<Ctx>();
 router.add('GET', '/api/health', async () => ({ json: { ok: true } }));
 authRoutes(router);
+emailRoutes(router);
+passkeyRoutes(router);
 userRoutes(router);
 productRoutes(router);
 chargeRoutes(router);
 notificationRoutes(router);
 adminRoutes(router);
 vpnRoutes(router);
+accountRoutes(router);
 calendarRoutes(router);
 potRoutes(router);
 
@@ -87,6 +96,7 @@ export function createApp(opts: AppOptions = {}) {
   let cachedKeys: { secret: string; keys: Promise<Keys> } | null = null;
   const loadVapid = vapidLoader();
   const pushFetch: FetchFn = opts.pushFetch ?? ((req) => fetch(req));
+  const mailFetch: FetchFn = opts.mailFetch ?? ((req) => fetch(req));
   const pushTimeoutMs = opts.pushTimeoutMs ?? PUSH_TIMEOUT_MS;
 
   function keysFor(secret: string | undefined): Promise<Keys> {
@@ -111,15 +121,18 @@ export function createApp(opts: AppOptions = {}) {
       if (url.pathname === '/.well-known/assetlinks.json') return assetLinks(env);
       if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
       let reply: Reply;
+      let renewCookie: string | null = null;
       try {
         const match = router.match(request.method, url.pathname);
         if (!match) throw new HttpError(404, 'not_found', 'Ruta non atopada.');
         checkCsrf(request, url);
         const ctx: Ctx = {
-          db: env.DB, keys: await keysFor(env.COLEGAS_SECRET), now, limiter, req: request, url, user: null, isAdmin: false, sessionHash: null,
+          db: env.DB, keys: await keysFor(env.COLEGAS_SECRET), now, limiter, req: request, url, user: null, isAdmin: false, hasEmail: false, sessionHash: null, renewCookie: null,
           pushPending: false, vapid: () => loadVapid(env), backups: env.BACKUPS ?? null, files: env.FILES ?? null,
+          sendMail: mailer(env, mailFetch),
         };
         Object.assign(ctx, await loadSession(env.DB, now(), request));
+        renewCookie = ctx.renewCookie;
         reply = await match.handler(ctx, match.params);
         // Los avisos ya están en el historial; el push sale después de responder (y si falla, lo reintenta el cron).
         if (ctx.pushPending && exec?.waitUntil) {
@@ -133,7 +146,7 @@ export function createApp(opts: AppOptions = {}) {
       } catch (err) {
         reply = errorReply(err);
       }
-      reply.headers = { 'cache-control': 'no-store', ...reply.headers, ...API_SECURITY_HEADERS };
+      reply.headers = { 'cache-control': 'no-store', ...(renewCookie ? { 'set-cookie': renewCookie } : {}), ...reply.headers, ...API_SECURITY_HEADERS };
       return toResponse(request.method, reply);
     },
 
