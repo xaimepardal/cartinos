@@ -60,6 +60,8 @@ export const NOT_BACKED_UP = ['sessions', 'payment_events', 'login_codes', 'pass
 /** Tablas de la propia infraestructura de copias: ni van en la copia ni se tocan al restaurar. */
 export const BACKUP_METADATA_TABLES = ['backups'] as const;
 export const RETENTION: Record<BackupKind, number> = { auto: 14, 'pre-restore': 5, manual: 30 };
+/** Caducidad de cualquier copia: es el plazo que promete /privacidade para las cuentas eliminadas. */
+export const BACKUP_MAX_AGE_MS = 90 * 24 * 3600 * 1000;
 export const AUTO_BACKUP_HOUR = 3;
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 /**
@@ -451,11 +453,14 @@ const madridStamp = (d: Date) =>
 
 export const backupFilename = (id: string) => `colegas-${madridStamp(new Date(Number(id))).replace(' ', '-').replace(':', '')}.json.gz`;
 
-/** Cron: a las 03:00 de Madrid, una copia 'auto' si aún no hay una de hoy. */
+/** Cron: a las 03:00 de Madrid, una copia 'auto' si aún no hay una de hoy, y fuera las caducadas. */
 export async function autoBackup(db: Db, kv: Kv, now: Date, hour: number): Promise<BackupInfo | null> {
   if (hour !== AUTO_BACKUP_HOUR) return null;
   const backups = await listBackups(db, kv);
   const today = madridStamp(now).slice(0, 10);
   if (backups.some((b) => b.kind === 'auto' && madridStamp(new Date(b.createdAt)).slice(0, 10) === today)) return null;
-  return createBackup(db, kv, 'auto', now, backups);
+  const limit = new Date(now.getTime() - BACKUP_MAX_AGE_MS).toISOString();
+  const expired = backups.filter((b) => b.createdAt < limit);
+  for (const b of expired) await deleteBackup(db, kv, b.id);
+  return createBackup(db, kv, 'auto', now, backups.filter((b) => !expired.includes(b)));
 }
