@@ -110,3 +110,27 @@ test('restaurar: las credenciales actuales mandan y un eliminado sigue eliminado
   }
   t.close();
 });
+
+test('restaurar en una base nueva: la lista de KV vuelve a eliminar la cuenta', async () => {
+  const { t, root, ana } = await setup();
+  await product(ana, 'Netflix', 3);
+  const { id } = (await root.post('/api/admin/backups')).json;
+  assert.equal((await ana.post('/api/me/delete', { username: 'ana' })).status, 204);
+  const listed = [...t.kv.store].filter(([k]) => k.startsWith('deleted:'));
+  assert.deepEqual(listed.map(([k, v]) => [k, v.value.length, v.expirationTtl]), [['deleted:2:2026-12-15T12:00:00.000Z', 0, 30 * 24 * 3600]]);
+
+  // Otra BD con el mismo KV: su usuario 2 no es ana y no está eliminado.
+  const fresh = startTestApp('2026-12-20T12:00:00Z');
+  fresh.env.BACKUPS = t.kv;
+  const admin = fresh.client();
+  await admin.register('novo');
+  await fresh.client().register('outro');
+  assert.equal((await admin.post(`/api/admin/backups/${id}/restore`)).status, 204);
+  assert.deepEqual(await rows(fresh, 'SELECT username, email, deleted_at IS NOT NULL AS deleted FROM users ORDER BY id'), [
+    { username: 'root', email: 'root@example.com', deleted: 0 }, { username: 'Usuario eliminado 2', email: null, deleted: 1 },
+    { username: 'bob', email: 'bob@example.com', deleted: 0 },
+  ]);
+  assert.equal((await rows(fresh, 'SELECT 1 FROM products WHERE archived_at IS NULL')).length, 0);
+  t.close();
+  fresh.close();
+});

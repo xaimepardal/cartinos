@@ -223,7 +223,7 @@ sequenceDiagram
 
 ## 10. Eliminar la cuenta (regla 34)
 
-`POST /me/delete {username}`: un único batch con los cargos pendientes al día, archivar sus productos y terminar sus partes (como al archivar y quitar), los avisos, borrar sus datos y anonimizar la fila de `users`. Después, avatar y tickets de R2.
+`POST /me/delete {username}`: un único batch con los cargos pendientes al día, archivar sus productos y terminar sus partes (como al archivar y quitar), los avisos, borrar sus datos y anonimizar la fila de `users`. Después, apuntarla en la lista de eliminadas de KV y borrar avatar y tickets de R2.
 
 ## 11. Correcciones, atrasados, desarchivar y borrar (reglas 23 y 24)
 
