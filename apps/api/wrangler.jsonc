@@ -3,7 +3,8 @@
   "name": "colegas-app",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-09",
-  "workers_dev": true,
+  // Solo el dominio propio: sin *.workers.dev.
+  "workers_dev": false,
   // Dominio propio (zona en la misma cuenta de Cloudflare): wrangler crea el DNS y el certificado.
   "routes": [{ "pattern": "colegasapp.com", "custom_domain": true }],
   "preview_urls": false,

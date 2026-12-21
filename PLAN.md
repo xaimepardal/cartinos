@@ -7,7 +7,7 @@ Repo: `xaimepardal/colegas-app`.
 ## Restricciones
 
 - HTML + CSS + TypeScript puro. Sin frameworks de UI ni de servidor. Astro solo como generador estático (sin islas React/Vue/Svelte).
-- Backend en **Cloudflare Workers** (handler `fetch` propio, sin Hono/ORM) + **D1**; la web se sirve con Workers Static Assets. Despliegue gratis en `*.workers.dev`: ver [docs/cloudflare.md](docs/cloudflare.md).
+- Backend en **Cloudflare Workers** (handler `fetch` propio, sin Hono/ORM) + **D1**; la web se sirve con Workers Static Assets. Despliegue gratis en el dominio propio (`colegasapp.com`): ver [docs/cloudflare.md](docs/cloudflare.md).
 - Diseño Material You minimalista hecho **solo con CSS** (custom properties). Sin `@material/web` ni librerías de componentes.
 - Últimas versiones LTS/estables de todo. Al hacer scaffold, resolver con `npm view <pkg> version` y fijar versión exacta (sin `^`).
   - Node **26 LTS** (`.nvmrc`, `engines`) para tooling y tests.
