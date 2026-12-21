@@ -1,5 +1,5 @@
 // CLI de administración (vía `wrangler d1 execute`). Uso:
-//   COLEGAS_SECRET=… npm run admin -- reset-key <username> --url https://colegas-app.<sub>.workers.dev
+//   COLEGAS_SECRET=… npm run admin -- reset-key <username> --url https://colegasapp.com
 //   COLEGAS_SECRET=… npm run admin -- reset-key <username> --local [--url http://localhost:8787]
 //     Genera una clave nueva, cierra todas las sesiones del usuario e imprime su enlace.
 //   npm run admin -- make-admin <username> [--local]   Da el rol de admin.
@@ -11,7 +11,7 @@ import { normalizeUsername, validateUsername } from '@colegas/shared';
 import { accessLink, deriveKeys, newAccessKey, parseSecret, toHex } from '../apps/api/src/crypto.ts';
 
 const USAGE = `Uso:
-  npm run admin -- reset-key <username> (--url https://colegas-app.<sub>.workers.dev | --local [--url …])
+  npm run admin -- reset-key <username> (--url https://colegasapp.com | --local [--url …])
   npm run admin -- make-admin|disable|enable <username> [--local]`;
 const COMMANDS = ['reset-key', 'make-admin', 'disable', 'enable'];
 

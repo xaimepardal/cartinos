@@ -139,7 +139,7 @@ npm run db:migrate:remote
 npm run deploy
 ```
 
-`wrangler deploy` imprime a URL (`https://colegas-app.<subdominio>.workers.dev`). **Entra e rexístrate de seguida**: o primeiro é o admin.
+Queda en **https://colegasapp.com** (o dominio de `routes` en `apps/api/wrangler.jsonc`; tamén responde en `colegas-app.<subdominio>.workers.dev`). **Entra e rexístrate de seguida**: o primeiro é o admin.
 
 Redespregar:
 
@@ -166,7 +166,7 @@ A app é unha [TWA](https://developer.chrome.com/docs/android/trusted-web-activi
 ```sh
 npm i -g @bubblewrap/cli
 mkdir android && cd android
-bubblewrap init --manifest https://colegas-app.<sub>.workers.dev/manifest.webmanifest
+bubblewrap init --manifest https://colegasapp.com/manifest.webmanifest
 #   Application ID = ANDROID_PACKAGE de apps/api/wrangler.jsonc; notificacións: si.
 #   Crea android.keystore: gárdao (e os contrasinais) fóra do repo; sen el non hai actualizacións.
 bubblewrap build                # app-release-bundle.aab (Play) e app-release-signed.apk (probar)
@@ -199,7 +199,7 @@ Garda `COLEGAS_SECRET` (e a clave privada VAPID) xunto ás copias: sen el, as li
 
 ```sh
 export COLEGAS_SECRET=$(cat ~/colegas-secret.txt)
-npm run admin -- reset-key <usuario> --url https://colegas-app.<sub>.workers.dev   # nova ligazón
+npm run admin -- reset-key <usuario> --url https://colegasapp.com   # nova ligazón
 npm run admin -- make-admin <usuario>
 npm run admin -- disable|enable <usuario>
 ```

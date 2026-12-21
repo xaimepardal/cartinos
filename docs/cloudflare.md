@@ -1,6 +1,6 @@
 # Cloudflare: despliegue, configuración y mantenimiento
 
-Colegas corre en un único Worker: `/api/*` lo atiende `apps/api/src/worker.ts`; el resto lo sirve Workers Static Assets desde `apps/web/dist`. Los datos viven en D1. Todo cabe en el plan gratuito y queda en `https://colegas-app.<tu-subdominio>.workers.dev`.
+Colegas corre en un único Worker: `/api/*` lo atiende `apps/api/src/worker.ts`; el resto lo sirve Workers Static Assets desde `apps/web/dist`. Los datos viven en D1. Todo cabe en el plan gratuito y queda en `https://colegasapp.com` (`routes` en `apps/api/wrangler.jsonc`) y en `colegas-app.<subdominio>.workers.dev`.
 
 Toda orden de `wrangler` se ejecuta desde la raíz del repo con `--config apps/api/wrangler.jsonc` (los scripts de npm ya lo incluyen).
 
@@ -81,7 +81,7 @@ Volver a una versión anterior: `npx wrangler rollback --config apps/api/wrangle
 
 **Enlace de acceso perdido**: un admin lo ve en `/admin` → Usuarios (enlace y QR) y puede regenerarlo. Si quien lo perdió es el único admin:
 ```sh
-COLEGAS_SECRET=$(cat ~/colegas-secret.txt) npm run admin -- reset-key <username> --url https://colegas-app.<sub>.workers.dev
+COLEGAS_SECRET=$(cat ~/colegas-secret.txt) npm run admin -- reset-key <username> --url https://colegasapp.com
 ```
 Imprime un enlace nuevo y cierra las sesiones de ese usuario.
 
