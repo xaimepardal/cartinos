@@ -22,8 +22,6 @@ beforeEach(async () => {
 });
 afterEach(() => env.close());
 
-const keyOf = (link: string) => new URL(link).hash.slice(3);
-
 async function notices(c: Client): Promise<{ kind: string; title: string }[]> {
   return (await c.get('/api/notifications')).json.notifications;
 }
@@ -40,8 +38,8 @@ test('el primer usuario es admin y el segundo no; /admin/* exige admin', async (
   assert.equal((await admin.get('/api/me')).json.isAdmin, true);
   assert.equal((await ana.get('/api/me')).json.isAdmin, false);
   for (const [method, path] of [
-    ['GET', '/api/admin/users'], ['POST', '/api/admin/users'], ['GET', `/api/admin/users/${ids.bob}/access-link`],
-    ['POST', `/api/admin/users/${ids.bob}/rotate-key`], ['PATCH', `/api/admin/users/${ids.bob}`], ['DELETE', `/api/admin/users/${ids.bob}/avatar`],
+    ['GET', '/api/admin/users'], ['POST', '/api/admin/users'], 
+    ['PATCH', `/api/admin/users/${ids.bob}`], ['DELETE', `/api/admin/users/${ids.bob}/avatar`],
     ['GET', '/api/admin/products'], ['GET', '/api/admin/settings'], ['PATCH', '/api/admin/settings'],
     ['GET', '/api/admin/backups'], ['POST', '/api/admin/backups'],
   ] as const) {
@@ -54,42 +52,39 @@ test('el primer usuario es admin y el segundo no; /admin/* exige admin', async (
 
 test('registro cerrado: 403 registration_closed; el admin sigue creando cuentas', async () => {
   const anon = env.client();
-  const closed = { openRegistration: false, registrationPinSet: true, registrationLockedUntil: null, failedPinAttempts: 0 };
-  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: true, registrationLockedUntil: null });
+  const closed = { openRegistration: false };
+  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: true });
   assert.deepEqual((await admin.patch('/api/admin/settings', { openRegistration: false })).json, closed);
-  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: false, registrationLockedUntil: null });
+  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: false });
   assert.deepEqual((await admin.get('/api/admin/settings')).json, closed);
-  const r = await anon.post('/api/auth/register', { username: 'nuevo' });
-  assert.equal(r.status, 403);
-  assert.equal(r.json.error.code, 'registration_closed');
-  // Cerrado no permite colarse en una cuenta existente.
-  assert.equal((await anon.post('/api/auth/register', { username: 'ana' })).status, 403);
+  const sent = env.mails.length;
+  const r = await anon.post('/api/auth/email/start', { email: 'nadie@example.com' });
+  assert.equal(r.status, 200, 'no revela que no hay cuenta');
+  assert.equal(env.mails.length, sent, 'pero no envía nada');
+  assert.equal((await anon.post('/api/auth/register', { username: 'nuevo', ticket: 'x' })).json.error.code, 'registration_closed');
   assert.equal((await anon.get('/api/me')).status, 401);
 
-  const created = await admin.post('/api/admin/users', { username: 'Nuevo', isAdmin: true });
+  const created = await admin.post('/api/admin/users', { username: 'Nuevo', email: 'nuevo@example.com', isAdmin: true });
   assert.equal(created.status, 201);
   assert.equal(created.json.user.username, 'nuevo');
   assert.equal(created.json.user.isAdmin, true);
   assert.equal(created.json.user.disabled, false);
-  assert.equal((await admin.post('/api/admin/users', { username: 'ANA' })).json.error.code, 'username_taken');
+  assert.equal((await admin.post('/api/admin/users', { username: 'ANA', email: 'x@example.com' })).json.error.code, 'username_taken');
   assert.equal((await admin.post('/api/admin/users', { username: 'x' })).json.error.code, 'invalid_username');
-  const login = await anon.post('/api/auth/key', { key: keyOf(created.json.accessLink) });
+  const login = await anon.verifyEmail('nuevo@example.com');
   assert.equal(login.status, 200);
   assert.equal((await anon.get('/api/me')).json.isAdmin, true);
-  const link = await admin.get(`/api/admin/users/${created.json.user.id}/access-link`);
-  assert.equal(link.json.accessLink, created.json.accessLink);
-  assert.equal(link.res.headers.get('cache-control'), 'no-store');
+  assert.equal((await admin.post('/api/admin/users', { username: 'sinemail' })).json.error.code, 'invalid_email');
 });
 
-test('desactivar: clave 403, sesión vieja 401, fuera del buscador y de nuevas shares; sus shares se mantienen', async () => {
+test('desactivar: entrar 403, sesión vieja 401, fuera del buscador y de nuevas shares; sus shares se mantienen', async () => {
   const p = await anaProduct();
-  const bobKey = keyOf((await bob.get('/api/me/access-link')).json.accessLink);
   const r = await admin.patch(`/api/admin/users/${ids.bob}`, { disabled: true });
   assert.equal(r.status, 200);
   assert.equal(r.json.user.disabled, true);
   assert.equal((await bob.get('/api/me')).status, 401);
   assert.equal((await env.db.prepare('SELECT count(*) AS n FROM sessions WHERE user_id = ?').bind(ids.bob).first<{ n: number }>())!.n, 0);
-  const login = await env.client().post('/api/auth/key', { key: bobKey });
+  const login = await env.client().verifyEmail('bob@example.com');
   assert.equal(login.status, 403);
   assert.equal(login.json.error.code, 'account_disabled');
   assert.deepEqual((await ana.get('/api/users?q=bob')).json.users, []);
@@ -110,7 +105,7 @@ test('desactivar: clave 403, sesión vieja 401, fuera del buscador y de nuevas s
 
   // Reactivar.
   assert.equal((await admin.patch(`/api/admin/users/${ids.bob}`, { disabled: false })).json.user.disabled, false);
-  assert.equal((await env.client().post('/api/auth/key', { key: bobKey })).status, 200);
+  assert.equal((await env.client().verifyEmail('bob@example.com')).status, 200);
 });
 
 test('last_admin y self', async () => {
@@ -135,24 +130,6 @@ test('last_admin y self', async () => {
   assert.equal(r.status, 200);
   assert.equal((await admin.get('/api/admin/users')).status, 403);
   assert.equal((await ana.patch(`/api/admin/users/${ids.ana}`, { isAdmin: false })).json.error.code, 'last_admin');
-});
-
-test('rotate-key de otro usuario invalida su clave y sus sesiones; la propia conserva la sesión actual', async () => {
-  const oldKey = keyOf((await bob.get('/api/me/access-link')).json.accessLink);
-  const r = await admin.post(`/api/admin/users/${ids.bob}/rotate-key`);
-  assert.equal(r.status, 200);
-  assert.equal(r.json.user.id, ids.bob);
-  assert.equal((await bob.get('/api/me')).status, 401);
-  assert.equal((await env.client().post('/api/auth/key', { key: oldKey })).status, 401);
-  const fresh = env.client();
-  assert.equal((await fresh.post('/api/auth/key', { key: keyOf(r.json.accessLink) })).status, 200);
-
-  const other = env.client();
-  await other.post('/api/auth/key', { key: keyOf((await admin.get('/api/me/access-link')).json.accessLink) });
-  const self = await admin.post(`/api/admin/users/${ids.admin}/rotate-key`);
-  assert.equal((await admin.get('/api/me')).status, 200, 'conserva la sesión actual');
-  assert.equal((await other.get('/api/me')).status, 401);
-  assert.equal((await admin.get('/api/me/access-link')).json.accessLink, self.json.accessLink);
 });
 
 test('bypass: el admin edita un producto ajeno y marca pagos; avisan al propietario y al deudor', async () => {

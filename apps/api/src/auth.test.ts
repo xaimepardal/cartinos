@@ -2,7 +2,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_IMAGE_BYTES } from '@colegas/shared';
 import { createApp } from './app.ts';
-import { fakeWebp, startTestApp, TEST_PIN, type TestEnv } from './test-helpers.ts';
+import { codeOf, fakeWebp, startTestApp, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;
 before(() => {
@@ -16,38 +16,28 @@ test('health', async () => {
   assert.deepEqual(r.json, { ok: true });
 });
 
-test('registro, cookie de sesión y canje de clave en otro dispositivo', async () => {
+test('registro y sesión en otro dispositivo', async () => {
   const a = env.client();
-  const r = await a.post('/api/auth/register', { username: 'Xaime' });
+  const r = await a.signUp('Xaime', 'xaime@example.com');
   assert.equal(r.status, 201);
   assert.equal(r.json.user.username, 'xaime');
   assert.equal(r.json.user.avatarVersion, null);
-  assert.match(r.json.accessLink, /^http:\/\/localhost\/acceso#k=[A-Za-z0-9_-]{43}$/);
   const cookie = r.res.headers.get('set-cookie')!;
-  assert.match(cookie, /^colegas_session=[^;]+; HttpOnly; SameSite=Lax; Path=\/; Max-Age=31536000$/);
+  assert.match(cookie, /^colegas_session=[^;]+; HttpOnly; SameSite=Lax; Path=\/; Max-Age=34560000$/);
 
   const me = await a.get('/api/me');
   assert.equal(me.status, 200);
-  assert.deepEqual(me.json, { user: r.json.user, totals: { owesCents: 0, owedCents: 0 }, unreadNotifications: 0, isAdmin: true, hidden: false });
-
-  const link = await a.get('/api/me/access-link');
-  assert.equal(link.json.accessLink, r.json.accessLink);
-  assert.equal(link.res.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(me.json, { user: r.json.user, totals: { owesCents: 0, owedCents: 0 }, unreadNotifications: 0, isAdmin: true, hasEmail: true, hidden: false });
 
   const b = env.client();
   assert.equal((await b.get('/api/me')).status, 401);
-  const key = new URL(r.json.accessLink).hash.slice(3);
-  const login = await b.post('/api/auth/key', { key });
-  assert.equal(login.status, 200);
-  assert.deepEqual(login.json, { user: r.json.user });
+  assert.deepEqual((await b.verifyEmail('xaime@example.com')).json, { user: r.json.user });
   assert.equal((await b.get('/api/me')).status, 200);
-
-  assert.equal((await env.client().post('/api/auth/key', { key: 'nope' })).status, 401);
 });
 
 test('username duplicado (sin distinguir mayúsculas) → 409; inválido → 400', async () => {
   await env.client().register('dupe');
-  const r = await env.client().post('/api/auth/register', { username: 'DUPE' });
+  const r = await env.client().signUp('DUPE');
   assert.equal(r.status, 409);
   assert.equal(r.json.error.code, 'username_taken');
   const bad = await env.client().post('/api/auth/register', { username: 'a!' });
@@ -62,32 +52,41 @@ test('username duplicado (sin distinguir mayúsculas) → 409; inválido → 400
   assert.equal(ok.json.user.username, 'renamed');
 });
 
-test('rotar la clave invalida la anterior y cierra las demás sesiones', async () => {
-  const a = env.client();
-  const { key } = await a.register('rotator');
-  const other = env.client();
-  await other.post('/api/auth/key', { key });
-  assert.equal((await other.get('/api/me')).status, 200);
+test('la sesión se renueva con el uso, y se cierra aquí o en los demás dispositivos', async () => {
+  const t = startTestApp();
+  const [a, b, c] = [t.client(), t.client(), t.client()];
+  const { email } = await a.register('ana');
+  await b.verifyEmail(email);
+  await c.verifyEmail(email);
+  const token = a.cookie;
+  assert.equal((await a.get('/api/me')).res.headers.get('set-cookie'), null);
+  // Años de uso, siempre con menos de 400 días entre visitas.
+  for (let i = 0; i < 5; i++) {
+    t.clock.now = new Date(t.clock.now.getTime() + 390 * 86_400_000);
+    await t.cron();
+    for (const x of [a, b, c]) {
+      const r = await x.get('/api/me');
+      assert.equal(r.status, 200);
+      assert.match(r.res.headers.get('set-cookie')!, /Max-Age=34560000/);
+    }
+  }
+  assert.equal(a.cookie, token, 'mismo token');
 
-  const rot = await a.post('/api/auth/key/rotate');
-  assert.equal(rot.status, 200);
-  const newKey = new URL(rot.json.accessLink).hash.slice(3);
-  assert.notEqual(newKey, key);
-
-  assert.equal((await a.get('/api/me')).status, 200, 'la sesión actual sigue');
-  assert.equal((await other.get('/api/me')).status, 401, 'las demás se cierran');
-  assert.equal((await env.client().post('/api/auth/key', { key })).status, 401);
-  assert.equal((await env.client().post('/api/auth/key', { key: newKey })).status, 200);
-  assert.equal((await a.get('/api/me/access-link')).json.accessLink, rot.json.accessLink);
-
+  assert.equal((await a.post('/api/auth/logout-others')).status, 204);
+  assert.deepEqual(await Promise.all([a, b, c].map(async (x) => (await x.get('/api/me')).status)), [200, 401, 401]);
+  t.clock.now = new Date(t.clock.now.getTime() + 2 * 86_400_000);
   assert.equal((await a.post('/api/auth/logout')).status, 204);
+  assert.equal(a.cookie, '', 'cerrar gana a renovar');
+  a.cookie = token;
   assert.equal((await a.get('/api/me')).status, 401);
+  assert.equal((await a.post('/api/auth/logout-others')).status, 401);
+  t.close();
 });
 
 test('CSRF: Content-Type obligatorio y Origin ajeno rechazado', async () => {
   const a = env.client();
   await a.register('csrf');
-  const text = await a.req('POST', '/api/auth/key/rotate', 'x', { 'content-type': 'text/plain' });
+  const text = await a.req('POST', '/api/auth/logout-others', 'x', { 'content-type': 'text/plain' });
   assert.equal(text.status, 415);
   const evil = await a.req('PATCH', '/api/me', { username: 'csrf2' }, { origin: 'https://evil.example' });
   assert.equal(evil.status, 403);
@@ -135,16 +134,16 @@ test('búsqueda de usuarios por nombre exacto, excluye al actual', async () => {
   assert.equal((await a.get('/api/users?q=')).json.users.length, 0);
 });
 
-test('rate limit en /auth/key: 10 por minuto e IP', async () => {
+test('rate limit en /auth/email/verify: 10 por minuto e IP', async () => {
   const limited = startTestApp(undefined, 10);
   try {
     const c = limited.client();
     const statuses: number[] = [];
-    for (let i = 0; i < 11; i++) statuses.push((await c.post('/api/auth/key', { key: 'x' })).status);
+    for (let i = 0; i < 11; i++) statuses.push((await c.post('/api/auth/email/verify', { token: 'x' })).status);
     assert.deepEqual(statuses, [...Array(10).fill(401), 429]);
-    assert.equal((await c.post('/api/auth/register', { username: 'otro' })).status, 201, 'contador separado');
+    assert.equal((await c.signUp('otro')).status, 201, 'contador separado');
     limited.clock.now = new Date(limited.clock.now.getTime() + 61_000);
-    assert.equal((await c.post('/api/auth/key', { key: 'x' })).status, 401);
+    assert.equal((await c.post('/api/auth/email/verify', { token: 'x' })).status, 401);
   } finally {
     limited.close();
   }
@@ -172,25 +171,23 @@ test('Worker: COLEGAS_SECRET ausente o de longitud incorrecta → 500 genérico'
   }
 });
 
-test('Worker: https → cookie Secure y enlace con el origin de la petición; IP de CF-Connecting-IP', async () => {
+test('Worker: https → cookie Secure; IP de CF-Connecting-IP', async () => {
   const t = startTestApp();
   try {
+    await t.client().register('segura');
+    const { json } = await t.client().post('/api/auth/email/start', { email: 'segura@example.com' });
+    const body = JSON.stringify({ challenge: json.challenge, code: codeOf(t.mails.at(-1)!) });
     const app = createApp({ now: () => t.clock.now, rateLimit: 1 });
-    const register = (ip: string, username: string) =>
-      app.fetch(
-        new Request('https://colegas-app.example.workers.dev/api/auth/register', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip, origin: 'https://colegas-app.example.workers.dev' },
-          body: JSON.stringify({ username, pin: TEST_PIN }),
-        }),
-        t.env,
-      );
-    const r = await register('1.1.1.1', 'segura');
-    assert.equal(r.status, 201);
+    const origin = 'https://colegas-app.example.workers.dev';
+    const login = (ip: string) =>
+      app.fetch(new Request(`${origin}/api/auth/email/verify`, {
+        method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip, origin }, body,
+      }), t.env);
+    const r = await login('1.1.1.1');
+    assert.equal(r.status, 200);
     assert.match(r.headers.get('set-cookie')!, /; Secure$/);
-    assert.match(((await r.json()) as { accessLink: string }).accessLink, /^https:\/\/colegas-app\.example\.workers\.dev\/acceso#k=/);
-    assert.equal((await register('1.1.1.1', 'segura2')).status, 429);
-    assert.equal((await register('2.2.2.2', 'segura3')).status, 201, 'otra IP, otro contador');
+    assert.equal((await login('1.1.1.1')).status, 429);
+    assert.equal((await login('2.2.2.2')).status, 401, 'otra IP, otro contador');
   } finally {
     t.close();
   }

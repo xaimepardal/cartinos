@@ -13,14 +13,12 @@ import {
   type SummaryResponse,
   normalizeUsername,
   validateUsername,
-  type AccessLinkResponse,
   type MeResponse,
   type UpdateMeResponse,
   type UserSearchResponse,
 } from '@colegas/shared';
 import { requireUser, type Ctx } from '../context.ts';
-import { first, stmt, toBytes } from '../d1.ts';
-import { accessLink, decryptKey } from '../crypto.ts';
+import { first, stmt } from '../d1.ts';
 import { badRequest, HttpError, isUniqueViolation, readJson, type Reply, type Router } from '../http.ts';
 import { usernameTaken } from '../auth.ts';
 import { imageReply, readWebp, type ImageRow } from '../images.ts';
@@ -154,7 +152,8 @@ export function userRoutes(router: Router<Ctx>): void {
     const pending = syncWrites(ctx.db, await readSync(ctx.db, user.id, ctx.now()), ctx.now());
     const { totals, unread } = await totalsFor(ctx.db, user.id, pending);
     const me = await first<{ hidden: number }>(ctx.db, 'SELECT hidden FROM users WHERE id = ?', user.id);
-    return { json: { user: toUserPublic(user), totals, unreadNotifications: unread, isAdmin: ctx.isAdmin, hidden: me!.hidden === 1 } satisfies MeResponse };
+    const json: MeResponse = { user: toUserPublic(user), totals, unreadNotifications: unread, isAdmin: ctx.isAdmin, hasEmail: ctx.hasEmail, hidden: me!.hidden === 1 };
+    return { json };
   });
 
   router.add('PATCH', '/api/me', async (ctx) => {
@@ -170,13 +169,6 @@ export function userRoutes(router: Router<Ctx>): void {
       if (isUniqueViolation(err)) throw usernameTaken();
       throw err;
     }
-  });
-
-  router.add('GET', '/api/me/access-link', async (ctx) => {
-    const user = requireUser(ctx);
-    const row = await first<{ access_key_enc: unknown }>(ctx.db, 'SELECT access_key_enc FROM users WHERE id = ?', user.id);
-    const json: AccessLinkResponse = { accessLink: accessLink(ctx.url.origin, await decryptKey(ctx.keys, toBytes(row!.access_key_enc))) };
-    return { json, headers: { 'cache-control': 'no-store' } };
   });
 
   router.add('PUT', '/api/me/avatar', async (ctx) => {

@@ -18,7 +18,6 @@ import {
   validateUsername,
   MAX_SHARES,
   MAX_BACKFILL_MONTHS,
-  isPinMissing,
   normalizePrices,
   priceAt,
   pricesFrom,
@@ -26,7 +25,7 @@ import {
   setPriceFrom,
   validateAddCharges,
   validateChargeAmount,
-  validatePin,
+  validateEmail,
   validateSharesWithinPrices,
 } from './index.ts';
 
@@ -167,10 +166,10 @@ test('validación de reglas 23, 25 y 27', () => {
   assert.equal(validateChargeAmount({ amountCents: -1 })?.code, 'invalid_amount');
   assert.equal(validateChargeAmount({ amountCents: '5' })?.code, 'invalid_amount');
 
-  assert.equal(validatePin('0123'), null);
-  assert.equal(validatePin(undefined)?.code, 'pin_required');
-  assert.ok(isPinMissing(''));
-  for (const bad of ['123', '12345', '12a4', 1234, ' 123']) assert.equal(validatePin(bad)?.code, 'invalid_pin_format', String(bad));
+  for (const ok of ['a@b.gal', ' Ana.B+x@sub.example.com ']) assert.equal(validateEmail(ok), null, ok);
+  for (const bad of ['', 'a', 'a@b', 'a@b.', '@b.gal', 'a b@c.gal', 'a@b.gal\nBcc: c@d.gal', 'a@b.gal,c@d.gal', '<a@b.gal>', 5, `${'a'.repeat(250)}@b.gal`]) {
+    assert.equal(validateEmail(bad)?.code, 'invalid_email', String(bad));
+  }
 
   const withFrom = validateProductInput({ name: 'X', monthlyCostCents: 100, shares: [], priceFrom: '2027-01' }, 1);
   assert.ok(withFrom.ok && withFrom.value.priceFrom === '2027-01');

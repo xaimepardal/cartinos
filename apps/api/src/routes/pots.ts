@@ -23,7 +23,7 @@ import {
   type TicketType,
 } from '@colegas/shared';
 import { requireUser, type Ctx } from '../context.ts';
-import { all, first, stmt, type Stmt } from '../d1.ts';
+import { all, first, stmt, type Db, type Stmt } from '../d1.ts';
 import { readFile, readTicket, removeFiles, requireFiles, ticketKey, versionedReply } from '../files.ts';
 import { forbidden, HttpError, notFound, readJson, type Router } from '../http.ts';
 import { readSync, syncWrites } from '../ledger.ts';
@@ -171,11 +171,11 @@ const splitsInsert = (ctx: Ctx, expenseSql: string, splits: Split[]) =>
     SELECT ${expenseSql}, j.value ->> '$.userId', j.value ->> '$.amountCents' FROM json_each(?) j`, JSON.stringify(splits));
 
 /** Volve a pendente o cargo de subscrición dun gasto traído (como desmarcalo en Subscricións). */
-const revertCharges = (ctx: Ctx, where: string, ...params: unknown[]) =>
-  stmt(ctx.db, `UPDATE charges SET paid_at = NULL, paid_marked_by = NULL, paid_cents = from_credit_cents
+export const revertCharges = (db: Db, where: string, ...params: unknown[]) =>
+  stmt(db, `UPDATE charges SET paid_at = NULL, paid_marked_by = NULL, paid_cents = from_credit_cents
     WHERE paid_at IS NOT NULL AND id IN (SELECT charge_id FROM pot_expenses WHERE charge_id IS NOT NULL AND ${where})`, ...params);
 
-const ticketKeys = async (ctx: Ctx, where: string, ...params: unknown[]) =>
+export const ticketKeys = async (ctx: Ctx, where: string, ...params: unknown[]) =>
   (await all<{ id: number }>(ctx.db, `SELECT id FROM pot_expenses WHERE ticket_type IS NOT NULL AND ${where}`, ...params)).map((r) => ticketKey(r.id));
 
 export function potRoutes(router: Router<Ctx>): void {
@@ -244,7 +244,7 @@ export function potRoutes(router: Router<Ctx>): void {
     await requirePotAdmin(ctx, id!, user.id);
     const keys = await ticketKeys(ctx, 'pot_id = ?', id!);
     await ctx.db.batch([
-      revertCharges(ctx, 'pot_id = ?', id!),
+      revertCharges(ctx.db, 'pot_id = ?', id!),
       stmt(ctx.db, 'DELETE FROM notifications WHERE url = ?', potUrl(id!)),
       stmt(ctx.db, 'DELETE FROM pots WHERE id = ?', id!),
     ]);
@@ -299,7 +299,7 @@ export function potRoutes(router: Router<Ctx>): void {
     if (c.total === 1) {
       const keys = await ticketKeys(ctx, 'pot_id = ?', id!);
       await db.batch([
-        revertCharges(ctx, 'pot_id = ?', id!),
+        revertCharges(ctx.db, 'pot_id = ?', id!),
         stmt(db, 'DELETE FROM notifications WHERE url = ?', potUrl(id!)),
         stmt(db, 'DELETE FROM pots WHERE id = ?', id!),
       ]);
@@ -362,7 +362,7 @@ export function potRoutes(router: Router<Ctx>): void {
     const { db } = ctx;
     const to = splits[0]?.userId;
     await db.batch(compact([
-      revertCharges(ctx, 'id = ?', expenseId!),
+      revertCharges(ctx.db, 'id = ?', expenseId!),
       row.kind === 'transfer' && to !== undefined && notificationsInsert(ctx, user.id, [row.paid_by, to].map((u) => ({
         userId: u, kind: 'pot_unsettled', title: `Pagamento desmarcado en «${a.name}»`,
         body: `${user.username} desmarcou o pagamento de ${formatCents(row.amount_cents)}.`, url: potUrl(id!),

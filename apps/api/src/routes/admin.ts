@@ -1,27 +1,28 @@
 // Administración (reglas 18–22). Todo bajo /api/admin salvo /api/settings/public.
 import {
+  normalizeEmail,
   normalizeUsername,
+  validateEmail,
   validateAdminMessage,
-  validatePin,
   validateUsername,
   type AdminBackupListResponse,
+  type AdminCreateUserResponse,
   type AdminMessageResponse,
   type AdminProductListResponse,
   type AdminSettings,
   type AdminUser,
-  type AdminUserLinkResponse,
   type AdminUserListResponse,
   type BackupInfo,
   type PublicSettings,
 } from '@colegas/shared';
 import { avatarKey, removeFiles } from '../files.ts';
 import { requireAdmin, type Ctx } from '../context.ts';
-import { all, first, run, stmt, toBytes, type Stmt } from '../d1.ts';
+import { first, run, stmt, type Stmt } from '../d1.ts';
 import { clampNotice } from '../notify.ts';
-import { accessLink, decryptKey, newAccessKey } from '../crypto.ts';
+import { newHandle } from '../crypto.ts';
 import { badRequest, HttpError, isUniqueViolation, notFound, readBody, readJson, type Reply, type Router } from '../http.ts';
-import { lockedUntil, putSetting, SETTINGS_STATE_SQL, sessionCookie, usernameTaken, type SettingsState } from '../auth.ts';
-import { pinHash } from '../crypto.ts';
+import { OPEN_SQL, putSetting, sessionCookie, userConflict } from '../auth.ts';
+import { inviteMail } from '../mail.ts';
 import { after, buildAdminList, listStatements, readSync, syncWrites } from '../ledger.ts';
 import { toUserPublic } from '../model.ts';
 import {
@@ -38,13 +39,13 @@ import {
 } from '../backup.ts';
 
 type AdminUserRow = {
-  id: number; username: string; avatar_updated_at: string | null; is_admin: number; disabled_at: string | null; created_at: string;
+  id: number; username: string; email: string | null; avatar_updated_at: string | null; is_admin: number; disabled_at: string | null; created_at: string;
   last_seen_at: string | null; owned_products: number; participations: number; owes: number; owed: number; has_vpn: number; push_devices: number;
 };
 
 /** Usuarios con sus contadores y saldos en una sola consulta (subconsultas correlacionadas, sin N+1). */
 const adminUsersSql = (where: string) =>
-  `SELECT u.id, u.username, u.avatar_updated_at, u.is_admin, u.disabled_at, u.created_at,
+  `SELECT u.id, u.username, u.email, u.avatar_updated_at, u.is_admin, u.disabled_at, u.created_at,
           (SELECT max(last_seen_at) FROM sessions WHERE user_id = u.id) AS last_seen_at,
           EXISTS (SELECT 1 FROM vpn_configs WHERE user_id = u.id AND config_enc IS NOT NULL) AS has_vpn,
           (SELECT count(*) FROM push_subscriptions WHERE user_id = u.id) AS push_devices,
@@ -55,10 +56,11 @@ const adminUsersSql = (where: string) =>
            WHERE s.user_id = u.id AND c.paid_at IS NULL) AS owes,
           (SELECT coalesce(sum(c.amount_cents - c.paid_cents), 0) FROM charges c JOIN shares s ON s.id = c.share_id JOIN products p ON p.id = s.product_id
            WHERE p.owner_id = u.id AND c.paid_at IS NULL) AS owed
-   FROM users u WHERE ${where} ORDER BY u.username`;
+   FROM users u WHERE u.deleted_at IS NULL AND ${where} ORDER BY u.username`;
 
 const toAdminUser = (r: AdminUserRow): AdminUser => ({
   ...toUserPublic(r),
+  email: r.email,
   isAdmin: r.is_admin === 1,
   disabled: r.disabled_at !== null,
   createdAt: r.created_at,
@@ -79,12 +81,6 @@ async function adminUser(ctx: Ctx, id: number, writes: Stmt[] = []): Promise<Adm
   return toAdminUser(rows![0]);
 }
 
-async function linkOf(ctx: Ctx, id: number): Promise<string> {
-  const row = await first<{ access_key_enc: unknown }>(ctx.db, 'SELECT access_key_enc FROM users WHERE id = ?', id);
-  if (!row) throw userNotFound();
-  return accessLink(ctx.url.origin, await decryptKey(ctx.keys, toBytes(row.access_key_enc)));
-}
-
 const optionalBool = (body: Record<string, unknown>, field: string): boolean | undefined => {
   const v = body[field];
   if (v === undefined) return undefined;
@@ -92,19 +88,14 @@ const optionalBool = (body: Record<string, unknown>, field: string): boolean | u
   return v;
 };
 
-/** Regla 27: el registro solo cuenta como abierto con PIN (una copia antigua restaurada podría traer '1' sin PIN). */
-function toAdminSettings(s: SettingsState, now: Date): AdminSettings {
-  const until = lockedUntil(s, now);
-  return {
-    openRegistration: s.open === 1 && s.pin_set === 1,
-    registrationPinSet: s.pin_set === 1,
-    registrationLockedUntil: until,
-    failedPinAttempts: until ? 0 : s.failures,
-  };
+function readEmail(body: Record<string, unknown>): string {
+  const invalid = validateEmail(body.email);
+  if (invalid) throw badRequest(invalid);
+  return normalizeEmail(body.email as string);
 }
 
-const settingsState = async (ctx: Ctx, writes: Stmt[] = []): Promise<SettingsState> =>
-  (after(await ctx.db.batch([...writes, stmt(ctx.db, SETTINGS_STATE_SQL)]), writes)[0] as SettingsState[])[0]!;
+const settings = async (ctx: Ctx): Promise<AdminSettings> =>
+  ({ openRegistration: (await first<{ open: number }>(ctx.db, `SELECT ${OPEN_SQL} AS open`))!.open === 1 });
 
 function backups(ctx: Ctx): Kv {
   if (!ctx.backups) throw backupsUnavailable();
@@ -112,50 +103,21 @@ function backups(ctx: Ctx): Kv {
 }
 
 /** Tras restaurar no queda ninguna sesión: también se borra la cookie del admin. */
-const restoredReply = (ctx: Ctx): Reply => ({ status: 204, headers: { 'set-cookie': sessionCookie(ctx, '', 0) } });
+const restoredReply = (ctx: Ctx): Reply => ({ status: 204, headers: { 'set-cookie': sessionCookie(ctx.url, '', 0) } });
 
 export function adminRoutes(router: Router<Ctx>): void {
-  /** Sin usuarios, el registro está abierto para el primero (será el admin), con o sin ajustes. */
-  router.add('GET', '/api/settings/public', async (ctx) => {
-    const s = (await first<SettingsState & { empty: number }>(ctx.db, `${SETTINGS_STATE_SQL}, NOT EXISTS (SELECT 1 FROM users) AS empty`))!;
-    const now = ctx.now();
-    const json: PublicSettings = s.empty
-      ? { openRegistration: true, registrationLockedUntil: null }
-      : { openRegistration: toAdminSettings(s, now).openRegistration, registrationLockedUntil: lockedUntil(s, now) };
-    return { json };
-  });
+  router.add('GET', '/api/settings/public', async (ctx) => ({ json: (await settings(ctx)) satisfies PublicSettings }));
 
   router.add('GET', '/api/admin/settings', async (ctx) => {
     requireAdmin(ctx);
-    return { json: toAdminSettings(await settingsState(ctx), ctx.now()) };
+    return { json: await settings(ctx) };
   });
 
-  /** Regla 27: registrationPin (4 dígitos, se guarda su HMAC), unlockRegistration y openRegistration (409 pin_required sin PIN). */
   router.add('PATCH', '/api/admin/settings', async (ctx) => {
     requireAdmin(ctx);
-    const body = await readJson(ctx.req);
-    const open = optionalBool(body, 'openRegistration');
-    if (body.unlockRegistration !== undefined && body.unlockRegistration !== true) {
-      throw new HttpError(400, 'invalid_value', 'Agardábase true.', 'unlockRegistration');
-    }
-    const writes: Stmt[] = [];
-    if (body.registrationPin !== undefined) {
-      const invalid = validatePin(body.registrationPin);
-      if (invalid) throw badRequest({ ...invalid, field: 'registrationPin', code: 'invalid_pin_format', message: 'O PIN son 4 díxitos.' });
-      // Un PIN nuevo empieza con los fallos a 0 (el bloqueo, si lo hay, sigue hasta que se desbloquee o caduque).
-      writes.push(putSetting(ctx.db, 'registration_pin', await pinHash(ctx.keys, body.registrationPin as string)), putSetting(ctx.db, 'pin_failures', '0'));
-    }
-    if (body.unlockRegistration === true) {
-      writes.push(stmt(ctx.db, "DELETE FROM settings WHERE key = 'registration_locked_until'"), putSetting(ctx.db, 'pin_failures', '0'));
-    }
-    if (open === true) {
-      const s = await settingsState(ctx);
-      if (!s.pin_set && body.registrationPin === undefined) {
-        throw new HttpError(409, 'pin_required', 'Fixa antes un PIN de rexistro para poder abrir o rexistro.', 'openRegistration');
-      }
-    }
-    if (open !== undefined) writes.push(putSetting(ctx.db, 'open_registration', open ? '1' : '0'));
-    return { json: toAdminSettings(await settingsState(ctx, writes), ctx.now()) };
+    const open = optionalBool(await readJson(ctx.req), 'openRegistration');
+    if (open !== undefined) await putSetting(ctx.db, 'open_registration', open ? '1' : '0').run();
+    return { json: await settings(ctx) };
   });
 
   // ---- Usuarios ----
@@ -179,36 +141,20 @@ export function adminRoutes(router: Router<Ctx>): void {
     if (invalid) throw badRequest(invalid);
     const isAdmin = optionalBool(body, 'isAdmin') ?? false;
     const username = normalizeUsername(body.username as string);
-    const key = await newAccessKey(ctx.keys);
+    const email = readEmail(body);
     let user: AdminUser;
     try {
-      const insert = stmt(ctx.db, 'INSERT INTO users (username, access_key_lookup, access_key_enc, created_at, is_admin) VALUES (?, ?, ?, ?, ?)',
-        username, key.lookup, key.enc, ctx.now().toISOString(), isAdmin ? 1 : 0);
+      const insert = stmt(ctx.db, 'INSERT INTO users (username, handle, created_at, is_admin, email) VALUES (?, ?, ?, ?, ?)',
+        username, newHandle(), ctx.now().toISOString(), isAdmin ? 1 : 0, email);
       const [rows] = after(await ctx.db.batch([insert, stmt(ctx.db, adminUsersSql('u.username = ?'), username)]), [insert]) as [AdminUserRow[]];
       user = toAdminUser(rows![0]!);
     } catch (err) {
-      if (isUniqueViolation(err)) throw usernameTaken();
+      if (isUniqueViolation(err)) throw userConflict(err);
       throw err;
     }
-    return { status: 201, json: { user, accessLink: accessLink(ctx.url.origin, key.key) } satisfies AdminUserLinkResponse };
-  });
-
-  router.add('GET', '/api/admin/users/:id/access-link', async (ctx, { id }) => {
-    requireAdmin(ctx);
-    const accessLink = await linkOf(ctx, id!);
-    return { json: { user: await adminUser(ctx, id!), accessLink } satisfies AdminUserLinkResponse, headers: { 'cache-control': 'no-store' } };
-  });
-
-  router.add('POST', '/api/admin/users/:id/rotate-key', async (ctx, { id }) => {
-    const admin = requireAdmin(ctx);
-    const key = await newAccessKey(ctx.keys);
-    // Cierra todas sus sesiones; si es el propio admin, conserva la actual (como /auth/key/rotate).
-    const keep = admin.id === id ? ctx.sessionHash : null;
-    const user = await adminUser(ctx, id!, [
-      stmt(ctx.db, 'UPDATE users SET access_key_lookup = ?, access_key_enc = ? WHERE id = ?', key.lookup, key.enc, id!),
-      stmt(ctx.db, 'DELETE FROM sessions WHERE user_id = ? AND token_hash IS NOT ?', id!, keep),
-    ]);
-    return { json: { user, accessLink: accessLink(ctx.url.origin, key.key) } satisfies AdminUserLinkResponse, headers: { 'cache-control': 'no-store' } };
+    // La cuenta ya vale aunque falle la invitación: basta con entrar con ese email.
+    const invited = await ctx.sendMail(inviteMail(email, username, ctx.url.origin)).then(() => true, () => false);
+    return { status: 201, json: { user, invited } satisfies AdminCreateUserResponse };
   });
 
   router.add('PATCH', '/api/admin/users/:id', async (ctx, { id }) => {
@@ -222,12 +168,13 @@ export function adminRoutes(router: Router<Ctx>): void {
     }
     const isAdmin = optionalBool(body, 'isAdmin');
     const disabled = optionalBool(body, 'disabled');
+    const email = body.email === undefined ? undefined : readEmail(body);
 
-    const target = await first<{ is_admin: number; disabled_at: string | null; others: number }>(
+    const target = await first<{ is_admin: number; disabled_at: string | null; email: string | null; others: number }>(
       ctx.db,
-      `SELECT is_admin, disabled_at,
+      `SELECT is_admin, disabled_at, email,
               (SELECT count(*) FROM users o WHERE o.id != ?1 AND o.is_admin = 1 AND o.disabled_at IS NULL) AS others
-       FROM users WHERE id = ?1`,
+       FROM users WHERE id = ?1 AND deleted_at IS NULL`,
       id!,
     );
     if (!target) throw userNotFound();
@@ -243,12 +190,13 @@ export function adminRoutes(router: Router<Ctx>): void {
       // La condición repite la de last_admin dentro de la transacción (por si otro admin cambia algo a la vez).
       stmt(
         ctx.db,
-        `UPDATE users SET username = coalesce(?2, username), is_admin = coalesce(?3, is_admin),
+        `UPDATE users SET username = coalesce(?2, username), email = coalesce(?6, email), is_admin = coalesce(?3, is_admin),
                 disabled_at = CASE WHEN ?4 IS NULL THEN disabled_at WHEN ?4 = 1 THEN coalesce(disabled_at, ?5) ELSE NULL END
          WHERE id = ?1 AND (
            EXISTS (SELECT 1 FROM users o WHERE o.id != ?1 AND o.is_admin = 1 AND o.disabled_at IS NULL)
            OR (coalesce(?3, is_admin) = 1 AND CASE WHEN ?4 IS NULL THEN disabled_at IS NULL ELSE ?4 = 0 END))`,
         id!, username, isAdmin === undefined ? null : Number(isAdmin), disabled === undefined ? null : Number(disabled), now,
+        email ?? null,
       ),
     ];
     // Desactivar cierra sus sesiones (además, loadSession ya no las acepta) y borra sus suscripciones push (H6).
@@ -259,11 +207,15 @@ export function adminRoutes(router: Router<Ctx>): void {
         stmt(ctx.db, `DELETE FROM push_subscriptions WHERE user_id = ?1 AND ${disabledNow}`, id!),
       );
     }
+    // Cambiarle el email a otro es recuperar su cuenta: fuera las sesiones y passkeys de quien la tuviera.
+    if (email !== undefined && target.email !== null && email !== target.email && admin.id !== id) {
+      writes.push(stmt(ctx.db, 'DELETE FROM sessions WHERE user_id = ?', id!), stmt(ctx.db, 'DELETE FROM passkeys WHERE user_id = ?', id!));
+    }
     let results;
     try {
       results = await ctx.db.batch([...writes, stmt(ctx.db, adminUsersSql('u.id = ?'), id!)]);
     } catch (err) {
-      if (isUniqueViolation(err)) throw usernameTaken();
+      if (isUniqueViolation(err)) throw userConflict(err);
       throw err;
     }
     if (results[0]!.meta.changes === 0) throw new HttpError(409, 'last_admin', 'Debe quedar polo menos un administrador activo.');

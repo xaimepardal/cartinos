@@ -1,5 +1,6 @@
 ---
 import App from '../layouts/App.astro';
+import EmailCode from '../components/EmailCode.astro';
 import Icon from '../components/Icon.astro';
 ---
 
@@ -39,25 +40,29 @@ import Icon from '../components/Icon.astro';
             required
           />
           <label class="text-field__label" for="username">Usuario</label>
-          <span class="text-field__supporting">Cambialo non afecta á túa ligazón de acceso.</span>
+          <span class="text-field__supporting"></span>
         </div>
         <div class="row" style="justify-content: flex-end">
           <button id="username-save" class="btn btn--filled" type="submit" disabled>Gardar</button>
         </div>
       </form>
 
-      <section class="card stack" aria-labelledby="link-title">
-        <h2 id="link-title" class="section-title">A túa ligazón de acceso</h2>
-        <p class="body-medium">É a túa chave para entrar dende calquera dispositivo. Non a compartas.</p>
-        <div class="row" style="flex-wrap: nowrap">
-          <div class="text-field" style="flex: 1; min-width: 0">
-            <input id="access-link" class="text-field__input" placeholder=" " readonly />
-            <label class="text-field__label" for="access-link">Ligazón</label>
-          </div>
-          <button id="link-copy" class="icon-button" type="button" aria-label="Copiar a ligazón"><Icon name="copy" /></button>
-        </div>
-        <div id="link-qr" class="qr"></div>
-        <button id="rotate" class="btn btn--outlined" type="button"><Icon name="refresh" />Rexenerar a ligazón</button>
+      <section class="card stack" aria-labelledby="email-title">
+        <h2 id="email-title" class="section-title">Email</h2>
+        <p id="email-current" class="list-item__headline" hidden></p>
+        <p id="email-missing" class="body-medium" hidden>
+          As ligazóns de acceso xa non funcionan: sen email non poderás volver entrar cando peches a sesión.
+        </p>
+        <button id="email-edit" class="btn btn--outlined" type="button" hidden><Icon name="edit" />Cambiar o email</button>
+        <div id="email-editor" class="stack" hidden><EmailCode submit="Enviar o código" /></div>
+      </section>
+
+      <section class="card stack" aria-labelledby="passkeys-title">
+        <h2 id="passkeys-title" class="section-title">Passkeys</h2>
+        <p class="body-medium">Entra coa pegada, a cara ou o PIN do dispositivo, sen agardar o email.</p>
+        <ul id="passkey-list" class="list" hidden></ul>
+        <button id="passkey-add" class="btn btn--outlined" type="button" hidden><Icon name="add" />Crear unha passkey</button>
+        <p id="passkey-unsupported" class="body-medium" hidden>Este navegador non admite passkeys.</p>
       </section>
 
       <section class="card stack" aria-labelledby="privacy-title">
@@ -117,7 +122,17 @@ import Icon from '../components/Icon.astro';
         </li>
       </ul>
 
-      <button id="logout" class="btn btn--text btn--danger" type="button"><Icon name="logout" />Pechar sesión</button>
+      <section class="card stack" aria-labelledby="session-title">
+        <h2 id="session-title" class="section-title">Sesión</h2>
+        <p class="body-medium">Queda aberta neste dispositivo ata que a peches.</p>
+        <div class="row">
+          <button id="logout" class="btn btn--outlined" type="button"><Icon name="logout" />Pechar sesión</button>
+          <button id="logout-others" class="btn btn--text" type="button">Pechar nos demais dispositivos</button>
+        </div>
+      </section>
+
+      <button id="delete-account" class="btn btn--text btn--danger" type="button"><Icon name="delete" />Eliminar a conta</button>
+      <p class="body-medium" style="text-align: center"><a href="/privacidade">Privacidade</a></p>
     </div>
 
     <!-- VPN WireGuard (regla 29) -->
@@ -172,15 +187,43 @@ import Icon from '../components/Icon.astro';
     </div>
   </div>
 
-  <dialog id="rotate-dialog" class="dialog" aria-labelledby="rotate-title">
+  <dialog id="passkey-dialog" class="dialog" aria-labelledby="passkey-dialog-title">
     <form method="dialog">
-      <h2 id="rotate-title" class="dialog__title">Rexenerar a ligazón?</h2>
-      <p class="dialog__body">
-        A ligazón actual deixará de funcionar e pecharase a sesión nos teus outros dispositivos. Terás que gardar a nova.
-      </p>
+      <h2 id="passkey-dialog-title" class="dialog__title">Eliminar a passkey?</h2>
+      <p class="dialog__body">Non poderás volver entrar con ela. Bórraa tamén do xestor de contrasinais do dispositivo.</p>
       <div class="dialog__actions">
         <button class="btn btn--text" value="cancel">Cancelar</button>
-        <button class="btn btn--text btn--danger" value="confirm">Rexenerar</button>
+        <button class="btn btn--text btn--danger" value="confirm">Eliminar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="logout-dialog" class="dialog" aria-labelledby="logout-title">
+    <form method="dialog">
+      <h2 id="logout-title" class="dialog__title">Pechar a sesión sen email?</h2>
+      <p class="dialog__body">A túa conta aínda non ten email: se saes, non poderás volver entrar ata que un administrador cho poña.</p>
+      <div class="dialog__actions">
+        <button class="btn btn--text" value="cancel">Cancelar</button>
+        <button class="btn btn--text btn--danger" value="confirm">Pechar sesión</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="delete-dialog" class="dialog" aria-labelledby="delete-title">
+    <form id="delete-form" novalidate>
+      <h2 id="delete-title" class="dialog__title">Eliminar a túa conta?</h2>
+      <p class="dialog__body">
+        Bórranse o teu email, foto, passkeys, avisos e VPN, e saes dos calendarios e botes. Os teus produtos arquívanse. Os pagos e
+        gastos compartidos consérvanse para os demais, sen o teu nome. Non se pode desfacer.
+      </p>
+      <div class="text-field" style="margin-top: 16px">
+        <input id="delete-username" class="text-field__input" placeholder=" " autocomplete="off" autocapitalize="none" spellcheck="false" />
+        <label class="text-field__label" for="delete-username">Escribe o teu nome de usuario</label>
+        <span class="text-field__supporting"></span>
+      </div>
+      <div class="dialog__actions">
+        <button id="delete-cancel" class="btn btn--text" type="button">Cancelar</button>
+        <button id="delete-confirm" class="btn btn--text btn--danger" type="submit" disabled>Eliminar</button>
       </div>
     </form>
   </dialog>

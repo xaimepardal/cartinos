@@ -23,8 +23,8 @@ test('un participante no ve las deudas de otro participante en ninguna ruta', as
   const env = startTestApp();
   const reg = async (u: string): Promise<{ c: Client; id: number }> => {
     const c = env.client();
-    const r = await c.post('/api/auth/register', { username: u });
-    return { c, id: r.json.user.id };
+    const { id } = await c.register(u);
+    return { c, id };
   };
   const x = await reg('xaime');
   const a = await reg('andrea');

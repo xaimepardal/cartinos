@@ -23,7 +23,6 @@ const KIND_ICON: Record<NotificationKind, IconName> = {
   charge_changed: 'edit',
   product_unarchived: 'unarchive',
   price_changed: 'trending',
-  registration_locked: 'lock',
   vpn_updated: 'vpnKey',
   vpn_removed: 'vpnKey',
   admin_message: 'campaign',

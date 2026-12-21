@@ -1,9 +1,11 @@
 // Copias de seguridad en Workers KV (regla 22). Un valor por copia: JSON gzip con todas las tablas salvo `sessions`,
-// el estado del bloqueo del PIN (EPHEMERAL_SETTINGS) y `payment_events` (cola de avisos efímera, ver NOT_BACKED_UP) y sin imágenes (avatares y productos): son lo que más CPU cuesta y el plan gratuito da 10 ms por invocación.
+// lo efímero (NOT_BACKED_UP, EPHEMERAL_SETTINGS) y sin imágenes (avatares y productos): son lo que más CPU cuesta y el plan gratuito da 10 ms por invocación.
 // Al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo (mismo id).
 // Los metadatos de KV (BackupMeta) permiten listar sin leer los valores.
 import { TIME_ZONE, type BackupInfo, type BackupKind } from '@colegas/shared';
+import { closeProducts, eraseStatements } from './account.ts';
 import { all, first, stmt, type Db, type Stmt } from './d1.ts';
+import { newHandle } from './crypto.ts';
 import { HttpError } from './http.ts';
 import { isAppPath } from './notify.ts';
 
@@ -31,9 +33,11 @@ export const SCHEMA_MIGRATION = '0014';
  * no tienen vpn_configs: se restauran sin VPN (la tabla queda vacía). Las anteriores a 0009 traen las tablas y la
  * columna de grupos, ya retirados: se ignoran, igual que sus avisos de grupo (lo mismo que borra la migración 0009).
  * Las anteriores a 0010 no tienen lo pagado ni el saldo a favor (regla 31): los cargos pagados quedan con
- * paid_cents = amount_cents y el saldo a 0, como en la migración. Las anteriores a 0011 no tienen quedadas, ni las anteriores a 0012 botes, ni las anteriores a 0014 invitaciones (tablas vacías; hidden queda a 0).
+ * paid_cents = amount_cents y el saldo a 0, como en la migración. Las anteriores a 0011 no tienen quedadas, ni las anteriores a 0012 botes (tablas vacías).
+ * Las anteriores a 0013 no tienen emails ni passkeys (se conservan los actuales, ver ACCOUNTS); sus claves de acceso y
+ * sus ajustes de registro (con PIN) se ignoran. Las anteriores a 0014 no tienen invitaciones y `hidden` queda a 0.
  */
-export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', SCHEMA_MIGRATION]);
+export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', SCHEMA_MIGRATION]);
 const BEFORE_PRICES = new Set(['0003', '0004', '0005']);
 const BEFORE_VPN = new Set(['0003', '0004', '0005', '0006', '0007']);
 const BEFORE_DROP_GROUPS = new Set(['0003', '0004', '0005', '0006', '0007', '0008']);
@@ -41,20 +45,19 @@ const BEFORE_ADVANCE = new Set([...BEFORE_DROP_GROUPS, '0009']);
 const BEFORE_MEETUPS = new Set([...BEFORE_ADVANCE, '0010']);
 const MEETUP_TABLES = ['calendars', 'calendar_members', 'calendar_marks', 'meetups', 'meetup_votes'] as const;
 const BEFORE_POTS = new Set([...BEFORE_MEETUPS, '0011']);
+const BEFORE_ACCOUNTS = new Set([...BEFORE_POTS, '0012']);
+const OLD_REGISTRATION_SETTINGS = ['open_registration', 'registration_pin', 'pin_failures', 'registration_locked_until'];
 const POT_TABLES = ['pots', 'pot_members', 'pot_expenses', 'pot_splits'] as const;
-const BEFORE_INVITATIONS = new Set([...BEFORE_POTS, '0012', '0013']);
+const BEFORE_INVITATIONS = new Set([...BEFORE_ACCOUNTS, '0013']);
 /** Tablas de 0002 retiradas en 0009: en copias anteriores se descartan. */
 const DROPPED_TABLES = ['groups', 'group_members'] as const;
 /** Avisos de los grupos retirados (0009 los borra): en copias anteriores se descartan. */
 const isDroppedNotice = (n: Row) =>
   n.kind === 'group_added' || n.kind === 'group_removed' || (typeof n.url === 'string' && /^\/groups?(?:[/?#]|$)/.test(n.url));
-/**
- * Ajustes que no van en la copia ni se tocan al restaurar: el estado del bloqueo por PIN (regla 27). El HMAC del PIN sí
- * va (solo vale con el mismo COLEGAS_SECRET, como los enlaces).
- */
-export const EPHEMERAL_SETTINGS = ['pin_failures', 'registration_locked_until', 'backups_indexed'] as const;
+/** Ajustes que no van en la copia ni se tocan al restaurar. */
+export const EPHEMERAL_SETTINGS = ['backups_indexed'] as const;
 const EPHEMERAL_SQL = EPHEMERAL_SETTINGS.map((k) => `'${k}'`).join(', ');
-export const NOT_BACKED_UP = ['sessions', 'payment_events'] as const;
+export const NOT_BACKED_UP = ['sessions', 'payment_events', 'login_codes', 'passkey_challenges'] as const;
 /** Tablas de la propia infraestructura de copias: ni van en la copia ni se tocan al restaurar. */
 export const BACKUP_METADATA_TABLES = ['backups'] as const;
 export const RETENTION: Record<BackupKind, number> = { auto: 14, 'pre-restore': 5, manual: 30 };
@@ -71,7 +74,8 @@ const PREFIX = 'backup:';
 
 /** Tablas en orden de inserción (padres antes que hijos); se borran en orden inverso. Columnas BLOB aparte. */
 export const TABLES: { name: string; cols: string[]; blobs?: string[]; order?: string; where?: string }[] = [
-  { name: 'users', cols: ['id', 'username', 'access_key_lookup', 'access_key_enc', 'created_at', 'is_admin', 'disabled_at', 'hidden'], blobs: ['access_key_enc'] },
+  { name: 'users', cols: ['id', 'username', 'handle', 'created_at', 'is_admin', 'disabled_at', 'email', 'deleted_at', 'hidden'] },
+  { name: 'passkeys', cols: ['id', 'user_id', 'credential_id', 'public_key', 'alg', 'name', 'created_at', 'last_used_at'], blobs: ['public_key'] },
   { name: 'settings', cols: ['key', 'value'], where: `key NOT IN (${EPHEMERAL_SQL})` },
   { name: 'products', cols: ['id', 'owner_id', 'name', 'monthly_cost_cents', 'start_period', 'archived_at', 'created_at', 'billing_day'] },
   { name: 'product_prices', cols: ['product_id', 'from_period', 'monthly_cost_cents'], order: 'product_id, from_period' },
@@ -254,6 +258,7 @@ export async function parseBackup(data: Uint8Array): Promise<BackupFile> {
   if (BEFORE_POTS.has(f.migration)) {
     for (const name of POT_TABLES) tables[name] = [];
   }
+  if (BEFORE_ACCOUNTS.has(f.migration)) tables.passkeys = [];
   if (BEFORE_INVITATIONS.has(f.migration)) tables.invitations = [];
   for (const t of TABLES) {
     const rows = tables[t.name];
@@ -270,6 +275,11 @@ export async function parseBackup(data: Uint8Array): Promise<BackupFile> {
   // Las columnas que no están en TABLES (p. ej. products.group_id de antes de 0009) no se leen al restaurar.
   if (legacyGroups) tables.notifications = tables.notifications!.filter((n) => !isDroppedNotice(n));
   tables.settings = tables.settings!.filter((r) => !(EPHEMERAL_SETTINGS as readonly unknown[]).includes(r.key));
+  if (BEFORE_ACCOUNTS.has(f.migration)) {
+    for (const u of tables.users!) u.handle = newHandle();
+    tables.settings = tables.settings.filter((r) => !OLD_REGISTRATION_SETTINGS.includes(r.key as string));
+    tables.notifications = tables.notifications!.filter((n) => n.kind !== 'registration_locked');
+  }
   // H7: la url de un aviso acaba en un enlace y en el clic de la notificación: solo rutas internas.
   if (!tables.notifications!.every((n) => isAppPath(n.url))) {
     throw new HttpError(400, 'invalid_backup', 'A copia ten avisos cunha url que non é unha ruta da app.');
@@ -288,9 +298,32 @@ const IMAGES = [
   { table: 'products', data: 'image', mime: 'image_mime', at: 'image_updated_at' },
 ] as const;
 const KEEP = '_restore_images';
+/**
+ * Las credenciales actuales (email y passkeys) mandan sobre las de la copia: así una copia antigua ni deja fuera a nadie ni
+ * revive un acceso retirado. `created_at` evita dárselas a otra persona si la copia es de otra BD.
+ */
+const ACCOUNTS = '_restore_accounts';
+const PASSKEYS = '_restore_passkeys';
+const SAME_USER = `SELECT u.id FROM users u JOIN ${ACCOUNTS} k ON k.id = u.id AND k.created_at = u.created_at`;
+const keepAccounts = (db: Db): Stmt[] => [
+  ...[ACCOUNTS, PASSKEYS].map((t) => stmt(db, `DROP TABLE IF EXISTS ${t}`)),
+  stmt(db, `CREATE TABLE ${ACCOUNTS} AS SELECT id, created_at, handle, email FROM users`),
+  stmt(db, `CREATE TABLE ${PASSKEYS} AS SELECT * FROM passkeys`),
+];
+const restoreAccounts = (db: Db): Stmt[] => {
+  const cols = 'user_id, credential_id, public_key, alg, name, created_at, last_used_at';
+  return [
+    stmt(db, `UPDATE users SET email = NULL WHERE id IN (${SAME_USER}) OR email IN (SELECT email FROM ${ACCOUNTS})`),
+    stmt(db, `UPDATE users SET (handle, email) = (SELECT handle, email FROM ${ACCOUNTS} k WHERE k.id = users.id) WHERE id IN (${SAME_USER})`),
+    stmt(db, `DELETE FROM passkeys WHERE user_id IN (${SAME_USER}) OR credential_id IN (SELECT credential_id FROM ${PASSKEYS})`),
+    stmt(db, `INSERT INTO passkeys (${cols}) SELECT ${cols} FROM ${PASSKEYS} WHERE user_id IN (${SAME_USER}) ORDER BY id`),
+    ...[ACCOUNTS, PASSKEYS].map((t) => stmt(db, `DROP TABLE ${t}`)),
+  ];
+};
 
 export function restoreStatements(db: Db, file: BackupFile): Stmt[] {
   const out: Stmt[] = [
+    ...keepAccounts(db),
     ...NOT_BACKED_UP.map((t) => stmt(db, `DELETE FROM ${t}`)),
     stmt(db, `DROP TABLE IF EXISTS ${KEEP}`),
     stmt(db, `CREATE TABLE ${KEEP} (tbl TEXT NOT NULL, id INTEGER NOT NULL, data BLOB, mime TEXT, at TEXT)`),
@@ -330,7 +363,7 @@ export function restoreStatements(db: Db, file: BackupFile): Stmt[] {
     out.push(stmt(db, `UPDATE ${i.table} SET (${i.data}, ${i.mime}, ${i.at}) = (SELECT data, mime, at FROM ${KEEP} k WHERE k.tbl = '${i.table}' AND k.id = ${i.table}.id)
       WHERE id IN (SELECT id FROM ${KEEP} WHERE tbl = '${i.table}')`));
   }
-  out.push(stmt(db, `DROP TABLE ${KEEP}`));
+  out.push(stmt(db, `DROP TABLE ${KEEP}`), ...restoreAccounts(db));
   return out;
 }
 
@@ -402,7 +435,11 @@ export async function deleteBackup(db: Db, kv: Kv, id: string): Promise<void> {
 
 /** Copia previa ('pre-restore') y restauración en un único batch. Si el batch falla, nada cambia. */
 export async function restore(db: Db, kv: Kv, file: BackupFile, now: Date): Promise<void> {
-  const statements = restoreStatements(db, file);
+  // Regla 34: quien eliminó su cuenta después de la copia sigue eliminado.
+  const users = new Map(file.tables.users!.map((u) => [u.id, u.created_at]));
+  const deleted = (await all<{ id: number; created_at: string }>(db, 'SELECT id, created_at FROM users WHERE deleted_at IS NOT NULL'))
+    .filter((u) => users.get(u.id) === u.created_at).map((u) => u.id);
+  const statements = [...restoreStatements(db, file), ...(deleted.length > 0 ? eraseStatements(db, deleted, now) : [])];
   await createBackup(db, kv, 'pre-restore', now);
   try {
     await db.batch(statements);
@@ -410,6 +447,7 @@ export async function restore(db: Db, kv: Kv, file: BackupFile, now: Date): Prom
     console.error('restore:', err);
     throw new HttpError(400, 'invalid_backup', 'A copia ten datos que non encaixan co esquema; non se cambiou nada.');
   }
+  if (deleted.length > 0) await db.batch((await closeProducts(db, deleted, now)).writes);
 }
 
 /** 'YYYY-MM-DD HH:mm' en hora de Madrid. */
