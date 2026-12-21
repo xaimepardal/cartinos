@@ -21,24 +21,24 @@ export function fromBase64(s: string): Uint8Array<ArrayBuffer> | null {
 export const base64url = (b: Uint8Array): string =>
   btoa(Array.from(b, (x) => String.fromCharCode(x)).join('')).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 
-/** CARTINOS_SECRET: 32 bytes en hex (64 caracteres) o base64/base64url. */
+/** COLEGAS_SECRET: 32 bytes en hex (64 caracteres) o base64/base64url. */
 export function parseSecret(raw: string | undefined): Uint8Array<ArrayBuffer> {
-  if (!raw) throw new Error('CARTINOS_SECRET no está definido.');
+  if (!raw) throw new Error('COLEGAS_SECRET no está definido.');
   const s = raw.trim();
   const buf = /^[0-9a-fA-F]{64}$/.test(s) ? Uint8Array.from(s.match(/../g)!, (h) => parseInt(h, 16)) : fromBase64(s);
-  if (buf?.length !== 32) throw new Error('CARTINOS_SECRET debe tener 32 bytes (hex o base64).');
+  if (buf?.length !== 32) throw new Error('COLEGAS_SECRET debe tener 32 bytes (hex o base64).');
   return buf;
 }
 
-/** Subclaves independientes (HKDF-SHA256) para cifrado y lookup. */
-export async function deriveKeys(secret: Uint8Array<ArrayBuffer>): Promise<Keys> {
+/** Subclaves independientes (HKDF-SHA256) para cifrado y lookup. `prefix` distinto solo para scripts/rekey.ts. */
+export async function deriveKeys(secret: Uint8Array<ArrayBuffer>, prefix = 'colegas'): Promise<Keys> {
   const ikm = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
   const params = (info: string) => ({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: te.encode(info) });
   return {
-    enc: await crypto.subtle.deriveKey(params('cartinos/access-key/enc'), ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']),
-    mac: await crypto.subtle.deriveKey(params('cartinos/access-key/mac'), ikm, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']),
-    pin: await crypto.subtle.deriveKey(params('cartinos/registration-pin/mac'), ikm, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']),
-    vpn: await crypto.subtle.deriveKey(params('cartinos/vpn/enc'), ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']),
+    enc: await crypto.subtle.deriveKey(params(`${prefix}/access-key/enc`), ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']),
+    mac: await crypto.subtle.deriveKey(params(`${prefix}/access-key/mac`), ikm, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']),
+    pin: await crypto.subtle.deriveKey(params(`${prefix}/registration-pin/mac`), ikm, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']),
+    vpn: await crypto.subtle.deriveKey(params(`${prefix}/vpn/enc`), ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']),
   };
 }
 

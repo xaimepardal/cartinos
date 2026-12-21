@@ -17,17 +17,17 @@ Este documento describe lo que hace el código. El detalle de la última revisi�
 
 | Elemento | Dónde vive | Cómo se protege |
 |---|---|---|
-| Clave del enlace | Solo en el enlace del usuario (fragmento `#k=`) | En D1 se guardan `HMAC-SHA256` (para buscar) y `AES-256-GCM` (para poder mostrarla otra vez). Las subclaves se derivan con HKDF de `CARTINOS_SECRET`. |
-| `CARTINOS_SECRET` | Secret del Worker | Nunca sale del Worker. Si se filtra junto con la BD, se pueden descifrar los enlaces. Si se pierde, ningún enlace vale. Si falta o es incorrecto, la API responde 500 `misconfigured` con un mensaje genérico; el detalle va al log. |
-| PIN de registro | Solo lo conoce quien lo fija (admin) y a quien se lo diga | En D1 solo `HMAC-SHA256` con una subclave HKDF propia (`cartinos/registration-pin/mac`) de `CARTINOS_SECRET`; nunca en claro ni en respuestas. Sin el secreto, el HMAC de 4 dígitos no se puede probar offline. |
+| Clave del enlace | Solo en el enlace del usuario (fragmento `#k=`) | En D1 se guardan `HMAC-SHA256` (para buscar) y `AES-256-GCM` (para poder mostrarla otra vez). Las subclaves se derivan con HKDF de `COLEGAS_SECRET`. |
+| `COLEGAS_SECRET` | Secret del Worker | Nunca sale del Worker. Si se filtra junto con la BD, se pueden descifrar los enlaces. Si se pierde, ningún enlace vale. Si falta o es incorrecto, la API responde 500 `misconfigured` con un mensaje genérico; el detalle va al log. |
+| PIN de registro | Solo lo conoce quien lo fija (admin) y a quien se lo diga | En D1 solo `HMAC-SHA256` con una subclave HKDF propia (`colegas/registration-pin/mac`) de `COLEGAS_SECRET`; nunca en claro ni en respuestas. Sin el secreto, el HMAC de 4 dígitos no se puede probar offline. |
 | Token de sesión | Cookie `colegas_session` | `HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS, `Max-Age` de 1 año. En D1 solo `SHA-256(token)`. |
-| Configuración VPN (`.conf` WireGuard, con la clave privada del cliente), notas y enlaces | D1 (`vpn_configs`) y copias | `AES-256-GCM` con una subclave HKDF propia (`cartinos/vpn/enc`), formato `iv \| tag \| ct`. Nunca en claro en D1, en las copias ni en logs. Ver abajo. |
+| Configuración VPN (`.conf` WireGuard, con la clave privada del cliente), notas y enlaces | D1 (`vpn_configs`) y copias | `AES-256-GCM` con una subclave HKDF propia (`colegas/vpn/enc`), formato `iv \| tag \| ct`. Nunca en claro en D1, en las copias ni en logs. Ver abajo. |
 | `VAPID_PRIVATE_KEY` | Secret del Worker | Firma los envíos push. Si cambia, todas las suscripciones dejan de valer. |
 | Claves push del navegador (`p256dh`, `auth`) | D1 | Solo sirven para cifrar avisos hacia ese dispositivo. |
 
 La clave va en el **fragmento** (`#k=`) y no en `?k=` porque el navegador no envía el fragmento al servidor: no aparece en logs, proxies ni en la cabecera `Referer`. `/acceso` lo **borra de la barra de direcciones antes de canjear** la clave (`history.replaceState`).
 
-Guarda `CARTINOS_SECRET` fuera del repo (`~/cartinos-secret.txt`). `.gitignore` ignora `cartinos-secret.txt` y `*.secret.txt` por si acaso.
+Guarda `COLEGAS_SECRET` fuera del repo (`~/colegas-secret.txt`). `.gitignore` ignora `colegas-secret.txt` y `*.secret.txt` por si acaso.
 
 ## PIN de registro (regla 27)
 
@@ -146,7 +146,7 @@ Para POST, PUT, PATCH y DELETE:
 
 - **Contenido:**
   - toda la BD salvo `sessions`, `payment_events` (cola efímera de avisos) y las imágenes;
-  - incluye las claves de acceso y las configuraciones VPN (con notas y enlaces) **cifradas**: sin `CARTINOS_SECRET` no permiten entrar ni se pueden leer.
+  - incluye las claves de acceso y las configuraciones VPN (con notas y enlaces) **cifradas**: sin `COLEGAS_SECRET` no permiten entrar ni se pueden leer.
 - **Almacenamiento:** KV, dentro de la cuenta de Cloudflare. Un `.json.gz` descargado hay que tratarlo como dato sensible.
 - **Permisos:** solo el admin puede crearlas, descargarlas o restaurarlas. Restaurar exige escribir RESTAURAR y antes guarda automáticamente el estado actual.
 - **Restaurar un archivo subido:**
@@ -157,7 +157,7 @@ Para POST, PUT, PATCH y DELETE:
 
 ## VPN WireGuard (regla 29)
 
-- **Cifrado en reposo:** el `.conf` y el JSON de notas y enlaces se cifran con AES-256-GCM (subclave HKDF `cartinos/vpn/enc` de `CARTINOS_SECRET`, IV aleatorio). En D1 y en las copias no aparece ni el texto ni la `PrivateKey` (test `vpn.test.ts`). Sin el mismo secreto, una copia restaurada no se puede descifrar.
+- **Cifrado en reposo:** el `.conf` y el JSON de notas y enlaces se cifran con AES-256-GCM (subclave HKDF `colegas/vpn/enc` de `COLEGAS_SECRET`, IV aleatorio). En D1 y en las copias no aparece ni el texto ni la `PrivateKey` (test `vpn.test.ts`). Sin el mismo secreto, una copia restaurada no se puede descifrar.
 - **Quién ve qué:** el `.conf` solo lo lee su usuario (`GET /me/vpn/config`). El admin lo sube, sustituye o elimina y ve metadatos (nombre, fecha, tamaño), notas y enlaces, pero **no hay ninguna ruta** que le devuelva el contenido de otro usuario. Un usuario desactivado no puede leerla (401). El contenido nunca se registra en logs ni va en avisos.
 - **Respuestas:** `Cache-Control: no-store` en todas; el `.conf` va como `text/plain; charset=utf-8` con `Content-Disposition: attachment`, `nosniff` y la CSP `default-src 'none'` de la API.
 - **En el navegador:** el QR se genera localmente (uqr) solo al pulsar "Mostrar QR", con el aviso de que contiene la clave privada, y se borra del DOM al ocultarlo, al cambiar de pestaña, al pasar a segundo plano y al salir. Las notas se pintan con `textContent` y los enlaces con `target="_blank" rel="noopener noreferrer"`.

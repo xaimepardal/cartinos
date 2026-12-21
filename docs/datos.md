@@ -128,7 +128,7 @@ Regla 31 (migración 0010): `charges.paid_cents` es lo pagado y `amount_cents` l
 
 `settings` guarda, además de `open_registration`, el HMAC del PIN de registro (`registration_pin`), los fallos seguidos (`pin_failures`) y el fin del bloqueo (`registration_locked_until`). Los dos últimos no van en las copias.
 
-`vpn_configs` (regla 29, migración 0008) guarda por usuario el `.conf` de WireGuard y las notas y enlaces del admin, todo cifrado con la subclave HKDF `cartinos/vpn/enc` (formato `iv | tag | ct`, como las claves de acceso). Las cuatro columnas del `.conf` son todas nulas o ninguna, y la fila existe solo si hay `.conf` o extras (CHECK). Va en las copias (cifrada). Los avisos del admin (regla 30) son filas de `notifications` con `kind = 'admin_message'`.
+`vpn_configs` (regla 29, migración 0008) guarda por usuario el `.conf` de WireGuard y las notas y enlaces del admin, todo cifrado con la subclave HKDF `colegas/vpn/enc` (formato `iv | tag | ct`, como las claves de acceso). Las cuatro columnas del `.conf` son todas nulas o ninguna, y la fila existe solo si hay `.conf` o extras (CHECK). Va en las copias (cifrada). Los avisos del admin (regla 30) son filas de `notifications` con `kind = 'admin_message'`.
 
 `payment_events` es la cola de avisos de pagos agrupados (regla 16): cada marca/desmarca inserta una fila por cargo y destinatario en el mismo batch, y el cron las convierte en avisos y las borra. `charge_id` no tiene FK para que el aviso no se pierda si un cargo pendiente se borra al editar el producto; el evento ya guarda importe y mes. No va en las copias de seguridad (como `sessions`) y se vacía al restaurar.
 
@@ -138,7 +138,7 @@ Fuera de D1:
 |---|---|
 | KV `BACKUPS` | Contenido de las copias `.json.gz` (sin imágenes). El listado sale de la tabla `backups` de D1 (migración 0007), porque `kv.list` es eventualmente consistente. Los metadatos (tipo, fecha, tamaño, filas) permiten listarlas sin leerlas. |
 | R2 `FILES` | `avatars/<userId>` (WebP; `users.avatar_updated_at` es la versión) y `tickets/<expenseId>` (regla 33). No va en las copias. |
-| Secrets del Worker | `CARTINOS_SECRET`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` |
+| Secrets del Worker | `COLEGAS_SECRET`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` |
 | Vars del Worker | `VAPID_PUBLIC_KEY` |
 
 ## Migraciones

@@ -19,7 +19,7 @@ export interface Kv {
   }>;
 }
 
-export const BACKUP_FORMAT = 'cartinos-backup';
+export const BACKUP_FORMAT = 'colegas-backup';
 export const BACKUP_VERSION = 1;
 /** Última migración: una copia solo se restaura sobre el mismo esquema (backup.test.ts comprueba que coincide). */
 export const SCHEMA_MIGRATION = '0012';
@@ -49,7 +49,7 @@ const isDroppedNotice = (n: Row) =>
   n.kind === 'group_added' || n.kind === 'group_removed' || (typeof n.url === 'string' && /^\/groups?(?:[/?#]|$)/.test(n.url));
 /**
  * Ajustes que no van en la copia ni se tocan al restaurar: el estado del bloqueo por PIN (regla 27). El HMAC del PIN sí
- * va (solo vale con el mismo CARTINOS_SECRET, como los enlaces).
+ * va (solo vale con el mismo COLEGAS_SECRET, como los enlaces).
  */
 export const EPHEMERAL_SETTINGS = ['pin_failures', 'registration_locked_until', 'backups_indexed'] as const;
 const EPHEMERAL_SQL = EPHEMERAL_SETTINGS.map((k) => `'${k}'`).join(', ');
@@ -82,7 +82,7 @@ export const TABLES: { name: string; cols: string[]; blobs?: string[]; order?: s
   },
   { name: 'push_subscriptions', cols: ['id', 'user_id', 'endpoint', 'p256dh', 'auth', 'created_at'] },
   { name: 'notifications', cols: ['id', 'user_id', 'kind', 'title', 'body', 'url', 'created_at', 'read_at', 'pushed_at'] },
-  // Regla 29: el .conf y las notas y enlaces van cifrados (subclave de CARTINOS_SECRET); solo sirven con el mismo secreto.
+  // Regla 29: el .conf y las notas y enlaces van cifrados (subclave de COLEGAS_SECRET); solo sirven con el mismo secreto.
   {
     name: 'vpn_configs',
     cols: ['user_id', 'file_name', 'config_enc', 'size_bytes', 'config_updated_at', 'extras_enc', 'updated_at', 'updated_by'],

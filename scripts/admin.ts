@@ -1,6 +1,6 @@
 // CLI de administración (vía `wrangler d1 execute`). Uso:
-//   CARTINOS_SECRET=… npm run admin -- reset-key <username> --url https://colegas.<sub>.workers.dev
-//   CARTINOS_SECRET=… npm run admin -- reset-key <username> --local [--url http://localhost:8787]
+//   COLEGAS_SECRET=… npm run admin -- reset-key <username> --url https://colegas-app.<sub>.workers.dev
+//   COLEGAS_SECRET=… npm run admin -- reset-key <username> --local [--url http://localhost:8787]
 //     Genera una clave nueva, cierra todas las sesiones del usuario e imprime su enlace.
 //   npm run admin -- make-admin <username> [--local]   Da el rol de admin.
 //   npm run admin -- disable <username> [--local]      Desactiva, cierra sus sesiones y borra sus suscripciones push (no si es el último admin activo).
@@ -11,7 +11,7 @@ import { normalizeUsername, validateUsername } from '@colegas/shared';
 import { accessLink, deriveKeys, newAccessKey, parseSecret, toHex } from '../apps/api/src/crypto.ts';
 
 const USAGE = `Uso:
-  npm run admin -- reset-key <username> (--url https://colegas.<sub>.workers.dev | --local [--url …])
+  npm run admin -- reset-key <username> (--url https://colegas-app.<sub>.workers.dev | --local [--url …])
   npm run admin -- make-admin|disable|enable <username> [--local]`;
 const COMMANDS = ['reset-key', 'make-admin', 'disable', 'enable'];
 
@@ -27,7 +27,7 @@ const username = normalizeUsername(rawUsername);
 function d1(sql: string): Record<string, unknown>[] {
   const out = execFileSync(
     'npx',
-    ['wrangler', 'd1', 'execute', 'colegas', values.local ? '--local' : '--remote', '--config', 'apps/api/wrangler.jsonc', '--json', '--command', sql],
+    ['wrangler', 'd1', 'execute', 'colegas-app', values.local ? '--local' : '--remote', '--config', 'apps/api/wrangler.jsonc', '--json', '--command', sql],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
   );
   return (JSON.parse(out) as { results: Record<string, unknown>[] }[]).flatMap((r) => r.results);
@@ -62,7 +62,7 @@ if (command === 'make-admin') {
 } else {
   let secret;
   try {
-    secret = parseSecret(process.env.CARTINOS_SECRET);
+    secret = parseSecret(process.env.COLEGAS_SECRET);
   } catch (err) {
     console.error((err as Error).message);
     process.exit(1);

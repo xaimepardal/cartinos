@@ -100,10 +100,10 @@ O admin sobe un `.conf` a un usuario (gárdase cifrado) con notas e ligazóns op
 `wrangler dev` simula Workers, D1, KV e R2 en local (miniflare): non fai falta `wrangler login` nin conta. Require Node 26 (`nvm install` le `.nvmrc`).
 
 ```sh
-git clone https://github.com/xaimepardal/cartinos.git && cd cartinos
+git clone https://github.com/xaimepardal/colegas-app.git && cd colegas-app
 npm ci
 cp apps/api/.dev.vars.example apps/api/.dev.vars
-sed -i "s/^CARTINOS_SECRET=.*/CARTINOS_SECRET=$(openssl rand -hex 32)/" apps/api/.dev.vars   # macOS: sed -i ''
+sed -i "s/^COLEGAS_SECRET=.*/COLEGAS_SECRET=$(openssl rand -hex 32)/" apps/api/.dev.vars   # macOS: sed -i ''
 npm run dev          # migracións locais + API :8787 + web :4321 con recarga en quente
 ```
 
@@ -127,17 +127,17 @@ Unha soa vez:
 
 ```sh
 npx wrangler login
-npx wrangler d1 create colegas                 # id → database_id en apps/api/wrangler.jsonc
+npx wrangler d1 create colegas-app                 # id → database_id en apps/api/wrangler.jsonc
 npx wrangler kv namespace create BACKUPS        # id → kv_namespaces en apps/api/wrangler.jsonc
-npx wrangler r2 bucket create colegas-files      # avatares e tickets; antes activa R2 no panel (pide tarxeta, non cobra)
-openssl rand -hex 32 > ~/cartinos-secret.txt    # gárdao fóra do repo
-npx wrangler secret put CARTINOS_SECRET --config apps/api/wrangler.jsonc < ~/cartinos-secret.txt
+npx wrangler r2 bucket create colegas-app-files      # avatares e tickets; antes activa R2 no panel (pide tarxeta, non cobra)
+openssl rand -hex 32 > ~/colegas-secret.txt    # gárdao fóra do repo
+npx wrangler secret put COLEGAS_SECRET --config apps/api/wrangler.jsonc < ~/colegas-secret.txt
 npm run vapid                                   # opcional, push: indica onde vai cada clave e o VAPID_SUBJECT
 npm run db:migrate:remote
 npm run deploy
 ```
 
-`wrangler deploy` imprime a URL (`https://colegas.<subdominio>.workers.dev`). **Entra e rexístrate de seguida**: o primeiro é o admin.
+`wrangler deploy` imprime a URL (`https://colegas-app.<subdominio>.workers.dev`). **Entra e rexístrate de seguida**: o primeiro é o admin.
 
 Redespregar:
 
@@ -150,7 +150,7 @@ npm run deploy
 **Ao actualizar a botes (migración 0012)**, unha vez antes do deploy: activa R2 no panel de Cloudflare (*R2 Object Storage*; pide tarxeta pero o plan gratuíto non cobra) e crea o bucket:
 
 ```sh
-npx wrangler r2 bucket create colegas-files
+npx wrangler r2 bucket create colegas-app-files
 ```
 
 As fotos de perfil que xa hai en D1 seguen víndose e o cron pásaas a R2 soas (10 cada 5 min).
@@ -162,20 +162,20 @@ Volver á versión anterior do código: `npx wrangler rollback --config apps/api
 - **Web** (`/admin` → Copias): ver [arriba](#administración-copias-rexistro-e-pin). Antes de restaurar gárdase unha copia do estado actual; despois todos volven entrar coa súa ligazón. Non inclúen imaxes (límite de CPU do plan gratuíto); ao restaurar consérvanse as actuais.
 - **Terminal** (copia completa):
   ```sh
-  npx wrangler d1 export colegas --remote --output colegas-$(date +%F).sql --config apps/api/wrangler.jsonc
+  npx wrangler d1 export colegas-app --remote --output colegas-$(date +%F).sql --config apps/api/wrangler.jsonc
   ```
 - **Emerxencia** (D1 Time Travel, ata 7 días):
   ```sh
-  npx wrangler d1 time-travel restore colegas --timestamp=2026-12-09T10:00:00Z --config apps/api/wrangler.jsonc
+  npx wrangler d1 time-travel restore colegas-app --timestamp=2026-12-09T10:00:00Z --config apps/api/wrangler.jsonc
   ```
 
-Garda `CARTINOS_SECRET` (e a clave privada VAPID) xunto ás copias: sen el, as ligazóns de acceso e as VPN dunha copia non serven.
+Garda `COLEGAS_SECRET` (e a clave privada VAPID) xunto ás copias: sen el, as ligazóns de acceso e as VPN dunha copia non serven.
 
 ## Administración por terminal
 
 ```sh
-export CARTINOS_SECRET=$(cat ~/cartinos-secret.txt)
-npm run admin -- reset-key <usuario> --url https://colegas.<sub>.workers.dev   # nova ligazón
+export COLEGAS_SECRET=$(cat ~/colegas-secret.txt)
+npm run admin -- reset-key <usuario> --url https://colegas-app.<sub>.workers.dev   # nova ligazón
 npm run admin -- make-admin <usuario>
 npm run admin -- disable|enable <usuario>
 ```

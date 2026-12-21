@@ -100,7 +100,7 @@ test('crear, listar, descargar y borrar; no admin 403', async () => {
   const data = new Uint8Array(await res.arrayBuffer());
   assert.equal(data.byteLength, info.sizeBytes);
   const file = await gunzipJson(data);
-  assert.deepEqual([file.format, file.version, file.migration, file.createdAt], ['cartinos-backup', 1, SCHEMA_MIGRATION, info.createdAt]);
+  assert.deepEqual([file.format, file.version, file.migration, file.createdAt], ['colegas-backup', 1, SCHEMA_MIGRATION, info.createdAt]);
   assert.ok(!('sessions' in file.tables));
   assert.match(file.tables.users[0].access_key_enc, /^[A-Za-z0-9+/]+=*$/, 'BLOB en base64');
 

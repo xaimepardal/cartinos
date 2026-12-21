@@ -57,7 +57,7 @@ export function startTestApp(start = '2026-12-15T12:00:00Z', rateLimit = 1000, o
     BACKUPS: kv,
     FILES: files,
     ASSETS: { fetch: async (req) => new Response(`asset ${new URL(req.url).pathname}`, { headers: { 'content-type': 'text/html' } }) },
-    CARTINOS_SECRET: secret,
+    COLEGAS_SECRET: secret,
   };
   if (opts.vapid) {
     env.VAPID_PUBLIC_KEY = opts.vapid.publicKey;

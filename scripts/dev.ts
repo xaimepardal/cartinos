@@ -4,12 +4,12 @@ import { existsSync, mkdirSync } from 'node:fs';
 
 const config = ['--config', 'apps/api/wrangler.jsonc'];
 if (!existsSync('apps/api/.dev.vars')) {
-  console.error('Falta apps/api/.dev.vars: cp apps/api/.dev.vars.example apps/api/.dev.vars y pon CARTINOS_SECRET (openssl rand -hex 32).');
+  console.error('Falta apps/api/.dev.vars: cp apps/api/.dev.vars.example apps/api/.dev.vars y pon COLEGAS_SECRET (openssl rand -hex 32).');
   process.exit(1);
 }
 // wrangler exige que exista el directorio de assets; en desarrollo las páginas las sirve astro dev.
 mkdirSync('apps/web/dist', { recursive: true });
-execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'colegas', '--local', ...config], { stdio: 'inherit' });
+execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'colegas-app', '--local', ...config], { stdio: 'inherit' });
 
 const procs = [
   spawn('npx', ['wrangler', 'dev', '--port', '8787', ...config], { stdio: 'inherit' }),

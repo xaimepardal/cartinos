@@ -20,7 +20,7 @@ flowchart LR
     SW["Service Worker /sw.js"]
   end
 
-  subgraph CF["Cloudflare (colegas.&lt;sub&gt;.workers.dev)"]
+  subgraph CF["Cloudflare (colegas-app.&lt;sub&gt;.workers.dev)"]
     EDGE["Edge HTTPS :443"]
     ASSETS["Static Assets<br/>apps/web/dist"]
     W["Worker<br/>fetch() · scheduled()"]
@@ -61,7 +61,7 @@ En desarrollo se abre **:4321**. Para probar como en producción (un solo origen
 ## Estructura del repositorio
 
 ```
-cartinos/
+colegas-app/
 ├─ packages/shared/      Contrato HTTP (api.ts) y dominio puro: dinero, periodos, historial de precios, validación
 ├─ apps/api/             Worker
 │  ├─ wrangler.jsonc     Bindings (DB, ASSETS, BACKUPS), cron, vars

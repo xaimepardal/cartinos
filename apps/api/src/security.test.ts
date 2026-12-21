@@ -72,7 +72,7 @@ test('H2: el alta de suscripción solo acepta https de servicios push conocidos 
   await a.register('alice');
   for (const ep of [
     'https://127.0.0.1/admin/reset', 'https://10.0.0.1/x', 'https://2130706433/x', 'https://0x7f.1/x', 'https://[::1]/x',
-    'https://api.example-internal.corp/hook?token=1', 'https://colegas.example.workers.dev/api/auth/logout',
+    'https://api.example-internal.corp/hook?token=1', 'https://colegas-app.example.workers.dev/api/auth/logout',
     'http://fcm.googleapis.com/fcm/send/x', 'https://fcm.googleapis.com:8443/fcm/send/x', 'https://u:p@fcm.googleapis.com/fcm/send/x',
     'https://fcm.googleapis.com.evil.example/x', 'https://evil.example/fcm.googleapis.com', 'https://notify.windows.com.evil.example/x',
   ]) {
@@ -254,7 +254,7 @@ test('H8: una copia que descomprime a más de MAX_JSON_CHARS se corta (413) sin 
   const t = startTestApp();
   const admin = t.client();
   await admin.register('admin');
-  const big = JSON.stringify({ format: 'cartinos-backup', pad: 'x'.repeat(MAX_JSON_CHARS + 1) });
+  const big = JSON.stringify({ format: 'colegas-backup', pad: 'x'.repeat(MAX_JSON_CHARS + 1) });
   const data = await gzip(big);
   assert.ok(data.length < 100_000, 'comprime muchísimo');
   const r = await admin.req('POST', '/api/admin/backups/restore-upload', data, { 'content-type': 'application/gzip' });
