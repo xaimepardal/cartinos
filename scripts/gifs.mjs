@@ -447,5 +447,25 @@ await scene('botes', 'ana', async (page) => {
   await scroll(page, 500);
 });
 
+// 13. Ficha de usuario: ana, admin da app, ve todo o de carla e corrixe un cargo e un día das quedadas.
+await scene('ficha-usuario', 'ana', async (page) => {
+  await page.ready('/admin');
+  await click(page, `a[href="/usuario?id=${ids.carla}"]`);
+  await page.waitForTimeout(1200);
+  await click(page, '#tab-subscricions');
+  await page.waitForTimeout(800);
+  await click(page, '#tab-cargos');
+  await page.waitForTimeout(800);
+  await click(page, '#charge-list [aria-label^="Corrixir"]');
+  await page.locator('#charge-amount').fill('');
+  await type(page, '#charge-amount', '3');
+  await click(page, '#charge-ok');
+  await page.waitForTimeout(1500);
+  await click(page, '#tab-grupos');
+  await page.waitForTimeout(600);
+  await click(page, '#calendar-list a');
+  await page.waitForTimeout(1500);
+});
+
 await browser.close();
 rmSync(tmp, { recursive: true, force: true });

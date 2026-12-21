@@ -19,9 +19,20 @@ Escribes o teu email e chega un **código de 6 cifras** e unha **ligazón** (en 
 
 ### Usuarios (admin)
 
-`/admin` → **Usuarios** → *Crear usuario*, co seu email: chégalle unha invitación e entra con el. Desde a ficha de cada usuario: corrixir o email, renomear, facer admin, desactivar ou enviarlle un aviso.
+`/admin` → **Usuarios** → *Crear usuario*, co seu email: chégalle unha invitación e entra con el. Pódense filtrar os que deben, os administradores e os desactivados.
 
 <img src="docs/gifs/crear-usuarios.gif" width="300" alt="O admin crea os usuarios bruno e carla">
+
+Ao tocar un usuario ábrese a súa ficha, con todo o seu para velo e corrixilo:
+
+- **Conta**: nome, email, foto, administrador, invitacións, desactivar, enviarlle un aviso e pechar as súas sesións, passkeys e dispositivos con avisos.
+- **Subscricións** e **Cargos**: canto pagou e debe; marcar, desmarcar, corrixir ou condonar calquera mes.
+- **Botes e quedadas**: abre cada un con permisos de administrador; nas quedadas tamén se corrixen os seus días e votos.
+- **Avisos**: invitacións sen responder e historial.
+
+O único que non ve é o ficheiro da VPN.
+
+<img src="docs/gifs/ficha-usuario.gif" width="300" alt="O admin corrixe un cargo de carla e abre as súas quedadas">
 
 ### Crear un produto e repartilo
 

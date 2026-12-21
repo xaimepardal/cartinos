@@ -338,7 +338,7 @@ function chargeItem(c: AdminCharge): HTMLLIElement {
   const status = paid
     ? line('Pagado ', when(c.paidAt!), c.paidBy ? ` · marcouno ${c.paidBy.username}` : c.fromCreditCents > 0 ? ' · con saldo a favor' : null)
     : waived ? line('Condonado')
-      : line('Débelle ', h('span', { class: 'amount-owe' }, formatCents(due)), ` a ${c.owner.username}`, c.paidCents > 0 ? ` (pagou ${formatCents(c.paidCents)})` : null);
+      : line('Débelle ', h('span', { class: 'amount-owe' }, formatCents(due)), ` a ${c.owner.username}`, c.paidCents > 0 ? ` (pagou ${formatCents(c.paidCents)} de ${formatCents(c.amountCents)})` : null);
   const change = async (path: string, done: string) => {
     await act(() => api('POST', `/charges/${c.id}/${path}`), done);
     await loadCharges();
@@ -347,7 +347,7 @@ function chargeItem(c: AdminCharge): HTMLLIElement {
     productThumb(c.product, 'avatar--sm'),
     h('span', { class: 'list-item__content' },
       h('a', { class: 'list-item__headline', href: `/product?id=${c.product.id}` }, c.product.name),
-      line(`${month} · ${formatCents(c.amountCents)}`),
+      line(paid ? `${month} · ${formatCents(c.amountCents)}` : month),
       status),
     // Un archivado no se corrige (regla 24).
     !paid && !c.product.archived ? iconButton('edit', `Corrixir o importe de ${what}`, () => editCharge(c)) : null,
@@ -465,6 +465,7 @@ function notificationItem(n: AppNotification): HTMLLIElement {
         handleError(err);
       }
     }));
+  li.classList.add('notification');
   return li;
 }
 notificationsMore.addEventListener('click', () => void loadNotifications(true));

@@ -212,7 +212,7 @@ flowchart TB
     PR["/product · /product/new · /product/edit"]
     N["/notificaciones"]
     PF["/perfil"]
-    A["/admin"]
+    A["/admin · /usuario"]
     AC["/acceso#t="]
   end
   P --> S["scripts/*.ts"]
