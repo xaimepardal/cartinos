@@ -9,9 +9,9 @@ Toda orden de `wrangler` se ejecuta desde la raíz del repo con `--config apps/a
 ```sh
 npm ci
 npx wrangler login                                   # abre el navegador; cuenta gratuita
-npx wrangler d1 create colegas-app                      # copia el database_id en apps/api/wrangler.jsonc
-npx wrangler kv namespace create BACKUPS             # copia el id en kv_namespaces de apps/api/wrangler.jsonc
-npx wrangler r2 bucket create colegas-app-files          # avatares y tickets (antes, activa R2 en el panel: pide tarjeta)
+npx wrangler d1 create colegas-app-eu --jurisdiction=eu   # copia el database_id en apps/api/wrangler.jsonc
+npx wrangler kv namespace create BACKUPS_EU --jurisdiction=eu   # copia el id en kv_namespaces de apps/api/wrangler.jsonc
+npx wrangler r2 bucket create colegas-app-files-eu --jurisdiction=eu   # avatares y tickets (antes, activa R2 en el panel: pide tarjeta)
 npm run db:migrate:remote                            # crea las tablas en D1
 openssl rand -hex 32 > ~/colegas-secret.txt         # GUÁRDALO fuera del repo
 npx wrangler secret put COLEGAS_SECRET --config apps/api/wrangler.jsonc < ~/colegas-secret.txt
@@ -79,10 +79,10 @@ Volver a una versión anterior: `npx wrangler rollback --config apps/api/wrangle
 
 **Copias de seguridad**
 - Desde `/admin` → Copias: crear, descargar (`.json.gz`), restaurar, subir un `.json.gz` y borrar. Se guardan en KV (`BACKUPS`). Automática cada día a las 03:00 de Madrid; se conservan 14 automáticas, 30 manuales y 5 `pre-restore` (la que se crea sola antes de cada restauración), ninguna de más de 30 días. Solo se restauran copias de un esquema compatible (hoy, hechas con 0003 a 0013; las anteriores a 0008, sin VPN, y las anteriores a 0009, sin los grupos retirados) y de como mucho 20 MB comprimidas y 8 M caracteres descomprimidas. Restaurar reemplaza todas las tablas (salvo las imágenes actuales, que se conservan), vacía `sessions` y `payment_events` y cierra todas las sesiones. El email y las passkeys actuales se conservan.
-- D1 Time Travel guarda 7 días en el plan gratuito. Restaurar a un momento: `npx wrangler d1 time-travel restore colegas-app --timestamp=<ISO8601> --config apps/api/wrangler.jsonc`.
+- D1 Time Travel guarda 7 días en el plan gratuito. Restaurar a un momento: `npx wrangler d1 time-travel restore colegas-app-eu --timestamp=<ISO8601> --config apps/api/wrangler.jsonc`.
 - Copia fuera de Cloudflare (recomendado, p. ej. semanal desde tu homelab con cron):
   ```sh
-  npx wrangler d1 export colegas-app --remote --output backup-$(date +%F).sql --config apps/api/wrangler.jsonc
+  npx wrangler d1 export colegas-app-eu --remote --output backup-$(date +%F).sql --config apps/api/wrangler.jsonc
   ```
   Guárdala junto con `COLEGAS_SECRET`: sin el secreto no se pueden leer las VPN.
 
@@ -101,7 +101,7 @@ npm run admin -- enable <username>
 
 **Logs en vivo**: `npx wrangler tail --config apps/api/wrangler.jsonc`.
 
-**Consultas manuales**: `npx wrangler d1 execute colegas-app --remote --command "SELECT id, username FROM users" --config apps/api/wrangler.jsonc`.
+**Consultas manuales**: `npx wrangler d1 execute colegas-app-eu --remote --command "SELECT id, username FROM users" --config apps/api/wrangler.jsonc`.
 
 ## 5. Límites del plan gratuito
 
@@ -114,7 +114,7 @@ npm run admin -- enable <username>
 - KV: 1 000 escrituras/día y 1 GB. Las copias usan unas pocas al día.
 - Copias y CPU: crear o restaurar se hace en una sola invocación. Las copias no incluyen imágenes (al restaurar se conservan las actuales), que era lo que más CPU consumía. Aun así, con muchos miles de filas podría superarse el límite de 10 ms (error 1102). La restauración es atómica, así que no cambia nada si falla. En ese caso usa Time Travel, `wrangler d1 export` o el plan de pago (30 s de CPU).
 
-Estado de uso: panel de Cloudflare → Workers & Pages → `colegas-app` → Metrics, y D1 → `colegas-app`.
+Estado de uso: panel de Cloudflare → Workers & Pages → `colegas-app` → Metrics, y D1 → `colegas-app-eu`.
 
 ## 6. Desarrollo local
 

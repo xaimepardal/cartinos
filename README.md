@@ -129,9 +129,9 @@ Unha soa vez:
 
 ```sh
 npx wrangler login
-npx wrangler d1 create colegas-app                 # id → database_id en apps/api/wrangler.jsonc
-npx wrangler kv namespace create BACKUPS        # id → kv_namespaces en apps/api/wrangler.jsonc
-npx wrangler r2 bucket create colegas-app-files      # avatares e tickets; antes activa R2 no panel (pide tarxeta, non cobra)
+npx wrangler d1 create colegas-app-eu --jurisdiction=eu   # id → database_id en apps/api/wrangler.jsonc
+npx wrangler kv namespace create BACKUPS_EU --jurisdiction=eu   # id → kv_namespaces en apps/api/wrangler.jsonc
+npx wrangler r2 bucket create colegas-app-files-eu --jurisdiction=eu   # avatares e tickets; antes activa R2 no panel (pide tarxeta, non cobra)
 openssl rand -hex 32 > ~/colegas-secret.txt    # gárdao fóra do repo
 npx wrangler secret put COLEGAS_SECRET --config apps/api/wrangler.jsonc < ~/colegas-secret.txt
 npx wrangler secret put RESEND_API_KEY --config apps/api/wrangler.jsonc   # emails de acceso: docs/cloudflare.md#email-resend-gratis-100-al-día
@@ -155,7 +155,7 @@ npm run deploy
 **Ao actualizar a botes (migración 0012)**, unha vez antes do deploy: activa R2 no panel de Cloudflare (*R2 Object Storage*; pide tarxeta pero o plan gratuíto non cobra) e crea o bucket:
 
 ```sh
-npx wrangler r2 bucket create colegas-app-files
+npx wrangler r2 bucket create colegas-app-files-eu --jurisdiction=eu
 ```
 
 As fotos de perfil que xa hai en D1 seguen víndose e o cron pásaas a R2 soas (10 cada 5 min).
@@ -191,11 +191,11 @@ Novas versións: `bubblewrap update && bubblewrap build` (sobe o `versionCode`).
 - **Web** (`/admin` → Copias): ver [arriba](#administración-copias-e-rexistro). Antes de restaurar gárdase unha copia do estado actual; despois todos volven entrar. Non inclúen imaxes (límite de CPU do plan gratuíto); ao restaurar consérvanse as actuais. Ningunha se garda máis de 30 días.
 - **Terminal** (copia completa):
   ```sh
-  npx wrangler d1 export colegas-app --remote --output colegas-$(date +%F).sql --config apps/api/wrangler.jsonc
+  npx wrangler d1 export colegas-app-eu --remote --output colegas-$(date +%F).sql --config apps/api/wrangler.jsonc
   ```
 - **Emerxencia** (D1 Time Travel, ata 7 días):
   ```sh
-  npx wrangler d1 time-travel restore colegas-app --timestamp=2026-12-09T10:00:00Z --config apps/api/wrangler.jsonc
+  npx wrangler d1 time-travel restore colegas-app-eu --timestamp=2026-12-09T10:00:00Z --config apps/api/wrangler.jsonc
   ```
 
 Garda `COLEGAS_SECRET` (e a clave privada VAPID) xunto ás copias: sen el, as VPN dunha copia non serven.
