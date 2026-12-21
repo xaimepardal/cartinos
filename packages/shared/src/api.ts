@@ -2,9 +2,11 @@
  * Contrato HTTP entre apps/api y apps/web. Todas las rutas cuelgan de /api.
  * Importes en céntimos; porcentajes en puntos básicos (10000 = 100 %); periodos 'YYYY-MM'.
  */
-import type { PendingShare } from './invitations.ts';
+import type { Invitation, PendingShare } from './invitations.ts';
+import type { CalendarSummary } from './meetups.ts';
 import type { ShareKind } from './money.ts';
 import type { Period } from './period.ts';
+import type { PotSummary } from './pots.ts';
 
 export type ApiError = { error: { code: string; message: string; field?: string } };
 
@@ -402,6 +404,8 @@ export type AdminUser = UserPublic & {
   email: string | null;
   isAdmin: boolean;
   disabled: boolean;
+  /** No sale en las búsquedas ni se le puede invitar (regla 35). */
+  hidden: boolean;
   createdAt: string;
   /** Última actividad de cualquiera de sus sesiones, o null. */
   lastSeenAt: string | null;
@@ -426,8 +430,33 @@ export type AdminCreateUserResponse = { user: AdminUser; invited: boolean };
  * 409 last_admin si dejaría el sistema sin admins activos; 409 self si un admin intenta desactivarse o quitarse el rol a sí mismo.
  * Cambiar el email de otra cuenta cierra sus sesiones y borra sus passkeys.
  */
-export type AdminUpdateUserRequest = { username?: string; email?: string | null; isAdmin?: boolean; disabled?: boolean };
+export type AdminUpdateUserRequest = { username?: string; email?: string | null; isAdmin?: boolean; disabled?: boolean; hidden?: boolean };
 /** DELETE /admin/users/:id/avatar → { user: AdminUser } */
+
+// Ficha de un usuario (regla 20). Productos, botes y calendarios se corrigen en sus propias rutas.
+
+/** `current`: la sesión desde la que mira el admin. */
+export type AdminSession = { id: number; createdAt: string; lastSeenAt: string; userAgent: string | null; current: boolean };
+/** `service`: host del servicio push. */
+export type AdminPushDevice = { id: number; service: string; createdAt: string };
+export type AdminInvitation = Invitation & { to: UserPublic; createdAt: string };
+/** GET /admin/users/:id. `pots` y `calendars`: `isAdmin` y saldo son los de ese usuario. */
+export type AdminUserDetail = {
+  user: AdminUser;
+  sessions: AdminSession[];
+  passkeys: Passkey[];
+  pushDevices: AdminPushDevice[];
+  summary: SummaryResponse;
+  pots: PotSummary[];
+  calendars: CalendarSummary[];
+  /** Recibidas y enviadas sin responder. */
+  invitations: AdminInvitation[];
+};
+export type AdminCharge = Charge & { product: { id: number; name: string; imageVersion: string | null; archived: boolean }; owner: UserPublic };
+/** GET /admin/users/:id/charges?pending=1&offset=N → 50 por página: primero los pendientes y luego del más reciente al más antiguo. */
+export type AdminChargeListResponse = { charges: AdminCharge[]; hasMore: boolean };
+/** GET /admin/users/:id/notifications?before= → NotificationListResponse */
+/** DELETE /admin/users/:id/sessions (todas menos la del propio admin) y /admin/users/:id/{sessions,passkeys,push,notifications}/:itemId → 204 */
 
 /** GET /admin/products → todos, incluidos archivados. */
 export type AdminProductListResponse = { products: (ProductSummary & { participants: number; debtCents: number })[] };

@@ -40,12 +40,12 @@ import {
 
 type AdminUserRow = {
   id: number; username: string; email: string | null; avatar_updated_at: string | null; is_admin: number; disabled_at: string | null; created_at: string;
-  last_seen_at: string | null; owned_products: number; participations: number; owes: number; owed: number; has_vpn: number; push_devices: number;
+  last_seen_at: string | null; owned_products: number; participations: number; owes: number; owed: number; has_vpn: number; push_devices: number; hidden: number;
 };
 
 /** Usuarios con sus contadores y saldos en una sola consulta (subconsultas correlacionadas, sin N+1). */
 const adminUsersSql = (where: string) =>
-  `SELECT u.id, u.username, u.email, u.avatar_updated_at, u.is_admin, u.disabled_at, u.created_at,
+  `SELECT u.id, u.username, u.email, u.avatar_updated_at, u.is_admin, u.disabled_at, u.created_at, u.hidden,
           (SELECT max(last_seen_at) FROM sessions WHERE user_id = u.id) AS last_seen_at,
           EXISTS (SELECT 1 FROM vpn_configs WHERE user_id = u.id AND config_enc IS NOT NULL) AS has_vpn,
           (SELECT count(*) FROM push_subscriptions WHERE user_id = u.id) AS push_devices,
@@ -63,6 +63,7 @@ const toAdminUser = (r: AdminUserRow): AdminUser => ({
   email: r.email,
   isAdmin: r.is_admin === 1,
   disabled: r.disabled_at !== null,
+  hidden: r.hidden === 1,
   createdAt: r.created_at,
   lastSeenAt: r.last_seen_at,
   ownedProducts: r.owned_products,
@@ -72,10 +73,10 @@ const toAdminUser = (r: AdminUserRow): AdminUser => ({
   totals: { owesCents: r.owes, owedCents: r.owed },
 });
 
-const userNotFound = () => notFound('Usuario non atopado.');
+export const userNotFound = () => notFound('Usuario non atopado.');
 
 /** `writes` y la lectura del usuario `id` en un único batch; 404 si no existe. */
-async function adminUser(ctx: Ctx, id: number, writes: Stmt[] = []): Promise<AdminUser> {
+export async function adminUser(ctx: Ctx, id: number, writes: Stmt[] = []): Promise<AdminUser> {
   const [rows] = after(await ctx.db.batch([...writes, stmt(ctx.db, adminUsersSql('u.id = ?'), id)]), writes) as [AdminUserRow[]];
   if (!rows![0]) throw userNotFound();
   return toAdminUser(rows![0]);
@@ -168,6 +169,7 @@ export function adminRoutes(router: Router<Ctx>): void {
     }
     const isAdmin = optionalBool(body, 'isAdmin');
     const disabled = optionalBool(body, 'disabled');
+    const hidden = optionalBool(body, 'hidden');
     const email = body.email === undefined ? undefined : readEmail(body);
 
     const target = await first<{ is_admin: number; disabled_at: string | null; email: string | null; others: number }>(
@@ -191,12 +193,13 @@ export function adminRoutes(router: Router<Ctx>): void {
       stmt(
         ctx.db,
         `UPDATE users SET username = coalesce(?2, username), email = coalesce(?6, email), is_admin = coalesce(?3, is_admin),
+                hidden = coalesce(?7, hidden),
                 disabled_at = CASE WHEN ?4 IS NULL THEN disabled_at WHEN ?4 = 1 THEN coalesce(disabled_at, ?5) ELSE NULL END
          WHERE id = ?1 AND (
            EXISTS (SELECT 1 FROM users o WHERE o.id != ?1 AND o.is_admin = 1 AND o.disabled_at IS NULL)
            OR (coalesce(?3, is_admin) = 1 AND CASE WHEN ?4 IS NULL THEN disabled_at IS NULL ELSE ?4 = 0 END))`,
         id!, username, isAdmin === undefined ? null : Number(isAdmin), disabled === undefined ? null : Number(disabled), now,
-        email ?? null,
+        email ?? null, hidden === undefined ? null : Number(hidden),
       ),
     ];
     // Desactivar cierra sus sesiones (además, loadSession ya no las acepta) y borra sus suscripciones push (H6).

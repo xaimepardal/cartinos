@@ -1,5 +1,6 @@
-// Regla 32: quedadas. Só os membros ven un calendario (404 para o resto); os admins do calendario xestionan membros,
-// nome e propostas alleas. As marcas e os votos son sempre do propio usuario. Só se avisa ao propoñer unha quedada.
+// Regla 32: quedadas. Só os membros (e o admin da app, que pode todo) ven un calendario; 404 para o resto. Os admins do
+// calendario xestionan membros, nome e propostas alleas. As marcas e os votos son do propio usuario; só o admin da app
+// corrixe os doutro. Só se avisa ao propoñer unha quedada.
 import {
   addDays,
   isDay,
@@ -14,6 +15,7 @@ import {
   todayOf,
   type CalendarDetail,
   type CalendarListResponse,
+  type CalendarSummary,
   type DayStatus,
   type Meetup,
 } from '@colegas/shared';
@@ -49,8 +51,26 @@ async function membership(ctx: Ctx, calendarId: number, userId: number): Promise
   return m;
 }
 
+/** Membro ou admin da app, que é admin de calquera calendario. */
+async function access(ctx: Ctx, calendarId: number, userId: number): Promise<Membership> {
+  if (!ctx.isAdmin) return membership(ctx, calendarId, userId);
+  const c = await first<{ name: string }>(ctx.db, 'SELECT name FROM calendars WHERE id = ?', calendarId);
+  if (!c) throw calendarNotFound();
+  return { name: c.name, is_admin: 1 };
+}
+
+/** De quen son as marcas ou o voto: propios ou, só para o admin da app, os do membro `userId`. */
+async function subject(ctx: Ctx, calendarId: number, userId: unknown): Promise<number> {
+  const me = ctx.user!.id;
+  const id = userId === undefined ? me : userId;
+  if (!Number.isSafeInteger(id)) throw bad('invalid_user', 'Usuario non válido.', 'userId');
+  if (id !== me && !ctx.isAdmin) throw forbidden('Só podes cambiar os teus días e votos.');
+  await membership(ctx, calendarId, id as number);
+  return id as number;
+}
+
 async function requireCalendarAdmin(ctx: Ctx, calendarId: number, userId: number): Promise<Membership> {
-  const m = await membership(ctx, calendarId, userId);
+  const m = await access(ctx, calendarId, userId);
   if (!m.is_admin) throw forbidden('Só os administradores do calendario poden facelo.');
   return m;
 }
@@ -74,7 +94,8 @@ async function detail(ctx: Ctx, id: number, userId: number, month = periodOf(ctx
   const { db } = ctx;
   const grid = monthGrid(month);
   const [cal, members, marks, meetups, pending] = await db.batch([
-    stmt(db, `SELECT c.name, m.is_admin FROM calendars c JOIN calendar_members m ON m.calendar_id = c.id WHERE c.id = ? AND m.user_id = ?`, id, userId),
+    stmt(db, `SELECT c.name, max(coalesce(m.is_admin, 0), ?3) AS is_admin FROM calendars c LEFT JOIN calendar_members m ON m.calendar_id = c.id AND m.user_id = ?2
+              WHERE c.id = ?1 AND (m.user_id IS NOT NULL OR ?3)`, id, userId, ctx.isAdmin ? 1 : 0),
     stmt(db, `SELECT u.id, u.username, u.avatar_updated_at, m.is_admin FROM calendar_members m JOIN users u ON u.id = m.user_id
               WHERE m.calendar_id = ? ORDER BY m.is_admin DESC, u.username`, id),
     stmt(db, 'SELECT user_id, day, status FROM calendar_marks WHERE calendar_id = ? AND day BETWEEN ? AND ?', id, grid[0], grid.at(-1)),
@@ -105,20 +126,19 @@ async function loadMeetup(ctx: Ctx, calendarId: number, meetupId: number): Promi
 const adminCount = (ctx: Ctx, id: number) =>
   first<{ n: number; total: number }>(ctx.db, 'SELECT sum(is_admin) AS n, count(*) AS total FROM calendar_members WHERE calendar_id = ?', id);
 
+export async function calendarsOf(ctx: Ctx, userId: number): Promise<CalendarSummary[]> {
+  const rows = await all<{ id: number; name: string; is_admin: number; members: number; next: string | null }>(ctx.db,
+    `SELECT c.id, c.name, m.is_admin,
+            (SELECT count(*) FROM calendar_members x WHERE x.calendar_id = c.id) AS members,
+            (SELECT json_object('day', day, 'title', title) FROM meetups WHERE calendar_id = c.id AND day >= ?2 ORDER BY day, id LIMIT 1) AS next
+     FROM calendar_members m JOIN calendars c ON c.id = m.calendar_id WHERE m.user_id = ?1 ORDER BY c.name COLLATE NOCASE, c.id`,
+    userId, todayOf(ctx.now()));
+  return rows.map((r) => ({ id: r.id, name: r.name, isAdmin: r.is_admin === 1, members: r.members, nextMeetup: r.next ? JSON.parse(r.next) : null }));
+}
+
 export function calendarRoutes(router: Router<Ctx>): void {
-  router.add('GET', '/api/calendars', async (ctx) => {
-    const user = requireUser(ctx);
-    const rows = await all<{ id: number; name: string; is_admin: number; members: number; next: string | null }>(ctx.db,
-      `SELECT c.id, c.name, m.is_admin,
-              (SELECT count(*) FROM calendar_members x WHERE x.calendar_id = c.id) AS members,
-              (SELECT json_object('day', day, 'title', title) FROM meetups WHERE calendar_id = c.id AND day >= ?2 ORDER BY day, id LIMIT 1) AS next
-       FROM calendar_members m JOIN calendars c ON c.id = m.calendar_id WHERE m.user_id = ?1 ORDER BY c.name COLLATE NOCASE, c.id`,
-      user.id, todayOf(ctx.now()));
-    const json: CalendarListResponse = {
-      calendars: rows.map((r) => ({ id: r.id, name: r.name, isAdmin: r.is_admin === 1, members: r.members, nextMeetup: r.next ? JSON.parse(r.next) : null })),
-    };
-    return { json };
-  });
+  router.add('GET', '/api/calendars', async (ctx) =>
+    ({ json: { calendars: await calendarsOf(ctx, requireUser(ctx).id) } satisfies CalendarListResponse }));
 
   router.add('POST', '/api/calendars', async (ctx) => {
     const user = requireUser(ctx);
@@ -209,7 +229,7 @@ export function calendarRoutes(router: Router<Ctx>): void {
   });
 
   router.add('PUT', '/api/calendars/:id/marks', async (ctx, { id }) => {
-    const user = requireUser(ctx);
+    requireUser(ctx);
     const body = await readJson(ctx.req);
     const status = body.status;
     if (status !== null && status !== 'free' && status !== 'busy') throw bad('invalid_status', 'Estado non válido.', 'status');
@@ -217,14 +237,14 @@ export function calendarRoutes(router: Router<Ctx>): void {
       throw bad('invalid_days', `De 1 a ${MAX_MARK_DAYS} días.`, 'days');
     }
     const days = [...new Set(body.days.map((d, i) => parseFutureDay(ctx, d, `days[${i}]`)))];
-    await membership(ctx, id!, user.id);
+    const target = await subject(ctx, id!, body.userId);
     const json = JSON.stringify(days);
     await (status === null
-      ? stmt(ctx.db, 'DELETE FROM calendar_marks WHERE calendar_id = ? AND user_id = ? AND day IN (SELECT value FROM json_each(?))', id!, user.id, json)
+      ? stmt(ctx.db, 'DELETE FROM calendar_marks WHERE calendar_id = ? AND user_id = ? AND day IN (SELECT value FROM json_each(?))', id!, target, json)
       : stmt(ctx.db,
         `INSERT INTO calendar_marks (calendar_id, user_id, day, status) SELECT ?1, ?2, value, ?3 FROM json_each(?4)
          WHERE EXISTS (SELECT 1 FROM calendar_members WHERE calendar_id = ?1 AND user_id = ?2)
-         ON CONFLICT DO UPDATE SET status = excluded.status`, id!, user.id, status, json)).run();
+         ON CONFLICT DO UPDATE SET status = excluded.status`, id!, target, status, json)).run();
     return { status: 204 };
   });
 
@@ -253,7 +273,7 @@ export function calendarRoutes(router: Router<Ctx>): void {
 
   router.add('DELETE', '/api/calendars/:id/meetups/:meetupId', async (ctx, { id, meetupId }) => {
     const user = requireUser(ctx);
-    const m = await membership(ctx, id!, user.id);
+    const m = await access(ctx, id!, user.id);
     const meetup = await loadMeetup(ctx, id!, meetupId!);
     if (!m.is_admin && meetup.proposedBy !== user.id) throw forbidden('Só quen a propuxo ou un administrador pode borrala.');
     await stmt(ctx.db, 'DELETE FROM meetups WHERE id = ?', meetupId!).run();
@@ -261,15 +281,15 @@ export function calendarRoutes(router: Router<Ctx>): void {
   });
 
   router.add('PUT', '/api/calendars/:id/meetups/:meetupId/vote', async (ctx, { id, meetupId }) => {
-    const user = requireUser(ctx);
-    const answer = (await readJson(ctx.req)).answer;
+    requireUser(ctx);
+    const { answer, userId } = await readJson(ctx.req);
     if (answer !== null && answer !== 'yes' && answer !== 'no') throw bad('invalid_answer', 'Resposta non válida.', 'answer');
-    await membership(ctx, id!, user.id);
+    const target = await subject(ctx, id!, userId);
     await loadMeetup(ctx, id!, meetupId!);
     await (answer === null
-      ? stmt(ctx.db, 'DELETE FROM meetup_votes WHERE meetup_id = ? AND user_id = ?', meetupId!, user.id)
+      ? stmt(ctx.db, 'DELETE FROM meetup_votes WHERE meetup_id = ? AND user_id = ?', meetupId!, target)
       : stmt(ctx.db, 'INSERT INTO meetup_votes (meetup_id, user_id, answer) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET answer = excluded.answer',
-        meetupId!, user.id, answer)).run();
+        meetupId!, target, answer)).run();
     return { json: await loadMeetup(ctx, id!, meetupId!) };
   });
 }

@@ -101,51 +101,52 @@ function participantItem(r: ParticipantRow, now: Date): SummaryItem {
 
 const PRODUCT_COLS = `p.id, p.name, p.image_updated_at, p.archived_at, p.billing_day, ${pricesSql('p')} AS prices`;
 
+/**
+ * Regla 26: resumen personal. Sincroniza y lee en un único batch con dos consultas agregadas (sin N+1): una fila por
+ * participación (regla 9: solo las propias) y una por producto propio con sus tramos, pausas, partes activas y
+ * Σ de cargos por mes. Los meses facturados del participante son sus cargos con importe > 0 (no los condonados).
+ */
+export async function summaryOf(ctx: Ctx, userId: number): Promise<SummaryResponse> {
+  const { db } = ctx;
+  const now = ctx.now();
+  const pre = syncWrites(db, await readSync(db, userId, now), now);
+  const [parts, owned] = after(await db.batch([
+    ...pre,
+    // Pagado (regla 31): lo pagado a mano en cada cargo + lo abonado a favor (resto de adelantos, bajadas de precio,
+    // adelantos anulados) menos lo devuelto. Lo cubierto con saldo ya está en el abono: no se cuenta dos veces.
+    stmt(db, `SELECT ${PRODUCT_COLS}, s.kind, s.value, s.end_period,
+                     coalesce(sum(c.paid_cents - c.from_credit_cents), 0) + s.credit_cents AS paid,
+                     coalesce(sum(CASE WHEN c.paid_at IS NULL THEN c.amount_cents - c.paid_cents END), 0) AS owed,
+                     ${creditSql('s')} AS credit,
+                     count(CASE WHEN c.amount_cents > 0 THEN 1 END) AS months,
+                     min(CASE WHEN c.amount_cents > 0 THEN c.period END) AS since
+              FROM shares s JOIN products p ON p.id = s.product_id LEFT JOIN charges c ON c.share_id = s.id
+              WHERE s.user_id = ?1 GROUP BY s.id`, userId),
+    stmt(db, `SELECT ${PRODUCT_COLS}, p.start_period,
+                     (SELECT json_group_array(json_array(from_period, to_period)) FROM product_pauses pz WHERE pz.product_id = p.id) AS pauses,
+                     (SELECT json_group_array(json_array(kind, value)) FROM shares sa WHERE sa.product_id = p.id AND sa.end_period IS NULL) AS active,
+                     (SELECT coalesce(sum(c.amount_cents - c.paid_cents), 0) FROM charges c JOIN shares s ON s.id = c.share_id
+                      WHERE s.product_id = p.id AND c.paid_at IS NULL) AS receivable,
+                     (SELECT coalesce(sum(${creditSql('s')}), 0) FROM shares s WHERE s.product_id = p.id) AS credit,
+                     (SELECT json_group_array(json_array(period, total)) FROM (
+                        SELECT c.period, sum(c.amount_cents) AS total FROM charges c JOIN shares s ON s.id = c.share_id
+                        WHERE s.product_id = p.id GROUP BY c.period)) AS charged
+              FROM products p WHERE p.owner_id = ?1`, userId),
+  ]), pre) as [ParticipantRow[], OwnerRow[]];
+  const items = [...parts.map((r) => participantItem(r, now)), ...owned.map((r) => ownerItem(r, now))];
+  const totalPaid = items.reduce((n, i) => n + Math.max(0, i.paidCents), 0);
+  for (const i of items) i.spendBasisPoints = bp(Math.max(0, i.paidCents), totalPaid);
+  items.sort((a, b) => b.paidCents - a.paidCents || a.product.name.localeCompare(b.product.name, 'gl'));
+  const totals = items.reduce((t, i) => ({
+    paidCents: t.paidCents + i.paidCents, owedCents: t.owedCents + i.owedCents, receivableCents: t.receivableCents + i.receivableCents,
+    // Solo el saldo a favor propio (el de los participantes de mis productos es lo que debo yo).
+    creditCents: t.creditCents + (i.role === 'participant' ? i.creditCents : 0),
+  }), { paidCents: 0, owedCents: 0, receivableCents: 0, creditCents: 0 });
+  return { items, totals };
+}
+
 export function userRoutes(router: Router<Ctx>): void {
-  /**
-   * Regla 26: resumen personal. Sincroniza y lee en un único batch con dos consultas agregadas (sin N+1): una fila por
-   * participación (regla 9: solo las propias) y una por producto propio con sus tramos, pausas, partes activas y
-   * Σ de cargos por mes. Los meses facturados del participante son sus cargos con importe > 0 (no los condonados).
-   */
-  router.add('GET', '/api/me/summary', async (ctx) => {
-    const user = requireUser(ctx);
-    const { db } = ctx;
-    const now = ctx.now();
-    const pre = syncWrites(db, await readSync(db, user.id, now), now);
-    const [parts, owned] = after(await db.batch([
-      ...pre,
-      // Pagado (regla 31): lo pagado a mano en cada cargo + lo abonado a favor (resto de adelantos, bajadas de precio,
-      // adelantos anulados) menos lo devuelto. Lo cubierto con saldo ya está en el abono: no se cuenta dos veces.
-      stmt(db, `SELECT ${PRODUCT_COLS}, s.kind, s.value, s.end_period,
-                       coalesce(sum(c.paid_cents - c.from_credit_cents), 0) + s.credit_cents AS paid,
-                       coalesce(sum(CASE WHEN c.paid_at IS NULL THEN c.amount_cents - c.paid_cents END), 0) AS owed,
-                       ${creditSql('s')} AS credit,
-                       count(CASE WHEN c.amount_cents > 0 THEN 1 END) AS months,
-                       min(CASE WHEN c.amount_cents > 0 THEN c.period END) AS since
-                FROM shares s JOIN products p ON p.id = s.product_id LEFT JOIN charges c ON c.share_id = s.id
-                WHERE s.user_id = ?1 GROUP BY s.id`, user.id),
-      stmt(db, `SELECT ${PRODUCT_COLS}, p.start_period,
-                       (SELECT json_group_array(json_array(from_period, to_period)) FROM product_pauses pz WHERE pz.product_id = p.id) AS pauses,
-                       (SELECT json_group_array(json_array(kind, value)) FROM shares sa WHERE sa.product_id = p.id AND sa.end_period IS NULL) AS active,
-                       (SELECT coalesce(sum(c.amount_cents - c.paid_cents), 0) FROM charges c JOIN shares s ON s.id = c.share_id
-                        WHERE s.product_id = p.id AND c.paid_at IS NULL) AS receivable,
-                       (SELECT coalesce(sum(${creditSql('s')}), 0) FROM shares s WHERE s.product_id = p.id) AS credit,
-                       (SELECT json_group_array(json_array(period, total)) FROM (
-                          SELECT c.period, sum(c.amount_cents) AS total FROM charges c JOIN shares s ON s.id = c.share_id
-                          WHERE s.product_id = p.id GROUP BY c.period)) AS charged
-                FROM products p WHERE p.owner_id = ?1`, user.id),
-    ]), pre) as [ParticipantRow[], OwnerRow[]];
-    const items = [...parts.map((r) => participantItem(r, now)), ...owned.map((r) => ownerItem(r, now))];
-    const totalPaid = items.reduce((n, i) => n + Math.max(0, i.paidCents), 0);
-    for (const i of items) i.spendBasisPoints = bp(Math.max(0, i.paidCents), totalPaid);
-    items.sort((a, b) => b.paidCents - a.paidCents || a.product.name.localeCompare(b.product.name, 'gl'));
-    const totals = items.reduce((t, i) => ({
-      paidCents: t.paidCents + i.paidCents, owedCents: t.owedCents + i.owedCents, receivableCents: t.receivableCents + i.receivableCents,
-      // Solo el saldo a favor propio (el de los participantes de mis productos es lo que debo yo).
-      creditCents: t.creditCents + (i.role === 'participant' ? i.creditCents : 0),
-    }), { paidCents: 0, owedCents: 0, receivableCents: 0, creditCents: 0 });
-    return { json: { items, totals } satisfies SummaryResponse };
-  });
+  router.add('GET', '/api/me/summary', async (ctx) => ({ json: await summaryOf(ctx, requireUser(ctx).id) }));
 
   router.add('GET', '/api/me', async (ctx) => {
     const user = requireUser(ctx);

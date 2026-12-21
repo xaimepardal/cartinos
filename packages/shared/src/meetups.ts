@@ -55,13 +55,13 @@ export type CalendarDetail = {
 /** POST /calendars/:id/members (admin) InviteRequest → CalendarDetail (invita; regla 35) */
 /** PATCH /calendars/:id/members/:userId (admin) {isAdmin} → CalendarDetail. Sempre queda polo menos un admin. */
 /** DELETE /calendars/:id/members/:userId (admin, ou o propio para saír) → 204. Leva as súas marcas e votos. */
-/** PUT /calendars/:id/marks → 204. Só as propias; status null borra a marca. */
-export type SetMarksRequest = { days: Day[]; status: DayStatus | null };
+/** PUT /calendars/:id/marks → 204. status null borra a marca. `userId`: só o admin da app, para corrixir as doutro membro. */
+export type SetMarksRequest = { days: Day[]; status: DayStatus | null; userId?: number };
 /** POST /calendars/:id/meetups → 201 Meetup */
 export type CreateMeetupRequest = { day: Day; title?: string };
 /** DELETE /calendars/:id/meetups/:meetupId (admin ou quen a propuxo) → 204 */
-/** PUT /calendars/:id/meetups/:meetupId/vote → Meetup. null quita o voto. */
-export type VoteRequest = { answer: VoteAnswer | null };
+/** PUT /calendars/:id/meetups/:meetupId/vote → Meetup. null quita o voto. `userId`: coma nas marcas. */
+export type VoteRequest = { answer: VoteAnswer | null; userId?: number };
 
 const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 

@@ -44,29 +44,30 @@ async function checkP256(b64: string): Promise<void> {
   }
 }
 
+/** Página de avisos de `userId` anterior a ?before=. */
+export async function notificationPage(ctx: Ctx, userId: number): Promise<NotificationListResponse> {
+  const raw = ctx.url.searchParams.get('before');
+  if (raw !== null && !/^[1-9]\d{0,15}$/.test(raw)) throw new HttpError(400, 'invalid_before', 'Parámetro before non válido.', 'before');
+  const before = raw === null ? null : Number(raw);
+  const { db } = ctx;
+  const [page, unread] = await db.batch([
+    stmt(db, `SELECT id, kind, title, body, url, created_at, read_at FROM notifications
+              WHERE user_id = ?1 AND (?2 IS NULL OR id < ?2) ORDER BY id DESC LIMIT ?3`, userId, before, NOTIFICATIONS_PAGE + 1),
+    stmt(db, 'SELECT count(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL', userId),
+  ]);
+  const rows = page!.results as NotificationRow[];
+  const notifications: AppNotification[] = rows.slice(0, NOTIFICATIONS_PAGE).map((n) => ({
+    id: n.id, kind: n.kind, title: n.title, body: n.body, url: n.url, createdAt: n.created_at, read: n.read_at !== null,
+  }));
+  return {
+    notifications,
+    unread: (unread!.results[0] as { n: number }).n,
+    hasMore: rows.length > NOTIFICATIONS_PAGE,
+  };
+}
+
 export function notificationRoutes(router: Router<Ctx>): void {
-  router.add('GET', '/api/notifications', async (ctx) => {
-    const user = requireUser(ctx);
-    const raw = ctx.url.searchParams.get('before');
-    if (raw !== null && !/^[1-9]\d{0,15}$/.test(raw)) throw new HttpError(400, 'invalid_before', 'Parámetro before non válido.', 'before');
-    const before = raw === null ? null : Number(raw);
-    const { db } = ctx;
-    const [page, unread] = await db.batch([
-      stmt(db, `SELECT id, kind, title, body, url, created_at, read_at FROM notifications
-                WHERE user_id = ?1 AND (?2 IS NULL OR id < ?2) ORDER BY id DESC LIMIT ?3`, user.id, before, NOTIFICATIONS_PAGE + 1),
-      stmt(db, 'SELECT count(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL', user.id),
-    ]);
-    const rows = page!.results as NotificationRow[];
-    const notifications: AppNotification[] = rows.slice(0, NOTIFICATIONS_PAGE).map((n) => ({
-      id: n.id, kind: n.kind, title: n.title, body: n.body, url: n.url, createdAt: n.created_at, read: n.read_at !== null,
-    }));
-    const json: NotificationListResponse = {
-      notifications,
-      unread: (unread!.results[0] as { n: number }).n,
-      hasMore: rows.length > NOTIFICATIONS_PAGE,
-    };
-    return { json };
-  });
+  router.add('GET', '/api/notifications', async (ctx) => ({ json: await notificationPage(ctx, requireUser(ctx).id) }));
 
   router.add('POST', '/api/notifications/read', async (ctx) => {
     const user = requireUser(ctx);

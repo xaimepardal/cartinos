@@ -18,6 +18,7 @@ import {
   type ImportableCharge,
   type PotDetail,
   type PotListResponse,
+  type PotSummary,
   type PotVisibility,
   type Split,
   type TicketType,
@@ -178,24 +179,25 @@ export const revertCharges = (db: Db, where: string, ...params: unknown[]) =>
 export const ticketKeys = async (ctx: Ctx, where: string, ...params: unknown[]) =>
   (await all<{ id: number }>(ctx.db, `SELECT id FROM pot_expenses WHERE ticket_type IS NOT NULL AND ${where}`, ...params)).map((r) => ticketKey(r.id));
 
+/** Botes de `userId`; con `seesAll`, tamén o resto e como admin de todos (o admin da app). */
+export async function potsOf(ctx: Ctx, userId: number, seesAll: boolean): Promise<PotSummary[]> {
+  const rows = await all<{ id: number; name: string; visibility: PotVisibility; is_admin: number | null; members: number; balance: number }>(ctx.db,
+    `SELECT p.id, p.name, p.visibility, m.is_admin,
+            (SELECT count(*) FROM pot_members x WHERE x.pot_id = p.id) AS members,
+            coalesce((SELECT sum(amount_cents) FROM pot_expenses e WHERE e.pot_id = p.id AND e.paid_by = ?1), 0)
+              - coalesce((SELECT sum(s.amount_cents) FROM pot_splits s JOIN pot_expenses e ON e.id = s.expense_id WHERE e.pot_id = p.id AND s.user_id = ?1), 0) AS balance
+     FROM pots p LEFT JOIN pot_members m ON m.pot_id = p.id AND m.user_id = ?1
+     WHERE m.user_id IS NOT NULL OR ?2 ORDER BY m.user_id IS NULL, p.name COLLATE NOCASE, p.id`,
+    userId, seesAll ? 1 : 0);
+  return rows.map((r) => ({
+    id: r.id, name: r.name, visibility: r.visibility, isAdmin: r.is_admin === 1 || seesAll, members: r.members, balanceCents: r.balance,
+  }));
+}
+
 export function potRoutes(router: Router<Ctx>): void {
   router.add('GET', '/api/pots', async (ctx) => {
     const user = requireUser(ctx);
-    // O admin da app ve todos os botes.
-    const rows = await all<{ id: number; name: string; visibility: PotVisibility; is_admin: number | null; members: number; balance: number }>(ctx.db,
-      `SELECT p.id, p.name, p.visibility, m.is_admin,
-              (SELECT count(*) FROM pot_members x WHERE x.pot_id = p.id) AS members,
-              coalesce((SELECT sum(amount_cents) FROM pot_expenses e WHERE e.pot_id = p.id AND e.paid_by = ?1), 0)
-                - coalesce((SELECT sum(s.amount_cents) FROM pot_splits s JOIN pot_expenses e ON e.id = s.expense_id WHERE e.pot_id = p.id AND s.user_id = ?1), 0) AS balance
-       FROM pots p LEFT JOIN pot_members m ON m.pot_id = p.id AND m.user_id = ?1
-       WHERE m.user_id IS NOT NULL OR ?2 ORDER BY m.user_id IS NULL, p.name COLLATE NOCASE, p.id`,
-      user.id, ctx.isAdmin ? 1 : 0);
-    const json: PotListResponse = {
-      pots: rows.map((r) => ({
-        id: r.id, name: r.name, visibility: r.visibility, isAdmin: r.is_admin === 1 || ctx.isAdmin, members: r.members, balanceCents: r.balance,
-      })),
-    };
-    return { json };
+    return { json: { pots: await potsOf(ctx, user.id, ctx.isAdmin) } satisfies PotListResponse };
   });
 
   router.add('POST', '/api/pots', async (ctx) => {

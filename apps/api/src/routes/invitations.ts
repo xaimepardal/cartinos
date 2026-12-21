@@ -6,6 +6,7 @@ import {
   priceAt,
   shareAmountCents,
   type AcceptInvitationResponse,
+  type AdminInvitation,
   type Invitation,
   type InvitationListResponse,
   type PendingInvite,
@@ -71,7 +72,7 @@ export async function inviteToGroup(ctx: Ctx, type: GroupType, id: number, name:
 type InvitationRow = {
   id: number; user_id: number; invited_by: number; from_username: string; from_avatar: string | null; name: string;
   product_id: number | null; calendar_id: number | null; pot_id: number | null; owner_id: number | null;
-  share_kind: ShareKind; share_value: number; billing_day: number; start_period: string; prices: string;
+  share_kind: ShareKind; share_value: number; billing_day: number; start_period: string; prices: string; created_at: string;
 };
 const INVITATION_SQL = `SELECT i.*, f.username AS from_username, f.avatar_updated_at AS from_avatar, coalesce(p.name, c.name, b.name) AS name,
     p.owner_id, p.billing_day, p.start_period, ${pricesSql('p')} AS prices
@@ -94,6 +95,14 @@ function toInvitation(r: InvitationRow, now: Date): Invitation {
     share: type !== 'product' ? null
       : { monthlyCents: shareAmountCents(priceAt(parsePrices(r.prices), startOf(r, now)), r.share_kind, r.share_value), billingDay: r.billing_day },
   };
+}
+
+/** Pendentes que recibiu ou enviou `userId`, para o admin. */
+export async function adminInvitationsOf(ctx: Ctx, userId: number): Promise<AdminInvitation[]> {
+  const rows = await all<InvitationRow & UserRow>(ctx.db,
+    `SELECT x.*, u.username, u.avatar_updated_at FROM (${INVITATION_SQL}) x JOIN users u ON u.id = x.user_id
+     WHERE x.user_id = ?1 OR x.invited_by = ?1 ORDER BY x.id DESC LIMIT 100`, userId);
+  return rows.map((r) => ({ ...toInvitation(r, ctx.now()), to: toUserPublic({ ...r, id: r.user_id }), createdAt: r.created_at }));
 }
 
 const invitationNotFound = () => notFound('Esta invitación xa non está dispoñible.');
@@ -155,7 +164,7 @@ export function invitationRoutes(router: Router<Ctx>): void {
       const type = typeOf(r);
       const manages = type === 'product'
         ? r.owner_id === user.id || ctx.isAdmin
-        : (type === 'pot' && ctx.isAdmin) || await first(db,
+        : ctx.isAdmin || await first(db,
           `SELECT 1 FROM ${GROUPS[type].members} WHERE ${GROUPS[type].col} = ? AND user_id = ? AND is_admin = 1`, r[GROUPS[type].col]!, user.id) !== null;
       if (!manages) throw invitationNotFound();
     }

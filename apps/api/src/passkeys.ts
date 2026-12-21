@@ -76,8 +76,8 @@ function attestedId(authData: Uint8Array): string | null {
   return authData.length >= 55 + len ? base64url(authData.subarray(55, 55 + len)) : null;
 }
 
-type PasskeyRow = { id: number; name: string; created_at: string; last_used_at: string | null };
-const toPasskey = (r: PasskeyRow): Passkey => ({ id: r.id, name: r.name, createdAt: r.created_at, lastUsedAt: r.last_used_at });
+export type PasskeyRow = { id: number; name: string; created_at: string; last_used_at: string | null };
+export const toPasskey = (r: PasskeyRow): Passkey => ({ id: r.id, name: r.name, createdAt: r.created_at, lastUsedAt: r.last_used_at });
 const COLS = 'id, name, created_at, last_used_at';
 
 export function passkeyRoutes(router: Router<Ctx>): void {
