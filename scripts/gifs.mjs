@@ -356,8 +356,9 @@ let vpnProduct;
   const ana = await browser.newContext({ storageState: sessions.ana });
   const p = await api(ana, 'POST', '/api/products', {
     name: 'Servidor da casa', monthlyCostCents: 900, billingDay: 1,
-    shares: [ids.bruno, ids.carla].map((userId) => ({ userId, kind: 'fixed', value: 300 })),
+    shares: ['bruno', 'carla'].map((username) => ({ userId: ids[username], username, kind: 'fixed', value: 300 })),
   });
+  await acceptAll('bruno', 'carla');
   vpnProduct = `/product?id=${p.id}`;
   await scene('administradores', 'ana', async (page) => {
     await page.ready(vpnProduct);

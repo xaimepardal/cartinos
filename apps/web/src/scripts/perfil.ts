@@ -6,9 +6,9 @@ import {
   type UpdateMeResponse,
   type UserPublic,
 } from '@colegas/shared';
-import { hasEmail, initAccess } from './perfil-acceso.ts';
+import { initAccess } from './perfil-acceso.ts';
 import { disablePush, initPush } from './push.ts';
-import { $, api, confirmDialog, handleError, HttpError, loadMe, processImage, setAppBarUser, setFieldError, toast, userAvatar } from '../lib/ui.ts';
+import { $, api, handleError, HttpError, loadMe, processImage, setAppBarUser, setFieldError, toast, userAvatar } from '../lib/ui.ts';
 
 const usernameInput = $<HTMLInputElement>('#username');
 const usernameSave = $<HTMLButtonElement>('#username-save');
@@ -111,7 +111,6 @@ const leave = async () => {
 };
 
 $('#logout').addEventListener('click', async () => {
-  if (!hasEmail() && !(await confirmDialog($<HTMLDialogElement>('#logout-dialog')))) return;
   await leave();
   try {
     await api<void>('POST', '/auth/logout');

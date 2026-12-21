@@ -18,7 +18,6 @@ const FILTERS: { label: string; test: (u: AdminUser) => boolean }[] = [
   { label: 'Todos', test: () => true },
   { label: 'Con débeda', test: (u) => u.totals.owesCents > 0 },
   { label: 'Administradores', test: (u) => u.isAdmin },
-  { label: 'Sen email', test: (u) => u.email === null },
   { label: 'Desactivados', test: (u) => u.disabled },
 ];
 

@@ -10,7 +10,7 @@ if (!existsSync('apps/api/.dev.vars')) {
 }
 // wrangler exige que exista el directorio de assets; en desarrollo las páginas las sirve astro dev.
 mkdirSync('apps/web/dist', { recursive: true });
-execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'colegas-app', '--local', ...config], { stdio: 'inherit' });
+execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'colegas-app-eu', '--local', ...config], { stdio: 'inherit' });
 
 startMailServer();
 const mail = ['--var', 'RESEND_API_KEY:dev', '--var', `RESEND_API_URL:http://127.0.0.1:${MAIL_PORT}`];

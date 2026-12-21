@@ -4,11 +4,14 @@ import type { CalendarDetail } from '@colegas/shared';
 import { startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;
-let xaime: Client, andrea: Client, juan: Client;
+let root: Client, xaime: Client, andrea: Client, juan: Client;
 let ids: { xaime: number; andrea: number; juan: number };
 
 beforeEach(async () => {
   env = startTestApp('2026-12-15T12:00:00Z');
+  // O primeiro usuario é o admin da app, que ve calquera calendario.
+  root = env.client();
+  await root.register('root');
   [xaime, andrea, juan] = [env.client(), env.client(), env.client()];
   ids = {
     xaime: (await xaime.register('xaime')).id,
@@ -108,12 +111,37 @@ test('copia de seguridade: as quedadas van e volven', async () => {
   const { id } = await create();
   await andrea.put(`/api/calendars/${id}/marks`, { days: ['2026-12-20'], status: 'free' });
   await andrea.post(`/api/calendars/${id}/meetups`, { day: '2026-12-20', title: 'Cea' });
-  const backup = (await xaime.post('/api/admin/backups')).json;
+  const backup = (await root.post('/api/admin/backups')).json;
   const counts = async () => Promise.all(['calendars', 'calendar_members', 'calendar_marks', 'meetups', 'meetup_votes']
     .map(async (t) => (await env.db.prepare(`SELECT count(*) AS n FROM ${t}`).first<{ n: number }>())!.n));
   const before = await counts();
   assert.deepEqual(before, [1, 2, 1, 1, 1]);
   await env.db.prepare('DELETE FROM calendars').run();
-  assert.equal((await xaime.post(`/api/admin/backups/${backup.id}/restore`)).status, 204);
+  assert.equal((await root.post(`/api/admin/backups/${backup.id}/restore`)).status, 204);
   assert.deepEqual(await counts(), before);
+});
+
+test('o admin da app ve e corrixe calquera calendario, tamén as marcas e votos doutros', async () => {
+  const { id } = await create();
+  const m = (await xaime.post(`/api/calendars/${id}/meetups`, { day: '2026-12-24' })).json;
+  const url = `/api/calendars/${id}`;
+  const seen: CalendarDetail = (await root.get(url)).json;
+  assert.deepEqual([seen.isAdmin, seen.members.length], [true, 2]);
+  assert.equal((await root.get('/api/calendars')).json.calendars.length, 0, 'non sae na súa lista');
+
+  assert.equal((await root.put(`${url}/marks`, { days: ['2026-12-20'], status: 'busy', userId: ids.andrea })).status, 204);
+  assert.deepEqual((await root.put(`${url}/meetups/${m.id}/vote`, { answer: 'no', userId: ids.andrea })).json.no, [ids.andrea]);
+  assert.deepEqual((await andrea.get(url)).json.marks, [{ userId: ids.andrea, day: '2026-12-20', status: 'busy' }]);
+  // Só a membros; sen userId serían as súas, e non é membro.
+  assert.equal((await root.put(`${url}/marks`, { days: ['2026-12-20'], status: 'busy', userId: ids.juan })).status, 404);
+  assert.equal((await root.put(`${url}/marks`, { days: ['2026-12-20'], status: 'busy' })).status, 404);
+  assert.equal((await root.post(`${url}/meetups`, { day: '2026-12-24' })).status, 404);
+  // O admin do calendario non toca os doutros.
+  assert.equal((await xaime.put(`${url}/marks`, { days: ['2026-12-20'], status: null, userId: ids.andrea })).status, 403);
+  assert.equal((await xaime.put(`${url}/meetups/${m.id}/vote`, { answer: 'yes', userId: ids.andrea })).status, 403);
+
+  assert.equal((await root.patch(url, { name: 'Outra' })).json.name, 'Outra');
+  assert.equal((await root.del(`${url}/meetups/${m.id}`)).status, 204);
+  assert.equal((await root.del(`${url}/members/${ids.andrea}`)).status, 204);
+  assert.equal((await root.del(url)).status, 204);
 });

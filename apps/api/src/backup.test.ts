@@ -323,6 +323,17 @@ test('cron: copia auto solo a las 03:00 de Madrid, una por día, y conserva 14',
   assert.equal((await list())[0]!.createdAt, '2027-07-01T01:10:00.000Z');
 });
 
+test('cron: ninguna copia pasa de 30 días', async () => {
+  env.clock.now = new Date('2026-12-15T12:00:00Z');
+  assert.equal((await admin.post('/api/admin/backups')).status, 201);
+  env.clock.now = new Date('2027-01-13T02:05:00Z');
+  await env.cron();
+  assert.deepEqual((await list()).map((b) => b.kind), ['auto', 'manual']);
+  env.clock.now = new Date('2027-01-14T02:05:00Z');
+  await env.cron();
+  assert.deepEqual((await list()).map((b) => b.kind), ['auto', 'auto']);
+});
+
 test('sin binding BACKUPS: 503', async () => {
   delete env.env.BACKUPS;
   const r = await admin.get('/api/admin/backups');

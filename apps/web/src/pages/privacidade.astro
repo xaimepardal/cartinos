@@ -1,33 +1,178 @@
 ---
 import App from '../layouts/App.astro';
+
+// Fóra do repo (público): apps/web/.env. `npm run deploy` falla se faltan.
+const controller = import.meta.env.PRIVACY_CONTROLLER;
+const email = import.meta.env.PRIVACY_EMAIL;
+if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
+  throw new Error('Faltan PRIVACY_CONTROLLER e PRIVACY_EMAIL en apps/web/.env');
+}
 ---
 
-<App title="Privacidade" back="/" noAvatar>
-  <article class="stack">
-    <h2 class="headline">Privacidade</h2>
+<App title="Política de privacidade" back="/" noAvatar>
+  <article class="prose">
+    <h1 class="headline">Política de privacidade de Colegas</h1>
+    <p>Última actualización: 22 de decembro de 2026 · <a href="#es">En castellano</a></p>
 
-    <h3 class="section-title">Que gardamos</h3>
-    <ul class="body-medium">
-      <li>O teu <strong>email</strong>, só para entrar. Os demais usuarios non o ven; os administradores si.</li>
-      <li>O teu <strong>nome de usuario</strong> e <strong>foto</strong>, que ven os demais usuarios.</li>
-      <li>O que apuntas: produtos, pagos, calendarios, botes e tickets. Veno as persoas coas que o compartes e os administradores. Os administradores dunha subscrición ven e xestionan o que debe e pagou cada quen nela.</li>
-      <li>As sesións abertas (con data de uso e navegador), as claves públicas das túas passkeys e, se activas os avisos, a dirección de envío do teu dispositivo.</li>
-      <li>Se un administrador dunha subscrición cha dá, a túa configuración de VPN nela, cifrada. El pode cambiala ou borrala; as notas e ligazóns tamén as ve.</li>
+    <h2>Quen é o responsable</h2>
+    <p>{controller ?? '(sen configurar)'}, España. Contacto: <a href={`mailto:${email}`}>{email ?? '(sen configurar)'}</a>.</p>
+
+    <h2>Que datos tratamos</h2>
+    <ul>
+      <li><strong>Conta:</strong> nome de usuario, email, claves de acceso (a parte pública das passkeys) e, se a pos, a foto.</li>
+      <li><strong>O que apuntas na app:</strong> subscricións, partes, débedas e pagos; gastos de botes e os seus tickets; calendarios, días libres ou ocupados, propostas e votos; convites.</li>
+      <li><strong>Avisos:</strong> o historial e, se activas os avisos push, o identificador do teu dispositivo.</li>
+      <li><strong>VPN:</strong> se che configuran unha, a configuración, as notas e as ligazóns, cifradas.</li>
+      <li><strong>Datos técnicos:</strong> sesións abertas (data de uso e navegador), enderezo IP e rexistros das peticións.</li>
     </ul>
-    <p class="body-medium">Non hai publicidade nin analítica, nin se venden datos.</p>
+    <p>Danos estes datos ti, ou outros membros cando te inclúen nun gasto, nunha subscrición ou nun calendario. Os pagos só se anotan: a app non move cartos nin pide datos bancarios. Non subas tickets con datos que non queiras compartir.</p>
 
-    <h3 class="section-title">Con quen se comparte</h3>
-    <ul class="body-medium">
-      <li><strong>Cloudflare</strong>, onde está aloxada a app.</li>
-      <li><strong>Resend</strong>, que envía os emails de acceso.</li>
-      <li>O servizo de avisos do teu navegador (Google, Apple ou Mozilla), se os activas. O contido vai cifrado.</li>
+    <h2>Para que e con que base legal</h2>
+    <ul>
+      <li><strong>Prestar o servizo</strong> (conta, gastos, calendarios, avisos dentro da app e emails de acceso): execución do contrato contigo. Sen nome de usuario e email non podes ter conta.</li>
+      <li><strong>Avisos push:</strong> o teu consentimento, que podes retirar no perfil.</li>
+      <li><strong>Seguridade, copias e resolución de fallos:</strong> interese lexítimo en protexer o servizo.</li>
+    </ul>
+    <p>Non hai publicidade, analítica, elaboración de perfís nin decisións automatizadas, e non vendemos datos.</p>
+
+    <h2>Quen os ve</h2>
+    <ul>
+      <li><strong>Outros membros:</strong> o teu nome de usuario e a foto, e o que compartes con eles. O email non o ven. Nunha subscrición, o propietario e os administradores que se nomeen ven e xestionan o que debe e pagou cada un, e poñen, cambian ou borran a VPN de cada persoa e ven as súas notas e ligazóns; os demais só ven a súa parte. Nun bote privado cada un ve o seu; nun público, todos ven todo. Nun calendario, todos ven os días e os votos.</li>
+      <li><strong>O administrador da app:</strong> pode ver e corrixir todo, tamén os emails e os botes privados, agás o ficheiro da VPN doutra persoa, que a app non lle mostra a el nin aos administradores da subscrición.</li>
+      <li><strong>Provedores:</strong> Cloudflare (aloxamento, base de datos, ficheiros e copias), Resend (envío de emails) e, se activas os avisos push, o servizo do teu navegador (Google, Apple, Mozilla ou Microsoft), que recibe o contido cifrado.</li>
+    </ul>
+    <h2>Onde están os datos</h2>
+    <p>Servizos de Cloudflare que <strong>almacenan os datos na UE</strong>:</p>
+    <ul>
+      <li><strong>D1:</strong> a base de datos (conta, gastos, calendarios e avisos).</li>
+      <li><strong>R2:</strong> as fotos de perfil e os tickets.</li>
+      <li><strong>KV:</strong> as copias de seguridade e o rexistro de contas eliminadas. Pode haber copias temporais en caché fóra da UE.</li>
+    </ul>
+    <p>Servizos de Cloudflare que <strong>poden tratar datos fóra da UE</strong>:</p>
+    <ul>
+      <li><strong>Workers e a rede de Cloudflare:</strong> executan a app e reciben as peticións (enderezo IP e contido), normalmente no centro de datos máis próximo a ti.</li>
+      <li><strong>Workers Logs:</strong> os rexistros técnicos.</li>
+      <li><strong>Email Routing:</strong> reenvía as mensaxes que mandas ao email de contacto.</li>
+    </ul>
+    <p>Fóra de Cloudflare, Resend garda en Estados Unidos o teu email e os envíos, e os servizos de avisos push tamén poden tratar datos fóra da UE.</p>
+    <p>Cloudflare e Resend están adheridos ao Marco de Privacidade de Datos UE-EE. UU. e aplican as cláusulas contractuais tipo da Comisión Europea. Podes consultar esas garantías en <a href="https://www.cloudflare.com/trust-hub/gdpr/" rel="noopener noreferrer">Cloudflare</a> e <a href="https://resend.com/legal/dpa" rel="noopener noreferrer">Resend</a>.</p>
+
+    <h2>Canto tempo os gardamos</h2>
+    <ul>
+      <li><strong>Conta e contido:</strong> mentres teñas a conta.</li>
+      <li><strong>VPN:</strong> ata que a borran, saes da subscrición ou eliminas a conta.</li>
+      <li><strong>Sesións:</strong> ata que as pechas ou pasan 400 días sen uso.</li>
+      <li><strong>Códigos de acceso:</strong> 24 horas.</li>
+      <li><strong>Avisos:</strong> os lidos, 180 días; como máximo, os 500 máis recentes.</li>
+      <li><strong>Rexistros técnicos:</strong> 7 días como máximo.</li>
+      <li><strong>Copias de seguridade:</strong> 30 días como máximo.</li>
     </ul>
 
-    <h3 class="section-title">Canto tempo</h3>
-    <p class="body-medium">
-      Mentres teñas conta. Os códigos de acceso bórranse ás 24 horas. As copias de seguridade automáticas gárdanse 14 días; as que fai a man un administrador, ata que as borra.
-    </p>
-    <p class="body-medium">Podes <a href="/eliminar-conta">eliminar a túa conta</a> cando queiras.</p>
-    <p class="body-medium">Para calquera dúbida, escribe ao contacto que aparece na ficha de Colegas en Google Play.</p>
+    <h2>Eliminar a conta</h2>
+    <p>Podes facelo ti no perfil ou seguindo <a href="/eliminar-conta">estas instrucións</a>. É inmediato: bórranse o email, o nome, a foto, as claves de acceso, as sesións, os avisos, a VPN, os teus días e votos, e os calendarios e botes nos que estabas só.</p>
+    <p>Para non descadrar as contas dos demais, consérvanse sen o teu nome («Usuario eliminado») as subscricións, os cargos, os pagos, os gastos, os tickets compartidos e as quedadas que propuxeches. Os avisos que xa recibiron outros poden seguir mencionándote ata que se borren.</p>
+    <p>Os teus datos seguen ademais nas copias de seguridade de toda a aplicación durante 30 días como máximo. Se nese prazo hai que restaurar unha, a túa conta vólvese eliminar: para iso gardamos eses 30 días só o seu identificador interno e a data de alta.</p>
+
+    <h2>Os teus dereitos</h2>
+    <p>Podes pedir acceso, rectificación, supresión, portabilidade, limitación ou oposición escribindo a <a href={`mailto:${email}`}>{email ?? '(sen configurar)'}</a>. Respondemos nun mes. Se cres que non tratamos ben os teus datos, podes reclamar ante a <a href="https://www.aepd.es" rel="noopener noreferrer">Axencia Española de Protección de Datos</a>.</p>
+
+    <h2>Seguridade</h2>
+    <p>As conexións van cifradas (HTTPS), as sesións gárdanse como resumo criptográfico e a configuración da VPN, cifrada.</p>
+
+    <h2>Código aberto</h2>
+    <p>Colegas é software de código aberto (licenza MIT). Podes ver como trata os datos en <a href="https://github.com/xaimepardal/colegas-app" rel="noopener noreferrer">github.com/xaimepardal/colegas-app</a>.</p>
+
+    <h2>Cookies</h2>
+    <p>Só unha, <code>colegas_session</code>, necesaria para manter a sesión. O navegador garda ademais o tema e se xa che ofrecemos os avisos ou unha passkey.</p>
+
+    <h2>Menores</h2>
+    <p>Para usar Colegas hai que ter 14 anos ou máis.</p>
+
+    <h2>Cambios</h2>
+    <p>Se cambiamos algo importante, avisaremos na app antes de aplicalo.</p>
+  </article>
+
+  <hr class="prose-divider" />
+
+  <article class="prose" id="es" lang="es">
+    <h1 class="headline">Política de privacidad de Colegas</h1>
+    <p>Última actualización: 22 de diciembre de 2026</p>
+
+    <h2>Quién es el responsable</h2>
+    <p>{controller ?? '(sin configurar)'}, España. Contacto: <a href={`mailto:${email}`}>{email ?? '(sin configurar)'}</a>.</p>
+
+    <h2>Qué datos tratamos</h2>
+    <ul>
+      <li><strong>Cuenta:</strong> nombre de usuario, email, claves de acceso (la parte pública de las passkeys) y, si la pones, la foto.</li>
+      <li><strong>Lo que apuntas en la app:</strong> suscripciones, partes, deudas y pagos; gastos de botes y sus tickets; calendarios, días libres u ocupados, propuestas y votos; invitaciones.</li>
+      <li><strong>Avisos:</strong> el historial y, si activas los avisos push, el identificador de tu dispositivo.</li>
+      <li><strong>VPN:</strong> si te configuran una, la configuración, las notas y los enlaces, cifrados.</li>
+      <li><strong>Datos técnicos:</strong> sesiones abiertas (fecha de uso y navegador), dirección IP y registros de las peticiones.</li>
+    </ul>
+    <p>Estos datos nos los das tú, u otros miembros cuando te incluyen en un gasto, una suscripción o un calendario. Los pagos solo se anotan: la app no mueve dinero ni pide datos bancarios. No subas tickets con datos que no quieras compartir.</p>
+
+    <h2>Para qué y con qué base legal</h2>
+    <ul>
+      <li><strong>Prestar el servicio</strong> (cuenta, gastos, calendarios, avisos dentro de la app y emails de acceso): ejecución del contrato contigo. Sin nombre de usuario y email no puedes tener cuenta.</li>
+      <li><strong>Avisos push:</strong> tu consentimiento, que puedes retirar en el perfil.</li>
+      <li><strong>Seguridad, copias y resolución de fallos:</strong> interés legítimo en proteger el servicio.</li>
+    </ul>
+    <p>No hay publicidad, analítica, elaboración de perfiles ni decisiones automatizadas, y no vendemos datos.</p>
+
+    <h2>Quién los ve</h2>
+    <ul>
+      <li><strong>Otros miembros:</strong> tu nombre de usuario y la foto, y lo que compartes con ellos. El email no lo ven. En una suscripción, el propietario y los administradores que se nombren ven y gestionan lo que debe y pagó cada uno, y ponen, cambian o borran la VPN de cada persona y ven sus notas y enlaces; los demás solo ven su parte. En un bote privado cada uno ve lo suyo; en uno público, todos ven todo. En un calendario, todos ven los días y los votos.</li>
+      <li><strong>El administrador de la app:</strong> puede ver y corregir todo, también los emails y los botes privados, salvo el archivo de la VPN de otra persona, que la app no le muestra a él ni a los administradores de la suscripción.</li>
+      <li><strong>Proveedores:</strong> Cloudflare (alojamiento, base de datos, archivos y copias), Resend (envío de emails) y, si activas los avisos push, el servicio de tu navegador (Google, Apple, Mozilla o Microsoft), que recibe el contenido cifrado.</li>
+    </ul>
+    <h2>Dónde están los datos</h2>
+    <p>Servicios de Cloudflare que <strong>almacenan los datos en la UE</strong>:</p>
+    <ul>
+      <li><strong>D1:</strong> la base de datos (cuenta, gastos, calendarios y avisos).</li>
+      <li><strong>R2:</strong> las fotos de perfil y los tickets.</li>
+      <li><strong>KV:</strong> las copias de seguridad y el registro de cuentas eliminadas. Puede haber copias temporales en caché fuera de la UE.</li>
+    </ul>
+    <p>Servicios de Cloudflare que <strong>pueden tratar datos fuera de la UE</strong>:</p>
+    <ul>
+      <li><strong>Workers y la red de Cloudflare:</strong> ejecutan la app y reciben las peticiones (dirección IP y contenido), normalmente en el centro de datos más cercano a ti.</li>
+      <li><strong>Workers Logs:</strong> los registros técnicos.</li>
+      <li><strong>Email Routing:</strong> reenvía los mensajes que mandas al email de contacto.</li>
+    </ul>
+    <p>Fuera de Cloudflare, Resend guarda en Estados Unidos tu email y los envíos, y los servicios de avisos push también pueden tratar datos fuera de la UE.</p>
+    <p>Cloudflare y Resend están adheridos al Marco de Privacidad de Datos UE-EE. UU. y aplican las cláusulas contractuales tipo de la Comisión Europea. Puedes consultar esas garantías en <a href="https://www.cloudflare.com/trust-hub/gdpr/" rel="noopener noreferrer">Cloudflare</a> y <a href="https://resend.com/legal/dpa" rel="noopener noreferrer">Resend</a>.</p>
+
+    <h2>Cuánto tiempo los guardamos</h2>
+    <ul>
+      <li><strong>Cuenta y contenido:</strong> mientras tengas la cuenta.</li>
+      <li><strong>VPN:</strong> hasta que la borran, sales de la suscripción o eliminas la cuenta.</li>
+      <li><strong>Sesiones:</strong> hasta que las cierras o pasan 400 días sin uso.</li>
+      <li><strong>Códigos de acceso:</strong> 24 horas.</li>
+      <li><strong>Avisos:</strong> los leídos, 180 días; como máximo, los 500 más recientes.</li>
+      <li><strong>Registros técnicos:</strong> 7 días como máximo.</li>
+      <li><strong>Copias de seguridad:</strong> 30 días como máximo.</li>
+    </ul>
+
+    <h2>Eliminar la cuenta</h2>
+    <p>Puedes hacerlo tú en el perfil o siguiendo <a href="/eliminar-conta">estas instrucciones</a>. Es inmediato: se borran el email, el nombre, la foto, las claves de acceso, las sesiones, los avisos, la VPN, tus días y votos, y los calendarios y botes en los que estabas solo.</p>
+    <p>Para no descuadrar las cuentas de los demás, se conservan sin tu nombre («Usuario eliminado») las suscripciones, los cargos, los pagos, los gastos, los tickets compartidos y las quedadas que propusiste. Los avisos que ya recibieron otros pueden seguir mencionándote hasta que se borren.</p>
+    <p>Tus datos siguen además en las copias de seguridad de toda la aplicación durante 30 días como máximo. Si en ese plazo hay que restaurar una, tu cuenta se vuelve a eliminar: para eso guardamos esos 30 días solo su identificador interno y la fecha de alta.</p>
+
+    <h2>Tus derechos</h2>
+    <p>Puedes pedir acceso, rectificación, supresión, portabilidad, limitación u oposición escribiendo a <a href={`mailto:${email}`}>{email ?? '(sin configurar)'}</a>. Respondemos en un mes. Si crees que no tratamos bien tus datos, puedes reclamar ante la <a href="https://www.aepd.es" rel="noopener noreferrer">Agencia Española de Protección de Datos</a>.</p>
+
+    <h2>Seguridad</h2>
+    <p>Las conexiones van cifradas (HTTPS), las sesiones se guardan como resumen criptográfico y la configuración de la VPN, cifrada.</p>
+
+    <h2>Código abierto</h2>
+    <p>Colegas es software de código abierto (licencia MIT). Puedes ver cómo trata los datos en <a href="https://github.com/xaimepardal/colegas-app" rel="noopener noreferrer">github.com/xaimepardal/colegas-app</a>.</p>
+
+    <h2>Cookies</h2>
+    <p>Solo una, <code>colegas_session</code>, necesaria para mantener la sesión. El navegador guarda además el tema y si ya te ofrecimos los avisos o una passkey.</p>
+
+    <h2>Menores</h2>
+    <p>Para usar Colegas hay que tener 14 años o más.</p>
+
+    <h2>Cambios</h2>
+    <p>Si cambiamos algo importante, avisaremos en la app antes de aplicarlo.</p>
   </article>
 </App>

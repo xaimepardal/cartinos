@@ -4,7 +4,6 @@ import { h, parseServerDate, relativeTime } from './ui.ts';
 export function userChips(u: AdminUser): HTMLElement[] {
   const chips: HTMLElement[] = [];
   if (u.isAdmin) chips.push(h('span', { class: 'chip chip--plain chip--small chip--success' }, 'Admin'));
-  if (u.email === null) chips.push(h('span', { class: 'chip chip--plain chip--small', title: 'Sen email non pode volver entrar' }, 'Sen email'));
   if (u.disabled) chips.push(h('span', { class: 'chip chip--plain chip--small chip--error' }, 'Desactivado'));
   if (u.hidden) chips.push(h('span', { class: 'chip chip--plain chip--small', title: 'Non sae nas buscas nin se pode invitar' }, 'Sen invitacións'));
   chips.push(
