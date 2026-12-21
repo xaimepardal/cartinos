@@ -11,12 +11,12 @@
       "binding": "DB",
       "database_name": "colegas-app",
       // `npx wrangler d1 create colegas-app` y pega aquí el id.
-      "database_id": "3289990a-49a1-4660-8529-1b83cae9d7bc",
+      "database_id": "c597dde9-c522-4e49-ae35-b89473131a5a",
       "migrations_dir": "migrations"
     }
   ],
   // Copias de seguridad (regla 22). `npx wrangler kv namespace create BACKUPS` y pega aquí el id (en local no hace falta).
-  "kv_namespaces": [{ "binding": "BACKUPS", "id": "d7338c4653b644c1968a7fd6db90cdf6" }],
+  "kv_namespaces": [{ "binding": "BACKUPS", "id": "f07787e40eec4ee68e39cbb3712d1a60" }],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "colegas-app-files" }],
   "assets": {
     "directory": "../web/dist",
