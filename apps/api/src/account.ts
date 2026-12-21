@@ -1,6 +1,7 @@
 // Regla 34: eliminar la cuenta. La fila de `users` queda anonimizada: los cargos y gastos de los demás la referencian.
 import { addMonths, lastDuePeriod, normalizeUsername, periodOf, type DeleteAccountRequest } from '@colegas/shared';
 import { sessionCookie } from './auth.ts';
+import type { Kv } from './backup.ts';
 import { requireUser, type Ctx } from './context.ts';
 import { newHandle } from './crypto.ts';
 import { all, first, stmt, type Db, type Stmt } from './d1.ts';
@@ -73,6 +74,35 @@ export function eraseStatements(db: Db, userIds: number[], now: Date): Stmt[] {
   ];
 }
 
+/**
+ * Cuentas eliminadas, también en KV (solo id y fecha de alta, 30 días como las copias): `users.deleted_at` se pierde si se
+ * restaura en una BD nueva. La fecha de alta distingue a otra persona con el mismo id.
+ */
+const DELETED_PREFIX = 'deleted:';
+const DELETED_TTL_S = 30 * 24 * 3600;
+export const userKey = (u: { id: number; created_at: string }): string => `${u.id}:${u.created_at}`;
+
+export async function deletedKeys(db: Db, kv: Kv): Promise<Set<string>> {
+  const keys = new Set((await all<{ id: number; created_at: string }>(db, 'SELECT id, created_at FROM users WHERE deleted_at IS NOT NULL')).map(userKey));
+  let cursor: string | undefined;
+  do {
+    const page = await kv.list(cursor ? { prefix: DELETED_PREFIX, cursor } : { prefix: DELETED_PREFIX });
+    for (const k of page.keys) keys.add(k.name.slice(DELETED_PREFIX.length));
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return keys;
+}
+
+/** Después del borrado: apuntada antes, un batch fallido dejaría en la lista una cuenta viva. */
+async function rememberDeleted(db: Db, kv: Kv, id: number): Promise<void> {
+  try {
+    const user = await first<{ id: number; created_at: string }>(db, 'SELECT id, created_at FROM users WHERE id = ?', id);
+    await kv.put(DELETED_PREFIX + userKey(user!), new Uint8Array(), { expirationTtl: DELETED_TTL_S });
+  } catch (err) {
+    console.error('rememberDeleted:', err);
+  }
+}
+
 export function accountRoutes(router: Router<Ctx>): void {
   /** Confirma con el nombre de usuario. POST y no DELETE porque lleva cuerpo. */
   router.add('POST', '/api/me/delete', async (ctx) => {
@@ -96,6 +126,7 @@ export function accountRoutes(router: Router<Ctx>): void {
       : { userId: s.owner_id, kind: 'share_removed', url: productUrl(s.product_id), title: `${user.username} xa non está en ${s.name}`,
           body: 'Eliminou a súa conta: non se lle cobrará máis. Revisa as partes.' }));
     await db.batch(compact([...synced, ...writes, notificationsInsert(ctx, user.id, notices), ...eraseStatements(db, [user.id], now)]));
+    if (ctx.backups) await rememberDeleted(db, ctx.backups, user.id);
     await removeFiles(ctx, [avatarKey(user.id), ...tickets]);
     return { status: 204, headers: { 'set-cookie': sessionCookie(ctx.url, '', 0) } };
   });
