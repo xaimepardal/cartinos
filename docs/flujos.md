@@ -198,7 +198,7 @@ sequenceDiagram
   A->>K: put(id, gz, metadata{kind, fecha, tamaño, filas})
   AD->>UI: Restaurar (escribe RESTAURAR)
   UI->>A: POST /admin/backups/:id/restore
-  A->>K: get(id) → gunzip (máx. 8 M caracteres) → validar formato, versión y migración (0003–0013,<br/>las anteriores a 0006 reciben el tramo de precio inicial de cada producto, las anteriores a 0008 sin VPN,<br/>las anteriores a 0009 sin tablas, columna ni avisos de grupos)
+  A->>K: get(id) → gunzip (máx. 8 M caracteres) → validar formato, versión y migración (0003–0014,<br/>las anteriores a 0006 reciben el tramo de precio inicial de cada producto, las anteriores a 0008 sin VPN,<br/>las anteriores a 0009 sin tablas, columna ni avisos de grupos)
   A->>K: copia pre-restore del estado actual
   A->>D: batch único: borrar sesiones y colas → apartar imágenes y credenciales actuales →<br/>borrar tablas → insertar filas → reponer lo apartado → reaplicar cuentas eliminadas
   A-->>UI: 204 + Set-Cookie que caduca la sesión → todos vuelven a entrar
@@ -236,32 +236,32 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-  actor AD as Admin
-  participant W as Web (/admin, /perfil#35;vpn)
+  actor AD as Administrador de la suscripción
+  participant W as Web (/product)
   participant A as Worker
   participant D as D1
   actor U as Usuario
-  AD->>W: Ficha de U → Subir .conf
+  AD->>W: VPN de U → Subir .conf
   W->>W: file.text() + validateVpnConfig (mismo código que el servidor)
-  W->>A: PUT /admin/users/:id/vpn {fileName, config}
+  W->>A: PUT /products/:id/members/:userId/vpn {fileName, config}
   A->>A: validar → AES-GCM(k_vpn, config)
-  A->>D: batch: UPSERT vpn_configs + aviso vpn_updated (no al actor) + SELECT
+  A->>D: batch: UPSERT product_vpns + aviso vpn_updated (no al actor) + SELECT
   A-->>W: {vpn, notes, links} (sin contenido)
   AD->>W: Notas e ligazóns → Gardar
-  W->>A: PATCH /admin/users/:id/vpn {notes, links}
+  W->>A: PATCH /products/:id/members/:userId/vpn {notes, links}
   A->>D: batch: UPSERT extras_enc cifrado + un aviso si algo cambió
-  U->>W: Perfil → VPN
-  W->>A: GET /me/vpn
+  U->>W: Detalle de la suscripción
+  W->>A: GET /products/:id/vpn
   A-->>W: {vpn, notes, links} (no-store)
   U->>W: Descargar .conf (enlace a la API)
-  W->>A: GET /me/vpn/config
+  W->>A: GET /products/:id/vpn/config
   A-->>U: text/plain, attachment, no-store
   U->>W: Mostrar QR
-  W->>A: GET /me/vpn/config (fetch, no-store)
-  W->>W: uqr → SVG en el DOM (se borra al ocultar, cambiar de pestaña o salir)
+  W->>A: GET /products/:id/vpn/config (fetch, no-store)
+  W->>W: uqr → SVG en el DOM (se borra al ocultar o salir)
 ```
 
-El admin no tiene ruta para leer el `.conf` de otro usuario: solo metadatos, notas y enlaces. `DELETE` borra el `.conf` (aviso `vpn_removed`) y conserva notas y enlaces.
+Un administrador no tiene ruta para leer el `.conf` de otra persona: solo metadatos, notas y enlaces. `DELETE` borra el `.conf` (aviso `vpn_removed`) y conserva notas y enlaces.
 
 ## 13. Aviso del admin (regla 30)
 

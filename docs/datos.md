@@ -18,7 +18,10 @@ erDiagram
   products ||--|{ product_prices : "precio por tramos"
   products ||--o{ product_pauses : "meses archivados"
   shares ||--o{ charges : "genera (1 por mes)"
-  users ||--o| vpn_configs : "VPN (regla 29)"
+  products ||--o{ product_admins : "nombrados (regla 36)"
+  users ||--o{ product_admins : ""
+  products ||--o{ product_vpns : "VPN por persona (regla 29)"
+  users ||--o{ product_vpns : ""
   users ||--o{ passkeys : "regla 27"
 
   users {
@@ -106,7 +109,13 @@ erDiagram
     text period
     text created_at
   }
-  vpn_configs {
+  product_admins {
+    int product_id PK, FK
+    int user_id PK, FK
+    text added_at
+  }
+  product_vpns {
+    int product_id PK, FK
     int user_id PK, FK
     text file_name "nullable, *.conf saneado"
     blob config_enc "AES-GCM del .conf (nullable)"
@@ -130,7 +139,7 @@ Regla 31 (migración 0010): `charges.paid_cents` es lo pagado y `amount_cents` l
 
 `login_codes` guarda los hashes de los códigos y enlaces del email durante 24 h (también cuentan para los límites de envío) y `passkey_challenges` los retos pendientes. Ninguna va en las copias.
 
-`vpn_configs` (regla 29, migración 0008) guarda por usuario el `.conf` de WireGuard y las notas y enlaces del admin, todo cifrado con la subclave HKDF `colegas/vpn/enc` (formato `iv | tag | ct`). Las cuatro columnas del `.conf` son todas nulas o ninguna, y la fila existe solo si hay `.conf` o extras (CHECK). Va en las copias (cifrada). Los avisos del admin (regla 30) son filas de `notifications` con `kind = 'admin_message'`.
+`product_vpns` (regla 29, migración 0015) guarda por persona y suscripción el `.conf` de WireGuard y las notas y enlaces de sus administradores, todo cifrado con la subclave HKDF `colegas/vpn/enc` (formato `iv | tag | ct`). Las cuatro columnas del `.conf` son todas nulas o ninguna, y la fila existe solo si hay `.conf` o extras (CHECK). Va en las copias (cifrada). `product_admins` (regla 36) no incluye al propietario, que es administrador siempre. Los avisos del admin (regla 30) son filas de `notifications` con `kind = 'admin_message'`.
 
 `payment_events` es la cola de avisos de pagos agrupados (regla 16): cada marca/desmarca inserta una fila por cargo y destinatario en el mismo batch, y el cron las convierte en avisos y las borra. `charge_id` no tiene FK para que el aviso no se pierda si un cargo pendiente se borra al editar el producto; el evento ya guarda importe y mes. No va en las copias de seguridad (como `sessions`) y se vacía al restaurar.
 
@@ -161,8 +170,9 @@ Fuera de D1:
 | `0012_pots.sql` | Botes: `pots`, `pot_members`, `pot_expenses` (gastos y transferencias, `charge_id` de subscrición, `ticket_type`), `pot_splits` (regla 33) |
 | `0013_accounts.sql` | `users.email`, `handle` (reutiliza la columna de la clave de acceso) y `deleted_at`; `login_codes`, `passkeys` y `passkey_challenges`. Los enlaces de acceso dejan de valer y se retira el PIN (reglas 27 y 34) |
 | `0014_invitations.sql` | `users.hidden` e `invitations`: una fila por invitación sin responder a un producto (con su parte), calendario o bote (regla 35) |
+| `0015_product_admins.sql` | `product_admins` y `product_vpns` (reglas 36 y 29); borra `vpn_configs` |
 
-Las copias de 0003–0005 se restauran sin pérdida: a cada producto se le crea su tramo inicial, como hace la migración. Las de 0003–0007 se restauran sin VPN (`vpn_configs` vacía). En las de 0003–0008 se ignoran las tablas `groups` y `group_members`, la columna `products.group_id` y los avisos de grupo (lo mismo que borra 0009). En las de 0003–0009 los cargos pagados quedan con `paid_cents = amount_cents` y el saldo a 0 (como 0010). En las de 0003–0012 se ignoran las claves de acceso y se conservan el email y las passkeys actuales.
+Las copias de 0003–0005 se restauran sin pérdida: a cada producto se le crea su tramo inicial, como hace la migración. Las de 0003–0014 se restauran sin administradores nombrados ni VPN (la VPN por usuario se descarta). En las de 0003–0008 se ignoran las tablas `groups` y `group_members`, la columna `products.group_id` y los avisos de grupo (lo mismo que borra 0009). En las de 0003–0009 los cargos pagados quedan con `paid_cents = amount_cents` y el saldo a 0 (como 0010). En las de 0003–0012 se ignoran las claves de acceso y se conservan el email y las passkeys actuales.
 
 **0009 y las FK.** SQLite no permite `DROP COLUMN` de una columna con `FOREIGN KEY`, así que 0009 reconstruye `products`. D1 no deja apagar las FK y el `DELETE` implícito de `DROP TABLE products` dispara los `ON DELETE CASCADE` de las hijas (`shares` → `charges`, `product_prices`, `product_pauses`, `payment_events`), aunque estén diferidas con `PRAGMA defer_foreign_keys`. Por eso la migración copia antes `products` y sus hijas a tablas auxiliares, borra y recrea `products` (mismas columnas, `CHECK`, `DEFAULT` e índice, sin `group_id`) y vuelve a insertar todas las filas con sus mismos id, padres antes que hijos; las hijas referencian `products` por nombre y siguen apuntando a la tabla nueva. Va entera en la transacción de la migración y con las FK diferidas: si quedara alguna referencia rota, falla sin cambiar nada. `migrations.test.ts` lo comprueba con datos en todas las tablas (`PRAGMA foreign_key_check` vacío e `integrity_check` ok).
 

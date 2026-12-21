@@ -53,7 +53,7 @@ export function eraseStatements(db: Db, userIds: number[], now: Date): Stmt[] {
   ];
   return [
     stmt(db, `DELETE FROM login_codes WHERE user_id ${IN} OR email IN (SELECT email FROM users WHERE id ${IN})`, ids),
-    ...['sessions', 'passkeys', 'passkey_challenges', 'push_subscriptions', 'notifications', 'vpn_configs', 'meetup_votes', 'calendar_members', 'pot_members']
+    ...['sessions', 'passkeys', 'passkey_challenges', 'push_subscriptions', 'notifications', 'product_vpns', 'product_admins', 'meetup_votes', 'calendar_members', 'pot_members']
       .map((t) => stmt(db, `DELETE FROM ${t} WHERE user_id ${IN}`, ids)),
     stmt(db, `DELETE FROM payment_events WHERE recipient_id ${IN}`, ids),
     stmt(db, `DELETE FROM invitations WHERE user_id ${IN} OR invited_by ${IN}`, ids),

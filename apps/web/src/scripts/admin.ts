@@ -1,14 +1,11 @@
-import type { AdminProductListResponse, AdminSettings } from '@colegas/shared';
+import type { AdminSettings } from '@colegas/shared';
 import { adminApi } from '../lib/admin.ts';
-import { iconSvg } from '../lib/icons.ts';
-import { initPurgeDialog, purgeProduct, unarchiveProduct } from '../lib/archived.ts';
-import { adminProductItem } from '../lib/products.ts';
-import { $, h, handleError, loadMe, svg, toast } from '../lib/ui.ts';
+import { $, handleError, loadMe, toast } from '../lib/ui.ts';
 import { initTabs } from '../lib/tabs.ts';
 import { initBackups } from './admin-backups.ts';
 import { initUsers } from './admin-users.ts';
 
-const TABS = ['usuarios', 'produtos', 'copias', 'axustes'] as const;
+const TABS = ['usuarios', 'copias', 'axustes'] as const;
 type Tab = (typeof TABS)[number];
 
 const loaded = new Set<Tab>();
@@ -42,44 +39,8 @@ async function init(): Promise<void> {
 
 function load(tab: Tab): void {
   if (tab === 'usuarios') initUsers(myId);
-  else if (tab === 'produtos') void loadProducts();
   else if (tab === 'copias') initBackups();
   else void loadSettings();
-}
-
-// ---- Productos ----
-
-async function loadProducts(): Promise<void> {
-  try {
-    const { products } = await adminApi<AdminProductListResponse>('GET', '/products');
-    // Activos primero; dentro, por nombre.
-    const sorted = [...products].sort((a, b) => Number(a.archived) - Number(b.archived) || a.name.localeCompare(b.name, 'gl'));
-    const list = $('#product-list');
-    list.replaceChildren(...sorted.map((p) => adminProductItem(p, p.archived ? archivedActions(p) : null)));
-    list.hidden = sorted.length === 0;
-    $('#products-empty').hidden = sorted.length > 0;
-    const archived = sorted.filter((p) => p.archived).length;
-    const count = $('#products-count');
-    count.textContent = `${sorted.length} ${sorted.length === 1 ? 'produto' : 'produtos'}${archived ? ` · ${archived} ${archived === 1 ? 'arquivado' : 'arquivados'}` : ''}`;
-    count.hidden = sorted.length === 0;
-  } catch (err) {
-    handleError(err);
-  } finally {
-    $('#products-loading').hidden = true;
-  }
-}
-
-/** Desarchivar y borrar definitivamente (regla 24) bajo la fila de un archivado. */
-function archivedActions(p: AdminProductListResponse['products'][number]): HTMLElement {
-  const unarchive = h('button', { class: 'btn btn--text', type: 'button', 'aria-label': `Desarquivar ${p.name}` }, svg(iconSvg('unarchive')), 'Desarquivar');
-  unarchive.addEventListener('click', async () => {
-    if (await unarchiveProduct(p)) void loadProducts();
-  });
-  const purge = h('button', { class: 'btn btn--text btn--danger', type: 'button', 'aria-label': `Eliminar ${p.name} definitivamente` }, svg(iconSvg('deleteForever')), 'Eliminar definitivamente');
-  purge.addEventListener('click', async () => {
-    if (await purgeProduct(p)) void loadProducts();
-  });
-  return h('div', { class: 'backup-item__actions' }, unarchive, purge);
 }
 
 // ---- Ajustes ----
@@ -109,5 +70,4 @@ openReg.addEventListener('change', async () => {
   }
 });
 
-initPurgeDialog();
 void init();

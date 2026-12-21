@@ -6,10 +6,8 @@ import {
   type UpdateMeResponse,
   type UserPublic,
 } from '@colegas/shared';
-import { initTabs } from '../lib/tabs.ts';
 import { hasEmail, initAccess } from './perfil-acceso.ts';
 import { disablePush, initPush } from './push.ts';
-import { hideQr, loadVpn } from './perfil-vpn.ts';
 import { $, api, confirmDialog, handleError, HttpError, loadMe, processImage, setAppBarUser, setFieldError, toast, userAvatar } from '../lib/ui.ts';
 
 const usernameInput = $<HTMLInputElement>('#username');
@@ -17,18 +15,6 @@ const usernameSave = $<HTMLButtonElement>('#username-save');
 const hiddenToggle = $<HTMLInputElement>('#hidden-toggle');
 const avatarInput = $<HTMLInputElement>('#avatar-input');
 let user: UserPublic;
-
-const tabs = initTabs({
-  root: $('#profile'),
-  tabs: ['perfil', 'vpn'] as const,
-  fallback: 'perfil',
-  active: () => !$('#profile').hidden,
-  onSelect: (tab) => {
-    // Al salir de la pestaña VPN el QR (con la clave privada) se borra del DOM.
-    if (tab === 'vpn') void loadVpn();
-    else hideQr();
-  },
-});
 
 async function init(): Promise<void> {
   try {
@@ -43,7 +29,6 @@ async function init(): Promise<void> {
   }
   $('#loading').hidden = true;
   $('#profile').hidden = false;
-  tabs.select(tabs.fromHash());
   void initPush();
 }
 

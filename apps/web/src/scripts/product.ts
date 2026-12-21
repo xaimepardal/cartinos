@@ -50,6 +50,8 @@ import {
   toast,
   userAvatar,
 } from '../lib/ui.ts';
+import { renderMembers } from './product-members.ts';
+import { loadVpn } from './product-vpn.ts';
 
 const id = Number(new URLSearchParams(location.search).get('id'));
 let product: ProductDetail;
@@ -70,12 +72,18 @@ async function init(): Promise<void> {
   }
   $('#loading').hidden = true;
   renderAll();
+  await loadVpn(id);
   $('#product').hidden = false;
+  if (location.hash === '#vpn') $('#vpn').scrollIntoView();
 }
 
 function renderAll(): void {
   renderHeader();
   renderShares();
+  renderMembers(product, me.user.id, canManage(), (p) => {
+    product = p;
+    renderAll();
+  });
   renderPrices();
 }
 
@@ -106,10 +114,10 @@ function renderHeader(): void {
     mine && p.ownerPartCents !== null
       ? `A túa parte: ${formatCents(p.ownerPartCents)}`
       : `De ${p.owner.username}${p.ownerPartCents !== null ? ` · a súa parte: ${formatCents(p.ownerPartCents)}` : ''}`;
-  $('#admin-view').hidden = !(me.isAdmin && !mine);
+  $('#admin-view').hidden = !canManage() || mine;
 
+  $('#owner-actions').hidden = !canManage();
   if (canManage()) {
-    $('#owner-actions').hidden = false;
     $<HTMLAnchorElement>('#edit-link').href = `/product/edit?id=${p.id}`;
     $('#archive-btn').hidden = p.archived;
     $('#edit-link').hidden = p.archived;
@@ -127,7 +135,7 @@ function renderShares(): void {
   $('#invited-list').replaceChildren(...product.invited.map((i) => pendingInviteItem(i, reload, `Pendente de aceptar · ${formatCents(i.monthlyCents)}/mes`)));
 }
 
-/** El propietario o un admin (regla 19). La API ya debería marcar isOwner para admins; isAdmin es el respaldo. */
+/** El propietario o un admin (reglas 19 y 36). La API ya debería marcar isOwner para admins; isAdmin es el respaldo. */
 const canManage = (): boolean => product.isOwner || me.isAdmin;
 
 /** Corregir importes y añadir meses: propietario/admin y producto no archivado (409 archived). */

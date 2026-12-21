@@ -33,6 +33,13 @@ export function parsePrices(json: string | null): PricePoint[] {
   return rows.map(([from, monthlyCostCents]) => ({ from, monthlyCostCents })).sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
 }
 
+/** Regla 36: ids (JSON) de los administradores nombrados del producto `alias`; el propietario lo es siempre y no sale. */
+export const adminsSql = (alias: string) => `(SELECT json_group_array(pa.user_id) FROM product_admins pa WHERE pa.product_id = ${alias}.id)`;
+
+/** ¿Es `userId` administrador de la suscripción (propietario o nombrado)? */
+export const isProductAdmin = (p: { owner_id: number; admins: string }, userId: number): boolean =>
+  p.owner_id === userId || (JSON.parse(p.admins) as number[]).includes(userId);
+
 /** Parámetros de dueSql para `now`: día de hoy (Madrid), días de este mes, este mes y el anterior. */
 export function dueParams(now: Date): [number, number, Period, Period] {
   const { period, day } = localDate(now);
@@ -206,7 +213,7 @@ export async function totalsFor(db: Db, userId: number, pre: Stmt[] = []): Promi
 
 // ---- Vistas (regla 9) ----
 
-type ProductJoinRow = ProductRow & { owner_username: string; owner_avatar: string | null; prices: string };
+type ProductJoinRow = ProductRow & { owner_username: string; owner_avatar: string | null; prices: string; admins: string };
 /**
  * unpaid_*: cargos pendientes (importe > pagado; los condonados, importe 0, no, regla 23). credit_cents: saldo a favor.
  * ahead: JSON {until, n, paid, adjust} de los meses futuros pagados por adelantado (regla 31).
@@ -256,15 +263,15 @@ const visible = (admin: boolean) => (admin ? `(?1 = ?1 OR ${VISIBLE})` : VISIBLE
 
 const productsSql = (where: string, admin = false) =>
   `SELECT p.id, p.owner_id, p.name, p.monthly_cost_cents, p.billing_day, p.image_updated_at, p.start_period, p.archived_at,
-          o.username AS owner_username, o.avatar_updated_at AS owner_avatar, ${pricesSql('p')} AS prices
+          o.username AS owner_username, o.avatar_updated_at AS owner_avatar, ${pricesSql('p')} AS prices, ${adminsSql('p')} AS admins
    FROM products p JOIN users o ON o.id = p.owner_id WHERE ${visible(admin)} ${where}
    ORDER BY p.name COLLATE NOCASE, p.id`;
 
 /**
- * El propietario (y el admin) ve todas las shares; el participante, solo la suya. Saldo agregado con GROUP BY.
+ * `all`: todas las shares (detalle de quien administra). Si no, el propietario ve todas y el participante, solo la suya. Saldo agregado con GROUP BY.
  * Parámetros: ?1 quien mira, ?2 producto (o 0), ?3–?6 dueParams.
  */
-const sharesSql = (where: string, admin = false) =>
+const sharesSql = (where: string, all = '0') =>
   `SELECT s.id, s.product_id, p.owner_id, s.user_id, s.kind, s.value, s.end_period, u.username, u.avatar_updated_at,
           coalesce(sum(c.amount_cents - c.paid_cents), 0) AS unpaid_cents,
           min(c.period) AS unpaid_since,
@@ -275,12 +282,12 @@ const sharesSql = (where: string, admin = false) =>
            FROM charges x WHERE x.share_id = s.id AND x.period > ${dueSql('p', 3)}) AS ahead
    FROM shares s JOIN products p ON p.id = s.product_id JOIN users u ON u.id = s.user_id
    LEFT JOIN charges c ON c.share_id = s.id AND c.paid_at IS NULL AND c.amount_cents > c.paid_cents
-   WHERE (${admin ? '?1 = ?1 OR ' : ''}p.owner_id = ?1 OR s.user_id = ?1) ${where} GROUP BY s.id ORDER BY s.id`;
+   WHERE (${all} OR p.owner_id = ?1 OR s.user_id = ?1) ${where} GROUP BY s.id ORDER BY s.id`;
 
 export type ProductView = { detail: ProductDetail; summary: ProductSummary; listed: boolean };
 
 /**
- * `asOwner` (admin, regla 19): vista de propietario con todas las shares e isOwner true aunque no lo sea;
+ * `asOwner` (admin de la app, regla 19, o de la suscripción, regla 36): vista de propietario con todas las shares e isOwner true aunque no lo sea;
  * myDebtCents sigue siendo la deuda propia si además participa. Sin `asOwner`, `shareRows` ya viene filtrado (sharesSql).
  */
 type ChargesByShare = { unpaid: Map<number, Charge[]>; paid: Map<number, Charge[]>; ahead: Map<number, Charge[]> };
@@ -289,6 +296,7 @@ const NO_CHARGES: ChargesByShare = { unpaid: new Map(), paid: new Map(), ahead: 
 function buildView(p: ProductJoinRow, shareRows: ShareJoinRow[], charges: ChargesByShare, viewerId: number, now: Date, asOwner = false): ProductView {
   const owns = p.owner_id === viewerId;
   const isOwner = owns || asOwner;
+  const admins = new Set(JSON.parse(p.admins) as number[]);
   const prices = parsePrices(p.prices);
   const cost = currentPrice(prices, now, p.billing_day);
   const shares: ShareDetail[] = [];
@@ -310,6 +318,7 @@ function buildView(p: ProductJoinRow, shareRows: ShareJoinRow[], charges: Charge
       kind: s.kind,
       value: s.value,
       active,
+      isAdmin: admins.has(s.user_id),
       monthlyCents,
       unpaidCents: s.unpaid_cents,
       unpaid: charges.unpaid.get(s.id) ?? [],
@@ -334,6 +343,7 @@ function buildView(p: ProductJoinRow, shareRows: ShareJoinRow[], charges: Charge
     imageVersion: p.image_updated_at,
     owner: toUserPublic({ id: p.owner_id, username: p.owner_username, avatar_updated_at: p.owner_avatar }),
     isOwner,
+    isAdmin: isProductAdmin(p, viewerId),
     archived: p.archived_at !== null,
     ownerPartCents: isOwner ? cost - activeAssigned : null,
     myDebtCents,
@@ -357,16 +367,16 @@ function buildView(p: ProductJoinRow, shareRows: ShareJoinRow[], charges: Charge
   return { detail: { ...base, shares, invited: [], prices }, summary: { ...base, owedBy }, listed };
 }
 
-/** Lecturas de listViews, para añadirlas a un batch. `admin`: todos los productos. */
-export function listStatements(db: Db, viewerId: number, now: Date, admin = false): Stmt[] {
-  return [stmt(db, productsSql('', admin), viewerId), stmt(db, sharesSql('', admin), viewerId, 0, ...dueParams(now))];
+/** Lecturas de listViews, para añadirlas a un batch. */
+export function listStatements(db: Db, viewerId: number, now: Date): Stmt[] {
+  return [stmt(db, productsSql(''), viewerId), stmt(db, sharesSql(''), viewerId, 0, ...dueParams(now))];
 }
 
 /**
- * Vistas a partir de los resultados de listStatements. Con `admin` (lecturas sin filtrar): los productos en los que el
- * usuario es propietario o participante se ven como siempre y el resto en vista de propietario (asOwner).
+ * Vistas a partir de los resultados de listStatements. Un administrador nombrado se ve aquí como participante: lo que
+ * deben los demás no se le debe a él.
  */
-export function buildList(results: unknown[][], viewerId: number, now: Date, admin = false): { views: ProductView[]; totals: Totals } {
+export function buildList(results: unknown[][], viewerId: number, now: Date): { views: ProductView[]; totals: Totals } {
   const [products, shares] = results as [ProductJoinRow[], ShareJoinRow[]];
   const byProduct = Map.groupBy(shares, (s) => s.product_id);
   const totals: Totals = { owesCents: 0, owedCents: 0 };
@@ -374,12 +384,7 @@ export function buildList(results: unknown[][], viewerId: number, now: Date, adm
     if (s.user_id === viewerId) totals.owesCents += s.unpaid_cents;
     if (s.owner_id === viewerId) totals.owedCents += s.unpaid_cents;
   }
-  const views = products.map((p) => {
-    const rows = byProduct.get(p.id) ?? [];
-    if (!admin || p.owner_id === viewerId) return buildView(p, rows, NO_CHARGES, viewerId, now);
-    const mine = rows.filter((s) => s.user_id === viewerId);
-    return mine.length > 0 ? buildView(p, mine, NO_CHARGES, viewerId, now) : buildView(p, rows, NO_CHARGES, viewerId, now, true);
-  });
+  const views = products.map((p) => buildView(p, byProduct.get(p.id) ?? [], NO_CHARGES, viewerId, now));
   return { views, totals };
 }
 
@@ -393,19 +398,20 @@ export async function listViews(db: Db, viewerId: number, now: Date, pre: Stmt[]
 
 /**
  * Detalle de un producto visible para el usuario, o null (→ 404). Un único batch (más `pre`).
- * `admin`: cualquier producto, en vista de propietario (asOwner).
+ * `admin` (de la app): cualquier producto. Él y los administradores de la suscripción, en vista de propietario (asOwner).
  */
 export async function detailView(db: Db, viewerId: number, productId: number, now: Date, pre: Stmt[] = [], admin = false): Promise<ProductView | null> {
   const chargeCols = `c.id, c.share_id, c.period, c.amount_cents, c.paid_cents, c.from_credit_cents, c.paid_at, c.paid_marked_by,
     m.username AS marker, m.avatar_updated_at AS marker_avatar`;
   const due = dueParams(now);
+  const all = admin ? '1' : 'EXISTS (SELECT 1 FROM product_admins pa WHERE pa.product_id = p.id AND pa.user_id = ?1)';
   const chargeFrom = `FROM charges c JOIN shares s ON s.id = c.share_id JOIN products p ON p.id = s.product_id LEFT JOIN users m ON m.id = c.paid_marked_by
-         WHERE s.product_id = ?2 AND ${admin ? '(?1 = ?1)' : '(p.owner_id = ?1 OR s.user_id = ?1)'}`;
+         WHERE s.product_id = ?2 AND (${all} OR p.owner_id = ?1 OR s.user_id = ?1)`;
   const [products, shares, unpaidRows, paidRows, aheadRows, invitedRows] = after(
     await db.batch([
       ...pre,
       stmt(db, productsSql('AND p.id = ?2', admin), viewerId, productId),
-      stmt(db, sharesSql('AND s.product_id = ?2', admin), viewerId, productId, ...due),
+      stmt(db, sharesSql('AND s.product_id = ?2', all), viewerId, productId, ...due),
       // Los condonados (importe 0, regla 23) no son pendientes: no salen en `unpaid` (sí en `paid`, como liquidados).
       stmt(db, `SELECT ${chargeCols} ${chargeFrom} AND c.paid_at IS NULL AND c.amount_cents > c.paid_cents ORDER BY c.period`, viewerId, productId),
       // Últimos liquidados de cada share hasta el mes en curso (del más reciente al más antiguo), en la misma consulta para
@@ -420,19 +426,19 @@ export async function detailView(db: Db, viewerId: number, productId: number, no
       ),
       // Regla 31: meses futuros pagados por adelantado (todos: como mucho 24 por share).
       stmt(db, `SELECT ${chargeCols} ${chargeFrom} AND c.period > ${dueSql('p', 3)} ORDER BY c.period`, viewerId, productId, ...due),
-      // Regla 35: invitaciones sin responder, solo para el propietario (y el admin).
+      // Regla 35: invitaciones sin responder, solo para quien administra.
       stmt(db, `SELECT i.id AS invitation_id, i.share_kind AS kind, i.share_value AS value, u.id, u.username, u.avatar_updated_at
                 FROM invitations i JOIN products p ON p.id = i.product_id JOIN users u ON u.id = i.user_id
-                WHERE i.product_id = ?2 AND ${admin ? '?1 = ?1' : 'p.owner_id = ?1'} ORDER BY i.id`, viewerId, productId),
+                WHERE i.product_id = ?2 AND (${all} OR p.owner_id = ?1) ORDER BY i.id`, viewerId, productId),
     ]),
     pre,
   ) as [ProductJoinRow[], ShareJoinRow[], ChargeJoinRow[], ChargeJoinRow[], ChargeJoinRow[], InvitedRow[]];
   const p = products[0];
   if (!p) return null;
-  const any = admin || p.owner_id === viewerId;
+  const any = admin || isProductAdmin(p, viewerId);
   const byShare = (rows: ChargeJoinRow[]) =>
     new Map([...Map.groupBy(rows, (c) => c.share_id)].map(([k, list]) => [k, list.map((c) => toCharge(c, any, viewerId))]));
-  const view = buildView(p, shares, { unpaid: byShare(unpaidRows), paid: byShare(paidRows), ahead: byShare(aheadRows) }, viewerId, now, admin);
+  const view = buildView(p, shares, { unpaid: byShare(unpaidRows), paid: byShare(paidRows), ahead: byShare(aheadRows) }, viewerId, now, any);
   view.detail.invited = invitedRows.map((i) => ({
     id: i.invitation_id, user: toUserPublic(i), kind: i.kind, value: i.value, monthlyCents: shareAmountCents(view.detail.monthlyCostCents, i.kind, i.value),
   }));
@@ -440,26 +446,13 @@ export async function detailView(db: Db, viewerId: number, productId: number, no
 }
 
 /** Producto visible (propietario o participante, actual o pasado; cualquiera para el admin), sin vistas; null si no. */
-export function findVisibleProduct(db: Db, productId: number, userId: number, admin = false): Promise<(ProductRow & { prices: string }) | null> {
-  return first<ProductRow & { prices: string }>(
+export type LoadedProduct = ProductRow & { prices: string; admins: string };
+export function findVisibleProduct(db: Db, productId: number, userId: number, admin = false): Promise<LoadedProduct | null> {
+  return first<LoadedProduct>(
     db,
     `SELECT p.id, p.owner_id, p.name, p.monthly_cost_cents, p.billing_day, p.image_updated_at, p.start_period, p.archived_at,
-            ${pricesSql('p')} AS prices
+            ${pricesSql('p')} AS prices, ${adminsSql('p')} AS admins
      FROM products p WHERE p.id = ?2 AND ${visible(admin)}`,
     userId, productId,
   );
-}
-
-/** GET /admin/products: todos los productos (listStatements con admin) en vista de propietario, con nº de participantes y deuda. */
-export function buildAdminList(results: unknown[][], viewerId: number, now: Date): (ProductSummary & { participants: number; debtCents: number })[] {
-  const [products, shares] = results as [ProductJoinRow[], ShareJoinRow[]];
-  const byProduct = Map.groupBy(shares, (s) => s.product_id);
-  return products.map((p) => {
-    const rows = byProduct.get(p.id) ?? [];
-    return {
-      ...buildView(p, rows, NO_CHARGES, viewerId, now, true).summary,
-      participants: rows.filter((s) => s.end_period === null).length,
-      debtCents: rows.reduce((n, s) => n + s.unpaid_cents, 0),
-    };
-  });
 }

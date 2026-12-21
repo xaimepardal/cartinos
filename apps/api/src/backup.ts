@@ -24,22 +24,21 @@ export interface Kv {
 export const BACKUP_FORMAT = 'colegas-backup';
 export const BACKUP_VERSION = 1;
 /** Última migración: una copia solo se restaura sobre el mismo esquema (backup.test.ts comprueba que coincide). */
-export const SCHEMA_MIGRATION = '0014';
+export const SCHEMA_MIGRATION = '0015';
 /**
  * Migraciones anteriores cuyas copias se restauran sin pérdida: 0004 solo añade payment_events (no va en la copia),
  * 0005 solo cambia un ajuste y añade un índice, y en las de antes de 0006 (sin historial de precios) cada producto
  * recibe su único tramo (start_period, monthly_cost_cents), lo mismo que hace la migración; no tenían pausas ni cargos
- * ajustados (adjusted_at queda NULL). 0007 solo añade el índice de copias, que no va en la copia. Las anteriores a 0008
- * no tienen vpn_configs: se restauran sin VPN (la tabla queda vacía). Las anteriores a 0009 traen las tablas y la
+ * ajustados (adjusted_at queda NULL). 0007 solo añade el índice de copias, que no va en la copia. Las anteriores a 0009 traen las tablas y la
  * columna de grupos, ya retirados: se ignoran, igual que sus avisos de grupo (lo mismo que borra la migración 0009).
  * Las anteriores a 0010 no tienen lo pagado ni el saldo a favor (regla 31): los cargos pagados quedan con
  * paid_cents = amount_cents y el saldo a 0, como en la migración. Las anteriores a 0011 no tienen quedadas, ni las anteriores a 0012 botes (tablas vacías).
  * Las anteriores a 0013 no tienen emails ni passkeys (se conservan los actuales, ver ACCOUNTS); sus claves de acceso y
- * sus ajustes de registro (con PIN) se ignoran. Las anteriores a 0014 no tienen invitaciones y `hidden` queda a 0.
+ * sus ajustes de registro (con PIN) se ignoran. Las anteriores a 0014 no tienen invitaciones y `hidden` queda a 0. Las anteriores a 0015 no
+ * tienen administradores ni VPN por suscripción; su VPN por usuario se descarta, como en la migración.
  */
-export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', SCHEMA_MIGRATION]);
+export const COMPATIBLE_MIGRATIONS = new Set(['0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', SCHEMA_MIGRATION]);
 const BEFORE_PRICES = new Set(['0003', '0004', '0005']);
-const BEFORE_VPN = new Set(['0003', '0004', '0005', '0006', '0007']);
 const BEFORE_DROP_GROUPS = new Set(['0003', '0004', '0005', '0006', '0007', '0008']);
 const BEFORE_ADVANCE = new Set([...BEFORE_DROP_GROUPS, '0009']);
 const BEFORE_MEETUPS = new Set([...BEFORE_ADVANCE, '0010']);
@@ -49,6 +48,8 @@ const BEFORE_ACCOUNTS = new Set([...BEFORE_POTS, '0012']);
 const OLD_REGISTRATION_SETTINGS = ['open_registration', 'registration_pin', 'pin_failures', 'registration_locked_until'];
 const POT_TABLES = ['pots', 'pot_members', 'pot_expenses', 'pot_splits'] as const;
 const BEFORE_INVITATIONS = new Set([...BEFORE_ACCOUNTS, '0013']);
+const BEFORE_PRODUCT_ADMINS = new Set([...BEFORE_INVITATIONS, '0014']);
+const PRODUCT_ADMIN_TABLES = ['product_admins', 'product_vpns'] as const;
 /** Tablas de 0002 retiradas en 0009: en copias anteriores se descartan. */
 const DROPPED_TABLES = ['groups', 'group_members'] as const;
 /** Avisos de los grupos retirados (0009 los borra): en copias anteriores se descartan. */
@@ -87,12 +88,6 @@ export const TABLES: { name: string; cols: string[]; blobs?: string[]; order?: s
   },
   { name: 'push_subscriptions', cols: ['id', 'user_id', 'endpoint', 'p256dh', 'auth', 'created_at'] },
   { name: 'notifications', cols: ['id', 'user_id', 'kind', 'title', 'body', 'url', 'created_at', 'read_at', 'pushed_at'] },
-  // Regla 29: el .conf y las notas y enlaces van cifrados (subclave de COLEGAS_SECRET); solo sirven con el mismo secreto.
-  {
-    name: 'vpn_configs',
-    cols: ['user_id', 'file_name', 'config_enc', 'size_bytes', 'config_updated_at', 'extras_enc', 'updated_at', 'updated_by'],
-    blobs: ['config_enc', 'extras_enc'],
-  },
   // Regla 32.
   { name: 'calendars', cols: ['id', 'name', 'created_by', 'created_at'] },
   { name: 'calendar_members', cols: ['calendar_id', 'user_id', 'is_admin', 'added_at'], order: 'calendar_id, user_id' },
@@ -109,6 +104,14 @@ export const TABLES: { name: string; cols: string[]; blobs?: string[]; order?: s
   { name: 'pot_splits', cols: ['expense_id', 'user_id', 'amount_cents'], order: 'expense_id, user_id' },
   // Regla 35.
   { name: 'invitations', cols: ['id', 'user_id', 'invited_by', 'product_id', 'calendar_id', 'pot_id', 'share_kind', 'share_value', 'created_at'] },
+  // Regla 36.
+  { name: 'product_admins', cols: ['product_id', 'user_id', 'added_at'], order: 'product_id, user_id' },
+  {
+    name: 'product_vpns',
+    cols: ['product_id', 'user_id', 'file_name', 'config_enc', 'size_bytes', 'config_updated_at', 'extras_enc', 'updated_at', 'updated_by'],
+    blobs: ['config_enc', 'extras_enc'],
+    order: 'product_id, user_id',
+  },
 ];
 
 type Row = Record<string, unknown>;
@@ -240,6 +243,10 @@ export async function parseBackup(data: Uint8Array): Promise<BackupFile> {
   if (typeof tables !== 'object' || tables === null) throw incompatible('sen táboas');
   const legacyGroups = BEFORE_DROP_GROUPS.has(f.migration);
   if (legacyGroups) for (const name of DROPPED_TABLES) delete tables[name];
+  if (BEFORE_PRODUCT_ADMINS.has(f.migration)) {
+    delete tables.vpn_configs;
+    for (const name of PRODUCT_ADMIN_TABLES) tables[name] = [];
+  }
   const known = new Set(TABLES.map((t) => t.name));
   for (const name of Object.keys(tables)) if (!known.has(name)) throw incompatible(`táboa descoñecida ${name}`);
   if (BEFORE_PRICES.has(f.migration)) {
@@ -247,10 +254,6 @@ export async function parseBackup(data: Uint8Array): Promise<BackupFile> {
     const products = Array.isArray(tables.products) ? tables.products : [];
     tables.product_prices = products.map((p) => ({ product_id: p.id, from_period: p.start_period, monthly_cost_cents: p.monthly_cost_cents }));
     tables.product_pauses = [];
-  }
-  if (BEFORE_VPN.has(f.migration)) {
-    if ('vpn_configs' in tables) throw incompatible(`táboa vpn_configs nunha copia ${f.migration}`);
-    tables.vpn_configs = [];
   }
   if (BEFORE_MEETUPS.has(f.migration)) {
     for (const name of MEETUP_TABLES) tables[name] = [];

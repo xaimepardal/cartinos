@@ -135,6 +135,8 @@ export type ProductSummary = {
   imageVersion: string | null;
   owner: UserPublic;
   isOwner: boolean;
+  /** Regla 36: administro esta suscripción (soy el propietario o me nombraron). */
+  isAdmin: boolean;
   archived: boolean;
   /** Solo si isOwner: coste − Σ partes. Informativo, no es deuda. */
   ownerPartCents: number | null;
@@ -169,6 +171,8 @@ export type ShareDetail = {
   value: number;
   /** false si ya no participa (se le muestra al propietario mientras deba algo o tenga saldo). */
   active: boolean;
+  /** Administrador nombrado (regla 36). */
+  isAdmin: boolean;
   monthlyCents: number;
   /** Deuda: Σ (importe − pagado) de los cargos pendientes. */
   unpaidCents: number;
@@ -207,6 +211,7 @@ export type ProductDetail = Omit<ProductSummary, 'owedBy'> & {
 };
 
 /** POST /products → 201 ProductDetail; PATCH /products/:id → ProductDetail; DELETE /products/:id → 204 (archiva) */
+/** PATCH /products/:id/members/:userId {isAdmin} (administradores) → ProductDetail. 409 owner, 404 si no participa. */
 /** PUT /products/:id/image (image/webp, máx. 100 KB) → ProductDetail; DELETE → ProductDetail; GET → imagen | 404 */
 
 /**
@@ -310,25 +315,25 @@ export type SummaryResponse = {
 /** Metadatos del .conf de un usuario (nunca incluye el contenido). `updatedAt`: última subida del .conf. */
 export type VpnInfo = { fileName: string; updatedAt: string; sizeBytes: number };
 
-/** Enlace que el admin deja al usuario en su pestaña VPN: solo https://, sin credenciales. */
+/** Enlace que un administrador deja junto a la VPN: solo https://, sin credenciales. */
 export type VpnLink = { label: string; url: string };
 
 /**
- * GET /me/vpn y GET /admin/users/:id/vpn → metadatos del .conf (null si no hay), notas (texto plano, '' si no hay)
+ * GET /products/:id/vpn (la propia) y GET /products/:id/members/:userId/vpn (administradores) → metadatos del .conf (null si no hay), notas (texto plano, '' si no hay)
  * y enlaces. Notas y enlaces pueden existir sin .conf. Todo se guarda cifrado.
  */
 export type MyVpnResponse = { vpn: VpnInfo | null; notes: string; links: VpnLink[] };
-/** GET /me/vpn/config → text/plain del .conf (Cache-Control: no-store). Para el QR y la descarga. 404 si no hay. */
+/** GET /products/:id/vpn/config → text/plain del .conf (Cache-Control: no-store). Para el QR y la descarga. 404 si no hay. */
 
 /**
- * PUT /admin/users/:id/vpn {fileName, config} → MyVpnResponse (crea o sustituye el .conf; aviso 'vpn_updated').
- * DELETE /admin/users/:id/vpn → 204: elimina el .conf, no las notas ni los enlaces (aviso 'vpn_removed'; 404 si no hay .conf).
+ * PUT /products/:id/members/:userId/vpn {fileName, config} → MyVpnResponse (crea o sustituye el .conf; aviso 'vpn_updated').
+ * DELETE /products/:id/members/:userId/vpn → 204: elimina el .conf, no las notas ni los enlaces (aviso 'vpn_removed'; 404 si no hay .conf).
  * El contenido se valida como configuración WireGuard de cliente. El admin no puede leer el .conf de otro usuario.
  */
 export type AdminVpnRequest = { fileName: string; config: string };
 
 /**
- * PATCH /admin/users/:id/vpn {notes?, links?} → MyVpnResponse. Independiente del .conf. Notas ≤ 2000 caracteres
+ * PATCH /products/:id/members/:userId/vpn {notes?, links?} → MyVpnResponse. Independiente del .conf. Notas ≤ 2000 caracteres
  * (texto plano); como mucho 10 enlaces {label 1–60, url https://}. Lo que se omite no cambia; notes '' y links []
  * los vacían. Si algo cambia, un aviso 'vpn_updated' por petición.
  */
@@ -410,8 +415,6 @@ export type AdminUser = UserPublic & {
   /** Última actividad de cualquiera de sus sesiones, o null. */
   lastSeenAt: string | null;
   ownedProducts: number;
-  /** Tiene configuración VPN subida (regla 29). */
-  hasVpn: boolean;
   /** Dispositivos con avisos push activados (suscripciones guardadas). */
   pushDevices: number;
   participations: number;
@@ -457,9 +460,6 @@ export type AdminCharge = Charge & { product: { id: number; name: string; imageV
 export type AdminChargeListResponse = { charges: AdminCharge[]; hasMore: boolean };
 /** GET /admin/users/:id/notifications?before= → NotificationListResponse */
 /** DELETE /admin/users/:id/sessions (todas menos la del propio admin) y /admin/users/:id/{sessions,passkeys,push,notifications}/:itemId → 204 */
-
-/** GET /admin/products → todos, incluidos archivados. */
-export type AdminProductListResponse = { products: (ProductSummary & { participants: number; debtCents: number })[] };
 
 /** GET/PATCH /admin/settings. Con el registro cerrado, solo el admin crea cuentas. */
 export type AdminSettings = { openRegistration: boolean };

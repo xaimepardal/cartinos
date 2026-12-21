@@ -182,7 +182,7 @@ test('subir un .json.gz descargado; incompatible_backup e invalid_backup', async
   assert.equal((await admin.post(`/api/charges/${p.shares[0].unpaid[0].id}/pay`)).status, 200);
   const queued = () => env.db.prepare('SELECT count(*) AS n FROM payment_events').first<{ n: number }>().then((r) => r!.n);
   assert.equal(await queued(), 1);
-  const { product_prices: _pp, product_pauses: _pz, vpn_configs: _vpn, ...legacyTables } = file.tables;
+  const { product_prices: _pp, product_pauses: _pz, ...legacyTables } = file.tables;
   // Los grupos (retirados en 0009) se ignoran.
   const legacy = { ...legacyTables, groups: [{ id: 3, owner_id: ids.ana, name: 'Piso', created_at: 'x' }],
     group_members: [{ group_id: 3, user_id: ids.ana, added_at: 'x' }],
@@ -211,12 +211,12 @@ test('copias 0003–0008 con grupos: se restauran sin las tablas, la columna ni 
   const notice = (id: number, kind: string, url: string) =>
     ({ id, user_id: ids.admin, kind, title: 't', body: 'b', url, created_at: '2026-12-01T00:00:00.000Z', read_at: null, pushed_at: null });
   const groupNotices = [notice(900, 'group_added', '/group?id=3'), notice(901, 'group_removed', '/groups'), notice(902, 'share_added', '/group?id=3')];
-  const { vpn_configs: _vpn, ...noVpn } = file.tables;
   const withGroups = (migration: string) => ({
     ...file,
     migration,
     tables: {
-      ...(migration < '0008' ? noVpn : file.tables),
+      ...file.tables,
+      ...(migration === '0008' && { vpn_configs: [{ user_id: ids.ana }] }),
       groups: [{ id: 3, owner_id: ids.ana, name: 'Piso', created_at: '2026-11-01T00:00:00.000Z' }],
       group_members: [{ group_id: 3, user_id: ids.ana, added_at: 'x' }, { group_id: 3, user_id: ids.admin, added_at: 'x' }],
       products: file.tables.products.map((r: Record<string, unknown>) => ({ ...r, group_id: 3 })),
@@ -228,7 +228,7 @@ test('copias 0003–0008 con grupos: se restauran sin las tablas, la columna ni 
     assert.equal(r.status, 204, `${migration}: ${JSON.stringify(r.json)}`);
     await relogin();
     const after = await snapshot();
-    // 0006–0007 no traen VPN; aquí no hay, así que todo queda igual que antes de la copia.
+    // La VPN por usuario de 0008 se descarta: todo queda igual que antes de la copia.
     assert.deepEqual(after, before, migration);
     assert.equal((await admin.get(`/api/products/${p.id}`)).json.name, 'Netflix');
   }

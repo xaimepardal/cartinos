@@ -15,7 +15,7 @@ import {
 import { requireUser, type Ctx } from '../context.ts';
 import { all, first, stmt, type Db, type Stmt } from '../d1.ts';
 import { HttpError, isUniqueViolation, notFound, type Router } from '../http.ts';
-import { parsePrices, pricesSql } from '../ledger.ts';
+import { adminsSql, isProductAdmin, parsePrices, pricesSql } from '../ledger.ts';
 import { toUserPublic, USER_COLS, type UserRow } from '../model.ts';
 import { compact, notificationsInsert, productUrl, type NotificationItem } from '../notify.ts';
 
@@ -72,10 +72,10 @@ export async function inviteToGroup(ctx: Ctx, type: GroupType, id: number, name:
 type InvitationRow = {
   id: number; user_id: number; invited_by: number; from_username: string; from_avatar: string | null; name: string;
   product_id: number | null; calendar_id: number | null; pot_id: number | null; owner_id: number | null;
-  share_kind: ShareKind; share_value: number; billing_day: number; start_period: string; prices: string; created_at: string;
+  share_kind: ShareKind; share_value: number; billing_day: number; start_period: string; prices: string; admins: string; created_at: string;
 };
 const INVITATION_SQL = `SELECT i.*, f.username AS from_username, f.avatar_updated_at AS from_avatar, coalesce(p.name, c.name, b.name) AS name,
-    p.owner_id, p.billing_day, p.start_period, ${pricesSql('p')} AS prices
+    p.owner_id, p.billing_day, p.start_period, ${pricesSql('p')} AS prices, ${adminsSql('p')} AS admins
   FROM invitations i JOIN users f ON f.id = i.invited_by
   LEFT JOIN products p ON p.id = i.product_id LEFT JOIN calendars c ON c.id = i.calendar_id LEFT JOIN pots b ON b.id = i.pot_id`;
 
@@ -163,7 +163,7 @@ export function invitationRoutes(router: Router<Ctx>): void {
     if (!mine) {
       const type = typeOf(r);
       const manages = type === 'product'
-        ? r.owner_id === user.id || ctx.isAdmin
+        ? ctx.isAdmin || isProductAdmin({ owner_id: r.owner_id!, admins: r.admins }, user.id)
         : ctx.isAdmin || await first(db,
           `SELECT 1 FROM ${GROUPS[type].members} WHERE ${GROUPS[type].col} = ? AND user_id = ? AND is_admin = 1`, r[GROUPS[type].col]!, user.id) !== null;
       if (!manages) throw invitationNotFound();

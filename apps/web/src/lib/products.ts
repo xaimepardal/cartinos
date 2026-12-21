@@ -1,4 +1,4 @@
-import { formatCents, type AdminProductListResponse, type ProductSummary } from '@colegas/shared';
+import { formatCents, type ProductSummary } from '@colegas/shared';
 import { iconSvg } from './icons.ts';
 import { h, monthLabel, monthName, monthsText, productThumb, svg, userAvatar } from './ui.ts';
 
@@ -78,38 +78,4 @@ function amountBlock(label: string, cents: number, cls: string, since: string | 
     h('span', { class: `product-card__amount-value ${cls}` }, formatCents(cents)),
     since ? h('span', { class: 'product-card__since' }, since) : null,
   );
-}
-
-function productRow(p: ProductSummary, content: HTMLElement, dimmed: boolean): HTMLLIElement {
-  return h(
-    'li',
-    null,
-    h(
-      'a',
-      { class: `list-item${dimmed ? ' list-item--settled' : ''}`, href: `/product?id=${p.id}` },
-      productThumb(p),
-      content,
-      h('span', { class: 'list-item__trailing' }, `${formatCents(p.monthlyCostCents)}/mes`),
-    ),
-  );
-}
-
-type AdminProduct = AdminProductListResponse['products'][number];
-
-/** Fila del panel de administración: propietario, participantes y deuda total (no la mía). Archivados atenuados. */
-export function adminProductItem(p: AdminProduct, actions: HTMLElement | null = null): HTMLLIElement {
-  const n = p.participants;
-  const headline = h('span', { class: 'list-item__headline' }, p.name);
-  const content = h(
-    'span',
-    { class: 'list-item__content' },
-    p.archived ? h('span', { class: 'list-item__title-row' }, headline, h('span', { class: 'chip chip--plain chip--small' }, 'Arquivado')) : headline,
-    h('span', { class: 'list-item__supporting' }, `De ${p.owner.username} · ${n} ${n === 1 ? 'participante' : 'participantes'}`),
-    p.debtCents > 0
-      ? h('span', { class: 'list-item__supporting' }, 'Débeda total ', h('span', { class: 'amount-owe' }, formatCents(p.debtCents)))
-      : h('span', { class: 'list-item__supporting' }, 'Ao día'),
-  );
-  const li = productRow(p, content, p.archived);
-  if (actions) li.append(actions);
-  return li;
 }
