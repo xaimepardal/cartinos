@@ -152,8 +152,6 @@ npm run db:migrate:remote    # sempre antes do deploy (non fai nada se non hai m
 npm run deploy
 ```
 
-**Ao actualizar a contas con email (migración 0013)**: configura antes [Resend](docs/cloudflare.md#email-resend-gratis-100-al-día). As ligazóns de acceso deixan de valer, pero as sesións abertas seguen: engade o teu email no perfil. Se xa non tes sesión, `npm run admin -- set-email <usuario> <email>`.
-
 **Ao actualizar a botes (migración 0012)**, unha vez antes do deploy: activa R2 no panel de Cloudflare (*R2 Object Storage*; pide tarxeta pero o plan gratuíto non cobra) e crea o bucket:
 
 ```sh

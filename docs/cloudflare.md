@@ -69,7 +69,7 @@ Aplica las migraciones **antes** del deploy: el código nuevo espera el esquema 
 
 `0004_payment_events.sql` añade la cola de avisos de pagos agrupados; las copias hechas con `0003` se siguen pudiendo restaurar.
 
-`0013_accounts.sql` retira los enlaces de acceso y el PIN y deja el registro abierto. Configura antes `RESEND_API_KEY`. Las sesiones abiertas siguen valiendo: cada uno añade su email en el perfil. A quien no tenga sesión se lo pone un admin o `set-email` (abajo).
+`0013_accounts.sql` retira los enlaces de acceso y el PIN y deja el registro abierto. Configura antes `RESEND_API_KEY`.
 
 `0006_prices.sql` crea el historial de precios (`product_prices`, con un tramo por producto: su precio actual desde que empezó), las pausas de los desarchivados (`product_pauses`) y la marca de cargos corregidos a mano (`charges.adjusted_at`). Las copias de `0003` a `0005` se siguen pudiendo restaurar: a cada producto se le crea su tramo inicial.
 
@@ -86,7 +86,7 @@ Volver a una versión anterior: `npx wrangler rollback --config apps/api/wrangle
   ```
   Guárdala junto con `COLEGAS_SECRET`: sin el secreto no se pueden leer las VPN.
 
-**Cuenta sin email, o email perdido**: un admin lo cambia en `/admin` → Usuarios. Si es el único admin:
+**Email perdido**: un admin lo cambia en `/admin` → Usuarios. Si es el único admin:
 ```sh
 npm run admin -- set-email <username> <email>
 ```
