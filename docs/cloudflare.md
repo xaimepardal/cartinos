@@ -1,6 +1,6 @@
 # Cloudflare: despliegue, configuración y mantenimiento
 
-Colegas corre en un único Worker: `/api/*` lo atiende `apps/api/src/worker.ts`; el resto lo sirve Workers Static Assets desde `apps/web/dist`. Los datos viven en D1. Todo cabe en el plan gratuito y queda en `https://colegas.<tu-subdominio>.workers.dev`.
+Colegas corre en un único Worker: `/api/*` lo atiende `apps/api/src/worker.ts`; el resto lo sirve Workers Static Assets desde `apps/web/dist`. Los datos viven en D1. Todo cabe en el plan gratuito y queda en `https://colegas-app.<tu-subdominio>.workers.dev`.
 
 Toda orden de `wrangler` se ejecuta desde la raíz del repo con `--config apps/api/wrangler.jsonc` (los scripts de npm ya lo incluyen).
 
@@ -9,12 +9,12 @@ Toda orden de `wrangler` se ejecuta desde la raíz del repo con `--config apps/a
 ```sh
 npm ci
 npx wrangler login                                   # abre el navegador; cuenta gratuita
-npx wrangler d1 create colegas                      # copia el database_id en apps/api/wrangler.jsonc
+npx wrangler d1 create colegas-app                      # copia el database_id en apps/api/wrangler.jsonc
 npx wrangler kv namespace create BACKUPS             # copia el id en kv_namespaces de apps/api/wrangler.jsonc
-npx wrangler r2 bucket create colegas-files          # avatares y tickets (antes, activa R2 en el panel: pide tarjeta)
+npx wrangler r2 bucket create colegas-app-files          # avatares y tickets (antes, activa R2 en el panel: pide tarjeta)
 npm run db:migrate:remote                            # crea las tablas en D1
-openssl rand -hex 32 > ~/cartinos-secret.txt         # GUÁRDALO fuera del repo
-npx wrangler secret put CARTINOS_SECRET --config apps/api/wrangler.jsonc < ~/cartinos-secret.txt
+openssl rand -hex 32 > ~/colegas-secret.txt         # GUÁRDALO fuera del repo
+npx wrangler secret put COLEGAS_SECRET --config apps/api/wrangler.jsonc < ~/colegas-secret.txt
 npm run vapid                                        # opcional (push): sigue las instrucciones que imprime
 npm run deploy                                       # build de la web + wrangler deploy
 ```
@@ -33,7 +33,7 @@ La primera vez, Cloudflare pide elegir el subdominio de `workers.dev` de la cuen
 |---|---|---|
 | `database_id` | `apps/api/wrangler.jsonc` | No es secreto; va en el repo. |
 | KV `BACKUPS` (id) | `kv_namespaces` en `apps/api/wrangler.jsonc` | Copias de seguridad. No es secreto. En local no hace falta. Sin binding, `/api/admin/backups` responde 503. |
-| `CARTINOS_SECRET` | `wrangler secret put` | 32 bytes (hex o base64). Cifra los enlaces de acceso. **Si se pierde o cambia, todos los enlaces dejan de valer.** |
+| `COLEGAS_SECRET` | `wrangler secret put` | 32 bytes (hex o base64). Cifra los enlaces de acceso. **Si se pierde o cambia, todos los enlaces dejan de valer.** |
 | `VAPID_PUBLIC_KEY` | `vars` en `apps/api/wrangler.jsonc` | Clave pública VAPID (de `npm run vapid`). Vacía = sin push: los avisos solo quedan en el historial y `GET /api/push/public-key` responde 503. |
 | `VAPID_SUBJECT` | `wrangler secret put VAPID_SUBJECT` | Contacto `mailto:` del JWT VAPID. Secret para que el email no quede en el repo; sin él, `mailto:admin@example.com`. |
 | `VAPID_PRIVATE_KEY` | `wrangler secret put VAPID_PRIVATE_KEY` | Escalar privado del par VAPID. Si se cambia el par, cada dispositivo debe volver a activar los avisos. |
@@ -69,17 +69,17 @@ Volver a una versión anterior: `npx wrangler rollback --config apps/api/wrangle
 ## 4. Mantenimiento
 
 **Copias de seguridad**
-- Desde `/admin` → Copias: crear, descargar (`.json.gz`), restaurar, subir un `.json.gz` y borrar. Se guardan en KV (`BACKUPS`). Automática cada día a las 03:00 de Madrid; se conservan 14 automáticas, 30 manuales y 5 `pre-restore` (la que se crea sola antes de cada restauración). Solo se restauran copias de un esquema compatible (hoy, hechas con 0003 a 0012; las anteriores a 0008, sin VPN, y las anteriores a 0009, sin los grupos retirados) y de como mucho 20 MB comprimidas y 8 M caracteres descomprimidas. Restaurar reemplaza todas las tablas (salvo las imágenes actuales, que se conservan), vacía `sessions` y `payment_events` y cierra todas las sesiones: cada uno vuelve a entrar con su enlace (los enlaces son los de la copia y solo valen con el mismo `CARTINOS_SECRET`).
-- D1 Time Travel guarda 7 días en el plan gratuito. Restaurar a un momento: `npx wrangler d1 time-travel restore colegas --timestamp=<ISO8601> --config apps/api/wrangler.jsonc`.
+- Desde `/admin` → Copias: crear, descargar (`.json.gz`), restaurar, subir un `.json.gz` y borrar. Se guardan en KV (`BACKUPS`). Automática cada día a las 03:00 de Madrid; se conservan 14 automáticas, 30 manuales y 5 `pre-restore` (la que se crea sola antes de cada restauración). Solo se restauran copias de un esquema compatible (hoy, hechas con 0003 a 0012; las anteriores a 0008, sin VPN, y las anteriores a 0009, sin los grupos retirados) y de como mucho 20 MB comprimidas y 8 M caracteres descomprimidas. Restaurar reemplaza todas las tablas (salvo las imágenes actuales, que se conservan), vacía `sessions` y `payment_events` y cierra todas las sesiones: cada uno vuelve a entrar con su enlace (los enlaces son los de la copia y solo valen con el mismo `COLEGAS_SECRET`).
+- D1 Time Travel guarda 7 días en el plan gratuito. Restaurar a un momento: `npx wrangler d1 time-travel restore colegas-app --timestamp=<ISO8601> --config apps/api/wrangler.jsonc`.
 - Copia fuera de Cloudflare (recomendado, p. ej. semanal desde tu homelab con cron):
   ```sh
-  npx wrangler d1 export colegas --remote --output backup-$(date +%F).sql --config apps/api/wrangler.jsonc
+  npx wrangler d1 export colegas-app --remote --output backup-$(date +%F).sql --config apps/api/wrangler.jsonc
   ```
-  Guárdala junto con `CARTINOS_SECRET`: sin el secreto, la copia no permite entrar a nadie.
+  Guárdala junto con `COLEGAS_SECRET`: sin el secreto, la copia no permite entrar a nadie.
 
 **Enlace de acceso perdido**: un admin lo ve en `/admin` → Usuarios (enlace y QR) y puede regenerarlo. Si quien lo perdió es el único admin:
 ```sh
-CARTINOS_SECRET=$(cat ~/cartinos-secret.txt) npm run admin -- reset-key <username> --url https://colegas.<sub>.workers.dev
+COLEGAS_SECRET=$(cat ~/colegas-secret.txt) npm run admin -- reset-key <username> --url https://colegas-app.<sub>.workers.dev
 ```
 Imprime un enlace nuevo y cierra las sesiones de ese usuario.
 
@@ -92,7 +92,7 @@ npm run admin -- enable <username>
 
 **Logs en vivo**: `npx wrangler tail --config apps/api/wrangler.jsonc`.
 
-**Consultas manuales**: `npx wrangler d1 execute colegas --remote --command "SELECT id, username FROM users" --config apps/api/wrangler.jsonc`.
+**Consultas manuales**: `npx wrangler d1 execute colegas-app --remote --command "SELECT id, username FROM users" --config apps/api/wrangler.jsonc`.
 
 ## 5. Límites del plan gratuito
 
@@ -105,13 +105,13 @@ npm run admin -- enable <username>
 - KV: 1 000 escrituras/día y 1 GB. Las copias usan unas pocas al día.
 - Copias y CPU: crear o restaurar se hace en una sola invocación. Las copias no incluyen imágenes (al restaurar se conservan las actuales), que era lo que más CPU consumía. Aun así, con muchos miles de filas podría superarse el límite de 10 ms (error 1102). La restauración es atómica, así que no cambia nada si falla. En ese caso usa Time Travel, `wrangler d1 export` o el plan de pago (30 s de CPU).
 
-Estado de uso: panel de Cloudflare → Workers & Pages → `colegas` → Metrics, y D1 → `colegas`.
+Estado de uso: panel de Cloudflare → Workers & Pages → `colegas-app` → Metrics, y D1 → `colegas-app`.
 
 ## 6. Desarrollo local
 
 ```sh
 cp apps/api/.dev.vars.example apps/api/.dev.vars
-sed -i "s/^CARTINOS_SECRET=.*/CARTINOS_SECRET=$(openssl rand -hex 32)/" apps/api/.dev.vars
+sed -i "s/^COLEGAS_SECRET=.*/COLEGAS_SECRET=$(openssl rand -hex 32)/" apps/api/.dev.vars
 npm run dev                                        # migraciones locales + wrangler :8787 + astro :4321
 ```
 

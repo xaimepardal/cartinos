@@ -104,7 +104,7 @@ export function createApp(opts: AppOptions = {}) {
         if (!match) throw new HttpError(404, 'not_found', 'Ruta non atopada.');
         checkCsrf(request, url);
         const ctx: Ctx = {
-          db: env.DB, keys: await keysFor(env.CARTINOS_SECRET), now, limiter, req: request, url, user: null, isAdmin: false, sessionHash: null,
+          db: env.DB, keys: await keysFor(env.COLEGAS_SECRET), now, limiter, req: request, url, user: null, isAdmin: false, sessionHash: null,
           pushPending: false, vapid: () => loadVapid(env), backups: env.BACKUPS ?? null, files: env.FILES ?? null,
         };
         Object.assign(ctx, await loadSession(env.DB, now(), request));

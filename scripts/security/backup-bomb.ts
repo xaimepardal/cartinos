@@ -8,7 +8,7 @@ import { gzip, MAX_JSON_CHARS, parseBackup, restoreStatements } from '../../apps
 const target = Number(process.argv[2] ?? 63) * 1e6;
 const row = (i: number) => ({ id: i, user_id: 1, kind: 'billing_due', title: 'x'.repeat(40), body: 'y'.repeat(40), url: '/', created_at: '2026-01-01T00:00:00Z', read_at: null, pushed_at: null });
 const rows = Array.from({ length: Math.round(target / 226) }, (_, i) => row(i + 1));
-const file = { format: 'cartinos-backup', version: 1, migration: '0005', createdAt: 'x', tables: { users: [], settings: [], products: [], shares: [], charges: [], push_subscriptions: [], notifications: rows } };
+const file = { format: 'colegas-backup', version: 1, migration: '0005', createdAt: 'x', tables: { users: [], settings: [], products: [], shares: [], charges: [], push_subscriptions: [], notifications: rows } };
 const json = JSON.stringify(file);
 const gz = await gzip(json);
 console.log(`JSON ${(json.length / 1e6).toFixed(1)} M caracteres; gzip ${(gz.length / 1e6).toFixed(2)} MB; tope ${(MAX_JSON_CHARS / 1e6).toFixed(1)} M`);

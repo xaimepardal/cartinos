@@ -1,6 +1,6 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  "name": "colegas",
+  "name": "colegas-app",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-09",
   "workers_dev": true,
@@ -9,15 +9,15 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "colegas",
-      // `npx wrangler d1 create colegas` y pega aquí el id (este aún es el de la D1 `cartinos` hasta migrar).
+      "database_name": "colegas-app",
+      // `npx wrangler d1 create colegas-app` y pega aquí el id.
       "database_id": "3289990a-49a1-4660-8529-1b83cae9d7bc",
       "migrations_dir": "migrations"
     }
   ],
   // Copias de seguridad (regla 22). `npx wrangler kv namespace create BACKUPS` y pega aquí el id (en local no hace falta).
   "kv_namespaces": [{ "binding": "BACKUPS", "id": "d7338c4653b644c1968a7fd6db90cdf6" }],
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "colegas-files" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "colegas-app-files" }],
   "assets": {
     "directory": "../web/dist",
     "binding": "ASSETS",
@@ -33,7 +33,7 @@
     "VAPID_PUBLIC_KEY": "BKro4vdQjaeeZLD5mkjisG9Oo7th92zE5EqCG-VMwpk9wFp2dCIvVg3LuU3HyhJqAxRtrD-KpMB0FpFnjg73JRg"
   }
   // Secrets (local: apps/api/.dev.vars):
-  //   CARTINOS_SECRET:   `npx wrangler secret put CARTINOS_SECRET --config apps/api/wrangler.jsonc`
+  //   COLEGAS_SECRET:   `npx wrangler secret put COLEGAS_SECRET --config apps/api/wrangler.jsonc`
   //   VAPID_PRIVATE_KEY: `npx wrangler secret put VAPID_PRIVATE_KEY --config apps/api/wrangler.jsonc`
   //   VAPID_SUBJECT:     `npx wrangler secret put VAPID_SUBJECT --config apps/api/wrangler.jsonc` (mailto:<email>; secret para no publicar el email)
 }

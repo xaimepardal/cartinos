@@ -5,5 +5,5 @@ dist/
 .dev.vars
 .env
 apps/web/public/sw.js
-cartinos-secret.txt
+colegas-secret.txt
 *.secret.txt

@@ -1,7 +1,7 @@
 // Auditoría H7: el filtro antiguo "empieza por / y no por //" no basta, porque el parser WHATWG trata "\" como "/"
 // en URLs http(s). Compara el filtro antiguo con el actual (apps/web/src/sw/sw.ts y scripts/notificaciones.ts).
 //   node scripts/security/open-redirect-url.mjs
-const origin = 'https://colegas.example.workers.dev';
+const origin = 'https://colegas-app.example.workers.dev';
 const before = (u) => new URL(u.startsWith('/') && !u.startsWith('//') ? u : '/', origin).href;
 function after(u) {
   if (typeof u === 'string' && u.startsWith('/') && !u.startsWith('//') && !u.startsWith('/\\')) {

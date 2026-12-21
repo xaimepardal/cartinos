@@ -1,4 +1,4 @@
-CARTINOS_SECRET=<64 caracteres hex: openssl rand -hex 32>
+COLEGAS_SECRET=<64 caracteres hex: openssl rand -hex 32>
 # Opcional, para push: `npm run vapid` y copia aquí las dos claves (en local sustituyen a las vars de wrangler.jsonc).
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=

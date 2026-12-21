@@ -431,7 +431,7 @@ export type AdminSettingsUpdate = { openRegistration?: boolean; registrationPin?
 export type PublicSettings = { openRegistration: boolean; registrationLockedUntil: string | null };
 
 // ---- Copias de seguridad (admin) ----
-// Formato: JSON gzip { format: 'cartinos-backup', version: 1, migration: '000N', createdAt, tables: { <tabla>: filas[] } },
+// Formato: JSON gzip { format: 'colegas-backup', version: 1, migration: '000N', createdAt, tables: { <tabla>: filas[] } },
 // BLOB en base64. No incluye `sessions`: tras restaurar, todos (también el admin) vuelven a entrar con su enlace.
 
 export type BackupKind = 'auto' | 'manual' | 'pre-restore';

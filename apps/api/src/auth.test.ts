@@ -157,10 +157,10 @@ test('Worker: fuera de /api delega en ASSETS; /api desconocida → 404 JSON', as
   assert.equal(missing.json.error.code, 'not_found');
 });
 
-test('Worker: CARTINOS_SECRET ausente o de longitud incorrecta → 500 genérico', async () => {
+test('Worker: COLEGAS_SECRET ausente o de longitud incorrecta → 500 genérico', async () => {
   for (const secret of [undefined, 'abcd']) {
     const broken = startTestApp();
-    broken.env.CARTINOS_SECRET = secret;
+    broken.env.COLEGAS_SECRET = secret;
     const r = await broken.client().get('/api/health');
     assert.equal(r.status, 500);
     assert.equal(r.json.error.code, 'misconfigured');
@@ -176,9 +176,9 @@ test('Worker: https → cookie Secure y enlace con el origin de la petición; IP
     const app = createApp({ now: () => t.clock.now, rateLimit: 1 });
     const register = (ip: string, username: string) =>
       app.fetch(
-        new Request('https://colegas.example.workers.dev/api/auth/register', {
+        new Request('https://colegas-app.example.workers.dev/api/auth/register', {
           method: 'POST',
-          headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip, origin: 'https://colegas.example.workers.dev' },
+          headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip, origin: 'https://colegas-app.example.workers.dev' },
           body: JSON.stringify({ username, pin: TEST_PIN }),
         }),
         t.env,
@@ -186,7 +186,7 @@ test('Worker: https → cookie Secure y enlace con el origin de la petición; IP
     const r = await register('1.1.1.1', 'segura');
     assert.equal(r.status, 201);
     assert.match(r.headers.get('set-cookie')!, /; Secure$/);
-    assert.match(((await r.json()) as { accessLink: string }).accessLink, /^https:\/\/colegas\.example\.workers\.dev\/acceso#k=/);
+    assert.match(((await r.json()) as { accessLink: string }).accessLink, /^https:\/\/colegas-app\.example\.workers\.dev\/acceso#k=/);
     assert.equal((await register('1.1.1.1', 'segura2')).status, 429);
     assert.equal((await register('2.2.2.2', 'segura3')).status, 201, 'otra IP, otro contador');
   } finally {
@@ -195,7 +195,7 @@ test('Worker: https → cookie Secure y enlace con el origin de la petición; IP
 });
 
 test('cabeceras de seguridad en /api', async () => {
-  const res = await createApp().fetch(new Request('http://localhost/api/health'), { DB: null as never, ASSETS: { fetch: async () => new Response() }, CARTINOS_SECRET: 'a'.repeat(64) });
+  const res = await createApp().fetch(new Request('http://localhost/api/health'), { DB: null as never, ASSETS: { fetch: async () => new Response() }, COLEGAS_SECRET: 'a'.repeat(64) });
   assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
   assert.match(res.headers.get('content-security-policy')!, /frame-ancestors 'none'/);
 });

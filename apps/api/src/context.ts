@@ -11,7 +11,7 @@ import type { FileStore } from './files.ts';
 export type AppEnv = {
   DB: Db;
   ASSETS: { fetch(request: Request): Promise<Response> };
-  CARTINOS_SECRET?: string;
+  COLEGAS_SECRET?: string;
   /** Punto P-256 sin comprimir en base64url (var). Sin las dos claves no se envía push. */
   VAPID_PUBLIC_KEY?: string;
   /** Escalar d en base64url (secret). */
