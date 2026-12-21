@@ -34,7 +34,8 @@ import {
   userAvatar,
 } from '../lib/ui.ts';
 
-type Row = { user: UserPublic; kind: ShareKind; el: HTMLLIElement; input: HTMLInputElement };
+/** `auto`: la parte se recalcula a partes iguales hasta que se escribe a mano. */
+type Row = { user: UserPublic; kind: ShareKind; el: HTMLLIElement; input: HTMLInputElement; auto: boolean };
 
 const form = $<HTMLFormElement>('#product-form');
 const nameInput = $<HTMLInputElement>('#name');
@@ -46,6 +47,7 @@ const participants = $('#participants');
 const summary = $('#summary');
 const sharesError = $('#shares-error');
 const saveBtn = $<HTMLButtonElement>('#save');
+const equalBtn = $<HTMLButtonElement>('#equal-split');
 const fileInput = $<HTMLInputElement>('#image-input');
 const removeBtn = $('#image-remove');
 const priceFromField = $('#price-from-field');
@@ -114,7 +116,7 @@ function fill(p: ProductDetail): void {
       `Para cancelalo, garda ${formatCents(p.monthlyCostCents)} dende ${monthLabel(future.from)}.`;
     note.hidden = false;
   }
-  for (const s of p.shares) addRow(s.user, s.kind, hundredthsToInput(s.value));
+  for (const s of p.shares) addRow(s.user, s.kind, hundredthsToInput(s.value), false);
 }
 
 // ---- Precio por tramos (regla 25) ----
@@ -210,7 +212,24 @@ function rowValue(r: Row): number | null {
   return v !== null && v > 0 && v <= PERCENT_SCALE ? v : null;
 }
 
-function addRow(user: UserPublic, kind: ShareKind, value: string): Row {
+/** Parte igual entre propietario y participantes; el redondeo a la baja lo absorbe el propietario. */
+function equalValue(kind: ShareKind): number | null {
+  const n = rows.length + 1;
+  if (kind === 'percent') return Math.floor(PERCENT_SCALE / n);
+  const cost = parseEuros(priceInput.value);
+  return cost ? Math.floor(cost / n) : null;
+}
+
+function splitEqually(all: boolean): void {
+  for (const r of rows) {
+    if (!all && !r.auto) continue;
+    r.auto = true;
+    const v = equalValue(r.kind);
+    r.input.value = v === null ? '' : hundredthsToInput(v);
+  }
+}
+
+function addRow(user: UserPublic, kind: ShareKind, value: string, auto: boolean): Row {
   const n = user.id;
   const input = h('input', {
     id: `value-${n}`,
@@ -248,17 +267,22 @@ function addRow(user: UserPublic, kind: ShareKind, value: string): Row {
       ),
     ),
   );
-  const row: Row = { user, kind, el, input };
+  const row: Row = { user, kind, el, input, auto };
 
   segmented.addEventListener('change', (e) => {
     row.kind = (e.target as HTMLInputElement).value as ShareKind;
     suffix.textContent = row.kind === 'fixed' ? '€' : '%';
+    splitEqually(false);
     update();
   });
-  input.addEventListener('input', update);
+  input.addEventListener('input', () => {
+    row.auto = false;
+    update();
+  });
   remove.addEventListener('click', () => {
     rows = rows.filter((r) => r !== row);
     el.remove();
+    splitEqually(false);
     update();
     searchInput.focus();
   });
@@ -273,7 +297,8 @@ attachUserSearch({
   results,
   exclude: () => new Set([ownerId, ...rows.map((r) => r.user.id)]),
   onPick: (u) => {
-    const row = addRow(u, 'fixed', '');
+    const row = addRow(u, 'fixed', '', true);
+    splitEqually(false);
     update();
     row.input.focus();
   },
@@ -290,6 +315,7 @@ function billingDay(): number | null {
 
 function update(): boolean {
   participants.hidden = rows.length === 0;
+  equalBtn.hidden = rows.length === 0;
   const cost = parseEuros(priceInput.value);
   setFieldError(priceInput, priceInput.value && (cost === null || cost === 0) ? 'Importe non válido (p. ex. 9,99).' : null);
 
@@ -328,7 +354,14 @@ nameInput.addEventListener('input', () => {
   if (!newImage && !(existing?.imageVersion && !imageRemoved)) renderPreview();
   update();
 });
-priceInput.addEventListener('input', update);
+priceInput.addEventListener('input', () => {
+  splitEqually(false);
+  update();
+});
+equalBtn.addEventListener('click', () => {
+  splitEqually(true);
+  update();
+});
 dayInput.addEventListener('input', update);
 
 // ---- Guardar ----

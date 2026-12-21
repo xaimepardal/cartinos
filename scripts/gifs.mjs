@@ -200,13 +200,15 @@ await scene('crear-producto', 'ana', async (page) => {
     await page.waitForTimeout(600);
     await click(page, `#search-results li:has-text("${u}") >> nth=0`);
   }
-  const rows = page.locator('#participants > li');
-  await click(page, `#participants > li >> nth=0 >> input[value=percent] >> xpath=..`);
-  await type(page, '#participants > li >> nth=0 >> input[inputmode=decimal]', '33');
-  await click(page, '#participants > li >> nth=1 >> input[value=percent] >> xpath=..');
-  await type(page, '#participants > li >> nth=1 >> input[inputmode=decimal]', '33');
+  // Cada persoa engadida recalcula o reparto a partes iguais; despois, axuste manual e volta a iguais.
   await page.waitForTimeout(800);
-  void rows;
+  await click(page, '#participants > li >> nth=1 >> input[value=percent] >> xpath=..');
+  await page.waitForTimeout(800);
+  await page.locator('#participants > li >> nth=0 >> input[inputmode=decimal]').fill('');
+  await type(page, '#participants > li >> nth=0 >> input[inputmode=decimal]', '8');
+  await page.waitForTimeout(800);
+  await click(page, '#equal-split');
+  await page.waitForTimeout(1000);
   await click(page, '#save');
   await page.waitForTimeout(2000);
 });
