@@ -110,7 +110,7 @@ Para POST, PUT, PATCH y DELETE:
 - **API** (`app.ts`): `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `nosniff`, `no-referrer` y `Cache-Control: no-store`. Excepciones de caché:
   - imágenes: `private, max-age=0, must-revalidate` con `ETag`;
   - `/push/public-key`: `public, max-age=3600`.
-- Sin HSTS propio: en `*.workers.dev` no hace falta, porque el TLD `.dev` está en la lista de precarga de los navegadores. En `colegasapp.com` se activa en Cloudflare (*SSL/TLS → Edge Certificates → HSTS*).
+- HSTS: no lo pone el Worker; en `colegasapp.com` se activa en Cloudflare (*SSL/TLS → Edge Certificates → HSTS*).
 
 ## Rate limiting
 

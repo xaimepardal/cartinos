@@ -139,7 +139,7 @@ npm run db:migrate:remote
 npm run deploy
 ```
 
-Queda en **https://colegasapp.com** (o dominio de `routes` en `apps/api/wrangler.jsonc`; tamén responde en `colegas-app.<subdominio>.workers.dev`). **Entra e rexístrate de seguida**: o primeiro é o admin.
+Queda en **https://colegasapp.com** (o dominio de `routes` en `apps/api/wrangler.jsonc`, que ten que ser unha zona da túa conta de Cloudflare). **Entra e rexístrate de seguida**: o primeiro é o admin.
 
 Redespregar:
 

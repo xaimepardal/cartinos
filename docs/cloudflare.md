@@ -1,6 +1,6 @@
 # Cloudflare: despliegue, configuración y mantenimiento
 
-Colegas corre en un único Worker: `/api/*` lo atiende `apps/api/src/worker.ts`; el resto lo sirve Workers Static Assets desde `apps/web/dist`. Los datos viven en D1. Todo cabe en el plan gratuito y queda en `https://colegasapp.com` (`routes` en `apps/api/wrangler.jsonc`) y en `colegas-app.<subdominio>.workers.dev`.
+Colegas corre en un único Worker: `/api/*` lo atiende `apps/api/src/worker.ts`; el resto lo sirve Workers Static Assets desde `apps/web/dist`. Los datos viven en D1. Todo cabe en el plan gratuito y queda en `https://colegasapp.com` (`routes` en `apps/api/wrangler.jsonc`). `workers_dev: false`: no responde en `*.workers.dev`.
 
 Toda orden de `wrangler` se ejecuta desde la raíz del repo con `--config apps/api/wrangler.jsonc` (los scripts de npm ya lo incluyen).
 
@@ -19,7 +19,7 @@ npm run vapid                                        # opcional (push): sigue la
 npm run deploy                                       # build de la web + wrangler deploy
 ```
 
-La primera vez, Cloudflare pide elegir el subdominio de `workers.dev` de la cuenta. La URL final la imprime `wrangler deploy`.
+El dominio de `routes` tiene que ser una zona de la cuenta: `wrangler deploy` crea el DNS y el certificado (falla si ya hay un registro con ese nombre).
 
 **Tras desplegar, en seguida:**
 
