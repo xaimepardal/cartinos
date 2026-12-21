@@ -50,12 +50,13 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>Códigos de acceso:</strong> 24 horas.</li>
       <li><strong>Avisos:</strong> os lidos, 180 días; como máximo, os 500 máis recentes.</li>
       <li><strong>Rexistros técnicos:</strong> 7 días como máximo.</li>
-      <li><strong>Copias de seguridade:</strong> as automáticas, 14 días; as demais, 90 días como máximo.</li>
+      <li><strong>Copias de seguridade:</strong> 30 días como máximo.</li>
     </ul>
 
     <h2>Eliminar a conta</h2>
     <p>Podes facelo ti no perfil ou seguindo <a href="/eliminar-conta">estas instrucións</a>. É inmediato: bórranse o email, o nome, a foto, as claves de acceso, as sesións, os avisos, a VPN, os teus días e votos, e os calendarios e botes nos que estabas só.</p>
-    <p>Para non descadrar as contas dos demais, consérvanse sen o teu nome («Usuario eliminado») as subscricións, os cargos, os pagos, os gastos, os tickets compartidos e as quedadas que propuxeches. Os avisos que xa recibiron outros poden seguir mencionándote ata que se borren, e as copias, ata que caduquen.</p>
+    <p>Para non descadrar as contas dos demais, consérvanse sen o teu nome («Usuario eliminado») as subscricións, os cargos, os pagos, os gastos, os tickets compartidos e as quedadas que propuxeches. Os avisos que xa recibiron outros poden seguir mencionándote ata que se borren.</p>
+    <p>Os teus datos seguen ademais nas copias de seguridade de toda a aplicación durante 30 días como máximo. Se nese prazo hai que restaurar unha, a túa conta vólvese eliminar.</p>
 
     <h2>Os teus dereitos</h2>
     <p>Podes pedir acceso, rectificación, supresión, portabilidade, limitación ou oposición escribindo a <a href={`mailto:${email}`}>{email ?? '(sen configurar)'}</a>. Respondemos nun mes. Se cres que non tratamos ben os teus datos, podes reclamar ante a <a href="https://www.aepd.es" rel="noopener noreferrer">Axencia Española de Protección de Datos</a>.</p>
@@ -115,12 +116,13 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>Códigos de acceso:</strong> 24 horas.</li>
       <li><strong>Avisos:</strong> los leídos, 180 días; como máximo, los 500 más recientes.</li>
       <li><strong>Registros técnicos:</strong> 7 días como máximo.</li>
-      <li><strong>Copias de seguridad:</strong> las automáticas, 14 días; las demás, 90 días como máximo.</li>
+      <li><strong>Copias de seguridad:</strong> 30 días como máximo.</li>
     </ul>
 
     <h2>Eliminar la cuenta</h2>
     <p>Puedes hacerlo tú en el perfil o siguiendo <a href="/eliminar-conta">estas instrucciones</a>. Es inmediato: se borran el email, el nombre, la foto, las claves de acceso, las sesiones, los avisos, la VPN, tus días y votos, y los calendarios y botes en los que estabas solo.</p>
-    <p>Para no descuadrar las cuentas de los demás, se conservan sin tu nombre («Usuario eliminado») las suscripciones, los cargos, los pagos, los gastos, los tickets compartidos y las quedadas que propusiste. Los avisos que ya recibieron otros pueden seguir mencionándote hasta que se borren, y las copias, hasta que caduquen.</p>
+    <p>Para no descuadrar las cuentas de los demás, se conservan sin tu nombre («Usuario eliminado») las suscripciones, los cargos, los pagos, los gastos, los tickets compartidos y las quedadas que propusiste. Los avisos que ya recibieron otros pueden seguir mencionándote hasta que se borren.</p>
+    <p>Tus datos siguen además en las copias de seguridad de toda la aplicación durante 30 días como máximo. Si en ese plazo hay que restaurar una, tu cuenta se vuelve a eliminar.</p>
 
     <h2>Tus derechos</h2>
     <p>Puedes pedir acceso, rectificación, supresión, portabilidad, limitación u oposición escribiendo a <a href={`mailto:${email}`}>{email ?? '(sin configurar)'}</a>. Respondemos en un mes. Si crees que no tratamos bien tus datos, puedes reclamar ante la <a href="https://www.aepd.es" rel="noopener noreferrer">Agencia Española de Protección de Datos</a>.</p>

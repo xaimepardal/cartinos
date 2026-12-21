@@ -60,8 +60,8 @@ export const NOT_BACKED_UP = ['sessions', 'payment_events', 'login_codes', 'pass
 /** Tablas de la propia infraestructura de copias: ni van en la copia ni se tocan al restaurar. */
 export const BACKUP_METADATA_TABLES = ['backups'] as const;
 export const RETENTION: Record<BackupKind, number> = { auto: 14, 'pre-restore': 5, manual: 30 };
-/** Caducidad de cualquier copia: es el plazo que promete /privacidade para las cuentas eliminadas. */
-export const BACKUP_MAX_AGE_MS = 90 * 24 * 3600 * 1000;
+/** /privacidade promete 30 días como máximo. El cron pasa una vez al día: a partir de 29 no llegarían al siguiente pase. */
+export const BACKUP_MAX_AGE_MS = 29 * 24 * 3600 * 1000;
 export const AUTO_BACKUP_HOUR = 3;
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 /**

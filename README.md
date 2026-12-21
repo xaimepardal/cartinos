@@ -185,7 +185,7 @@ Novas versións: `bubblewrap update && bubblewrap build` (sobe o `versionCode`).
 
 ## Copias de seguridade
 
-- **Web** (`/admin` → Copias): ver [arriba](#administración-copias-rexistro-e-pin). Antes de restaurar gárdase unha copia do estado actual; despois todos volven entrar coa súa ligazón. Non inclúen imaxes (límite de CPU do plan gratuíto); ao restaurar consérvanse as actuais. Ningunha se garda máis de 90 días.
+- **Web** (`/admin` → Copias): ver [arriba](#administración-copias-rexistro-e-pin). Antes de restaurar gárdase unha copia do estado actual; despois todos volven entrar coa súa ligazón. Non inclúen imaxes (límite de CPU do plan gratuíto); ao restaurar consérvanse as actuais. Ningunha se garda máis de 30 días.
 - **Terminal** (copia completa):
   ```sh
   npx wrangler d1 export colegas-app --remote --output colegas-$(date +%F).sql --config apps/api/wrangler.jsonc
