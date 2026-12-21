@@ -10,6 +10,7 @@ import { adminRoutes } from './routes/admin.ts';
 import { vpnRoutes } from './routes/vpn.ts';
 import { calendarRoutes } from './routes/calendars.ts';
 import { potRoutes } from './routes/pots.ts';
+import { invitationRoutes } from './routes/invitations.ts';
 import { moveAvatars } from './files.ts';
 import { autoBackup } from './backup.ts';
 import { madridHour, runCron } from './cron.ts';
@@ -51,6 +52,7 @@ adminRoutes(router);
 vpnRoutes(router);
 calendarRoutes(router);
 potRoutes(router);
+invitationRoutes(router);
 
 /** Digital Asset Links: sen el, a TWA de Android mostra a barra de URL. */
 function assetLinks(env: AppEnv): Response {

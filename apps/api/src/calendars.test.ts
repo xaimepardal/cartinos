@@ -19,18 +19,18 @@ beforeEach(async () => {
 afterEach(() => env.close());
 
 async function create(): Promise<CalendarDetail> {
-  const r = await xaime.post('/api/calendars', { name: 'Cea de Nadal', memberIds: [ids.andrea] });
+  const r = await xaime.post('/api/calendars', { name: 'Cea de Nadal' });
   assert.equal(r.status, 201, JSON.stringify(r.json));
-  return r.json;
+  await xaime.addMembers(`/api/calendars/${r.json.id}`, ids.andrea);
+  return (await xaime.get(`/api/calendars/${r.json.id}`)).json;
 }
 
 const notices = async (c: Client) => (await c.get('/api/notifications')).json.notifications as { kind: string; url: string }[];
 
-test('crear: quen crea é admin, os demais membros; sen avisos por engadir', async () => {
+test('crear: quen crea é admin, os demais membros', async () => {
   const cal = await create();
   assert.equal(cal.isAdmin, true);
   assert.deepEqual(cal.members.map((m) => [m.user.username, m.isAdmin]), [['xaime', true], ['andrea', false]]);
-  assert.equal((await notices(andrea)).length, 0);
   assert.equal((await andrea.get('/api/calendars')).json.calendars[0].isAdmin, false);
   // Quen non é membro non o ve.
   assert.equal((await juan.get(`/api/calendars/${cal.id}`)).status, 404);
@@ -56,13 +56,13 @@ test('marcas: só as propias, dende hoxe; null borra', async () => {
 
 test('propoñer quedada: avisa aos demais membros, voto Si/Non e borrado', async () => {
   const { id } = await create();
-  await xaime.post(`/api/calendars/${id}/members`, { userId: ids.juan });
+  await xaime.addMembers(`/api/calendars/${id}`, ids.juan);
   const r = await andrea.post(`/api/calendars/${id}/meetups`, { day: '2026-12-24', title: 'Cea' });
   assert.equal(r.status, 201);
   assert.deepEqual([r.json.title, r.json.yes, r.json.no], ['Cea', [ids.andrea], []]);
   assert.deepEqual((await notices(xaime)).map((n) => [n.kind, n.url]), [['meetup_proposed', `/quedada?id=${id}`]]);
-  assert.equal((await notices(juan)).length, 1);
-  assert.equal((await notices(andrea)).length, 0);
+  assert.equal((await notices(juan))[0]!.kind, 'meetup_proposed');
+  assert.equal((await notices(andrea)).some((n) => n.kind === 'meetup_proposed'), false);
 
   const v = await juan.put(`/api/calendars/${id}/meetups/${r.json.id}/vote`, { answer: 'no' });
   assert.deepEqual(v.json.no, [ids.juan]);
@@ -75,8 +75,8 @@ test('propoñer quedada: avisa aos demais membros, voto Si/Non e borrado', async
 
 test('admins: só eles xestionan membros; sempre queda un', async () => {
   const { id } = await create();
-  assert.equal((await andrea.post(`/api/calendars/${id}/members`, { userId: ids.juan })).status, 403);
-  assert.equal((await xaime.post(`/api/calendars/${id}/members`, { userId: ids.andrea })).json.error.code, 'already_member');
+  assert.equal((await andrea.post(`/api/calendars/${id}/members`, { username: 'juan' })).status, 403);
+  assert.equal((await xaime.post(`/api/calendars/${id}/members`, { username: 'andrea' })).json.error.code, 'already_member');
   assert.equal((await xaime.patch(`/api/calendars/${id}/members/${ids.xaime}`, { isAdmin: false })).json.error.code, 'last_admin');
   assert.equal((await xaime.del(`/api/calendars/${id}/members/${ids.xaime}`)).json.error.code, 'last_admin');
   assert.equal((await xaime.patch(`/api/calendars/${id}/members/${ids.andrea}`, { isAdmin: true })).status, 200);

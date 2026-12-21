@@ -19,14 +19,15 @@ import {
   type UserSearchResponse,
 } from '@colegas/shared';
 import { requireUser, type Ctx } from '../context.ts';
-import { all, first, stmt, toBytes } from '../d1.ts';
+import { first, stmt, toBytes } from '../d1.ts';
 import { accessLink, decryptKey } from '../crypto.ts';
-import { badRequest, isUniqueViolation, readJson, type Reply, type Router } from '../http.ts';
+import { badRequest, HttpError, isUniqueViolation, readJson, type Reply, type Router } from '../http.ts';
 import { usernameTaken } from '../auth.ts';
 import { imageReply, readWebp, type ImageRow } from '../images.ts';
 import { avatarKey, readFile, removeFiles, requireFiles, versionedReply } from '../files.ts';
 import { after, creditSql, currentPrice, parsePrices, pricesSql, readSync, syncWrites, totalsFor } from '../ledger.ts';
 import { nextVersion, toUserPublic, USER_COLS, type UserRow } from '../model.ts';
+import { findInvitable } from './invitations.ts';
 
 /** UPDATE … RETURNING del usuario actual. */
 async function updateMe(ctx: Ctx, set: string, ...params: unknown[]): Promise<Reply> {
@@ -152,16 +153,19 @@ export function userRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const pending = syncWrites(ctx.db, await readSync(ctx.db, user.id, ctx.now()), ctx.now());
     const { totals, unread } = await totalsFor(ctx.db, user.id, pending);
-    return { json: { user: toUserPublic(user), totals, unreadNotifications: unread, isAdmin: ctx.isAdmin } satisfies MeResponse };
+    const me = await first<{ hidden: number }>(ctx.db, 'SELECT hidden FROM users WHERE id = ?', user.id);
+    return { json: { user: toUserPublic(user), totals, unreadNotifications: unread, isAdmin: ctx.isAdmin, hidden: me!.hidden === 1 } satisfies MeResponse };
   });
 
   router.add('PATCH', '/api/me', async (ctx) => {
     requireUser(ctx);
-    const body = await readJson(ctx.req);
-    const invalid = validateUsername(body.username);
+    const { username, hidden } = await readJson(ctx.req);
+    if (hidden !== undefined && typeof hidden !== 'boolean') throw new HttpError(400, 'invalid_hidden', 'hidden debe ser true ou false.', 'hidden');
+    const invalid = username === undefined && hidden !== undefined ? null : validateUsername(username);
     if (invalid) throw badRequest(invalid);
     try {
-      return await updateMe(ctx, 'username = ?', normalizeUsername(body.username as string));
+      return await updateMe(ctx, 'username = coalesce(?, username), hidden = coalesce(?, hidden)',
+        username === undefined ? null : normalizeUsername(username as string), hidden === undefined ? null : Number(hidden));
     } catch (err) {
       if (isUniqueViolation(err)) throw usernameTaken();
       throw err;
@@ -191,16 +195,9 @@ export function userRoutes(router: Router<Ctx>): void {
 
   router.add('GET', '/api/users', async (ctx) => {
     const user = requireUser(ctx);
-    const q = normalizeUsername(ctx.url.searchParams.get('q') ?? '');
-    let users: UserRow[] = [];
-    if (/^[a-z0-9_.-]{1,24}$/.test(q)) {
-      // q solo contiene [a-z0-9_.-]: basta con escapar '_' para LIKE.
-      users = await all<UserRow>(
-        ctx.db,
-        `SELECT ${USER_COLS} FROM users WHERE username LIKE ? ESCAPE '\\' AND id != ? AND disabled_at IS NULL ORDER BY username LIMIT 10`,
-        `${q.replaceAll('_', '\\_')}%`, user.id,
-      );
-    }
+    // Regla 35: só o nome exacto, para que ninguén poida percorrer a lista de usuarios.
+    const found = await findInvitable(ctx, ctx.url.searchParams.get('q'));
+    const users = found && found.id !== user.id ? [found] : [];
     return { json: { users: users.map(toUserPublic) } satisfies UserSearchResponse };
   });
 

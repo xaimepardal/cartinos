@@ -6,6 +6,11 @@ import Icon from '../components/Icon.astro';
 <App title="Avisos" back="/">
   <p id="loading" class="loading">Cargando…</p>
 
+  <section id="invitations" class="stack" hidden aria-labelledby="invitations-title">
+    <h2 id="invitations-title" class="headline">Invitacións</h2>
+    <ul id="invitation-list" class="list" aria-labelledby="invitations-title"></ul>
+  </section>
+
   <section id="notifications" class="stack" hidden aria-labelledby="notifications-title">
     <h2 id="notifications-title" class="headline">Avisos</h2>
     <ul id="notification-list" class="list"></ul>
@@ -13,7 +18,7 @@ import Icon from '../components/Icon.astro';
     <div id="empty" class="empty-state" hidden>
       <Icon name="notifications" />
       <p class="headline">Sen avisos</p>
-      <p class="body-medium">Aquí verás os días de pagamento, os pagamentos marcados e os cambios nos teus produtos.</p>
+      <p class="body-medium">Aquí verás os días de pagamento, os pagamentos marcados, as invitacións e os cambios nos teus produtos.</p>
     </div>
   </section>
 </App>

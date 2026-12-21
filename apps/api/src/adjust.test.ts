@@ -13,7 +13,7 @@ beforeEach(async () => {
   env = startTestApp('2026-12-01T12:00:00Z');
   [xaime, andrea, juan] = [env.client(), env.client(), env.client()];
   ids = { xaime: (await xaime.register('xaime')).id, andrea: (await andrea.register('andrea')).id, juan: (await juan.register('juan')).id };
-  p = (await xaime.post('/api/products', {
+  p = (await xaime.saveProduct('POST', '/api/products', {
     name: 'Spotify', monthlyCostCents: 1000, billingDay: 1,
     shares: [{ userId: ids.andrea, kind: 'fixed', value: 200 }, { userId: ids.juan, kind: 'fixed', value: 300 }],
   })).json;
@@ -125,7 +125,7 @@ test('corregir y condonar: no cuenta como deuda ni sale como pendiente; desde cu
   // Un cargo ajustado del mes en curso no lo recalcula editar el producto (regla 6).
   const jan = a.unpaid.at(-1)!;
   await xaime.patch(`/api/charges/${jan.id}`, { amountCents: 50 });
-  const edited = await xaime.patch(`/api/products/${p.id}`, {
+  const edited = await xaime.saveProduct('PATCH', `/api/products/${p.id}`, {
     name: 'Spotify', monthlyCostCents: 1000, priceFrom: '2027-01', billingDay: 1,
     shares: [{ userId: ids.andrea, kind: 'fixed', value: 250 }, { userId: ids.juan, kind: 'fixed', value: 300 }],
   });

@@ -101,7 +101,7 @@ export function validateProductInput(
       name,
       monthlyCostCents: cost as number,
       billingDay: billingDay as number,
-      shares: shares.map(({ userId, kind, value }) => ({ userId, kind, value })),
+      shares: shares.map(({ userId, username, kind, value }) => ({ userId, kind, value, ...(typeof username === 'string' ? { username } : {}) })),
       ...(priceFrom !== undefined ? { priceFrom } : {}),
     },
   };

@@ -29,7 +29,7 @@ async function notices(c: Client): Promise<{ kind: string; title: string }[]> {
 }
 
 async function anaProduct(): Promise<ProductDetail> {
-  const r = await ana.post('/api/products', {
+  const r = await ana.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.bob, kind: 'fixed', value: 400 }],
   });
   assert.equal(r.status, 201, JSON.stringify(r.json));
@@ -92,21 +92,21 @@ test('desactivar: clave 403, sesión vieja 401, fuera del buscador y de nuevas s
   const login = await env.client().post('/api/auth/key', { key: bobKey });
   assert.equal(login.status, 403);
   assert.equal(login.json.error.code, 'account_disabled');
-  assert.deepEqual((await ana.get('/api/users?q=b')).json.users, []);
+  assert.deepEqual((await ana.get('/api/users?q=bob')).json.users, []);
   const listed: AdminUserListResponse = (await admin.get('/api/admin/users?q=bo')).json;
   assert.deepEqual(listed.users.map((u) => [u.username, u.disabled]), [['bob', true]]);
 
   // Sigue en el producto de Ana (y su deuda), puede seguir en él al editarlo, pero no entra en uno nuevo.
-  const edit = await ana.patch(`/api/products/${p.id}`, {
+  const edit = await ana.saveProduct('PATCH', `/api/products/${p.id}`, {
     name: 'Netflix', monthlyCostCents: 1500, billingDay: 15, shares: [{ userId: ids.bob, kind: 'fixed', value: 400 }],
   });
   assert.equal(edit.status, 200, JSON.stringify(edit.json));
   assert.equal(edit.json.shares[0].unpaidCents, 400);
-  const add = await ana.post('/api/products', {
+  const add = await ana.saveProduct('POST', '/api/products', {
     name: 'HBO', monthlyCostCents: 900, billingDay: 15, shares: [{ userId: ids.bob, kind: 'fixed', value: 300 }],
   });
   assert.equal(add.status, 400);
-  assert.equal(add.json.error.code, 'user_disabled');
+  assert.equal(add.json.error.code, 'unknown_user');
 
   // Reactivar.
   assert.equal((await admin.patch(`/api/admin/users/${ids.bob}`, { disabled: false })).json.user.disabled, false);
@@ -168,9 +168,9 @@ test('bypass: el admin edita un producto ajeno y marca pagos; avisan al propieta
   const body = (shares: { userId: number; kind: string; value: number }[]) =>
     ({ name: 'Netflix 4K', monthlyCostCents: 1800, priceFrom: '2026-12', billingDay: 15, shares });
   // Reglas del propietario intactas: Ana no puede tener share en su producto.
-  assert.equal((await admin.patch(`/api/products/${p.id}`, body([{ userId: ids.ana, kind: 'fixed', value: 100 }]))).status, 400);
+  assert.equal((await admin.saveProduct('PATCH', `/api/products/${p.id}`, body([{ userId: ids.ana, kind: 'fixed', value: 100 }]))).status, 400);
 
-  const edited = await admin.patch(`/api/products/${p.id}`, body([{ userId: ids.bob, kind: 'fixed', value: 600 }]));
+  const edited = await admin.saveProduct('PATCH', `/api/products/${p.id}`, body([{ userId: ids.bob, kind: 'fixed', value: 600 }]));
   assert.equal(edited.status, 200, JSON.stringify(edited.json));
   assert.equal(edited.json.isOwner, true);
   assert.equal(edited.json.monthlyCostCents, 1800);
@@ -225,7 +225,7 @@ test('bypass: el admin edita un producto ajeno y marca pagos; avisan al propieta
 
 test('listados de admin: usuarios con contadores y todos los productos; quitar foto', async () => {
   const p = await anaProduct();
-  await ana.post('/api/products', { name: 'Viejo', monthlyCostCents: 500, billingDay: 15, shares: [] });
+  await ana.saveProduct('POST', '/api/products', { name: 'Viejo', monthlyCostCents: 500, billingDay: 15, shares: [] });
   const old = (await ana.get('/api/products')).json.products.find((x: { name: string }) => x.name === 'Viejo');
   await ana.del(`/api/products/${old.id}`);
   await bob.put('/api/me/avatar', fakeWebp());

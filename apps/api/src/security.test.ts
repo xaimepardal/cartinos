@@ -96,7 +96,7 @@ test('H2: antes de cada envío se revisa el host (una fila antigua o restaurada 
   await t.db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, created_at) VALUES (1, 'https://127.0.0.1/x', ?, ?, 'x')")
     .bind(RFC8291.uaPublic, RFC8291.auth).run();
   assert.equal((await a.post('/api/push/subscriptions', sub(`${FCM}redirect`))).status, 204);
-  await b.post('/api/products', { name: 'x', monthlyCostCents: 100, shares: [{ userId: 1, kind: 'fixed', value: 10 }] });
+  await b.saveProduct('POST', '/api/products', { name: 'x', monthlyCostCents: 100, shares: [{ userId: 1, kind: 'fixed', value: 10 }] });
   await t.flush();
   assert.deepEqual(sent.map((r) => r.url), [`${FCM}redirect`], 'ningún fetch a 127.0.0.1');
   assert.equal(sent[0]!.redirect, 'manual');
@@ -113,7 +113,7 @@ test('H3: límite de participantes; textos recortados; un error local de cifrado
   const a = t.client(); const v = t.client();
   await a.register('alice'); await v.register('victim');
   const tooMany = Array.from({ length: MAX_SHARES + 1 }, (_, i) => ({ userId: i + 100, kind: 'fixed', value: 1 }));
-  assert.equal((await a.post('/api/products', { name: 'x', monthlyCostCents: 1000, shares: tooMany })).json.error.code, 'too_many_shares');
+  assert.equal((await a.saveProduct('POST', '/api/products', { name: 'x', monthlyCostCents: 1000, shares: tooMany })).json.error.code, 'too_many_shares');
 
   // Un aviso enorme (p. ej. de una copia antigua) se recorta al cifrar: llega y la suscripción sigue.
   assert.equal((await v.post('/api/push/subscriptions', sub(`${FCM}victim`))).status, 204);
@@ -157,13 +157,13 @@ test('H4: un endpoint que no responde se corta por tiempo y el aviso se libera p
   const a = t.client(); const v = t.client();
   await a.register('alice'); await v.register('victim');
   await v.post('/api/push/subscriptions', sub(`${FCM}tarpit`));
-  await a.post('/api/products', { name: 'x', monthlyCostCents: 100, shares: [{ userId: 2, kind: 'fixed', value: 10 }] });
+  await a.saveProduct('POST', '/api/products', { name: 'x', monthlyCostCents: 100, shares: [{ userId: 2, kind: 'fixed', value: 10 }] });
   // En Node el temporizador de AbortSignal.timeout no mantiene vivo el bucle de eventos (en Workers sí): se sostiene aquí.
   const keepAlive = setInterval(() => {}, 10);
   await t.flush(); // antes: no terminaba nunca
   clearInterval(keepAlive);
   assert.equal(sent.length, 1);
-  assert.deepEqual(await q(t, 'SELECT pushed_at FROM notifications'), [{ pushed_at: null }], 'retry: queda pendiente para el cron');
+  assert.deepEqual(await q(t, 'SELECT pushed_at FROM notifications WHERE user_id = 2'), [{ pushed_at: null }], 'retry: queda pendiente para el cron');
   t.close();
 });
 
@@ -211,7 +211,7 @@ test('H6: desactivar borra las suscripciones push; un desactivado no recibe push
   const admin = t.client(); const ex = t.client();
   await admin.register('admin'); await ex.register('expareja');
   await ex.post('/api/push/subscriptions', sub(`${FCM}ex-device`));
-  const p = await admin.post('/api/products', { name: 'Alquiler', monthlyCostCents: 90000, shares: [{ userId: 2, kind: 'fixed', value: 45000 }] });
+  const p = await admin.saveProduct('POST', '/api/products', { name: 'Alquiler', monthlyCostCents: 90000, shares: [{ userId: 2, kind: 'fixed', value: 45000 }] });
   await t.flush();
   sent.length = 0;
   assert.equal((await admin.patch('/api/admin/users/2', { disabled: true })).status, 200);
@@ -219,7 +219,7 @@ test('H6: desactivar borra las suscripciones push; un desactivado no recibe push
   // Fila que quedara (p. ej. restaurada de una copia): tampoco se usa.
   await t.db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, created_at) VALUES (2, ?, ?, ?, 'x')")
     .bind(`${FCM}ex-device`, RFC8291.uaPublic, RFC8291.auth).run();
-  await admin.patch(`/api/products/${p.json.id}`, { name: 'Alquiler piso nuevo', monthlyCostCents: 120000, shares: [{ userId: 2, kind: 'fixed', value: 45000 }] });
+  await admin.saveProduct('PATCH', `/api/products/${p.json.id}`, { name: 'Alquiler piso nuevo', monthlyCostCents: 120000, shares: [{ userId: 2, kind: 'fixed', value: 45000 }] });
   await t.flush();
   assert.deepEqual(sent, [], 'antes: se enviaba al dispositivo del desactivado');
   assert.equal((await q(t, 'SELECT count(*) AS n FROM notifications WHERE pushed_at IS NULL'))[0].n, 0, 'el aviso se da por entregado');
@@ -287,7 +287,7 @@ test('H10: alternar pagar/desmarcar no retiene la cola más de 30 min', async ()
   const t = startTestApp('2026-12-01T12:00:00Z');
   const owner = t.client(); const debtor = t.client();
   await owner.register('owner'); await debtor.register('debtor');
-  const p = await owner.post('/api/products', { name: 'n', monthlyCostCents: 1000, billingDay: 1, shares: [{ userId: 2, kind: 'fixed', value: 500 }] });
+  const p = await owner.saveProduct('POST', '/api/products', { name: 'n', monthlyCostCents: 1000, billingDay: 1, shares: [{ userId: 2, kind: 'fixed', value: 500 }] });
   const chargeId = (await debtor.get(`/api/products/${p.json.id}`)).json.shares[0].unpaid[0].id;
   for (let m = 0; m <= 40; m += 4) {
     t.clock.now = new Date(Date.parse('2026-12-01T12:00:00Z') + m * 60_000);
@@ -384,7 +384,7 @@ test('P13: barrido IDOR: un tercero recibe 404 en todo; el participante 403 dond
   const t = startTestApp('2026-12-01T12:00:00Z');
   const A = t.client(); const B = t.client(); const C = t.client();
   await A.register('owner'); await B.register('debtor'); await C.register('stranger');
-  const p = await A.post('/api/products', { name: 'n', monthlyCostCents: 1000, billingDay: 1, shares: [{ userId: 2, kind: 'fixed', value: 500 }] });
+  const p = await A.saveProduct('POST', '/api/products', { name: 'n', monthlyCostCents: 1000, billingDay: 1, shares: [{ userId: 2, kind: 'fixed', value: 500 }] });
   const pid = p.json.id;
   const share = (await A.get(`/api/products/${pid}`)).json.shares[0];
   const cid = share.unpaid[0].id;

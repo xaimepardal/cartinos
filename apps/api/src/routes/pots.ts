@@ -29,7 +29,8 @@ import { forbidden, HttpError, notFound, readJson, type Router } from '../http.t
 import { readSync, syncWrites } from '../ledger.ts';
 import { toUserPublic, type UserRow } from '../model.ts';
 import { compact, notificationsInsert, type NotificationItem } from '../notify.ts';
-import { checkUsers, parseName } from './calendars.ts';
+import { parseName } from './calendars.ts';
+import { inviteToGroup, pendingStatement, toPending } from './invitations.ts';
 
 export const potUrl = (id: number) => `/botes?id=${id}`;
 
@@ -85,7 +86,7 @@ function toExpense(a: Access, r: ExpenseRow, userId: number): Expense {
 async function detail(ctx: Ctx, id: number, userId: number): Promise<PotDetail> {
   const a = await access(ctx, id, userId);
   const { db } = ctx;
-  const [members, expenses, others] = await db.batch([
+  const [members, expenses, others, pending] = await db.batch([
     stmt(db, `SELECT u.id, u.username, u.avatar_updated_at, m.is_admin FROM pot_members m JOIN users u ON u.id = m.user_id
               WHERE m.pot_id = ? ORDER BY m.is_admin DESC, u.username`, id),
     stmt(db, `${EXPENSE_SQL} WHERE e.pot_id = ? ORDER BY e.day DESC, e.id DESC`, id),
@@ -93,6 +94,7 @@ async function detail(ctx: Ctx, id: number, userId: number): Promise<PotDetail> 
     stmt(db, `SELECT DISTINCT u.id, u.username, u.avatar_updated_at FROM users u WHERE u.id IN (
                 SELECT paid_by FROM pot_expenses WHERE pot_id = ?1 UNION SELECT s.user_id FROM pot_splits s JOIN pot_expenses e ON e.id = s.expense_id WHERE e.pot_id = ?1)
               AND u.id NOT IN (SELECT user_id FROM pot_members WHERE pot_id = ?1)`, id),
+    pendingStatement(db, 'pot', id),
   ]);
   const rows = expenses!.results as ExpenseRow[];
   const entries = rows.map((r) => ({ paidBy: r.paid_by, amountCents: r.amount_cents, splits: parseSplits(r) }));
@@ -104,6 +106,7 @@ async function detail(ctx: Ctx, id: number, userId: number): Promise<PotDetail> 
   return {
     id, name: a.name, visibility: a.visibility, isAdmin: a.isAdmin, seesAll: a.seesAll,
     members: (members!.results as (UserRow & { is_admin: number })[]).map((u) => ({ user: toUserPublic(u), isAdmin: u.is_admin === 1 })),
+    invited: a.isAdmin ? toPending(pending!.results) : [],
     others: (others!.results as UserRow[]).map(toUserPublic),
     expenses: rows.filter((r, i) => a.seesAll || involves(r, entries[i]!.splits, userId)).map((r) => toExpense(a, r, userId)),
     balances: [...totals].filter(([u]) => visible(u)).map(([u, t]) => ({ userId: u, paidCents: t.paid, owedCents: t.owed, netCents: nets.get(u)! })),
@@ -201,17 +204,11 @@ export function potRoutes(router: Router<Ctx>): void {
     const name = parseName(body.name);
     const visibility = body.visibility;
     if (visibility !== 'private' && visibility !== 'public') throw bad('invalid_visibility', 'Escolle privado ou público.', 'visibility');
-    const raw = body.memberIds ?? [];
-    if (!Array.isArray(raw) || !raw.every(isId)) throw bad('invalid_members', 'Membros non válidos.', 'memberIds');
-    const ids = [...new Set(raw as number[])].filter((id) => id !== user.id);
-    if (ids.length + 1 > MAX_POT_MEMBERS) throw bad('too_many_members', `Como moito ${MAX_POT_MEMBERS} membros.`, 'memberIds');
-    await checkUsers(ctx, ids, 'memberIds');
     const { db } = ctx;
     const now = ctx.now().toISOString();
     const results = await db.batch([
       stmt(db, 'INSERT INTO pots (name, visibility, created_by, created_at) VALUES (?, ?, ?, ?) RETURNING id', name, visibility, user.id, now),
-      stmt(db, `INSERT INTO pot_members (pot_id, user_id, is_admin, added_at)
-                SELECT (SELECT max(id) FROM pots), value, value = ?1, ?2 FROM json_each(?3)`, user.id, now, JSON.stringify([user.id, ...ids])),
+      stmt(db, 'INSERT INTO pot_members (pot_id, user_id, is_admin, added_at) VALUES ((SELECT max(id) FROM pots), ?, 1, ?)', user.id, now),
     ]);
     const id = (results[0]!.results[0] as { id: number }).id;
     return { status: 201, json: await detail(ctx, id, user.id) };
@@ -259,14 +256,9 @@ export function potRoutes(router: Router<Ctx>): void {
 
   router.add('POST', '/api/pots/:id/members', async (ctx, { id }) => {
     const user = requireUser(ctx);
-    const userId = (await readJson(ctx.req)).userId;
-    if (!isId(userId)) throw bad('invalid_user', 'Usuario non válido.', 'userId');
-    await requirePotAdmin(ctx, id!, user.id);
-    await checkUsers(ctx, [userId], 'userId');
-    const members = await memberIds(ctx, id!);
-    if (members.has(userId)) throw new HttpError(409, 'already_member', 'Xa está no bote.', 'userId');
-    if (members.size >= MAX_POT_MEMBERS) throw new HttpError(409, 'too_many_members', `Como moito ${MAX_POT_MEMBERS} membros.`);
-    await stmt(ctx.db, 'INSERT INTO pot_members (pot_id, user_id, added_at) VALUES (?, ?, ?)', id!, userId, ctx.now().toISOString()).run();
+    const { username } = await readJson(ctx.req);
+    const { name } = await requirePotAdmin(ctx, id!, user.id);
+    await inviteToGroup(ctx, 'pot', id!, name, username, MAX_POT_MEMBERS);
     return { status: 201, json: await detail(ctx, id!, user.id) };
   });
 

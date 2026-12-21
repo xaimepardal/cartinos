@@ -55,6 +55,15 @@ async function api(ctx, method, path, body) {
   return res.status() === 204 ? null : res.json();
 }
 
+/** Aceptan todas as súas invitacións pendentes (regra 35). */
+async function acceptAll(...users) {
+  for (const u of users) {
+    const ctx = await browser.newContext({ storageState: sessions[u] });
+    for (const i of (await api(ctx, 'GET', '/api/invitations')).invitations) await api(ctx, 'POST', `/api/invitations/${i.id}/accept`);
+    await ctx.close();
+  }
+}
+
 async function login(link) {
   const ctx = await browser.newContext();
   await api(ctx, 'POST', '/api/auth/key', { key: new URL(link).hash.slice(3) });
@@ -169,18 +178,22 @@ const ids = {};
   const bruno = await browser.newContext({ storageState: sessions.bruno });
   const users = (await api(ana, 'GET', '/api/admin/users')).users;
   for (const u of users) ids[u.username] = u.id;
-  const spotify = await api(ana, 'POST', '/api/products', {
+  let spotify = await api(ana, 'POST', '/api/products', {
     name: 'Spotify Familiar', monthlyCostCents: 1799, billingDay: 5,
-    shares: [{ userId: ids.bruno, kind: 'fixed', value: 450 }, { userId: ids.carla, kind: 'fixed', value: 450 }],
+    shares: [{ userId: ids.bruno, username: 'bruno', kind: 'fixed', value: 450 }, { userId: ids.carla, username: 'carla', kind: 'fixed', value: 450 }],
   });
+  await acceptAll('bruno', 'carla');
+  spotify = await api(ana, 'GET', `/api/products/${spotify.id}`);
   ids.spotify = spotify.id;
   for (const s of spotify.shares) {
     await api(ana, 'POST', `/api/shares/${s.id}/charges`, { from: '2026-08', to: '2026-11', amountCents: 450 });
   }
-  const luz = await api(bruno, 'POST', '/api/products', {
+  let luz = await api(bruno, 'POST', '/api/products', {
     name: 'Luz do piso', monthlyCostCents: 6000, billingDay: 10,
-    shares: [{ userId: ids.ana, kind: 'percent', value: 5000 }],
+    shares: [{ userId: ids.ana, username: 'ana', kind: 'percent', value: 5000 }],
   });
+  await acceptAll('ana');
+  luz = await api(bruno, 'GET', `/api/products/${luz.id}`);
   await api(bruno, 'POST', `/api/shares/${luz.shares[0].id}/charges`, { from: '2026-10', to: '2026-11', amountCents: 3000 });
   await ana.close();
   await bruno.close();
@@ -196,7 +209,7 @@ await scene('crear-producto', 'ana', async (page) => {
   await page.locator('#billing-day').fill('');
   await type(page, '#billing-day', '15');
   for (const u of ['bruno', 'carla']) {
-    await type(page, '#search', u.slice(0, 2));
+    await type(page, '#search', u);
     await page.waitForTimeout(600);
     await click(page, `#search-results li:has-text("${u}") >> nth=0`);
   }
@@ -212,6 +225,36 @@ await scene('crear-producto', 'ana', async (page) => {
   await click(page, '#save');
   await page.waitForTimeout(2000);
 });
+
+// 3b. bruno acepta a invitación a Netflix (créase aquí se non se gravou a escena anterior).
+{
+  const bruno = await browser.newContext({ storageState: sessions.bruno });
+  if (!(await api(bruno, 'GET', '/api/invitations')).invitations.length) {
+    const ana = await browser.newContext({ storageState: sessions.ana });
+    await api(ana, 'POST', '/api/products', {
+      name: 'Netflix', monthlyCostCents: 1799, billingDay: 15, shares: [{ userId: ids.bruno, username: 'bruno', kind: 'fixed', value: 599 }],
+    });
+    await ana.close();
+  }
+  await bruno.close();
+}
+await scene('invitaciones', 'bruno', async (page) => {
+  await page.ready('/');
+  await click(page, '#appbar-notifications');
+  await page.waitForTimeout(1500);
+  await click(page, '#invitation-list button:text-is("Aceptar")');
+  await page.waitForTimeout(1800);
+  await click(page, '#appbar-avatar');
+  await page.waitForTimeout(800);
+  await click(page, 'label:has(#hidden-toggle)');
+  await page.waitForTimeout(1000);
+});
+{
+  const bruno = await browser.newContext({ storageState: sessions.bruno });
+  await api(bruno, 'PATCH', '/api/me', { hidden: false });
+  await bruno.close();
+}
+await acceptAll('bruno', 'carla');
 
 // 4. Propietario: ver quién debe qué y marcar pagos.
 await scene('pagos', 'ana', async (page) => {
@@ -321,7 +364,9 @@ await scene('vpn', 'bruno', async (page) => {
   const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
   const days = (...ds) => ds.map((d) => `${next}-${String(d).padStart(2, '0')}`);
   const ana = await browser.newContext({ storageState: sessions.ana });
-  const cal = await api(ana, 'POST', '/api/calendars', { name: 'Cea do grupo', memberIds: [ids.bruno, ids.carla] });
+  const cal = await api(ana, 'POST', '/api/calendars', { name: 'Cea do grupo' });
+  for (const username of ['bruno', 'carla']) await api(ana, 'POST', `/api/calendars/${cal.id}/members`, { username });
+  await acceptAll('bruno', 'carla');
   await ana.close();
   for (const [user, free, busy] of [['bruno', [3, 4, 5, 10, 11, 12, 17, 18], [6, 13]], ['carla', [4, 5, 11, 12, 18, 19], [3, 10, 17]]]) {
     const ctx = await browser.newContext({ storageState: sessions[user] });
@@ -349,7 +394,9 @@ await scene('quedadas', 'ana', async (page) => {
 // 12. Botes: bruno xa apuntou a gasolina; ana engade a cea a partes iguais e marca o pagamento que lle toca.
 {
   const ana = await browser.newContext({ storageState: sessions.ana });
-  const pot = await api(ana, 'POST', '/api/pots', { name: 'Fin de semana en Ons', visibility: 'public', memberIds: [ids.bruno, ids.carla] });
+  const pot = await api(ana, 'POST', '/api/pots', { name: 'Fin de semana en Ons', visibility: 'public' });
+  for (const username of ['bruno', 'carla']) await api(ana, 'POST', `/api/pots/${pot.id}/members`, { username });
+  await acceptAll('bruno', 'carla');
   await ana.close();
   const bruno = await browser.newContext({ storageState: sessions.bruno });
   await api(bruno, 'POST', `/api/pots/${pot.id}/expenses`, {

@@ -60,6 +60,17 @@ import Icon from '../components/Icon.astro';
         <button id="rotate" class="btn btn--outlined" type="button"><Icon name="refresh" />Rexenerar a ligazón</button>
       </section>
 
+      <section class="card stack" aria-labelledby="privacy-title">
+        <h2 id="privacy-title" class="section-title">Privacidade</h2>
+        <label class="switch-row">
+          <span class="list-item__content">
+            <span class="list-item__headline">Non recibir invitacións</span>
+            <span class="list-item__supporting">Non aparecerás nas buscas e ninguén poderá invitarte. Segues no que xa participas.</span>
+          </span>
+          <input id="hidden-toggle" class="switch" type="checkbox" role="switch" />
+        </label>
+      </section>
+
       <section id="push" class="card stack" aria-labelledby="push-title">
         <h2 id="push-title" class="section-title">Avisos</h2>
         <label id="push-row" class="switch-row" hidden>

@@ -64,6 +64,7 @@ export function startTestApp(start = '2026-12-15T12:00:00Z', rateLimit = 1000, o
     env.VAPID_PRIVATE_KEY = opts.vapid.privateKey;
     env.VAPID_SUBJECT = 'mailto:test@example.com';
   }
+  const people: People = new Map();
   const waiting: Promise<unknown>[] = [];
   const exec = { waitUntil: (p: Promise<unknown>) => void waiting.push(p) };
   const fetch = async (req: Request) => {
@@ -75,18 +76,49 @@ export function startTestApp(start = '2026-12-15T12:00:00Z', rateLimit = 1000, o
   };
   return {
     env, clock, db, kv, files, flush,
-    client: () => new Client(fetch),
+    client: () => new Client(fetch, people),
     cron: () => worker.scheduled({}, env, exec).then(flush),
     close: () => db.close(),
   };
 }
 
+/** Quién es cada id y con qué cliente entró por última vez. */
+type People = Map<number, { username: string; client: Client }>;
+
 /** Cliente con su propia cookie de sesión que llama directamente a worker.fetch. */
 export class Client {
   #fetch: (req: Request) => Promise<Response>;
+  #people: People;
   cookie = '';
-  constructor(fetch: (req: Request) => Promise<Response>) {
+  constructor(fetch: (req: Request) => Promise<Response>, people: People = new Map()) {
     this.#fetch = fetch;
+    this.#people = people;
+  }
+
+  /**
+   * Crea o edita un producto y hace que los invitados acepten (regla 35), para los tests que parten de participantes ya
+   * dentro. Devuelve la respuesta con el detalle final. Los tests de invitaciones usan post/patch.
+   */
+  async saveProduct(method: 'POST' | 'PATCH', path: string, body: { shares?: unknown[] } & Record<string, unknown>) {
+    const shares = (body.shares as { userId: number }[] | undefined)?.map((s) => ({ username: this.#people.get(s.userId)?.username, ...s }));
+    const r = await this.req(method, path, { ...body, shares });
+    if (r.status >= 400) return r;
+    for (const i of r.json.invited as { id: number; user: { id: number } }[]) {
+      const a = await this.#people.get(i.user.id)!.client.post(`/api/invitations/${i.id}/accept`);
+      if (a.status !== 200) throw new Error(`accept: ${a.status} ${JSON.stringify(a.json)}`);
+    }
+    return { ...r, json: (await this.get(`/api/products/${r.json.id}`)).json };
+  }
+
+  /** Invita a un calendario o bote y acepta cada uno. */
+  async addMembers(path: string, ...ids: number[]): Promise<void> {
+    for (const id of ids) {
+      const { username, client } = this.#people.get(id)!;
+      const r = await this.post(`${path}/members`, { username });
+      if (r.status !== 201) throw new Error(`invite: ${r.status} ${JSON.stringify(r.json)}`);
+      const invite = r.json.invited.find((i: { user: { id: number } }) => i.user.id === id);
+      await client.post(`/api/invitations/${invite.id}/accept`);
+    }
   }
 
   async req(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number; json: any; res: Response }> {
@@ -109,6 +141,8 @@ export class Client {
     }
     const text = await res.text();
     const json = res.headers.get('content-type')?.includes('json') && text ? JSON.parse(text) : text;
+    const user = json?.user;
+    if (res.ok && (path === '/api/auth/register' || path === '/api/auth/key')) this.#people.set(user.id, { username: user.username, client: this });
     return { status: res.status, json, res };
   }
 

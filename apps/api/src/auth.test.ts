@@ -28,7 +28,7 @@ test('registro, cookie de sesión y canje de clave en otro dispositivo', async (
 
   const me = await a.get('/api/me');
   assert.equal(me.status, 200);
-  assert.deepEqual(me.json, { user: r.json.user, totals: { owesCents: 0, owedCents: 0 }, unreadNotifications: 0, isAdmin: true });
+  assert.deepEqual(me.json, { user: r.json.user, totals: { owesCents: 0, owedCents: 0 }, unreadNotifications: 0, isAdmin: true, hidden: false });
 
   const link = await a.get('/api/me/access-link');
   assert.equal(link.json.accessLink, r.json.accessLink);
@@ -123,12 +123,14 @@ test('avatar: subida WebP, ETag, 304, límite de tamaño y borrado', async () =>
   assert.equal((await a.get(`/api/users/${id}/avatar`)).status, 404);
 });
 
-test('búsqueda de usuarios por prefijo, excluye al actual', async () => {
+test('búsqueda de usuarios por nombre exacto, excluye al actual', async () => {
   const a = env.client();
   await a.register('search_me');
   await env.client().register('search_you');
   await env.client().register('searchxyou');
-  const r = await a.get('/api/users?q=SEARCH_');
+  assert.deepEqual((await a.get('/api/users?q=search_')).json.users, []);
+  assert.deepEqual((await a.get('/api/users?q=search_me')).json.users, []);
+  const r = await a.get('/api/users?q=SEARCH_YOU');
   assert.deepEqual(r.json.users.map((u: { username: string }) => u.username), ['search_you']);
   assert.equal((await a.get('/api/users?q=')).json.users.length, 0);
 });

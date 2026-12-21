@@ -47,7 +47,7 @@ async function payments(c: Client): Promise<Pick<AppNotification, 'kind' | 'titl
 const queued = async () => (await env.db.prepare('SELECT count(*) AS n FROM payment_events').first<{ n: number }>())!.n;
 
 async function product(name: string, cents: number, shares: [number, number][]): Promise<ProductDetail> {
-  const r = await xaime.post('/api/products', {
+  const r = await xaime.saveProduct('POST', '/api/products', {
     name, monthlyCostCents: cents, billingDay: 1, shares: shares.map(([userId, value]) => ({ userId, kind: 'fixed', value })),
   });
   assert.equal(r.status, 201, JSON.stringify(r.json));

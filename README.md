@@ -29,11 +29,19 @@ Botón **+** na lista. Nome, prezo mensual, día de pagamento (1–31) e partici
 
 Ao engadir xente, a parte proponse **a partes iguais** contigo (ata que a cambies a man). **Repartir a partes iguais** volve igualar a todos, útil ao meter alguén nun produto xa creado.
 
-Exemplo: *Netflix 17,99 €, día 15; bruno e carla* → cada un debe 5,99 € ao mes (ou 33,33 %) e a túa parte é 6,01 €.
+Exemplo: *Netflix 17,99 €, día 15; bruno e carla* → ao aceptar, cada un debe 5,99 € ao mes (ou 33,33 %) e a túa parte é 6,01 €.
 
 Cada mes, ao chegar o día de pagamento, xérase o cargo de cada participante. Se cambias o prezo, pregúntase **desde que mes** rexe; os meses pasados non cambian.
 
 <img src="docs/gifs/crear-producto.gif" width="300" alt="Crear Netflix e repartilo a partes iguais">
+
+### Invitacións e privacidade
+
+Para engadir a alguén a un produto, calendario ou bote hai que escribir o seu **nome de usuario completo**, e non entra ata que **acepta** a invitación en Avisos. Mentres, quen invita veo como *Pendente de aceptar* e pode cancelala; nun produto non se lle cobra nada, e se cambia a súa parte recibe unha invitación nova.
+
+Perfil → Privacidade → **Non recibir invitacións**: non apareces nas buscas e ninguén pode invitarte. Segues no que xa participas.
+
+<img src="docs/gifs/invitaciones.gif" width="300" alt="bruno acepta a invitación a Netflix e desactiva as invitacións no perfil">
 
 ### Pagos (propietario)
 
@@ -61,7 +69,7 @@ Perfil → **O teu resumo**: por servizo, canto pagaches, canto debes, canto che
 
 ### Avisos e perfil
 
-A campá mostra o historial: alta nun produto, cambios de prezo, pagos marcados (agrupados), meses engadidos… Con push activado (Perfil → *Avisos neste dispositivo*) chegan tamén ao móbil, incluído o aviso do **día de pagamento**. En iPhone hai que engadir a app á pantalla de inicio.
+A campá mostra as invitacións pendentes e o historial: invitacións, cambios de prezo, pagos marcados (agrupados), meses engadidos… Con push activado (Perfil → *Avisos neste dispositivo*) chegan tamén ao móbil, incluído o aviso do **día de pagamento**. En iPhone hai que engadir a app á pantalla de inicio.
 
 No perfil: foto, nome de usuario, a túa ligazón e QR (e rexeneala se se filtra) e tema claro/escuro.
 

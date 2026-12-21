@@ -16,6 +16,7 @@ import {
   type UserPublic,
 } from '@colegas/shared';
 import { iconSvg } from '../lib/icons.ts';
+import { pendingInviteItem } from '../lib/invitations.ts';
 import { $, api, confirmDialog, h, handleError, hundredthsToInput, loadMe, setFieldError, svg, toast, userAvatar } from '../lib/ui.ts';
 import { attachUserSearch } from '../lib/user-search.ts';
 
@@ -305,7 +306,7 @@ $('#import').addEventListener('click', async () => {
 // ---- Persoas ----
 
 function renderMembers(): void {
-  $('#member-list').replaceChildren(...pot.members.map((m) => {
+  $('#member-list').replaceChildren(...[...pot.members.map((m) => {
     const actions: HTMLElement[] = [];
     if (pot.isAdmin) {
       const toggle = h('button', { type: 'button', class: 'btn btn--text' }, m.isAdmin ? 'Quitar admin' : 'Facer admin');
@@ -325,14 +326,17 @@ function renderMembers(): void {
         h('span', { class: 'list-item__headline' }, m.user.username),
         m.isAdmin ? h('span', { class: 'list-item__supporting' }, 'Administrador') : null),
       ...actions);
-  }));
+  }), ...pot.invited.map((i) => pendingInviteItem(i, load))]);
 }
 
 attachUserSearch({
   input: $<HTMLInputElement>('#search'),
   results: $('#search-results'),
-  exclude: () => new Set(pot.members.map((m) => m.user.id)),
-  onPick: (u) => void act(() => api('POST', `/pots/${id}/members`, { userId: u.id })),
+  exclude: () => new Set([...pot.members, ...pot.invited].map((m) => m.user.id)),
+  onPick: (u) => void act(async () => {
+    await api('POST', `/pots/${id}/members`, { username: u.username });
+    toast(`Invitación enviada a ${u.username}`);
+  }),
 });
 
 $('#rename').addEventListener('click', async () => {

@@ -4,6 +4,7 @@ import {
   firstPeriod,
   formatCents,
   lastDuePeriod,
+  normalizeUsername,
   periodOf,
   priceAt,
   pricesFrom,
@@ -18,6 +19,7 @@ import {
   type ProductInput,
   type ProductListResponse,
   type PurgeProductRequest,
+  type ShareKind,
 } from '@colegas/shared';
 import { requireUser, type Ctx } from '../context.ts';
 import { first, stmt, type Stmt } from '../d1.ts';
@@ -41,12 +43,14 @@ import {
 } from '../ledger.ts';
 import { nextVersion, type ProductRow, type UserRow } from '../model.ts';
 import { compact, monthLabel, notificationsInsert, productUrl, type NotificationItem } from '../notify.ts';
+import { INVITATIONS_URL, notInvitable } from './invitations.ts';
 
 const productNotFound = () => notFound('Produto non atopado.');
 
 /**
  * Valida el cuerpo con las reglas del propietario `ownerId` (también cuando edita un admin: regla 2 intacta).
- * Los usuarios desactivados no pueden entrar como participantes nuevos; los que ya lo son (`productId`) se mantienen.
+ * A quien aún no participa ni está invitado en `productId` se le invita: hace falta su nombre exacto (regla 35; con el id
+ * solo se podría recorrer a todos los usuarios) y que admita invitaciones.
  */
 async function readProductInput(ctx: Ctx, ownerId: number, productId = 0): Promise<ProductInput> {
   const result = validateProductInput(await readJson(ctx.req), ownerId);
@@ -55,15 +59,17 @@ async function readProductInput(ctx: Ctx, ownerId: number, productId = 0): Promi
   const ids = value.shares.map((s) => s.userId);
   if (ids.length === 0) return value;
   const rows = (await ctx.db.prepare(
-    `SELECT id, disabled_at IS NOT NULL AND NOT EXISTS (
-       SELECT 1 FROM shares WHERE product_id = ?2 AND user_id = users.id AND end_period IS NULL) AS blocked
+    `SELECT id, username, disabled_at IS NULL AND hidden = 0 AS open,
+       EXISTS (SELECT 1 FROM shares WHERE product_id = ?2 AND user_id = users.id AND end_period IS NULL)
+         OR EXISTS (SELECT 1 FROM invitations WHERE product_id = ?2 AND user_id = users.id) AS known
      FROM users WHERE id IN (SELECT value FROM json_each(?1))`,
-  ).bind(JSON.stringify(ids), productId).all<{ id: number; blocked: number }>()).results;
-  const found = new Set(rows.map((r) => r.id));
-  const missing = ids.findIndex((id) => !found.has(id));
-  if (missing >= 0) throw new HttpError(400, 'unknown_user', 'O usuario non existe.', `shares[${missing}]`);
-  const blocked = ids.findIndex((id) => rows.some((r) => r.id === id && r.blocked));
-  if (blocked >= 0) throw new HttpError(400, 'user_disabled', 'Ese usuario está desactivado.', `shares[${blocked}]`);
+  ).bind(JSON.stringify(ids), productId).all<{ id: number; username: string; open: number; known: number }>()).results;
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const missing = value.shares.findIndex((s) => {
+    const u = byId.get(s.userId);
+    return !u || !(u.known || (u.open && s.username !== undefined && normalizeUsername(s.username) === u.username));
+  });
+  if (missing >= 0) throw notInvitable(`shares[${missing}]`);
   return value;
 }
 
@@ -80,14 +86,21 @@ function detailReply(view: ProductView | null, status = 200): Reply {
   return { status, json: view.detail satisfies ProductDetail };
 }
 
-function addedNotice(owner: Pick<UserRow, 'username'>, productId: number, name: string, amount: number, billingDay: number, start: string): Omit<NotificationItem, 'userId'> {
-  return {
-    kind: 'share_added',
-    title: `${owner.username} engadiute a ${name}`,
-    body: `A túa parte é ${formatCents(amount)} ao mes e págase o día ${billingDay}. Primeiro cargo: ${monthLabel(start)}.`,
-    url: productUrl(productId),
-  };
+type NewInvite = { userId: number; kind: ShareKind; value: number; amount: number };
+/** Invitaciones a un producto con su aviso (regla 35). `idSql`: id del producto, también recién insertado en el batch. */
+function inviteStatements(ctx: Ctx, actor: UserRow, idSql: string, name: string, billingDay: number, invites: NewInvite[]): Stmt[] {
+  if (invites.length === 0) return [];
+  return compact([
+    stmt(ctx.db, `INSERT INTO invitations (user_id, invited_by, product_id, share_kind, share_value, created_at)
+      SELECT j.value ->> '$.userId', ?1, ${idSql}, j.value ->> '$.kind', j.value ->> '$.value', ?2 FROM json_each(?3) j`,
+      actor.id, ctx.now().toISOString(), JSON.stringify(invites)),
+    notificationsInsert(ctx, actor.id, invites.map((i) => ({
+      userId: i.userId, kind: 'invitation', title: `${actor.username} invítate a ${name}`, url: INVITATIONS_URL,
+      body: `A túa parte sería ${formatCents(i.amount)} ao mes, a pagar o día ${billingDay}. Acepta ou rexeita a invitación en Avisos.`,
+    }))),
+  ]);
 }
+
 /**
  * Regla 25: tramos de precio tras el PATCH y mes desde el que cambian (null si no cambian).
  * - Sin `priceFrom`: si el precio es el vigente no se toca nada (tampoco un cambio programado); si no, rige desde el
@@ -146,7 +159,11 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { pric
   const costStart = priceAt(prices, startNew);
   const url = productUrl(p.id);
   const notices: NotificationItem[] = [];
-  const started: number[] = [];
+  // Regla 35: invitaciones sin responder; cambiarles la parte o el importe es invitar de nuevo (se acepta lo que se vio).
+  const pending = new Map((await db.prepare('SELECT id, user_id, share_kind AS kind, share_value AS value FROM invitations WHERE product_id = ?')
+    .bind(p.id).all<{ id: number; user_id: number; kind: ShareKind; value: number }>()).results.map((i) => [i.user_id, i]));
+  const invites: NewInvite[] = [];
+  const dropped = [...pending.values()].filter((i) => !wanted.has(i.user_id)).map((i) => i.id);
 
   const writes: Stmt[] = [...syncWrites(db, synced, now)];
   const repriced: { s: number; p: Period; a: number }[] = [];
@@ -179,12 +196,13 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { pric
   for (const s of input.shares) {
     const row = existing.get(s.userId);
     if (!row || row.end_period !== null) {
-      writes.push(row
-        // Reactivar: los meses en los que estuvo fuera no se facturan.
-        ? stmt(db, 'UPDATE shares SET kind = ?, value = ?, start_period = ?, end_period = NULL WHERE id = ?', s.kind, s.value, startNew, row.id)
-        : stmt(db, 'INSERT INTO shares (product_id, user_id, kind, value, start_period) VALUES (?, ?, ?, ?, ?)', p.id, s.userId, s.kind, s.value, startNew));
-      started.push(s.userId);
-      notices.push({ userId: s.userId, ...addedNotice(owner, p.id, input.name, amountOf(costStart, s), input.billingDay, startNew) });
+      const amount = amountOf(costStart, s);
+      const invited = pending.get(s.userId);
+      if (invited) {
+        if (invited.kind === s.kind && invited.value === s.value && amountOf(priceAt(oldPrices, startNew), invited) === amount) continue;
+        dropped.push(invited.id);
+      }
+      invites.push({ userId: s.userId, kind: s.kind, value: s.value, amount });
       continue;
     }
     const settingChanged = row.kind !== s.kind || row.value !== s.value;
@@ -251,17 +269,8 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { pric
   writes.push(...repriceStatements(db, repriced, current, now));
   const affected = [...existing.values()].map((r) => r.id);
   if (affected.length > 0) writes.push(creditApply(db, affected, now));
-  // Shares nuevas o reactivadas: si hoy es su día de pago, el primer cargo ya toca.
-  if (started.length > 0 && comparePeriods(lastDuePeriod(now, input.billingDay), startNew) >= 0) {
-    writes.push(stmt(
-      db,
-      `INSERT OR IGNORE INTO charges (share_id, period, amount_cents)
-       SELECT s.id, ?1, j.value ->> '$.amount' FROM json_each(?2) j
-       JOIN shares s ON s.product_id = ?3 AND s.user_id = j.value ->> '$.userId'
-       WHERE s.user_id IN (SELECT value FROM json_each(?4))`,
-      startNew, JSON.stringify(input.shares.map((s) => ({ userId: s.userId, amount: amountOf(costStart, s) }))), p.id, JSON.stringify(started),
-    ));
-  }
+  if (dropped.length > 0) writes.push(stmt(db, 'DELETE FROM invitations WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(dropped)));
+  writes.push(...inviteStatements(ctx, owner, String(p.id), input.name, input.billingDay, invites));
   writes.push(...compact([notificationsInsert(ctx, owner.id, notices)]));
   return writes;
 }
@@ -286,29 +295,15 @@ export function productRoutes(router: Router<Ctx>): void {
     const now = ctx.now();
     const period = firstPeriod(now, input.billingDay);
     const amounts = input.shares.map((s) => ({ ...s, amount: shareAmountCents(input.monthlyCostCents, s.kind, s.value) }));
-    const shares = JSON.stringify(amounts);
     // Dentro del batch (una transacción) el producto recién insertado es el de id máximo.
     const newId = '(SELECT max(id) FROM products)';
-    // Solo hay cargo inmediato si hoy es el día de pago (firstPeriod = lastDuePeriod).
-    const dueNow = comparePeriods(lastDuePeriod(now, input.billingDay), period) >= 0;
     // Al crear no hay cambio de precio: `priceFrom` se ignora y el primer tramo empieza en start_period.
-    const [created] = await db.batch(compact([
+    const [created] = await db.batch([
       stmt(db, 'INSERT INTO products (owner_id, name, monthly_cost_cents, billing_day, start_period, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         user.id, input.name, input.monthlyCostCents, input.billingDay, period, now.toISOString()),
       stmt(db, `INSERT INTO product_prices (product_id, from_period, monthly_cost_cents) VALUES (${newId}, ?, ?)`, period, input.monthlyCostCents),
-      stmt(db, `INSERT INTO shares (product_id, user_id, kind, value, start_period)
-                SELECT ${newId}, j.value ->> '$.userId', j.value ->> '$.kind', j.value ->> '$.value', ? FROM json_each(?) j`,
-        period, shares),
-      dueNow && stmt(db, `INSERT INTO charges (share_id, period, amount_cents)
-                SELECT s.id, ?, j.value ->> '$.amount' FROM json_each(?) j
-                JOIN shares s ON s.product_id = ${newId} AND s.user_id = j.value ->> '$.userId'`,
-        period, shares),
-      notificationsInsert(
-        ctx, user.id,
-        amounts.map((s) => ({ userId: s.userId, ...addedNotice(user, 0, input.name, s.amount, input.billingDay, period) })),
-        { urlSql: `'/product?id=' || ${newId}` },
-      ),
-    ]));
+      ...inviteStatements(ctx, user, newId, input.name, input.billingDay, amounts),
+    ]);
     return detailReply(await detailView(db, user.id, created!.meta.last_row_id, now, [], ctx.isAdmin), 201);
   });
 
@@ -351,6 +346,7 @@ export function productRoutes(router: Router<Ctx>): void {
         // El mes del archivado ya no se factura (billablePeriods).
         stmt(db, 'DELETE FROM charges WHERE period >= ? AND paid_at IS NULL AND share_id IN (SELECT id FROM shares WHERE product_id = ?)',
           month, p.id),
+        stmt(db, 'DELETE FROM invitations WHERE product_id = ?', p.id),
         // El saldo a favor resultante cubre primero la deuda que quede (lo que sobre, a devolver).
         shareIds.length > 0 && creditApply(db, shareIds, now),
         notificationsInsert(ctx, user.id, [...participants.map((s) => s.user_id), p.owner_id].map((userId) => ({

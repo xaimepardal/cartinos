@@ -22,7 +22,7 @@ afterEach(() => env.close());
 const setMonth = (iso: string) => (env.clock.now = new Date(iso));
 
 async function createSpotify(): Promise<ProductDetail> {
-  const r = await xaime.post('/api/products', {
+  const r = await xaime.saveProduct('POST', '/api/products', {
     name: 'Spotify',
     monthlyCostCents: 1000,
     shares: [
@@ -82,7 +82,7 @@ test('cambio de coste y de share solo afecta a cargos no pagados del mes en curs
   const dec = shareOf(before, ids.andrea).unpaid[0]!;
   await andrea.post(`/api/charges/${dec.id}/pay`);
 
-  const r = await xaime.patch(`/api/products/${p.id}`, {
+  const r = await xaime.saveProduct('PATCH', `/api/products/${p.id}`, {
     name: 'Spotify Familiar',
     monthlyCostCents: 2000,
     priceFrom: '2027-01',
@@ -108,7 +108,7 @@ test('cambio de coste y de share solo afecta a cargos no pagados del mes en curs
 test('quitar y volver a añadir un participante', async () => {
   const p = await createSpotify();
   setMonth('2027-02-15T12:00:00Z');
-  const only = (shares: object[]) => xaime.patch(`/api/products/${p.id}`, { name: 'Spotify', monthlyCostCents: 1000, shares });
+  const only = (shares: object[]) => xaime.saveProduct('PATCH', `/api/products/${p.id}`, { name: 'Spotify', monthlyCostCents: 1000, shares });
   const r = await only([{ userId: ids.juan, kind: 'fixed', value: 300 }]);
   const d: ProductDetail = r.json;
   // Andrea sigue apareciendo al propietario porque debe dic y ene; el cargo de febrero desaparece.
@@ -141,7 +141,7 @@ test('permisos: tercero 404, participante no edita ni desmarca, deudor o propiet
   await outsider.register('tercero');
 
   assert.equal((await outsider.get(`/api/products/${p.id}`)).status, 404);
-  assert.equal((await outsider.patch(`/api/products/${p.id}`, { name: 'x', monthlyCostCents: 1, shares: [] })).status, 404);
+  assert.equal((await outsider.saveProduct('PATCH', `/api/products/${p.id}`, { name: 'x', monthlyCostCents: 1, shares: [] })).status, 404);
   assert.equal((await outsider.del(`/api/products/${p.id}`)).status, 404);
   assert.equal((await outsider.get(`/api/products/${p.id}/image`)).status, 404);
   assert.equal((await outsider.get('/api/products')).json.products.length, 0);
@@ -153,7 +153,7 @@ test('permisos: tercero 404, participante no edita ni desmarca, deudor o propiet
   assert.equal(ad.ownerPartCents, null);
   assert.equal(ad.owner.username, 'xaime');
 
-  assert.equal((await andrea.patch(`/api/products/${p.id}`, { name: 'x', monthlyCostCents: 1000, shares: [] })).status, 403);
+  assert.equal((await andrea.saveProduct('PATCH', `/api/products/${p.id}`, { name: 'x', monthlyCostCents: 1000, shares: [] })).status, 403);
   assert.equal((await andrea.del(`/api/products/${p.id}`)).status, 403);
   assert.equal((await andrea.put(`/api/products/${p.id}/image`, fakeWebp())).status, 403);
 
@@ -195,7 +195,7 @@ test('permisos: tercero 404, participante no edita ni desmarca, deudor o propiet
 });
 
 test('validación: over_assigned, propietario como participante, usuario inexistente', async () => {
-  const post = (body: object) => xaime.post('/api/products', body);
+  const post = (body: { shares?: unknown[] } & Record<string, unknown>) => xaime.saveProduct('POST', '/api/products', body);
   const over = await post({ name: 'Netflix', monthlyCostCents: 1000, shares: [
     { userId: ids.andrea, kind: 'percent', value: 6000 },
     { userId: ids.juan, kind: 'fixed', value: 401 },
@@ -207,10 +207,10 @@ test('validación: over_assigned, propietario como participante, usuario inexist
   const own = await post({ name: 'N', monthlyCostCents: 1000, shares: [{ userId: ids.xaime, kind: 'fixed', value: 1 }] });
   assert.equal(own.json.error.code, 'owner_share');
   const ghost = await post({ name: 'N', monthlyCostCents: 1000, shares: [{ userId: 9999, kind: 'fixed', value: 1 }] });
-  assert.deepEqual(ghost.json.error, { code: 'unknown_user', message: 'O usuario non existe.', field: 'shares[0]' });
+  assert.deepEqual(ghost.json.error, { code: 'unknown_user', message: 'Non hai ninguén con ese nome ou non admite invitacións.', field: 'shares[0]' });
   assert.equal((await post({ name: '', monthlyCostCents: 0 })).status, 400);
   assert.equal((await xaime.req('POST', '/api/products', undefined, { 'content-type': 'application/json' })).status, 400);
-  const bigBody = await xaime.post('/api/products', { name: 'x'.repeat(70_000), monthlyCostCents: 1, shares: [] });
+  const bigBody = await xaime.saveProduct('POST', '/api/products', { name: 'x'.repeat(70_000), monthlyCostCents: 1, shares: [] });
   assert.equal(bigBody.status, 413);
   assert.equal((await xaime.get('/api/products/abc')).status, 404);
   assert.equal((await env.client().get('/api/products')).status, 401);
@@ -225,7 +225,7 @@ test('archivar: sin cargos desde ese mes y solo visible mientras haya deuda', as
   assert.equal(list.products.length, 1);
   assert.equal(list.products[0]!.archived, true);
   assert.deepEqual(list.totals, { owesCents: 0, owedCents: 500 }, 'solo diciembre');
-  assert.equal((await xaime.patch(`/api/products/${p.id}`, { name: 'x', monthlyCostCents: 1000, shares: [] })).status, 409);
+  assert.equal((await xaime.saveProduct('PATCH', `/api/products/${p.id}`, { name: 'x', monthlyCostCents: 1000, shares: [] })).status, 409);
 
   const d: ProductDetail = (await xaime.get(`/api/products/${p.id}`)).json;
   for (const s of d.shares) await xaime.post(`/api/shares/${s.id}/pay-all`);
@@ -246,12 +246,12 @@ test('imagen de producto', async () => {
 });
 
 test('clientes viejos: groupId en ProductInput se ignora sin error; no hay group en las respuestas ni rutas /groups', async () => {
-  const r = await xaime.post('/api/products', {
+  const r = await xaime.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, groupId: 99, shares: [{ userId: ids.andrea, kind: 'fixed', value: 400 }],
   });
   assert.equal(r.status, 201, JSON.stringify(r.json));
   assert.ok(!('group' in r.json) && !('groupId' in r.json));
-  const edit = await xaime.patch(`/api/products/${r.json.id}`, {
+  const edit = await xaime.saveProduct('PATCH', `/api/products/${r.json.id}`, {
     name: 'Netflix 4K', monthlyCostCents: 1200, groupId: 'x', shares: [{ userId: ids.andrea, kind: 'fixed', value: 400 }],
   });
   assert.equal(edit.status, 200, JSON.stringify(edit.json));

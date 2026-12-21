@@ -2,6 +2,7 @@
  * Contrato HTTP entre apps/api y apps/web. Todas las rutas cuelgan de /api.
  * Importes en céntimos; porcentajes en puntos básicos (10000 = 100 %); periodos 'YYYY-MM'.
  */
+import type { PendingShare } from './invitations.ts';
 import type { ShareKind } from './money.ts';
 import type { Period } from './period.ts';
 
@@ -45,10 +46,10 @@ export type RotateKeyResponse = { accessLink: string };
 /** POST /auth/logout → 204 */
 
 /** GET /me → 200 | 401 */
-export type MeResponse = { user: UserPublic; totals: Totals; unreadNotifications: number; isAdmin: boolean };
+export type MeResponse = { user: UserPublic; totals: Totals; unreadNotifications: number; isAdmin: boolean; hidden: boolean };
 
-/** PATCH /me → 200 | 409 username_taken */
-export type UpdateMeRequest = { username: string };
+/** PATCH /me → 200 | 409 username_taken. `hidden`: no sale en las búsquedas ni se le puede invitar (regla 35). */
+export type UpdateMeRequest = { username?: string; hidden?: boolean };
 export type UpdateMeResponse = { user: UserPublic };
 
 /** GET /me/access-link */
@@ -57,12 +58,13 @@ export type AccessLinkResponse = { accessLink: string };
 /** PUT /me/avatar (body binario image/webp, máx. 100 KB) → UpdateMeResponse. DELETE /me/avatar → UpdateMeResponse. */
 /** GET /users/:id/avatar → imagen | 404 */
 
-/** GET /users?q=prefijo → como mucho 10, excluye al usuario actual */
+/** GET /users?q=nombre exacto → 0 o 1; excluye al usuario actual y a quien no quiere invitaciones */
 export type UserSearchResponse = { users: UserPublic[] };
 
 // ---- Productos ----
 
-export type ShareInput = { userId: number; kind: ShareKind; value: number };
+/** `username`: obligatorio para invitar a alguien nuevo (regla 35: sin su nombre exacto, 400 unknown_user). */
+export type ShareInput = { userId: number; username?: string; kind: ShareKind; value: number };
 
 /** POST /products, PATCH /products/:id (solo propietario) */
 export type ProductInput = {
@@ -178,7 +180,12 @@ export type PricePoint = { from: Period; monthlyCostCents: number };
  * `monthlyCostCents` es el precio vigente hoy. `prices`: historial completo, del más antiguo al más reciente
  * (puede incluir un tramo futuro ya programado). `ownerPartCents` se calcula con el precio vigente.
  */
-export type ProductDetail = Omit<ProductSummary, 'owedBy'> & { shares: ShareDetail[]; prices: PricePoint[] };
+export type ProductDetail = Omit<ProductSummary, 'owedBy'> & {
+  shares: ShareDetail[];
+  /** Invitaciones sin responder (solo propietario y admin). Aún no pagan: su parte sigue contando como del propietario. */
+  invited: PendingShare[];
+  prices: PricePoint[];
+};
 
 /** POST /products → 201 ProductDetail; PATCH /products/:id → ProductDetail; DELETE /products/:id → 204 (archiva) */
 /** PUT /products/:id/image (image/webp, máx. 100 KB) → ProductDetail; DELETE → ProductDetail; GET → imagen | 404 */
@@ -342,7 +349,10 @@ export type NotificationKind =
   | 'pot_expense'
   | 'pot_settled'
   | 'pot_unsettled'
-  | 'pot_visibility';
+  | 'pot_visibility'
+  | 'invitation'
+  | 'invitation_accepted'
+  | 'invitation_rejected';
 
 export type AppNotification = {
   id: number;

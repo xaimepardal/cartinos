@@ -14,6 +14,7 @@ import { $, api, confirmDialog, copyText, handleError, HttpError, loadMe, proces
 const usernameInput = $<HTMLInputElement>('#username');
 const usernameSave = $<HTMLButtonElement>('#username-save');
 const linkInput = $<HTMLInputElement>('#access-link');
+const hiddenToggle = $<HTMLInputElement>('#hidden-toggle');
 const avatarInput = $<HTMLInputElement>('#avatar-input');
 let user: UserPublic;
 
@@ -36,6 +37,7 @@ async function init(): Promise<void> {
     usernameInput.value = me.user.username;
     showLink(link.accessLink);
     $('#admin-entry').hidden = !me.isAdmin;
+    hiddenToggle.checked = me.hidden;
   } catch (err) {
     return handleError(err);
   }
@@ -103,6 +105,21 @@ $('#username-form').addEventListener('submit', async (e) => {
     if (err instanceof HttpError && err.status === 409) setFieldError(usernameInput, 'Ese nome xa existe.');
     else if (err instanceof HttpError && err.field === 'username') setFieldError(usernameInput, err.message);
     else handleError(err);
+  }
+});
+
+// ---- Privacidade (regla 35) ----
+
+hiddenToggle.addEventListener('change', async () => {
+  hiddenToggle.disabled = true;
+  try {
+    await api<UpdateMeResponse>('PATCH', '/me', { hidden: hiddenToggle.checked });
+    toast(hiddenToggle.checked ? 'Xa non te poden buscar nin invitar' : 'Xa te poden buscar e invitar');
+  } catch (err) {
+    hiddenToggle.checked = !hiddenToggle.checked;
+    handleError(err);
+  } finally {
+    hiddenToggle.disabled = false;
   }
 });
 

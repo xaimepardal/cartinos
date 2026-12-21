@@ -11,6 +11,7 @@ let env: TestEnv;
 let admin: Client, ana: Client;
 let ids: { admin: number; ana: number };
 let adminKey: string;
+let anaKey: string;
 
 const keyOf = (link: string) => new URL(link).hash.slice(3);
 
@@ -18,8 +19,9 @@ beforeEach(async () => {
   env = startTestApp('2026-12-15T12:00:00Z');
   [admin, ana] = [env.client(), env.client()];
   const root = await admin.register('root');
-  ids = { admin: root.id, ana: (await ana.register('ana')).id };
-  adminKey = root.key;
+  const second = await ana.register('ana');
+  ids = { admin: root.id, ana: second.id };
+  [adminKey, anaKey] = [root.key, second.key];
 });
 afterEach(() => env.close());
 
@@ -120,7 +122,7 @@ test('crear, listar, descargar y borrar; no admin 403', async () => {
 
 test('ida y vuelta: copia → cambios → restaurar deja los datos iguales, conserva las imágenes actuales y cierra sesiones', async () => {
   await admin.put('/api/me/avatar', fakeWebp(300));
-  const p = (await ana.post('/api/products', {
+  const p = (await ana.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.admin, kind: 'fixed', value: 400 }],
   })).json;
   await ana.put(`/api/products/${p.id}/image`, fakeWebp(200));
@@ -182,7 +184,8 @@ test('subir un .json.gz descargado; incompatible_backup e invalid_backup', async
 
   // Una copia de 0003–0005 (sin product_prices ni product_pauses) se restaura: cada producto recibe su tramo inicial.
   // La cola de avisos de pagos se vacía al restaurar.
-  const p = (await admin.post('/api/products', {
+  await ana.post('/api/auth/key', { key: anaKey });
+  const p = (await admin.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.ana, kind: 'fixed', value: 400 }],
   })).json;
   assert.equal((await admin.post(`/api/charges/${p.shares[0].unpaid[0].id}/pay`)).status, 200);
@@ -208,7 +211,7 @@ test('subir un .json.gz descargado; incompatible_backup e invalid_backup', async
 });
 
 test('copias 0003–0008 con grupos: se restauran sin las tablas, la columna ni los avisos de grupo', async () => {
-  const p = (await ana.post('/api/products', {
+  const p = (await ana.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.admin, kind: 'fixed', value: 400 }],
   })).json;
   const before = await snapshot();
@@ -244,7 +247,7 @@ test('copias 0003–0008 con grupos: se restauran sin las tablas, la columna ni 
 
 test('regla 31: lo pagado y el saldo a favor van en la copia; las copias 0003–0009 quedan con pagado = importe y saldo 0', async () => {
   // ana es propietaria; root (admin) participa con 4 €, debe noviembre (atrasado), paga diciembre y adelanta por importe.
-  const p = (await ana.post('/api/products', {
+  const p = (await ana.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.admin, kind: 'fixed', value: 400 }],
   })).json;
   const share = p.shares[0].id;
@@ -338,10 +341,10 @@ test('sin binding BACKUPS: 503', async () => {
 });
 
 test('historial de precios y PIN van en la copia; el estado del bloqueo del PIN no (y se conserva al restaurar)', async () => {
-  const p = (await ana.post('/api/products', {
+  const p = (await ana.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.admin, kind: 'fixed', value: 400 }],
   })).json;
-  await ana.patch(`/api/products/${p.id}`, {
+  await ana.saveProduct('PATCH', `/api/products/${p.id}`, {
     name: 'Netflix', monthlyCostCents: 1500, priceFrom: '2027-03', billingDay: 15, shares: [{ userId: ids.admin, kind: 'fixed', value: 400 }],
   });
   for (let i = 0; i < 3; i++) await env.client().post('/api/auth/register', { username: 'intruso', pin: '0000' });
