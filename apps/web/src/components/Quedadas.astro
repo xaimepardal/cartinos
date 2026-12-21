@@ -16,10 +16,17 @@ import UserSearch from './UserSearch.astro';
       <button class="icon-button new-calendar" type="button" aria-label="Novo calendario"><Icon name="add" /></button>
     </div>
 
+    <div id="actor-bar" class="stack" hidden>
+      <div class="text-field">
+        <select id="actor-select" class="text-field__input text-field__select" aria-labelledby="actor-select-label"></select>
+        <label id="actor-select-label" class="text-field__label" for="actor-select">Corrixir os días e votos de</label>
+      </div>
+    </div>
+
     <div class="segmented" role="radiogroup" aria-label="Vista">
       <label><input type="radio" name="mode" value="all" checked />Todos</label>
       <label><input type="radio" name="mode" value="filter" />Filtrar</label>
-      <label><input type="radio" name="mode" value="mine" />Marcar os meus</label>
+      <label><input type="radio" name="mode" value="mine" /><span id="mine-label">Marcar os meus</span></label>
     </div>
 
     <div id="filter-bar" class="stack" hidden>

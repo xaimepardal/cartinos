@@ -1,0 +1,147 @@
+---
+// Regla 20: ficha de un usuario para el admin (/usuario?id=N).
+import App from '../layouts/App.astro';
+import Icon from '../components/Icon.astro';
+import AdminDialogs from '../components/AdminDialogs.astro';
+---
+
+<App title="Usuario" back="/admin">
+  <p id="loading" class="loading">Cargando…</p>
+
+  <section id="user" class="stack" hidden aria-labelledby="u-name">
+    <div class="user-sheet__header">
+      <span id="u-avatar"></span>
+      <div class="stack" style="gap: 4px; min-width: 0">
+        <h2 id="u-name" class="headline"></h2>
+        <span id="u-chips" class="chips"></span>
+        <p id="u-meta" class="body-medium"></p>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Datos do usuario">
+      <button id="tab-conta" class="tab" type="button" role="tab" aria-controls="panel-conta" data-tab="conta">Conta</button>
+      <button id="tab-subscricions" class="tab" type="button" role="tab" aria-controls="panel-subscricions" data-tab="subscricions">Subscricións</button>
+      <button id="tab-cargos" class="tab" type="button" role="tab" aria-controls="panel-cargos" data-tab="cargos">Cargos</button>
+      <button id="tab-grupos" class="tab" type="button" role="tab" aria-controls="panel-grupos" data-tab="grupos">Botes e quedadas</button>
+      <button id="tab-avisos" class="tab" type="button" role="tab" aria-controls="panel-avisos" data-tab="avisos">Avisos</button>
+    </div>
+
+    <!-- Conta -->
+    <div id="panel-conta" class="stack" role="tabpanel" aria-labelledby="tab-conta" hidden>
+      <p id="u-error" class="notice" role="alert" hidden></p>
+      <form id="rename-form" class="inline-form" novalidate>
+        <div class="text-field">
+          <input id="username" class="text-field__input" placeholder=" " autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24" required />
+          <label class="text-field__label" for="username">Nome de usuario</label>
+          <span class="text-field__supporting"></span>
+        </div>
+        <button id="rename-save" class="btn btn--tonal" type="submit" disabled>Gardar</button>
+      </form>
+      <form id="email-form" class="inline-form" novalidate>
+        <div class="text-field">
+          <input id="email" class="text-field__input" type="email" placeholder=" " autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="254" />
+          <label class="text-field__label" for="email">Email</label>
+          <span class="text-field__supporting">Entra con el. Cambialo pecha as súas sesións e borra as súas passkeys.</span>
+        </div>
+        <button id="email-save" class="btn btn--tonal" type="submit" disabled>Gardar</button>
+      </form>
+
+      <section class="card stack" aria-label="Permisos">
+        <label class="switch-row">
+          <span class="list-item__content">
+            <span class="list-item__headline">Administrador</span>
+            <span id="admin-hint" class="list-item__supporting"></span>
+          </span>
+          <input id="is-admin" class="switch" type="checkbox" role="switch" />
+        </label>
+        <label class="switch-row">
+          <span class="list-item__content">
+            <span class="list-item__headline">Non recibir invitacións</span>
+            <span class="list-item__supporting">Non sae nas buscas e ninguén pode invitalo.</span>
+          </span>
+          <input id="is-hidden" class="switch" type="checkbox" role="switch" />
+        </label>
+      </section>
+
+      <div class="row">
+        <button id="send-message" class="btn btn--tonal" type="button"><Icon name="campaign" />Enviar aviso</button>
+        <button id="remove-photo" class="btn btn--text" type="button"><Icon name="delete" />Quitar a foto</button>
+        <button id="disable" class="btn btn--text btn--danger" type="button"></button>
+      </div>
+
+      <h3 class="section-title">Sesións abertas</h3>
+      <ul id="session-list" class="list" aria-label="Sesións abertas"></ul>
+      <div id="sessions-close-row" class="row">
+        <button id="sessions-close" class="btn btn--text btn--danger" type="button"><Icon name="logout" />Pechar todas</button>
+      </div>
+
+      <h3 class="section-title">Passkeys</h3>
+      <ul id="passkey-list" class="list" aria-label="Passkeys"></ul>
+
+      <h3 class="section-title">Dispositivos con avisos</h3>
+      <ul id="push-list" class="list" aria-label="Dispositivos con avisos"></ul>
+    </div>
+
+    <!-- Subscricións -->
+    <div id="panel-subscricions" class="stack" role="tabpanel" aria-labelledby="tab-subscricions" hidden>
+      <section class="card summary-totals" aria-label="Totais">
+        <dl id="totals" class="summary-totals__grid"></dl>
+      </section>
+      <p class="body-medium">Abre unha para cambiar o prezo, as partes ou os participantes, engadir meses ou rexistrar un adianto.</p>
+      <ul id="product-list" class="list" aria-label="Subscricións"></ul>
+    </div>
+
+    <!-- Cargos -->
+    <div id="panel-cargos" class="stack" role="tabpanel" aria-labelledby="tab-cargos" hidden>
+      <div class="segmented" role="radiogroup" aria-label="Cargos">
+        <label><input type="radio" name="charges" value="pending" checked />Pendentes</label>
+        <label><input type="radio" name="charges" value="all" />Todos</label>
+      </div>
+      <ul id="charge-list" class="list" aria-label="Cargos"></ul>
+      <button id="charges-more" class="btn btn--text" type="button" hidden>Ver máis</button>
+    </div>
+
+    <!-- Botes e quedadas -->
+    <div id="panel-grupos" class="stack" role="tabpanel" aria-labelledby="tab-grupos" hidden>
+      <h3 class="section-title">Botes</h3>
+      <ul id="pot-list" class="list" aria-label="Botes"></ul>
+      <h3 class="section-title">Quedadas</h3>
+      <ul id="calendar-list" class="list" aria-label="Calendarios"></ul>
+    </div>
+
+    <!-- Avisos -->
+    <div id="panel-avisos" class="stack" role="tabpanel" aria-labelledby="tab-avisos" hidden>
+      <h3 class="section-title">Invitacións sen responder</h3>
+      <ul id="invitation-list" class="list" aria-label="Invitacións"></ul>
+      <h3 class="section-title">Historial de avisos</h3>
+      <ul id="notification-list" class="list" aria-label="Avisos"></ul>
+      <button id="notifications-more" class="btn btn--text" type="button" hidden>Ver máis</button>
+    </div>
+  </section>
+
+  <!-- Corrixir un cargo (regla 23) -->
+  <dialog id="charge-dialog" class="dialog" aria-labelledby="charge-title">
+    <form id="charge-form" novalidate>
+      <h2 id="charge-title" class="dialog__title">Corrixir o importe</h2>
+      <div class="stack">
+        <p id="charge-intro" class="dialog__body"></p>
+        <div class="text-field">
+          <input id="charge-amount" class="text-field__input" placeholder=" " inputmode="decimal" autocomplete="off" />
+          <label class="text-field__label" for="charge-amount">Importe</label>
+          <span class="text-field__suffix" aria-hidden="true">€</span>
+          <span class="text-field__supporting">0 = condonar: o mes deixa de contar como débeda.</span>
+        </div>
+      </div>
+      <div class="dialog__actions">
+        <button id="charge-cancel" class="btn btn--text" type="button">Cancelar</button>
+        <button id="charge-ok" class="btn btn--text" type="submit">Gardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <AdminDialogs />
+</App>
+
+<script>
+  import '../scripts/usuario.ts';
+</script>

@@ -2192,3 +2192,29 @@ fieldset.segmented {
 .day-propose {
   margin-top: 16px;
 }
+
+/* ---- Ficha de usuario (admin) ---- */
+
+.inline-form {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.inline-form .text-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.inline-form .btn {
+  margin-top: 8px;
+}
+
+.admin-user__chips {
+  gap: 4px;
+  margin: 2px 0;
+}
+
+a.list-item__headline {
+  color: inherit;
+}

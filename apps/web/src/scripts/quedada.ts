@@ -29,7 +29,10 @@ type Brush = DayStatus | 'clear';
 let id = 0;
 let calendars: CalendarSummary[] = [];
 const select = $<HTMLSelectElement>('#calendar-select');
+const actorSelect = $<HTMLSelectElement>('#actor-select');
 let me = 0;
+/** De quen se marcan os días e votos: eu ou, para o admin da app que chega dende /usuario, ese membro (?como=). */
+let actor = 0;
 let cal: CalendarDetail;
 let idx: MarkIndex = new Map();
 let month: Period | undefined;
@@ -40,6 +43,7 @@ const grid = $('#grid');
 const dayDialog = $<HTMLDialogElement>('#day-dialog');
 const radio = (name: string) => ($<HTMLInputElement>(`input[name=${name}]:checked`).value);
 const nameOf = (userId: number) => cal.members.find((m) => m.user.id === userId)?.user.username ?? 'alguén';
+const isMember = (userId: number) => cal.members.some((m) => m.user.id === userId);
 const names = (ids: number[]) => (ids.length ? ids.map(nameOf).join(', ') : '—');
 const today = () => todayOf(new Date());
 
@@ -47,6 +51,8 @@ async function load(): Promise<void> {
   cal = await api<CalendarDetail>('GET', `/calendars/${id}${month ? `?month=${month}` : ''}`);
   month = cal.month;
   idx = indexMarks(cal.marks);
+  // Un admin da app que non é membro só pode corrixir os doutros.
+  if (!isMember(actor)) actor = isMember(me) || !cal.members[0] ? me : cal.members[0].user.id;
   for (const s of selected) if (!cal.members.some((m) => m.user.id === s)) selected.delete(s);
   render();
 }
@@ -55,6 +61,8 @@ const reload = () => load().catch(handleError);
 
 function render(): void {
   renderSelect();
+  renderActor();
+  $('#leave').hidden = !isMember(me);
   $('#rename').hidden = !cal.isAdmin;
   $('#delete').hidden = !cal.isAdmin;
   $('#add-member').hidden = !cal.isAdmin;
@@ -64,13 +72,28 @@ function render(): void {
   renderMembers();
 }
 
+/** Só para o admin da app cando corrixe a outra persoa. */
+function renderActor(): void {
+  const other = actor !== me;
+  $('#actor-bar').hidden = !other;
+  $('#mine-label').textContent = other ? `Marcar os de ${nameOf(actor)}` : 'Marcar os meus';
+  if (!other) return;
+  actorSelect.replaceChildren(...cal.members.map((m) => h('option', { value: String(m.user.id) }, m.user.username)));
+  actorSelect.value = String(actor);
+}
+
+actorSelect.addEventListener('change', () => {
+  actor = Number(actorSelect.value);
+  render();
+});
+
 // ---- Calendario ----
 
 /** Clase de cor e descrición accesible dun día segundo a vista. */
 function dayState(d: Day): { cls: string | null; text: string } {
   const all = cal.members.map((m) => m.user.id);
   if (mode === 'mine') {
-    const s = idx.get(me)?.get(d);
+    const s = idx.get(actor)?.get(d);
     return { cls: s ?? null, text: s === 'free' ? 'libre' : s === 'busy' ? 'ocupado' : 'sen marcar' };
   }
   if (mode === 'filter' && selected.size === 1) {
@@ -129,15 +152,15 @@ function renderGrid(): void {
 
 async function mark(d: Day, brush = radio('brush') as Brush): Promise<void> {
   if (d < today()) return toast('Non se poden marcar días pasados.');
-  const mine = idx.get(me) ?? new Map<Day, DayStatus>();
-  idx.set(me, mine);
+  const mine = idx.get(actor) ?? new Map<Day, DayStatus>();
+  idx.set(actor, mine);
   const prev = mine.get(d);
   if (brush === 'clear') mine.delete(d);
   else mine.set(d, brush);
   renderGrid();
   try {
-    await api('PUT', `/calendars/${id}/marks`, { days: [d], status: brush === 'clear' ? null : brush });
-    cal.marks = [...cal.marks.filter((m) => !(m.userId === me && m.day === d)), ...(brush === 'clear' ? [] : [{ userId: me, day: d, status: brush }])];
+    await api('PUT', `/calendars/${id}/marks`, { days: [d], status: brush === 'clear' ? null : brush, userId: actor });
+    cal.marks = [...cal.marks.filter((m) => !(m.userId === actor && m.day === d)), ...(brush === 'clear' ? [] : [{ userId: actor, day: d, status: brush }])];
   } catch (err) {
     if (prev) mine.set(d, prev);
     else mine.delete(d);
@@ -172,7 +195,7 @@ function renderFilter(): void {
 
 /** O meu estado nese día: calquera membro, admin ou non, márcase aquí ou en "Marcar os meus". */
 function myDayRow(d: Day): HTMLElement {
-  const current = idx.get(me)?.get(d) ?? 'clear';
+  const current = idx.get(actor)?.get(d) ?? 'clear';
   const option = (value: Brush, label: string) => {
     const b = h('button', { type: 'button', class: 'btn btn--outlined', 'aria-pressed': String(current === value) }, label);
     b.addEventListener('click', async () => {
@@ -181,9 +204,10 @@ function myDayRow(d: Day): HTMLElement {
     });
     return b;
   };
+  const label = actor === me ? 'O teu día' : `O día de ${nameOf(actor)}`;
   return h('div', { class: 'stack' },
-    h('p', { class: 'body-medium' }, h('strong', null, 'O teu día:')),
-    h('div', { class: 'vote-row', role: 'group', 'aria-label': 'O teu día' },
+    h('p', { class: 'body-medium' }, h('strong', null, `${label}:`)),
+    h('div', { class: 'vote-row', role: 'group', 'aria-label': label },
       option('free', 'Libre'), option('busy', 'Ocupado'), option('clear', 'Sen marcar')));
 }
 
@@ -204,7 +228,7 @@ function renderDayBody(d: Day): void {
 function openDay(d: Day): void {
   $('#day-title').textContent = dayLabel(d, true).replace(/^./, (c) => c.toUpperCase());
   renderDayBody(d);
-  const future = d >= today();
+  const future = d >= today() && isMember(me);
   $('#propose').hidden = !future;
   $('#propose-ok').hidden = !future;
   $<HTMLInputElement>('#meetup-title').value = '';
@@ -223,12 +247,12 @@ function openDay(d: Day): void {
 }
 
 function meetupItem(m: Meetup): HTMLLIElement {
-  const mine = m.yes.includes(me) ? 'yes' : m.no.includes(me) ? 'no' : null;
+  const mine = m.yes.includes(actor) ? 'yes' : m.no.includes(actor) ? 'no' : null;
   const vote = (answer: 'yes' | 'no', label: string) => {
     const b = h('button', { type: 'button', class: 'btn btn--outlined', 'aria-pressed': String(mine === answer) }, `${label} (${m[answer].length})`);
     b.addEventListener('click', async () => {
       try {
-        await api('PUT', `/calendars/${id}/meetups/${m.id}/vote`, { answer: mine === answer ? null : answer });
+        await api('PUT', `/calendars/${id}/meetups/${m.id}/vote`, { answer: mine === answer ? null : answer, userId: actor });
         await load();
         if (dayDialog.open) dayDialog.close();
       } catch (err) {
@@ -366,16 +390,18 @@ async function loadList(): Promise<void> {
 }
 
 function renderSelect(): void {
-  select.replaceChildren(...calendars.map((c) => h('option', { value: String(c.id) }, c.name)));
+  const foreign = calendars.some((c) => c.id === id) ? [] : [{ id, name: cal.name }];
+  select.replaceChildren(...[...calendars, ...foreign].map((c) => h('option', { value: String(c.id) }, c.name)));
   select.value = String(id);
 }
 
 /** Cambia de calendario (mes en curso e sen filtro). */
-async function show(calendarId: number): Promise<void> {
+async function show(calendarId: number, as = me): Promise<void> {
   id = calendarId;
   month = undefined;
+  actor = as;
   selected.clear();
-  history.replaceState(null, '', `/quedadas?id=${id}`);
+  history.replaceState(null, '', `/quedadas?id=${id}${as === me ? '' : `&como=${as}`}`);
   await load();
 }
 
@@ -403,12 +429,16 @@ async function init(): Promise<void> {
   try {
     const [m] = await Promise.all([loadMe(), loadList()]);
     me = m.user.id;
-    if (calendars.length === 0) {
+    const appAdmin = m.isAdmin;
+    const params = new URLSearchParams(location.search);
+    const wanted = Number(params.get('id'));
+    // O admin da app abre calquera calendario.
+    if (wanted > 0 && (appAdmin || calendars.some((c) => c.id === wanted))) await show(wanted, (appAdmin && Number(params.get('como'))) || me);
+    else if (calendars[0]) await show(calendars[0].id);
+    else {
       $('#empty').hidden = false;
       return;
     }
-    const wanted = Number(new URLSearchParams(location.search).get('id'));
-    await show(calendars.some((c) => c.id === wanted) ? wanted : calendars[0]!.id);
     $('#calendar').hidden = false;
   } catch (err) {
     handleError(err);

@@ -1,6 +1,7 @@
 ---
 import App from '../layouts/App.astro';
 import Icon from '../components/Icon.astro';
+import AdminDialogs from '../components/AdminDialogs.astro';
 ---
 
 <App title="Administración" back="/perfil">
@@ -33,9 +34,10 @@ import Icon from '../components/Icon.astro';
         <button id="create-open" class="btn btn--filled" type="button"><Icon name="personAdd" />Crear usuario</button>
         <button id="message-all" class="btn btn--tonal" type="button"><Icon name="campaign" />Aviso a todos</button>
       </div>
+      <div id="user-filters" class="chips" role="group" aria-label="Filtrar usuarios" hidden></div>
       <p id="users-loading" class="loading">Cargando…</p>
       <ul id="user-list" class="list" aria-label="Usuarios" hidden></ul>
-      <p id="users-empty" class="body-medium" hidden>Ninguén con ese nome.</p>
+      <p id="users-empty" class="body-medium" hidden>Ninguén coincide.</p>
     </div>
 
     <!-- Copias -->
@@ -119,116 +121,7 @@ import Icon from '../components/Icon.astro';
     </div>
   </dialog>
 
-  <!-- Detalle de usuario -->
-  <dialog id="user-dialog" class="dialog dialog--wide" aria-labelledby="ud-name">
-    <div class="stack">
-      <div class="user-sheet__header">
-        <span id="ud-avatar"></span>
-        <div class="stack" style="gap: 4px; min-width: 0">
-          <h2 id="ud-name" class="dialog__title" style="margin: 0"></h2>
-          <span id="ud-chips" class="chips" style="margin: 0"></span>
-          <p id="ud-meta" class="body-medium"></p>
-        </div>
-      </div>
-      <p id="ud-error" class="notice" role="alert" hidden></p>
-
-      <h3 class="section-title">Email</h3>
-      <form id="ud-email-form" class="row" style="flex-wrap: nowrap; align-items: flex-start" novalidate>
-        <div class="text-field" style="flex: 1; min-width: 0">
-          <input
-            id="ud-email"
-            class="text-field__input"
-            type="email"
-            placeholder=" "
-            autocomplete="off"
-            autocapitalize="none"
-            spellcheck="false"
-            maxlength="254"
-          />
-          <label class="text-field__label" for="ud-email">Email</label>
-          <span class="text-field__supporting">Entra con el. Cambialo pecha as súas sesións e borra as súas passkeys.</span>
-        </div>
-        <button id="ud-email-save" class="btn btn--tonal" type="submit" style="margin-top: 8px" disabled>Gardar</button>
-      </form>
-
-      <h3 class="section-title">Avisos</h3>
-      <div class="row">
-        <button id="ud-message" class="btn btn--outlined" type="button"><Icon name="campaign" />Enviar aviso</button>
-      </div>
-
-      <h3 class="section-title">Nome de usuario</h3>
-      <form id="ud-rename" class="row" style="flex-wrap: nowrap; align-items: flex-start" novalidate>
-        <div class="text-field" style="flex: 1; min-width: 0">
-          <input
-            id="ud-username"
-            class="text-field__input"
-            placeholder=" "
-            autocomplete="off"
-            autocapitalize="none"
-            spellcheck="false"
-            maxlength="24"
-            required
-          />
-          <label class="text-field__label" for="ud-username">Usuario</label>
-          <span class="text-field__supporting"></span>
-        </div>
-        <button id="ud-rename-save" class="btn btn--tonal" type="submit" style="margin-top: 8px" disabled>Gardar</button>
-      </form>
-
-      <label class="switch-row">
-        <span class="list-item__content">
-          <span class="list-item__headline">Administrador</span>
-          <span id="ud-admin-hint" class="list-item__supporting">Controla usuarios, copias e axustes, e pode abrir calquera subscrición.</span>
-        </span>
-        <input id="ud-admin" class="switch" type="checkbox" role="switch" />
-      </label>
-
-      <div class="row">
-        <button id="ud-remove-photo" class="btn btn--text" type="button"><Icon name="delete" />Quitar a foto</button>
-        <button id="ud-disable" class="btn btn--text btn--danger" type="button"><Icon name="personRemove" />Desactivar</button>
-      </div>
-    </div>
-    <div class="dialog__actions">
-      <button id="ud-close" class="btn btn--text" type="button">Pechar</button>
-    </div>
-  </dialog>
-
-  <!-- Aviso del admin (regla 30) -->
-  <dialog id="message-dialog" class="dialog dialog--wide" aria-labelledby="message-title">
-    <form id="message-form" novalidate>
-      <h2 id="message-title" class="dialog__title">Enviar aviso</h2>
-      <div class="stack">
-        <p id="message-to" class="dialog__body"></p>
-        <div class="text-field">
-          <input id="message-subject" class="text-field__input" placeholder=" " autocomplete="off" aria-describedby="message-subject-count" required />
-          <label class="text-field__label" for="message-subject">Título</label>
-          <span id="message-subject-count" class="text-field__supporting char-count"></span>
-        </div>
-        <div class="text-field">
-          <textarea id="message-body" class="text-field__input" placeholder=" " rows="5" aria-describedby="message-body-count" required></textarea>
-          <label class="text-field__label" for="message-body">Texto</label>
-          <span id="message-body-count" class="text-field__supporting char-count"></span>
-        </div>
-        <p id="message-error" class="error-text vpn-admin__error" role="alert"></p>
-      </div>
-      <div class="dialog__actions">
-        <button id="message-cancel" class="btn btn--text" type="button">Cancelar</button>
-        <button id="message-send" class="btn btn--text" type="submit" disabled>Enviar</button>
-      </div>
-    </form>
-  </dialog>
-
-  <!-- Confirmación genérica -->
-  <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">
-    <form method="dialog">
-      <h2 id="confirm-title" class="dialog__title"></h2>
-      <p id="confirm-body" class="dialog__body"></p>
-      <div class="dialog__actions">
-        <button class="btn btn--text" value="cancel">Cancelar</button>
-        <button id="confirm-ok" class="btn btn--text btn--danger" value="confirm"></button>
-      </div>
-    </form>
-  </dialog>
+  <AdminDialogs />
 
   <!-- Restaurar copia -->
   <dialog id="restore-dialog" class="dialog dialog--wide" aria-labelledby="restore-title">
