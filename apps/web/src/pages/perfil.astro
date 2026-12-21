@@ -50,9 +50,6 @@ import Icon from '../components/Icon.astro';
       <section class="card stack" aria-labelledby="email-title">
         <h2 id="email-title" class="section-title">Email</h2>
         <p id="email-current" class="list-item__headline" hidden></p>
-        <p id="email-missing" class="body-medium" hidden>
-          As ligazóns de acceso xa non funcionan: sen email non poderás volver entrar cando peches a sesión.
-        </p>
         <button id="email-edit" class="btn btn--outlined" type="button" hidden><Icon name="edit" />Cambiar o email</button>
         <div id="email-editor" class="stack" hidden><EmailCode submit="Enviar o código" /></div>
       </section>
@@ -183,17 +180,6 @@ import Icon from '../components/Icon.astro';
       <div class="dialog__actions">
         <button class="btn btn--text" value="cancel">Cancelar</button>
         <button class="btn btn--text btn--danger" value="confirm">Eliminar</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="logout-dialog" class="dialog" aria-labelledby="logout-title">
-    <form method="dialog">
-      <h2 id="logout-title" class="dialog__title">Pechar a sesión sen email?</h2>
-      <p class="dialog__body">A túa conta aínda non ten email: se saes, non poderás volver entrar ata que un administrador cho poña.</p>
-      <div class="dialog__actions">
-        <button class="btn btn--text" value="cancel">Cancelar</button>
-        <button class="btn btn--text btn--danger" value="confirm">Pechar sesión</button>
       </div>
     </form>
   </dialog>
