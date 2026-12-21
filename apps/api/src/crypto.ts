@@ -1,9 +1,6 @@
-// WebCrypto: funciona igual en Workers y en Node (tests y CLI de admin).
-/**
- * `pin`: HMAC del PIN de registro (regla 27), subclave propia para no mezclarlo con las claves de acceso.
- * `vpn`: AES-256-GCM de las configuraciones WireGuard (regla 29), también con subclave propia.
- */
-export type Keys = { enc: CryptoKey; mac: CryptoKey; pin: CryptoKey; vpn: CryptoKey };
+// WebCrypto: funciona igual en Workers y en Node (tests).
+/** `code`: HMAC de los códigos de acceso por email (regla 27). `vpn`: AES-256-GCM de las configuraciones WireGuard (regla 29). */
+export type Keys = { code: CryptoKey; vpn: CryptoKey };
 
 const te = new TextEncoder();
 
@@ -30,29 +27,34 @@ export function parseSecret(raw: string | undefined): Uint8Array<ArrayBuffer> {
   return buf;
 }
 
-/** Subclaves independientes (HKDF-SHA256) para cifrado y lookup. */
+/** Subclaves independientes (HKDF-SHA256) por uso. */
 export async function deriveKeys(secret: Uint8Array<ArrayBuffer>): Promise<Keys> {
   const ikm = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
   const params = (info: string) => ({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: te.encode(info) });
   return {
-    enc: await crypto.subtle.deriveKey(params('colegas/access-key/enc'), ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']),
-    mac: await crypto.subtle.deriveKey(params('colegas/access-key/mac'), ikm, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']),
-    pin: await crypto.subtle.deriveKey(params('colegas/registration-pin/mac'), ikm, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']),
+    code: await crypto.subtle.deriveKey(params('colegas/login-code/mac'), ikm, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']),
     vpn: await crypto.subtle.deriveKey(params('colegas/vpn/enc'), ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']),
   };
 }
 
 export const randomToken = (): string => base64url(crypto.getRandomValues(new Uint8Array(32)));
 
+/** Identificador opaco de la cuenta (`users.handle`), el `user.id` de WebAuthn. */
+export const newHandle = (): string => toHex(crypto.getRandomValues(new Uint8Array(16)));
+
 export const sha256 = async (value: string): Promise<string> =>
   toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode(value))));
 
-export const keyLookup = async (keys: Keys, key: string): Promise<string> =>
-  toHex(new Uint8Array(await crypto.subtle.sign('HMAC', keys.mac, te.encode(key))));
+/** Regla 27: HMAC, porque sin el secreto 6 cifras se probarían offline en nada. `scope`: el reto al que pertenece. */
+export const codeHash = async (keys: Keys, scope: string, value: string): Promise<string> =>
+  toHex(new Uint8Array(await crypto.subtle.sign('HMAC', keys.code, te.encode(`${scope}:${value}`))));
 
-/** Regla 27: el PIN nunca se guarda en claro; solo su HMAC (sin el secreto, 4 dígitos no se pueden probar offline). */
-export const pinHash = async (keys: Keys, pin: string): Promise<string> =>
-  toHex(new Uint8Array(await crypto.subtle.sign('HMAC', keys.pin, te.encode(`pin:${pin}`))));
+/** 6 cifras uniformes (se descarta el tramo que sesgaría el módulo). */
+export function randomCode(): string {
+  const buf = new Uint32Array(1);
+  do crypto.getRandomValues(buf); while (buf[0]! >= 4_294_000_000);
+  return String(buf[0]! % 1_000_000).padStart(6, '0');
+}
 
 const TAG = 16;
 
@@ -74,14 +76,3 @@ export async function decryptText(key: CryptoKey, blob: Uint8Array): Promise<str
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: blob.slice(0, 12) }, key, ctTag);
   return new TextDecoder().decode(plain);
 }
-
-export const encryptKey = (keys: Keys, key: string): Promise<Uint8Array> => encryptText(keys.enc, key);
-export const decryptKey = (keys: Keys, blob: Uint8Array): Promise<string> => decryptText(keys.enc, blob);
-
-/** Genera una clave de acceso nueva y lo que hay que guardar de ella. */
-export async function newAccessKey(keys: Keys): Promise<{ key: string; lookup: string; enc: Uint8Array }> {
-  const key = randomToken();
-  return { key, lookup: await keyLookup(keys, key), enc: await encryptKey(keys, key) };
-}
-
-export const accessLink = (origin: string, key: string): string => `${origin.replace(/\/+$/, '')}/acceso#k=${key}`;

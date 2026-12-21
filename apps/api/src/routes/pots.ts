@@ -23,13 +23,14 @@ import {
   type TicketType,
 } from '@colegas/shared';
 import { requireUser, type Ctx } from '../context.ts';
-import { all, first, stmt, type Stmt } from '../d1.ts';
+import { all, first, stmt, type Db, type Stmt } from '../d1.ts';
 import { readFile, readTicket, removeFiles, requireFiles, ticketKey, versionedReply } from '../files.ts';
 import { forbidden, HttpError, notFound, readJson, type Router } from '../http.ts';
 import { readSync, syncWrites } from '../ledger.ts';
 import { toUserPublic, type UserRow } from '../model.ts';
 import { compact, notificationsInsert, type NotificationItem } from '../notify.ts';
-import { checkUsers, parseName } from './calendars.ts';
+import { parseName } from './calendars.ts';
+import { inviteToGroup, pendingStatement, toPending } from './invitations.ts';
 
 export const potUrl = (id: number) => `/botes?id=${id}`;
 
@@ -85,7 +86,7 @@ function toExpense(a: Access, r: ExpenseRow, userId: number): Expense {
 async function detail(ctx: Ctx, id: number, userId: number): Promise<PotDetail> {
   const a = await access(ctx, id, userId);
   const { db } = ctx;
-  const [members, expenses, others] = await db.batch([
+  const [members, expenses, others, pending] = await db.batch([
     stmt(db, `SELECT u.id, u.username, u.avatar_updated_at, m.is_admin FROM pot_members m JOIN users u ON u.id = m.user_id
               WHERE m.pot_id = ? ORDER BY m.is_admin DESC, u.username`, id),
     stmt(db, `${EXPENSE_SQL} WHERE e.pot_id = ? ORDER BY e.day DESC, e.id DESC`, id),
@@ -93,6 +94,7 @@ async function detail(ctx: Ctx, id: number, userId: number): Promise<PotDetail> 
     stmt(db, `SELECT DISTINCT u.id, u.username, u.avatar_updated_at FROM users u WHERE u.id IN (
                 SELECT paid_by FROM pot_expenses WHERE pot_id = ?1 UNION SELECT s.user_id FROM pot_splits s JOIN pot_expenses e ON e.id = s.expense_id WHERE e.pot_id = ?1)
               AND u.id NOT IN (SELECT user_id FROM pot_members WHERE pot_id = ?1)`, id),
+    pendingStatement(db, 'pot', id),
   ]);
   const rows = expenses!.results as ExpenseRow[];
   const entries = rows.map((r) => ({ paidBy: r.paid_by, amountCents: r.amount_cents, splits: parseSplits(r) }));
@@ -104,6 +106,7 @@ async function detail(ctx: Ctx, id: number, userId: number): Promise<PotDetail> 
   return {
     id, name: a.name, visibility: a.visibility, isAdmin: a.isAdmin, seesAll: a.seesAll,
     members: (members!.results as (UserRow & { is_admin: number })[]).map((u) => ({ user: toUserPublic(u), isAdmin: u.is_admin === 1 })),
+    invited: a.isAdmin ? toPending(pending!.results) : [],
     others: (others!.results as UserRow[]).map(toUserPublic),
     expenses: rows.filter((r, i) => a.seesAll || involves(r, entries[i]!.splits, userId)).map((r) => toExpense(a, r, userId)),
     balances: [...totals].filter(([u]) => visible(u)).map(([u, t]) => ({ userId: u, paidCents: t.paid, owedCents: t.owed, netCents: nets.get(u)! })),
@@ -168,11 +171,11 @@ const splitsInsert = (ctx: Ctx, expenseSql: string, splits: Split[]) =>
     SELECT ${expenseSql}, j.value ->> '$.userId', j.value ->> '$.amountCents' FROM json_each(?) j`, JSON.stringify(splits));
 
 /** Volve a pendente o cargo de subscrición dun gasto traído (como desmarcalo en Subscricións). */
-const revertCharges = (ctx: Ctx, where: string, ...params: unknown[]) =>
-  stmt(ctx.db, `UPDATE charges SET paid_at = NULL, paid_marked_by = NULL, paid_cents = from_credit_cents
+export const revertCharges = (db: Db, where: string, ...params: unknown[]) =>
+  stmt(db, `UPDATE charges SET paid_at = NULL, paid_marked_by = NULL, paid_cents = from_credit_cents
     WHERE paid_at IS NOT NULL AND id IN (SELECT charge_id FROM pot_expenses WHERE charge_id IS NOT NULL AND ${where})`, ...params);
 
-const ticketKeys = async (ctx: Ctx, where: string, ...params: unknown[]) =>
+export const ticketKeys = async (ctx: Ctx, where: string, ...params: unknown[]) =>
   (await all<{ id: number }>(ctx.db, `SELECT id FROM pot_expenses WHERE ticket_type IS NOT NULL AND ${where}`, ...params)).map((r) => ticketKey(r.id));
 
 export function potRoutes(router: Router<Ctx>): void {
@@ -201,17 +204,11 @@ export function potRoutes(router: Router<Ctx>): void {
     const name = parseName(body.name);
     const visibility = body.visibility;
     if (visibility !== 'private' && visibility !== 'public') throw bad('invalid_visibility', 'Escolle privado ou público.', 'visibility');
-    const raw = body.memberIds ?? [];
-    if (!Array.isArray(raw) || !raw.every(isId)) throw bad('invalid_members', 'Membros non válidos.', 'memberIds');
-    const ids = [...new Set(raw as number[])].filter((id) => id !== user.id);
-    if (ids.length + 1 > MAX_POT_MEMBERS) throw bad('too_many_members', `Como moito ${MAX_POT_MEMBERS} membros.`, 'memberIds');
-    await checkUsers(ctx, ids, 'memberIds');
     const { db } = ctx;
     const now = ctx.now().toISOString();
     const results = await db.batch([
       stmt(db, 'INSERT INTO pots (name, visibility, created_by, created_at) VALUES (?, ?, ?, ?) RETURNING id', name, visibility, user.id, now),
-      stmt(db, `INSERT INTO pot_members (pot_id, user_id, is_admin, added_at)
-                SELECT (SELECT max(id) FROM pots), value, value = ?1, ?2 FROM json_each(?3)`, user.id, now, JSON.stringify([user.id, ...ids])),
+      stmt(db, 'INSERT INTO pot_members (pot_id, user_id, is_admin, added_at) VALUES ((SELECT max(id) FROM pots), ?, 1, ?)', user.id, now),
     ]);
     const id = (results[0]!.results[0] as { id: number }).id;
     return { status: 201, json: await detail(ctx, id, user.id) };
@@ -247,7 +244,7 @@ export function potRoutes(router: Router<Ctx>): void {
     await requirePotAdmin(ctx, id!, user.id);
     const keys = await ticketKeys(ctx, 'pot_id = ?', id!);
     await ctx.db.batch([
-      revertCharges(ctx, 'pot_id = ?', id!),
+      revertCharges(ctx.db, 'pot_id = ?', id!),
       stmt(ctx.db, 'DELETE FROM notifications WHERE url = ?', potUrl(id!)),
       stmt(ctx.db, 'DELETE FROM pots WHERE id = ?', id!),
     ]);
@@ -259,14 +256,9 @@ export function potRoutes(router: Router<Ctx>): void {
 
   router.add('POST', '/api/pots/:id/members', async (ctx, { id }) => {
     const user = requireUser(ctx);
-    const userId = (await readJson(ctx.req)).userId;
-    if (!isId(userId)) throw bad('invalid_user', 'Usuario non válido.', 'userId');
-    await requirePotAdmin(ctx, id!, user.id);
-    await checkUsers(ctx, [userId], 'userId');
-    const members = await memberIds(ctx, id!);
-    if (members.has(userId)) throw new HttpError(409, 'already_member', 'Xa está no bote.', 'userId');
-    if (members.size >= MAX_POT_MEMBERS) throw new HttpError(409, 'too_many_members', `Como moito ${MAX_POT_MEMBERS} membros.`);
-    await stmt(ctx.db, 'INSERT INTO pot_members (pot_id, user_id, added_at) VALUES (?, ?, ?)', id!, userId, ctx.now().toISOString()).run();
+    const { username } = await readJson(ctx.req);
+    const { name } = await requirePotAdmin(ctx, id!, user.id);
+    await inviteToGroup(ctx, 'pot', id!, name, username, MAX_POT_MEMBERS);
     return { status: 201, json: await detail(ctx, id!, user.id) };
   });
 
@@ -307,7 +299,7 @@ export function potRoutes(router: Router<Ctx>): void {
     if (c.total === 1) {
       const keys = await ticketKeys(ctx, 'pot_id = ?', id!);
       await db.batch([
-        revertCharges(ctx, 'pot_id = ?', id!),
+        revertCharges(ctx.db, 'pot_id = ?', id!),
         stmt(db, 'DELETE FROM notifications WHERE url = ?', potUrl(id!)),
         stmt(db, 'DELETE FROM pots WHERE id = ?', id!),
       ]);
@@ -370,7 +362,7 @@ export function potRoutes(router: Router<Ctx>): void {
     const { db } = ctx;
     const to = splits[0]?.userId;
     await db.batch(compact([
-      revertCharges(ctx, 'id = ?', expenseId!),
+      revertCharges(ctx.db, 'id = ?', expenseId!),
       row.kind === 'transfer' && to !== undefined && notificationsInsert(ctx, user.id, [row.paid_by, to].map((u) => ({
         userId: u, kind: 'pot_unsettled', title: `Pagamento desmarcado en «${a.name}»`,
         body: `${user.username} desmarcou o pagamento de ${formatCents(row.amount_cents)}.`, url: potUrl(id!),

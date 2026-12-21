@@ -1,5 +1,7 @@
 -- Regla 36: administradores nomeados en cada subscrición (o propietario, que a creou, éo sempre e non ten fila) e VPN por
--- persoa e subscrición, cifrada como vpn_configs (0008). vpn_configs queda sen uso: non se borra, para non perder datos.
+-- persoa e subscrición, cifrada como a de 0008, á que substitúe.
+DROP TABLE vpn_configs;
+
 CREATE TABLE product_admins (
   product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

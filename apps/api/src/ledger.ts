@@ -17,7 +17,7 @@ import {
   type Totals,
 } from '@colegas/shared';
 import { first, stmt, type Db, type Stmt, type StmtResult } from './d1.ts';
-import { toUserPublic, type ProductRow } from './model.ts';
+import { toUserPublic, type ProductRow, type UserRow } from './model.ts';
 
 /** Resultados de un batch sin los de las sentencias previas `pre`. */
 export const after = (results: StmtResult[], pre: Stmt[]) => results.slice(pre.length).map((r) => r.results);
@@ -229,6 +229,7 @@ export type ChargeViewRow = {
   id: number; period: string; amount_cents: number; paid_cents: number; from_credit_cents: number; paid_at: string | null;
   paid_marked_by: number | null; marker: string | null; marker_avatar: string | null;
 };
+type InvitedRow = UserRow & { invitation_id: number; kind: ShareKind; value: number };
 type ChargeJoinRow = ChargeViewRow & { share_id: number };
 
 /** Pagado solo con saldo a favor (regla 31): no lo marcó nadie y no se desmarca (el saldo lo volvería a cubrir). */
@@ -363,7 +364,7 @@ function buildView(p: ProductJoinRow, shareRows: ShareJoinRow[], charges: Charge
   }) : [];
   const hasDebt = isOwner ? owedBy.some((o) => o.cents > 0 || o.creditCents > 0) : (myDebtCents ?? 0) > 0 || base.myCreditCents > 0;
   const listed = hasDebt || (!base.archived && (isOwner || myShareActive));
-  return { detail: { ...base, shares, prices }, summary: { ...base, owedBy }, listed };
+  return { detail: { ...base, shares, invited: [], prices }, summary: { ...base, owedBy }, listed };
 }
 
 /** Lecturas de listViews, para añadirlas a un batch. */
@@ -406,7 +407,7 @@ export async function detailView(db: Db, viewerId: number, productId: number, no
   const all = admin ? '1' : 'EXISTS (SELECT 1 FROM product_admins pa WHERE pa.product_id = p.id AND pa.user_id = ?1)';
   const chargeFrom = `FROM charges c JOIN shares s ON s.id = c.share_id JOIN products p ON p.id = s.product_id LEFT JOIN users m ON m.id = c.paid_marked_by
          WHERE s.product_id = ?2 AND (${all} OR p.owner_id = ?1 OR s.user_id = ?1)`;
-  const [products, shares, unpaidRows, paidRows, aheadRows] = after(
+  const [products, shares, unpaidRows, paidRows, aheadRows, invitedRows] = after(
     await db.batch([
       ...pre,
       stmt(db, productsSql('AND p.id = ?2', admin), viewerId, productId),
@@ -425,15 +426,23 @@ export async function detailView(db: Db, viewerId: number, productId: number, no
       ),
       // Regla 31: meses futuros pagados por adelantado (todos: como mucho 24 por share).
       stmt(db, `SELECT ${chargeCols} ${chargeFrom} AND c.period > ${dueSql('p', 3)} ORDER BY c.period`, viewerId, productId, ...due),
+      // Regla 35: invitaciones sin responder, solo para quien administra.
+      stmt(db, `SELECT i.id AS invitation_id, i.share_kind AS kind, i.share_value AS value, u.id, u.username, u.avatar_updated_at
+                FROM invitations i JOIN products p ON p.id = i.product_id JOIN users u ON u.id = i.user_id
+                WHERE i.product_id = ?2 AND (${all} OR p.owner_id = ?1) ORDER BY i.id`, viewerId, productId),
     ]),
     pre,
-  ) as [ProductJoinRow[], ShareJoinRow[], ChargeJoinRow[], ChargeJoinRow[], ChargeJoinRow[]];
+  ) as [ProductJoinRow[], ShareJoinRow[], ChargeJoinRow[], ChargeJoinRow[], ChargeJoinRow[], InvitedRow[]];
   const p = products[0];
   if (!p) return null;
   const any = admin || isProductAdmin(p, viewerId);
   const byShare = (rows: ChargeJoinRow[]) =>
     new Map([...Map.groupBy(rows, (c) => c.share_id)].map(([k, list]) => [k, list.map((c) => toCharge(c, any, viewerId))]));
-  return buildView(p, shares, { unpaid: byShare(unpaidRows), paid: byShare(paidRows), ahead: byShare(aheadRows) }, viewerId, now, any);
+  const view = buildView(p, shares, { unpaid: byShare(unpaidRows), paid: byShare(paidRows), ahead: byShare(aheadRows) }, viewerId, now, any);
+  view.detail.invited = invitedRows.map((i) => ({
+    id: i.invitation_id, user: toUserPublic(i), kind: i.kind, value: i.value, monthlyCents: shareAmountCents(view.detail.monthlyCostCents, i.kind, i.value),
+  }));
+  return view;
 }
 
 /** Producto visible (propietario o participante, actual o pasado; cualquiera para el admin), sin vistas; null si no. */

@@ -1,27 +1,29 @@
 import {
   normalizeUsername,
   validateUsername,
-  type AccessLinkResponse,
-  type RotateKeyResponse,
+  type DeleteAccountRequest,
+  type MyAccountResponse,
   type UpdateMeResponse,
   type UserPublic,
 } from '@colegas/shared';
+import { hasEmail, initAccess } from './perfil-acceso.ts';
 import { disablePush, initPush } from './push.ts';
-import { $, api, confirmDialog, copyText, handleError, HttpError, loadMe, processImage, renderQr, setAppBarUser, setFieldError, toast, userAvatar } from '../lib/ui.ts';
+import { $, api, confirmDialog, handleError, HttpError, loadMe, processImage, setAppBarUser, setFieldError, toast, userAvatar } from '../lib/ui.ts';
 
 const usernameInput = $<HTMLInputElement>('#username');
 const usernameSave = $<HTMLButtonElement>('#username-save');
-const linkInput = $<HTMLInputElement>('#access-link');
+const hiddenToggle = $<HTMLInputElement>('#hidden-toggle');
 const avatarInput = $<HTMLInputElement>('#avatar-input');
 let user: UserPublic;
 
 async function init(): Promise<void> {
   try {
-    const [me, link] = await Promise.all([loadMe(), api<AccessLinkResponse>('GET', '/me/access-link')]);
+    const [me, account] = await Promise.all([loadMe(), api<MyAccountResponse>('GET', '/me/account')]);
     setUser(me.user);
     usernameInput.value = me.user.username;
-    showLink(link.accessLink);
+    initAccess(me.user, account.email);
     $('#admin-entry').hidden = !me.isAdmin;
+    hiddenToggle.checked = me.hidden;
   } catch (err) {
     return handleError(err);
   }
@@ -35,11 +37,6 @@ function setUser(u: UserPublic): void {
   setAppBarUser(u);
   $('#avatar-preview').replaceChildren(userAvatar(u, 'avatar--lg'));
   $('#avatar-remove').hidden = u.avatarVersion === null;
-}
-
-function showLink(link: string): void {
-  linkInput.value = link;
-  renderQr($('#link-qr'), link);
 }
 
 // ---- Foto ----
@@ -91,28 +88,74 @@ $('#username-form').addEventListener('submit', async (e) => {
   }
 });
 
-// ---- Enlace ----
+// ---- Privacidade (regla 35) ----
 
-$('#link-copy').addEventListener('click', () => copyText(linkInput.value, linkInput));
-
-$('#rotate').addEventListener('click', async () => {
-  if (!(await confirmDialog($<HTMLDialogElement>('#rotate-dialog')))) return;
+hiddenToggle.addEventListener('change', async () => {
+  hiddenToggle.disabled = true;
   try {
-    showLink((await api<RotateKeyResponse>('POST', '/auth/key/rotate')).accessLink);
-    toast('Ligazón rexenerada: garda a nova');
+    await api<UpdateMeResponse>('PATCH', '/me', { hidden: hiddenToggle.checked });
+    toast(hiddenToggle.checked ? 'Xa non te poden buscar nin invitar' : 'Xa te poden buscar e invitar');
   } catch (err) {
+    hiddenToggle.checked = !hiddenToggle.checked;
     handleError(err);
+  } finally {
+    hiddenToggle.disabled = false;
   }
 });
 
-$('#logout').addEventListener('click', async () => {
+// ---- Sesión y cuenta ----
+
+const leave = async () => {
   // Sin sesión este dispositivo no debe seguir recibiendo avisos del usuario.
   await disablePush().catch((err: unknown) => console.warn('No se pudo dar de baja la suscripción push', err));
+};
+
+$('#logout').addEventListener('click', async () => {
+  if (!hasEmail() && !(await confirmDialog($<HTMLDialogElement>('#logout-dialog')))) return;
+  await leave();
   try {
     await api<void>('POST', '/auth/logout');
   } catch (err) {
     if (!(err instanceof HttpError && err.status === 401)) return handleError(err);
   }
+  location.href = '/';
+});
+
+$('#logout-others').addEventListener('click', async () => {
+  try {
+    await api<void>('POST', '/auth/logout-others');
+    toast('Sesión pechada nos demais dispositivos');
+  } catch (err) {
+    handleError(err);
+  }
+});
+
+const deleteDialog = $<HTMLDialogElement>('#delete-dialog');
+const deleteInput = $<HTMLInputElement>('#delete-username');
+const deleteConfirm = $<HTMLButtonElement>('#delete-confirm');
+$('#delete-account').addEventListener('click', () => {
+  deleteInput.value = '';
+  setFieldError(deleteInput, null);
+  deleteConfirm.disabled = true;
+  deleteDialog.showModal();
+});
+$('#delete-cancel').addEventListener('click', () => deleteDialog.close());
+deleteInput.addEventListener('input', () => {
+  setFieldError(deleteInput, null);
+  deleteConfirm.disabled = normalizeUsername(deleteInput.value) !== user.username;
+});
+$('#delete-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (deleteConfirm.disabled) return;
+  deleteConfirm.disabled = true;
+  try {
+    await api<void>('POST', '/me/delete', { username: deleteInput.value } satisfies DeleteAccountRequest);
+  } catch (err) {
+    if (err instanceof HttpError && err.status !== 401) return setFieldError(deleteInput, err.message);
+    deleteConfirm.disabled = false;
+    return handleError(err);
+  }
+  await leave();
   location.href = '/';
 });
 

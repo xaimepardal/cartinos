@@ -23,13 +23,13 @@ test('un participante no ve las deudas de otro participante en ninguna ruta', as
   const env = startTestApp();
   const reg = async (u: string): Promise<{ c: Client; id: number }> => {
     const c = env.client();
-    const r = await c.post('/api/auth/register', { username: u });
-    return { c, id: r.json.user.id };
+    const { id } = await c.register(u);
+    return { c, id };
   };
   const x = await reg('xaime');
   const a = await reg('andrea');
   const j = await reg('juan');
-  const p = (await x.c.post('/api/products', {
+  const p = (await x.c.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 15,
     shares: [{ userId: a.id, kind: 'fixed', value: 400 }, { userId: j.id, kind: 'fixed', value: 400 }],
   })).json;
@@ -59,14 +59,14 @@ test('los avisos de cargos atrasados, correcciones y precios solo llegan al prop
   const x = env.client(), a = env.client(), j = env.client();
   await x.register('xaime');
   const aid = (await a.register('andrea')).id, jid = (await j.register('juan')).id;
-  const p = (await x.post('/api/products', {
+  const p = (await x.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 15,
     shares: [{ userId: aid, kind: 'percent', value: 2500 }, { userId: jid, kind: 'percent', value: 2500 }],
   })).json;
   const share = p.shares.find((s: { user: { id: number } }) => s.user.id === aid);
   const added = (await x.post(`/api/shares/${share.id}/charges`, { from: '2026-09', to: '2026-10', amountCents: 300 })).json;
   await x.patch(`/api/charges/${added.created[0].id}`, { amountCents: 0 });
-  await x.patch(`/api/products/${p.id}`, {
+  await x.saveProduct('PATCH', `/api/products/${p.id}`, {
     name: 'Netflix', monthlyCostCents: 1600, billingDay: 15,
     shares: [{ userId: aid, kind: 'percent', value: 2500 }, { userId: jid, kind: 'percent', value: 2500 }],
   });

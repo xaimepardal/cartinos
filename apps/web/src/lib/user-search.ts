@@ -9,7 +9,7 @@ type Options = {
   onPick: (user: UserPublic) => void;
 };
 
-/** Buscador por prefijo de username (GET /users?q=) con lista de resultados clicables. */
+/** Buscador por username exacto (GET /users?q=, regla 35) con el resultado clicable. */
 export function attachUserSearch({ input, results, exclude, onPick }: Options): void {
   let seq = 0;
   const search = debounce(async (q: string) => {
@@ -31,7 +31,7 @@ export function attachUserSearch({ input, results, exclude, onPick }: Options): 
               });
               return h('li', null, btn);
             })
-          : [h('li', { class: 'list-item list-item__supporting' }, 'Ninguén con ese nome')]),
+          : [h('li', { class: 'list-item list-item__supporting' }, 'Ninguén con ese nome exacto que admita invitacións')]),
       );
       results.hidden = false;
     } catch (err) {

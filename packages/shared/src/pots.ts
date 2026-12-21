@@ -1,6 +1,7 @@
 // Regla 33: botes (gastos compartidos). Tipos da API e lóxica pura de reparto, saldos e liquidación.
 import type { Day } from './meetups.ts';
 import type { UserPublic } from './api.ts';
+import type { PendingInvite } from './invitations.ts';
 
 export const MAX_POT_MEMBERS = 50;
 export const MAX_EXPENSE_TITLE = 80;
@@ -26,7 +27,7 @@ export type PotSummary = {
 /** GET /pots */
 export type PotListResponse = { pots: PotSummary[] };
 /** POST /pots → 201 PotDetail */
-export type CreatePotRequest = { name: string; visibility: PotVisibility; memberIds?: number[] };
+export type CreatePotRequest = { name: string; visibility: PotVisibility };
 /** PATCH /pots/:id (admin) → PotDetail */
 export type UpdatePotRequest = { name?: string; visibility?: PotVisibility };
 
@@ -63,6 +64,8 @@ export type PotDetail = {
   /** Ve todo: bote público ou admin da app. */
   seesAll: boolean;
   members: PotMember[];
+  /** Só para admins. */
+  invited: PendingInvite[];
   /** Antigos membros que aparecen nos gastos. */
   others: UserPublic[];
   expenses: Expense[];

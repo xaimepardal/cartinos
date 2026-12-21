@@ -1,6 +1,6 @@
 # Colegas
 
-Gastos recorrentes compartidos (Spotify, Netflix, a luz…): quen paga, canto lle debe cada un e que meses faltan. E **quedadas**: calendarios compartidos para atopar un día libre para todos. E **botes**: gastos dun grupo (viaxes, ceas) e quen lle debe a quen co mínimo de pagamentos. PWA en galego, sen contrasinais: cada persoa entra coa súa ligazón persoal.
+Gastos recorrentes compartidos (Spotify, Netflix, a luz…): quen paga, canto lle debe cada un e que meses faltan. E **quedadas**: calendarios compartidos para atopar un día libre para todos. E **botes**: gastos dun grupo (viaxes, ceas) e quen lle debe a quen co mínimo de pagamentos. PWA en galego, sen contrasinais: éntrase co email ou cunha passkey.
 
 Cloudflare Workers + D1 + KV + R2 e web estática con Astro, sen frameworks de UI. Funciona enteira en local, sen conta de Cloudflare. Documentación técnica en [docs/](docs/README.md); regras de dominio en [PLAN.md](PLAN.md).
 
@@ -11,15 +11,15 @@ Cloudflare Workers + D1 + KV + R2 e web estática con Astro, sen frameworks de U
 
 ## Funcionalidades
 
-### Primeiro acceso e ligazón persoal
+### Entrar e crear a conta
 
-Só se pide un nome de usuario. A conta queda ligada a unha **ligazón persoal** (`/acceso#k=…`) que serve de chave en calquera dispositivo: gárdaa nun marcador, no xestor de contrasinais ou escanea o QR. **O primeiro usuario é o administrador.** Despois o rexistro está pechado: o admin crea as contas ou abre o rexistro cun PIN.
+Escribes o teu email e chega un **código de 6 cifras** e unha **ligazón** (en Android abre a app). Se é a primeira vez, escolles o nome de usuario. Despois podes crear unha **passkey** para entrar coa pegada, a cara ou o PIN. A sesión queda aberta ata que a peches. Calquera pode rexistrarse e só xestiona o seu; **o primeiro usuario é o administrador**.
 
-<img src="docs/gifs/primer-acceso.gif" width="300" alt="Rexistro do primeiro usuario e ligazón persoal con QR">
+<img src="docs/gifs/primer-acceso.gif" width="300" alt="Rexistro co código recibido por email">
 
 ### Usuarios (admin)
 
-`/admin` → **Usuarios** → *Crear usuario*. Devolve a ligazón e o QR da nova conta para pasárllela. Desde a ficha de cada usuario: ver ou rexenerar a ligazón, renomear, facer admin, desactivar ou enviarlle un aviso.
+`/admin` → **Usuarios** → *Crear usuario*, co seu email: chégalle unha invitación e entra con el. Desde a ficha de cada usuario: corrixir o email, renomear, facer admin, desactivar ou enviarlle un aviso.
 
 <img src="docs/gifs/crear-usuarios.gif" width="300" alt="O admin crea os usuarios bruno e carla">
 
@@ -29,11 +29,19 @@ Botón **+** na lista. Nome, prezo mensual, día de pagamento (1–31) e partici
 
 Ao engadir xente, a parte proponse **a partes iguais** contigo (ata que a cambies a man). **Repartir a partes iguais** volve igualar a todos, útil ao meter alguén nun produto xa creado.
 
-Exemplo: *Netflix 17,99 €, día 15; bruno e carla* → cada un debe 5,99 € ao mes (ou 33,33 %) e a túa parte é 6,01 €.
+Exemplo: *Netflix 17,99 €, día 15; bruno e carla* → ao aceptar, cada un debe 5,99 € ao mes (ou 33,33 %) e a túa parte é 6,01 €.
 
 Cada mes, ao chegar o día de pagamento, xérase o cargo de cada participante. Se cambias o prezo, pregúntase **desde que mes** rexe; os meses pasados non cambian.
 
 <img src="docs/gifs/crear-producto.gif" width="300" alt="Crear Netflix e repartilo a partes iguais">
+
+### Invitacións e privacidade
+
+Para engadir a alguén a un produto, calendario ou bote hai que escribir o seu **nome de usuario completo**, e non entra ata que **acepta** a invitación en Avisos. Mentres, quen invita veo como *Pendente de aceptar* e pode cancelala; nun produto non se lle cobra nada, e se cambia a súa parte recibe unha invitación nova.
+
+Perfil → Privacidade → **Non recibir invitacións**: non apareces nas buscas e ninguén pode invitarte. Segues no que xa participas.
+
+<img src="docs/gifs/invitaciones.gif" width="300" alt="bruno acepta a invitación a Netflix e desactiva as invitacións no perfil">
 
 ### Pagos (propietario)
 
@@ -73,9 +81,9 @@ Perfil → **O teu resumo**: por servizo, canto pagaches, canto debes, canto che
 
 ### Avisos e perfil
 
-A campá mostra o historial: alta nun produto, cambios de prezo, pagos marcados (agrupados), meses engadidos… Con push activado (Perfil → *Avisos neste dispositivo*) chegan tamén ao móbil, incluído o aviso do **día de pagamento**. En iPhone hai que engadir a app á pantalla de inicio.
+A campá mostra as invitacións pendentes e o historial: invitacións, cambios de prezo, pagos marcados (agrupados), meses engadidos… Con push activado (Perfil → *Avisos neste dispositivo*) chegan tamén ao móbil, incluído o aviso do **día de pagamento**. En iPhone hai que engadir a app á pantalla de inicio.
 
-No perfil: foto, nome de usuario, a túa ligazón e QR (e rexeneala se se filtra) e tema claro/escuro.
+No perfil: foto, nome de usuario, email, passkeys, pechar a sesión (aquí ou nos demais dispositivos) e **eliminar a conta**: bórranse os teus datos e os pagos compartidos quedan para os demais como «Usuario eliminado».
 
 <img src="docs/gifs/avisos-perfil.gif" width="300" alt="Historial de avisos, perfil e tema escuro">
 
@@ -95,12 +103,12 @@ Exemplo: bruno apuntou a gasolina; ana engade a cea a partes iguais e marca o qu
 
 <img src="docs/gifs/botes.gif" width="300" alt="Engadir un gasto a un bote e marcar un pagamento">
 
-### Administración: copias, rexistro e PIN
+### Administración: copias e rexistro
 
 - **Copias**: crear, descargar (`.json.gz`), restaurar, subir e borrar. Copia automática diaria ás 03:00.
-- **Axustes**: PIN de rexistro de 4 díxitos e rexistro aberto. Tras 3 PIN erróneos o rexistro bloquéase 72 h e avísase aos admins.
+- **Axustes**: rexistro aberto. Se o pechas, só os administradores crean contas.
 
-<img src="docs/gifs/admin.gif" width="300" alt="Crear unha copia, fixar o PIN e abrir o rexistro">
+<img src="docs/gifs/admin.gif" width="300" alt="Crear unha copia e pechar o rexistro">
 
 ## Probala en local (sen conta de Cloudflare)
 
@@ -114,14 +122,14 @@ sed -i "s/^COLEGAS_SECRET=.*/COLEGAS_SECRET=$(openssl rand -hex 32)/" apps/api/.
 npm run dev          # migracións locais + API :8787 + web :4321 con recarga en quente
 ```
 
-Abre http://localhost:4321 e rexístrate: es o admin. Para probar como outra persoa, crea o usuario en `/admin` e abre a súa ligazón nunha xanela privada.
+Abre http://localhost:4321 e rexístrate: es o admin. Para probar como outra persoa, rexístrate con outro email nunha xanela privada. Os emails non se envían: saen na consola de `npm run dev`.
 
 | Para… | Fai… |
 |---|---|
 | Ter débedas sen esperar meses | No detalle → *Engadir meses anteriores* |
 | Executar o cron (cargos, avisos, copia) | `curl http://localhost:8787/cdn-cgi/local/scheduled` |
 | Probar os avisos push | `npm run vapid`, pega as claves en `apps/api/.dev.vars` e reinicia; activa os avisos no perfil (push funciona en `localhost`) |
-| Probar como en produción (service worker e `_headers`, un só porto) | `npm run build && npx wrangler dev --config apps/api/wrangler.jsonc` → :8787 |
+| Probar como en produción (service worker e `_headers`, un só porto) | `npm run build && npx wrangler dev --infer-origin-from-routes=false --config apps/api/wrangler.jsonc` → :8787 |
 | Typecheck e tests | `npm run check` |
 | Empezar de cero | `rm -rf apps/api/.wrangler/state` |
 | Non enviar telemetría de wrangler | `export WRANGLER_SEND_METRICS=false` |
@@ -139,6 +147,7 @@ npx wrangler kv namespace create BACKUPS        # id → kv_namespaces en apps/a
 npx wrangler r2 bucket create colegas-app-files      # avatares e tickets; antes activa R2 no panel (pide tarxeta, non cobra)
 openssl rand -hex 32 > ~/colegas-secret.txt    # gárdao fóra do repo
 npx wrangler secret put COLEGAS_SECRET --config apps/api/wrangler.jsonc < ~/colegas-secret.txt
+npx wrangler secret put RESEND_API_KEY --config apps/api/wrangler.jsonc   # emails de acceso: docs/cloudflare.md#email-resend-gratis-100-al-día
 npm run vapid                                   # opcional, push: indica onde vai cada clave e o VAPID_SUBJECT
 npm run db:migrate:remote
 npm run deploy
@@ -153,6 +162,8 @@ git pull && npm ci && npm run check
 npm run db:migrate:remote    # sempre antes do deploy (non fai nada se non hai migracións novas)
 npm run deploy
 ```
+
+**Ao actualizar a contas con email (migración 0013)**: configura antes [Resend](docs/cloudflare.md#email-resend-gratis-100-al-día). As ligazóns de acceso deixan de valer, pero as sesións abertas seguen: engade o teu email no perfil. Se xa non tes sesión, `npm run admin -- set-email <usuario> <email>`.
 
 **Ao actualizar a botes (migración 0012)**, unha vez antes do deploy: activa R2 no panel de Cloudflare (*R2 Object Storage*; pide tarxeta pero o plan gratuíto non cobra) e crea o bucket:
 
@@ -184,11 +195,13 @@ Para que non saia a barra de URL, o Worker serve `/.well-known/assetlinks.json` 
 npx wrangler secret put ANDROID_CERT_SHA256 --config apps/api/wrangler.jsonc   # AA:BB:…,CC:DD:…
 ```
 
+Para a ficha de Google Play: política de privacidade en `/privacidade` e eliminación da conta en `/eliminar-conta`.
+
 Novas versións: `bubblewrap update && bubblewrap build` (sobe o `versionCode`). Só fai falta se cambian o manifest ou as iconas; o resto actualízase coa web.
 
 ## Copias de seguridade
 
-- **Web** (`/admin` → Copias): ver [arriba](#administración-copias-rexistro-e-pin). Antes de restaurar gárdase unha copia do estado actual; despois todos volven entrar coa súa ligazón. Non inclúen imaxes (límite de CPU do plan gratuíto); ao restaurar consérvanse as actuais.
+- **Web** (`/admin` → Copias): ver [arriba](#administración-copias-e-rexistro). Antes de restaurar gárdase unha copia do estado actual; despois todos volven entrar. Non inclúen imaxes (límite de CPU do plan gratuíto); ao restaurar consérvanse as actuais.
 - **Terminal** (copia completa):
   ```sh
   npx wrangler d1 export colegas-app --remote --output colegas-$(date +%F).sql --config apps/api/wrangler.jsonc
@@ -198,13 +211,12 @@ Novas versións: `bubblewrap update && bubblewrap build` (sobe o `versionCode`).
   npx wrangler d1 time-travel restore colegas-app --timestamp=2026-12-09T10:00:00Z --config apps/api/wrangler.jsonc
   ```
 
-Garda `COLEGAS_SECRET` (e a clave privada VAPID) xunto ás copias: sen el, as ligazóns de acceso e as VPN dunha copia non serven.
+Garda `COLEGAS_SECRET` (e a clave privada VAPID) xunto ás copias: sen el, as VPN dunha copia non serven.
 
 ## Administración por terminal
 
 ```sh
-export COLEGAS_SECRET=$(cat ~/colegas-secret.txt)
-npm run admin -- reset-key <usuario> --url https://colegasapp.com   # nova ligazón
+npm run admin -- set-email <usuario> <email>   # tamén pecha as súas sesións e borra as súas passkeys
 npm run admin -- make-admin <usuario>
 npm run admin -- disable|enable <usuario>
 ```

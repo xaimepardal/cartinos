@@ -116,7 +116,9 @@ function fill(p: ProductDetail): void {
       `Para cancelalo, garda ${formatCents(p.monthlyCostCents)} dende ${monthLabel(future.from)}.`;
     note.hidden = false;
   }
-  for (const s of p.shares) addRow(s.user, s.kind, hundredthsToInput(s.value), false);
+  // Quien ya no participa (sale en shares si debe algo) no se vuelve a invitar al guardar.
+  for (const s of p.shares) if (s.active) addRow(s.user, s.kind, hundredthsToInput(s.value), false);
+  for (const s of p.invited) addRow(s.user, s.kind, hundredthsToInput(s.value), false, true);
 }
 
 // ---- Precio por tramos (regla 25) ----
@@ -229,7 +231,7 @@ function splitEqually(all: boolean): void {
   }
 }
 
-function addRow(user: UserPublic, kind: ShareKind, value: string, auto: boolean): Row {
+function addRow(user: UserPublic, kind: ShareKind, value: string, auto: boolean, invited = false): Row {
   const n = user.id;
   const input = h('input', {
     id: `value-${n}`,
@@ -251,7 +253,9 @@ function addRow(user: UserPublic, kind: ShareKind, value: string, auto: boolean)
     'li',
     { class: 'participant' },
     userAvatar(user),
-    h('span', { class: 'list-item__headline' }, user.username),
+    h('span', { class: 'list-item__content' },
+      h('span', { class: 'list-item__headline' }, user.username),
+      invited ? h('span', { class: 'list-item__supporting' }, 'Pendente de aceptar') : null),
     remove,
     h(
       'span',
@@ -297,7 +301,7 @@ attachUserSearch({
   results,
   exclude: () => new Set([ownerId, ...rows.map((r) => r.user.id)]),
   onPick: (u) => {
-    const row = addRow(u, 'fixed', '', true);
+    const row = addRow(u, 'fixed', '', true, true);
     splitEqually(false);
     update();
     row.input.focus();
@@ -390,7 +394,7 @@ form.addEventListener('submit', async (e) => {
     name: nameInput.value.trim(),
     monthlyCostCents: parseEuros(priceInput.value) as number,
     billingDay: billingDay() as number,
-    shares: rows.map((r) => ({ userId: r.user.id, kind: r.kind, value: rowValue(r) as number })),
+    shares: rows.map((r) => ({ userId: r.user.id, username: r.user.username, kind: r.kind, value: rowValue(r) as number })),
   };
   const priceFrom = priceChange(input.monthlyCostCents).send;
   if (priceFrom) input.priceFrom = priceFrom;

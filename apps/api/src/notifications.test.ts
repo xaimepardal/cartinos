@@ -43,7 +43,8 @@ const subscribe = (c: Client, endpoint: string) =>
 async function list(c: Client, query = ''): Promise<NotificationListResponse> {
   const r = await c.get(`/api/notifications${query}`);
   assert.equal(r.status, 200, JSON.stringify(r.json));
-  return r.json;
+  // Quen invita recibe un aviso ao aceptar (invitations.test.ts); aquí non interesa.
+  return { ...r.json, notifications: r.json.notifications.filter((n: AppNotification) => n.kind !== 'invitation_accepted') };
 }
 const kinds = async (c: Client) => (await list(c)).notifications.map((n) => n.kind);
 const latest = async (c: Client): Promise<AppNotification> => (await list(c)).notifications[0]!;
@@ -54,7 +55,7 @@ async function payload(req: Request): Promise<PushPayload> {
 }
 
 async function createSpotify(billingDay = 1): Promise<ProductDetail> {
-  const r = await xaime.post('/api/products', {
+  const r = await xaime.saveProduct('POST', '/api/products', {
     name: 'Spotify', monthlyCostCents: 1000, billingDay,
     shares: [{ userId: ids.andrea, kind: 'fixed', value: 200 }, { userId: ids.juan, kind: 'fixed', value: 300 }],
   });
@@ -74,12 +75,12 @@ test('eventos de producto y pago: aviso correcto y nunca al actor; push tras la 
   assert.deepEqual(
     { kind: added.kind, title: added.title, body: added.body, url: added.url, read: added.read },
     {
-      kind: 'share_added', title: 'xaime engadiute a Spotify',
-      body: `A túa parte é ${eur(200)} ao mes e págase o día 1. Primeiro cargo: decembro de 2026.`,
-      url: `/product?id=${p.id}`, read: false,
+      kind: 'invitation', title: 'xaime invítate a Spotify',
+      body: `A túa parte sería ${eur(200)} ao mes, a pagar o día 1. Acepta ou rexeita a invitación en Avisos.`,
+      url: '/notificaciones', read: false,
     },
   );
-  assert.deepEqual(await kinds(juan), ['share_added']);
+  assert.deepEqual(await kinds(juan), ['invitation']);
   assert.deepEqual(await kinds(xaime), [], 'nunca al actor');
   assert.equal((await andrea.get('/api/me')).json.unreadNotifications, 1);
 
@@ -92,7 +93,7 @@ test('eventos de producto y pago: aviso correcto y nunca al actor; push tras la 
   assert.equal(req.headers.get('content-encoding'), 'aes128gcm');
   assert.equal(req.headers.get('ttl'), '86400');
   assert.equal(req.headers.get('urgency'), 'normal');
-  assert.deepEqual(await payload(req), { title: added.title, body: added.body, url: added.url, tag: `share_added-${p.id}` });
+  assert.deepEqual(await payload(req), { title: added.title, body: added.body, url: added.url, tag: 'invitation-1' });
   const unpushed = env.db.prepare('SELECT count(*) AS n FROM notifications WHERE pushed_at IS NULL');
   assert.equal(((await unpushed.first()) as { n: number }).n, 0, 'también las de Juan (sin suscripción)');
 
@@ -128,10 +129,10 @@ test('eventos de producto y pago: aviso correcto y nunca al actor; push tras la 
   assert.deepEqual([all.kind, all.title, all.body, all.url],
     ['payment_marked', 'juan marcou 3 pagamentos', `Total ${eur(900)}: Spotify (decembro de 2026, xaneiro e febreiro de 2027).`, `/product?id=${p.id}`]);
   // Juan tuvo el aviso de día de pago de diciembre (el cron corrió antes de que pagara); nunca uno de sus pagos.
-  assert.deepEqual(await kinds(juan), ['billing_due', 'share_added']);
+  assert.deepEqual(await kinds(juan), ['billing_due', 'invitation']);
 
   // Cambio de precio y de parte, y quitar a Juan.
-  const r = await xaime.patch(`/api/products/${p.id}`, {
+  const r = await xaime.saveProduct('PATCH', `/api/products/${p.id}`, {
     name: 'Spotify', monthlyCostCents: 2000, billingDay: 1, shares: [{ userId: ids.andrea, kind: 'percent', value: 2500 }],
   });
   assert.equal(r.status, 200);
@@ -143,13 +144,13 @@ test('eventos de producto y pago: aviso correcto y nunca al actor; push tras la 
   const removed = await latest(juan);
   assert.deepEqual([removed.kind, removed.title, removed.body],
     ['share_removed', 'xaime quitoute de Spotify', 'Xa non se che cobrará a partir de febreiro de 2027.']);
-  await xaime.patch(`/api/products/${p.id}`, {
+  await xaime.saveProduct('PATCH', `/api/products/${p.id}`, {
     name: 'Spotify', monthlyCostCents: 2000, billingDay: 1, shares: [{ userId: ids.andrea, kind: 'fixed', value: 600 }],
   });
   assert.deepEqual([(await latest(andrea)).title, (await latest(andrea)).body],
     ['A túa parte de Spotify cambiou', `Agora pagas ${eur(600)} ao mes (antes ${eur(250)}).`]);
   const before = (await list(andrea)).notifications.length;
-  await xaime.patch(`/api/products/${p.id}`, {
+  await xaime.saveProduct('PATCH', `/api/products/${p.id}`, {
     name: 'Spotify Duo', monthlyCostCents: 2000, billingDay: 1, shares: [{ userId: ids.andrea, kind: 'fixed', value: 600 }],
   });
   assert.equal((await list(andrea)).notifications.length, before, 'sin cambios de importe no hay aviso');
@@ -163,7 +164,7 @@ test('eventos de producto y pago: aviso correcto y nunca al actor; push tras la 
 
 test('billing_due: a las 8 de Madrid, con y sin deuda previa, sin duplicar', async () => {
   await setup('2026-12-10T12:00:00Z');
-  const r = await xaime.post('/api/products', {
+  const r = await xaime.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.andrea, kind: 'fixed', value: 400 }],
   });
   const url = `/product?id=${r.json.id}`;
@@ -200,13 +201,13 @@ test('billing_due: a las 8 de Madrid, con y sin deuda previa, sin duplicar', asy
 
 test('billing_due: no avisa si ya está pagado', async () => {
   await setup('2026-12-15T06:00:00Z');
-  const p: ProductDetail = (await xaime.post('/api/products', {
+  const p: ProductDetail = (await xaime.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.andrea, kind: 'fixed', value: 400 }],
   })).json;
   await andrea.post(`/api/charges/${p.shares[0]!.unpaid[0]!.id}/pay`);
   env.clock.now = new Date('2026-12-15T09:00:00Z');
   await env.cron();
-  assert.deepEqual(await kinds(andrea), ['share_added']);
+  assert.deepEqual(await kinds(andrea), ['invitation']);
 });
 
 test('push: 410 borra la suscripción; error transitorio se reintenta en el cron', async () => {

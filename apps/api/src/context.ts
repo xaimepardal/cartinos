@@ -6,6 +6,7 @@ import { HttpError } from './http.ts';
 import type { Vapid } from './webpush.ts';
 import type { Kv } from './backup.ts';
 import type { FileStore } from './files.ts';
+import type { SendMail } from './mail.ts';
 
 /** Bindings que necesita la app (worker.ts los tipa con D1Database/Fetcher). */
 export type AppEnv = {
@@ -22,6 +23,10 @@ export type AppEnv = {
   BACKUPS?: Kv;
   /** R2: avatares e tickets. */
   FILES?: FileStore;
+  /** Emails de acceso (regla 27): clave de Resend (secret), remitente (var) y URL alternativa (solo local). */
+  RESEND_API_KEY?: string;
+  MAIL_FROM?: string;
+  RESEND_API_URL?: string;
   /** App Android (TWA): applicationId (var) e huellas SHA-256 do certificado separadas por comas (secret). */
   ANDROID_PACKAGE?: string;
   ANDROID_CERT_SHA256?: string;
@@ -37,12 +42,17 @@ export type Ctx = {
   user: UserRow | null;
   /** Regla 19: el admin pasa las comprobaciones de permisos de productos y cargos. */
   isAdmin: boolean;
+  /** false: cuenta anterior a la regla 27, que aún no lo añadió. */
+  hasEmail: boolean;
   sessionHash: string | null;
+  /** Set-Cookie que renueva la sesión, como mucho una vez al día. */
+  renewCookie: string | null;
   /** Lo activa notificationsInsert: tras responder se envían los push pendientes. */
   pushPending: boolean;
   /** KV de copias (null si no hay binding). */
   backups: Kv | null;
   files: FileStore | null;
+  sendMail: SendMail;
   /** Claves VAPID, o null si no hay push configurado. */
   vapid: () => Promise<Vapid | null>;
 };

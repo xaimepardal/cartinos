@@ -2,6 +2,7 @@
  * Contrato HTTP entre apps/api y apps/web. Todas las rutas cuelgan de /api.
  * Importes en céntimos; porcentajes en puntos básicos (10000 = 100 %); periodos 'YYYY-MM'.
  */
+import type { PendingShare } from './invitations.ts';
 import type { ShareKind } from './money.ts';
 import type { Period } from './period.ts';
 
@@ -18,51 +19,69 @@ export type Totals = { owesCents: number; owedCents: number };
 
 // ---- Auth y perfil ----
 
-/** POST /auth/register */
-/** `pin`: 4 dígitos (regla 27), obligatorio salvo para el primer usuario. */
-export type RegisterRequest = { username: string; pin?: string };
+// Regla 27. Entrar o registrarse: /auth/email/start → /auth/email/verify → (si no hay cuenta) /auth/register.
+
 /**
- * Errores de registro por PIN (regla 27):
- * - 403 pin_required (field 'pin'): falta el PIN y hace falta. NO cuenta como fallo.
- * - 400 invalid_pin_format (field 'pin'): no son 4 dígitos. NO cuenta como fallo.
- * - 403 invalid_pin (field 'pin', con `remainingAttempts`): PIN incorrecto; cuenta como fallo.
- * - 423 registration_locked (con `lockedUntil` ISO): tras 3 fallos seguidos (globales, no por IP) el registro queda
- *   bloqueado 72 h; el 3.er fallo ya responde 423. Un acierto pone los fallos a 0.
- * - 403 registration_closed: registro cerrado (o abierto sin PIN configurado).
- * El primer usuario (BD vacía) no necesita PIN.
+ * POST /auth/email/start (y /me/email/start, con sesión: añadir o cambiar el email). Envía código y enlace. Responde lo
+ * mismo tenga cuenta o no. 429 too_many_emails, 502 email_failed, 503 email_unavailable.
  */
-export type RegisterPinError = ApiError & { error: { remainingAttempts?: number; lockedUntil?: string } };
-/** POST /auth/register → 201. También fija la cookie de sesión. */
-export type RegisterResponse = { user: UserPublic; accessLink: string };
+export type EmailStartRequest = { email: string };
+export type EmailStartResponse = { challenge: string; expiresAt: string };
+/** POST /auth/email/check: de quién es el enlace, sin gastarlo. `user` null si aún no tiene cuenta. 401 link_expired. */
+export type EmailCheckResponse = { email: string; user: UserPublic | null };
+/**
+ * POST /auth/email/verify. Con cuenta: `user` + cookie de sesión. Sin cuenta: `ticket` para /auth/register (30 min).
+ * 401 invalid_code | code_expired (también tras 5 fallos) | link_expired; 403 registration_closed | account_disabled.
+ */
+export type EmailVerifyRequest = { challenge: string; code: string } | { token: string };
+export type EmailVerifyResponse = { user: UserPublic } | { ticket: string; email: string };
 
-/** POST /auth/key → 200 + cookie de sesión. 401 si la clave no es válida. */
-export type KeyLoginRequest = { key: string };
-export type KeyLoginResponse = { user: UserPublic };
+/** POST /auth/register → 201 + cookie de sesión. 409 username_taken | email_taken; 401 ticket_expired; 403 registration_closed. */
+export type RegisterRequest = { username: string; ticket: string };
+export type RegisterResponse = { user: UserPublic };
 
-/** POST /auth/key/rotate → nueva clave; cierra el resto de sesiones del usuario. */
-export type RotateKeyResponse = { accessLink: string };
+/** GET /me/account; POST /me/email/verify {challenge, code} (409 email_taken). */
+export type MyAccountResponse = { email: string | null };
 
-/** POST /auth/logout → 204 */
+export const MAX_PASSKEYS = 10;
+export type Passkey = { id: number; name: string; createdAt: string; lastUsedAt: string | null };
+/** GET /me/passkeys. DELETE /me/passkeys/:id → 204 */
+export type PasskeyListResponse = { passkeys: Passkey[] };
+/** POST /auth/passkey/options */
+export type PasskeyChallengeResponse = { challenge: string };
+/** POST /me/passkeys/options. `handle`: user.id de WebAuthn (hex); `exclude`: ids de credencial que ya tiene la cuenta. */
+export type PasskeyOptionsResponse = PasskeyChallengeResponse & { handle: string; exclude: string[] };
+/** POST /me/passkeys → 201 Passkey. Binarios en base64url; publicKey en SPKI; alg COSE (-7 o -257). */
+export type PasskeyCreateRequest = {
+  credentialId: string; publicKey: string; alg: number; clientDataJSON: string; authenticatorData: string; name: string;
+};
+/** POST /auth/passkey/login → LoginResponse + cookie de sesión. */
+export type PasskeyLoginRequest = { credentialId: string; clientDataJSON: string; authenticatorData: string; signature: string };
+
+export type LoginResponse = { user: UserPublic };
+
+/** POST /auth/logout → 204. POST /auth/logout-others → 204 (cierra las demás sesiones de la cuenta). */
+
+/** POST /me/delete → 204. 400 name_mismatch; 409 last_admin (regla 34). */
+export type DeleteAccountRequest = { username: string };
 
 /** GET /me → 200 | 401 */
-export type MeResponse = { user: UserPublic; totals: Totals; unreadNotifications: number; isAdmin: boolean };
+export type MeResponse = { user: UserPublic; totals: Totals; unreadNotifications: number; isAdmin: boolean; hasEmail: boolean; hidden: boolean };
 
-/** PATCH /me → 200 | 409 username_taken */
-export type UpdateMeRequest = { username: string };
+/** PATCH /me → 200 | 409 username_taken. `hidden`: no sale en las búsquedas ni se le puede invitar (regla 35). */
+export type UpdateMeRequest = { username?: string; hidden?: boolean };
 export type UpdateMeResponse = { user: UserPublic };
-
-/** GET /me/access-link */
-export type AccessLinkResponse = { accessLink: string };
 
 /** PUT /me/avatar (body binario image/webp, máx. 100 KB) → UpdateMeResponse. DELETE /me/avatar → UpdateMeResponse. */
 /** GET /users/:id/avatar → imagen | 404 */
 
-/** GET /users?q=prefijo → como mucho 10, excluye al usuario actual */
+/** GET /users?q=nombre exacto → 0 o 1; excluye al usuario actual y a quien no quiere invitaciones */
 export type UserSearchResponse = { users: UserPublic[] };
 
 // ---- Productos ----
 
-export type ShareInput = { userId: number; kind: ShareKind; value: number };
+/** `username`: obligatorio para invitar a alguien nuevo (regla 35: sin su nombre exacto, 400 unknown_user). */
+export type ShareInput = { userId: number; username?: string; kind: ShareKind; value: number };
 
 /** POST /products, PATCH /products/:id (solo propietario) */
 export type ProductInput = {
@@ -182,7 +201,12 @@ export type PricePoint = { from: Period; monthlyCostCents: number };
  * `monthlyCostCents` es el precio vigente hoy. `prices`: historial completo, del más antiguo al más reciente
  * (puede incluir un tramo futuro ya programado). `ownerPartCents` se calcula con el precio vigente.
  */
-export type ProductDetail = Omit<ProductSummary, 'owedBy'> & { shares: ShareDetail[]; prices: PricePoint[] };
+export type ProductDetail = Omit<ProductSummary, 'owedBy'> & {
+  shares: ShareDetail[];
+  /** Invitaciones sin responder (solo propietario y admin). Aún no pagan: su parte sigue contando como del propietario. */
+  invited: PendingShare[];
+  prices: PricePoint[];
+};
 
 /** POST /products → 201 ProductDetail; PATCH /products/:id → ProductDetail; DELETE /products/:id → 204 (archiva) */
 /** PATCH /products/:id/members/:userId {isAdmin} (administradores) → ProductDetail. 409 owner, 404 si no participa. */
@@ -338,7 +362,6 @@ export type NotificationKind =
   | 'charge_changed'
   | 'product_unarchived'
   | 'price_changed'
-  | 'registration_locked'
   | 'vpn_updated'
   | 'vpn_removed'
   | 'admin_message'
@@ -347,7 +370,10 @@ export type NotificationKind =
   | 'pot_expense'
   | 'pot_settled'
   | 'pot_unsettled'
-  | 'pot_visibility';
+  | 'pot_visibility'
+  | 'invitation'
+  | 'invitation_accepted'
+  | 'invitation_rejected';
 
 export type AppNotification = {
   id: number;
@@ -377,6 +403,8 @@ export type PushSubscriptionInput = { endpoint: string; keys: { p256dh: string; 
 // como si fuera el propietario.
 
 export type AdminUser = UserPublic & {
+  /** null: aún entra con su enlace. */
+  email: string | null;
   isAdmin: boolean;
   disabled: boolean;
   createdAt: string;
@@ -392,47 +420,27 @@ export type AdminUser = UserPublic & {
 /** GET /admin/users?q= → todos (incluidos desactivados), ordenados por username */
 export type AdminUserListResponse = { users: AdminUser[] };
 
-/** POST /admin/users → 201. Crea el usuario y devuelve su enlace. */
-export type AdminCreateUserRequest = { username: string; isAdmin?: boolean };
-
-/** POST /admin/users, GET /admin/users/:id/access-link, POST /admin/users/:id/rotate-key (cierra sus sesiones) */
-export type AdminUserLinkResponse = { user: AdminUser; accessLink: string };
+/** POST /admin/users → 201. `invited`: si salió el email de invitación. */
+export type AdminCreateUserRequest = { username: string; email: string; isAdmin?: boolean };
+export type AdminCreateUserResponse = { user: AdminUser; invited: boolean };
 
 /**
  * PATCH /admin/users/:id → { user: AdminUser }. Desactivar cierra sus sesiones y lo saca del buscador.
  * 409 last_admin si dejaría el sistema sin admins activos; 409 self si un admin intenta desactivarse o quitarse el rol a sí mismo.
+ * Cambiar el email de otra cuenta cierra sus sesiones y borra sus passkeys.
  */
-export type AdminUpdateUserRequest = { username?: string; isAdmin?: boolean; disabled?: boolean };
+export type AdminUpdateUserRequest = { username?: string; email?: string | null; isAdmin?: boolean; disabled?: boolean };
 /** DELETE /admin/users/:id/avatar → { user: AdminUser } */
 
-/**
- * GET/PATCH /admin/settings. Con registro cerrado, POST /auth/register → 403 registration_closed.
- * `openRegistration` es el estado efectivo: abierto solo si además hay PIN.
- */
-export type AdminSettings = {
-  openRegistration: boolean;
-  /** Hay PIN de registro configurado (nunca se devuelve el PIN). Sin PIN no se puede abrir el registro. */
-  registrationPinSet: boolean;
-  /** Bloqueo por 3 fallos de PIN, o null. */
-  registrationLockedUntil: string | null;
-  failedPinAttempts: number;
-};
-/**
- * PATCH /admin/settings → AdminSettings: cualquier combinación. `registrationPin`: 4 dígitos (400 invalid_pin_format;
- * pone los fallos a 0). `unlockRegistration`: quita el bloqueo y pone los fallos a 0.
- * `openRegistration: true` sin PIN (ni uno nuevo en la misma petición) → 409 pin_required.
- */
-export type AdminSettingsUpdate = { openRegistration?: boolean; registrationPin?: string; unlockRegistration?: true };
-
-/**
- * GET /settings/public (sin sesión) → para que la pantalla de inicio sepa si mostrar el registro.
- * Con la BD vacía, openRegistration es true (el primero se registra sin PIN y es el admin).
- */
-export type PublicSettings = { openRegistration: boolean; registrationLockedUntil: string | null };
+/** GET/PATCH /admin/settings. Con el registro cerrado, solo el admin crea cuentas. */
+export type AdminSettings = { openRegistration: boolean };
+export type AdminSettingsUpdate = Partial<AdminSettings>;
+/** GET /settings/public (sin sesión). Con la BD vacía siempre está abierto: el primero que se registra es el admin. */
+export type PublicSettings = { openRegistration: boolean };
 
 // ---- Copias de seguridad (admin) ----
 // Formato: JSON gzip { format: 'colegas-backup', version: 1, migration: '000N', createdAt, tables: { <tabla>: filas[] } },
-// BLOB en base64. No incluye `sessions`: tras restaurar, todos (también el admin) vuelven a entrar con su enlace.
+// BLOB en base64. No incluye `sessions`: tras restaurar, todos (también el admin) vuelven a entrar.
 
 export type BackupKind = 'auto' | 'manual' | 'pre-restore';
 export type BackupInfo = { id: string; createdAt: string; kind: BackupKind; sizeBytes: number; rows: number };

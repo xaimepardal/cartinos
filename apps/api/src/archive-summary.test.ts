@@ -13,7 +13,7 @@ beforeEach(async () => {
   env = startTestApp('2026-12-01T12:00:00Z');
   [xaime, andrea, juan] = [env.client(), env.client(), env.client()];
   ids = { xaime: (await xaime.register('xaime')).id, andrea: (await andrea.register('andrea')).id, juan: (await juan.register('juan')).id };
-  p = (await xaime.post('/api/products', {
+  p = (await xaime.saveProduct('POST', '/api/products', {
     name: 'Spotify', monthlyCostCents: 1000, billingDay: 1,
     shares: [{ userId: ids.andrea, kind: 'fixed', value: 200 }, { userId: ids.juan, kind: 'percent', value: 3000 }],
   })).json;
@@ -83,12 +83,12 @@ test('borrar definitivamente: solo archivado, sin deuda y con el nombre exacto; 
 });
 
 test('resumen personal: pagado, debido, coste del propietario con historial de precios, pesos y privacidad', async () => {
-  const netflix: ProductDetail = (await andrea.post('/api/products', {
+  const netflix: ProductDetail = (await andrea.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 1, shares: [{ userId: ids.xaime, kind: 'fixed', value: 400 }],
   })).json;
   // Spotify sube a 20 € desde febrero.
   env.clock.now = new Date('2027-01-10T12:00:00Z');
-  assert.equal((await xaime.patch(`/api/products/${p.id}`, {
+  assert.equal((await xaime.saveProduct('PATCH', `/api/products/${p.id}`, {
     name: 'Spotify', monthlyCostCents: 2000, billingDay: 1,
     shares: [{ userId: ids.andrea, kind: 'fixed', value: 200 }, { userId: ids.juan, kind: 'percent', value: 3000 }],
   })).status, 200);

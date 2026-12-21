@@ -22,6 +22,7 @@ import { all, first, stmt } from '../d1.ts';
 import { forbidden, HttpError, notFound, readJson, type Router } from '../http.ts';
 import { toUserPublic, type UserRow } from '../model.ts';
 import { compact, notificationsInsert } from '../notify.ts';
+import { inviteToGroup, pendingStatement, toPending } from './invitations.ts';
 
 export const calendarUrl = (id: number) => `/quedada?id=${id}`;
 
@@ -69,26 +70,17 @@ function parseFutureDay(ctx: Ctx, v: unknown, field: string): string {
   return v;
 }
 
-/** Usuarios activos que existen; 400 co índice do primeiro que non. */
-export async function checkUsers(ctx: Ctx, ids: number[], field: string): Promise<void> {
-  if (ids.length === 0) return;
-  const rows = await all<{ id: number }>(ctx.db,
-    'SELECT id FROM users WHERE disabled_at IS NULL AND id IN (SELECT value FROM json_each(?))', JSON.stringify(ids));
-  const ok = new Set(rows.map((r) => r.id));
-  const i = ids.findIndex((id) => !ok.has(id));
-  if (i >= 0) throw bad('unknown_user', 'O usuario non existe ou está desactivado.', `${field}[${i}]`);
-}
-
 async function detail(ctx: Ctx, id: number, userId: number, month = periodOf(ctx.now())): Promise<CalendarDetail> {
   const { db } = ctx;
   const grid = monthGrid(month);
-  const [cal, members, marks, meetups] = await db.batch([
+  const [cal, members, marks, meetups, pending] = await db.batch([
     stmt(db, `SELECT c.name, m.is_admin FROM calendars c JOIN calendar_members m ON m.calendar_id = c.id WHERE c.id = ? AND m.user_id = ?`, id, userId),
     stmt(db, `SELECT u.id, u.username, u.avatar_updated_at, m.is_admin FROM calendar_members m JOIN users u ON u.id = m.user_id
               WHERE m.calendar_id = ? ORDER BY m.is_admin DESC, u.username`, id),
     stmt(db, 'SELECT user_id, day, status FROM calendar_marks WHERE calendar_id = ? AND day BETWEEN ? AND ?', id, grid[0], grid.at(-1)),
     stmt(db, `${MEETUP_SQL} WHERE m.calendar_id = ?1 AND (m.day BETWEEN ?2 AND ?3 OR m.day >= ?4) ORDER BY m.day, m.id LIMIT 200`,
       id, grid[0], grid.at(-1), todayOf(ctx.now())),
+    pendingStatement(db, 'calendar', id),
   ]);
   const me = cal!.results[0] as Membership | undefined;
   if (!me) throw calendarNotFound();
@@ -98,6 +90,7 @@ async function detail(ctx: Ctx, id: number, userId: number, month = periodOf(ctx
     isAdmin: me.is_admin === 1,
     month,
     members: (members!.results as (UserRow & { is_admin: number })[]).map((u) => ({ user: toUserPublic(u), isAdmin: u.is_admin === 1 })),
+    invited: me.is_admin === 1 ? toPending(pending!.results) : [],
     marks: (marks!.results as { user_id: number; day: string; status: DayStatus }[]).map((m) => ({ userId: m.user_id, day: m.day, status: m.status })),
     meetups: (meetups!.results as MeetupRow[]).map(toMeetup),
   };
@@ -131,18 +124,12 @@ export function calendarRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const body = await readJson(ctx.req);
     const name = parseName(body.name);
-    const raw = body.memberIds ?? [];
-    if (!Array.isArray(raw) || !raw.every((v) => Number.isSafeInteger(v) && v > 0)) throw bad('invalid_members', 'Membros non válidos.', 'memberIds');
-    const memberIds = [...new Set(raw as number[])].filter((id) => id !== user.id);
-    if (memberIds.length + 1 > MAX_CALENDAR_MEMBERS) throw bad('too_many_members', `Como moito ${MAX_CALENDAR_MEMBERS} membros.`, 'memberIds');
-    await checkUsers(ctx, memberIds, 'memberIds');
     const { db } = ctx;
     const now = ctx.now().toISOString();
     // Batch = transacción: max(id) é o calendario que se acaba de inserir.
     const results = await db.batch([
       stmt(db, 'INSERT INTO calendars (name, created_by, created_at) VALUES (?, ?, ?) RETURNING id', name, user.id, now),
-      stmt(db, `INSERT INTO calendar_members (calendar_id, user_id, is_admin, added_at)
-                SELECT (SELECT max(id) FROM calendars), value, value = ?1, ?2 FROM json_each(?3)`, user.id, now, JSON.stringify([user.id, ...memberIds])),
+      stmt(db, 'INSERT INTO calendar_members (calendar_id, user_id, is_admin, added_at) VALUES ((SELECT max(id) FROM calendars), ?, 1, ?)', user.id, now),
     ]);
     const id = (results[0]!.results[0] as { id: number }).id;
     return { status: 201, json: await detail(ctx, id, user.id) };
@@ -176,15 +163,8 @@ export function calendarRoutes(router: Router<Ctx>): void {
   router.add('POST', '/api/calendars/:id/members', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const body = await readJson(ctx.req);
-    const userId = body.userId;
-    if (!Number.isSafeInteger(userId) || (userId as number) <= 0) throw bad('invalid_user', 'Usuario non válido.', 'userId');
-    await requireCalendarAdmin(ctx, id!, user.id);
-    await checkUsers(ctx, [userId as number], 'userId');
-    const exists = await first(ctx.db, 'SELECT 1 FROM calendar_members WHERE calendar_id = ? AND user_id = ?', id!, userId);
-    if (exists) throw new HttpError(409, 'already_member', 'Xa está no calendario.', 'userId');
-    const counts = await adminCount(ctx, id!);
-    if (counts!.total >= MAX_CALENDAR_MEMBERS) throw new HttpError(409, 'too_many_members', `Como moito ${MAX_CALENDAR_MEMBERS} membros.`);
-    await stmt(ctx.db, 'INSERT INTO calendar_members (calendar_id, user_id, added_at) VALUES (?, ?, ?)', id!, userId, ctx.now().toISOString()).run();
+    const { name } = await requireCalendarAdmin(ctx, id!, user.id);
+    await inviteToGroup(ctx, 'calendar', id!, name, body.username, MAX_CALENDAR_MEMBERS);
     return { status: 201, json: await detail(ctx, id!, user.id) };
   });
 

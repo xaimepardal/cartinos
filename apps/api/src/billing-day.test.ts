@@ -18,7 +18,7 @@ afterEach(() => env.close());
 const at = (iso: string) => (env.clock.now = new Date(iso));
 
 async function create(billingDay: number): Promise<ProductDetail> {
-  const r = await xaime.post('/api/products', {
+  const r = await xaime.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay,
     shares: [{ userId: andreaId, kind: 'fixed', value: 400 }],
   });
@@ -84,7 +84,7 @@ test('cambiar billingDay no toca cargos existentes', async () => {
   const body = (billingDay: number) => ({
     name: 'Netflix', monthlyCostCents: 1200, billingDay, shares: [{ userId: andreaId, kind: 'fixed', value: 400 }],
   });
-  const r = await xaime.patch(`/api/products/${p.id}`, body(25));
+  const r = await xaime.saveProduct('PATCH', `/api/products/${p.id}`, body(25));
   assert.equal(r.status, 200);
   assert.equal(r.json.billingDay, 25);
   assert.deepEqual(r.json.shares[0].unpaid.map((c: { period: string }) => c.period), ['2026-12']);
@@ -92,7 +92,7 @@ test('cambiar billingDay no toca cargos existentes', async () => {
   assert.deepEqual(await periods(p.id), ['2026-12']);
   at('2027-01-25T12:00:00Z');
   assert.deepEqual(await periods(p.id), ['2026-12', '2027-01']);
-  const bad = await xaime.patch(`/api/products/${p.id}`, body(32));
+  const bad = await xaime.saveProduct('PATCH', `/api/products/${p.id}`, body(32));
   assert.equal(bad.status, 400);
   assert.equal(bad.json.error.field, 'billingDay');
 });

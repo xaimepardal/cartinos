@@ -1,6 +1,7 @@
 // Regla 32: quedadas. Tipos da API e lóxica pura de calendario (días 'YYYY-MM-DD', semana de luns a domingo).
 import { localDate, type Period } from './period.ts';
 import type { UserPublic } from './api.ts';
+import type { PendingInvite } from './invitations.ts';
 
 export type Day = string;
 export type DayStatus = 'free' | 'busy';
@@ -26,7 +27,7 @@ export type CalendarSummary = {
 /** GET /calendars */
 export type CalendarListResponse = { calendars: CalendarSummary[] };
 /** POST /calendars → 201 CalendarDetail. Quen o crea é admin. */
-export type CreateCalendarRequest = { name: string; memberIds?: number[] };
+export type CreateCalendarRequest = { name: string };
 /** PATCH /calendars/:id (admin) → CalendarDetail */
 export type UpdateCalendarRequest = { name: string };
 /** DELETE /calendars/:id (admin) → 204 */
@@ -44,12 +45,14 @@ export type CalendarDetail = {
   name: string;
   isAdmin: boolean;
   members: CalendarMember[];
+  /** Só para admins. */
+  invited: PendingInvite[];
   month: Period;
   marks: Mark[];
   meetups: Meetup[];
 };
 
-/** POST /calendars/:id/members (admin) {userId} → CalendarDetail */
+/** POST /calendars/:id/members (admin) InviteRequest → CalendarDetail (invita; regla 35) */
 /** PATCH /calendars/:id/members/:userId (admin) {isAdmin} → CalendarDetail. Sempre queda polo menos un admin. */
 /** DELETE /calendars/:id/members/:userId (admin, ou o propio para saír) → 204. Leva as súas marcas e votos. */
 /** PUT /calendars/:id/marks → 204. Só as propias; status null borra a marca. */

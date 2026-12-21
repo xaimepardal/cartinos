@@ -21,8 +21,9 @@ beforeEach(async () => {
 afterEach(() => env.close());
 
 async function create(visibility: 'private' | 'public' = 'private'): Promise<number> {
-  const r = await xaime.post('/api/pots', { name: 'Viaxe', visibility, memberIds: [ids.andrea, ids.juan] });
+  const r = await xaime.post('/api/pots', { name: 'Viaxe', visibility });
   assert.equal(r.status, 201, JSON.stringify(r.json));
+  await xaime.addMembers(`/api/pots/${r.json.id}`, ids.andrea, ids.juan);
   return r.json.id;
 }
 
@@ -39,7 +40,7 @@ test('gastos iguais e 1:1, saldos e liquidación mínima (público)', async () =
   const net = Object.fromEntries(d.balances.map((b) => [b.userId, b.netCents]));
   assert.deepEqual(net, { [ids.xaime]: 6000, [ids.andrea]: 0, [ids.juan]: -6000 });
   assert.deepEqual(d.transfers, [{ from: ids.juan, to: ids.xaime, amountCents: 6000 }]);
-  assert.deepEqual((await notices(juan)).map((n) => n.kind), ['pot_expense', 'pot_expense']);
+  assert.deepEqual((await notices(juan)).map((n) => n.kind), ['pot_expense', 'pot_expense', 'invitation']);
   assert.match((await notices(juan))[1]!.body, /A túa parte: 30,00/);
 
   // Marca o pagamento quen cobra; avisa a quen paga. Queda todo a cero.
@@ -125,7 +126,7 @@ test('tickets: PDF/JPEG/PNG polos bytes, en R2, borrados co gasto', async () => 
 test('débedas de subscrición: pásanse ao bote e quedan pagadas; ao borrar volven', async () => {
   const pot = await create();
   env.clock.now = new Date('2026-10-01T12:00:00Z');
-  const p = await xaime.post('/api/products', { name: 'Netflix', monthlyCostCents: 1200, billingDay: 1, shares: [{ userId: ids.andrea, kind: 'fixed', value: 400 }] });
+  const p = await xaime.saveProduct('POST', '/api/products', { name: 'Netflix', monthlyCostCents: 1200, billingDay: 1, shares: [{ userId: ids.andrea, kind: 'fixed', value: 400 }] });
   assert.equal(p.status, 201, JSON.stringify(p.json));
   env.clock.now = new Date('2026-12-15T12:00:00Z');
   const list = (await xaime.get(`/api/pots/${pot}/importable`)).json.charges as { chargeId: number; period: string; amountCents: number }[];

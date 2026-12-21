@@ -28,7 +28,7 @@ beforeEach(async () => {
     juan: (await juan.register('juan')).id,
   };
   await nadie.register('nadie');
-  p = (await xaime.post('/api/products', {
+  p = (await xaime.saveProduct('POST', '/api/products', {
     name: 'Spotify', monthlyCostCents: 1000, billingDay: 1,
     shares: [{ userId: ids.andrea, kind: 'percent', value: 4000 }, { userId: ids.juan, kind: 'fixed', value: 300 }],
   })).json;
@@ -46,7 +46,7 @@ const summary = async (c: Client): Promise<SummaryResponse> => (await c.get('/ap
 const advance = (c: Client, share: number, body: unknown) => c.post(`/api/shares/${share}/advance`, body);
 const ahead = (s: ShareDetail) => s.ahead.map((c) => [c.period, c.amountCents, c.paidCents]);
 const unpaid = (s: ShareDetail) => s.unpaid.map((c) => [c.period, c.amountCents, c.paidCents]);
-const edit = (body: Record<string, unknown>, shares?: unknown[]) => xaime.patch(`/api/products/${p.id}`, {
+const edit = (body: Record<string, unknown>, shares?: unknown[]) => xaime.saveProduct('PATCH', `/api/products/${p.id}`, {
   name: 'Spotify', billingDay: 1, monthlyCostCents: 1000,
   shares: shares ?? [{ userId: ids.andrea, kind: 'percent', value: 4000 }, { userId: ids.juan, kind: 'fixed', value: 300 }], ...body,
 });

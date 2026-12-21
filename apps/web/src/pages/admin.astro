@@ -58,37 +58,11 @@ import Icon from '../components/Icon.astro';
           <span class="list-item__content">
             <span class="list-item__headline">Rexistro aberto</span>
             <span class="list-item__supporting">
-              Se está activado, calquera co PIN pode crear unha conta dende a pantalla de inicio. Se non, só os
-              administradores crean contas e a pantalla de inicio indica que se lle pida a ligazón ao administrador.
-            </span>
-            <span id="open-registration-hint" class="list-item__supporting settings-hint" hidden>
-              Fixa un PIN de rexistro para poder abrilo.
+              Calquera pode crear unha conta co seu email. Se o pechas, só os administradores crean contas.
             </span>
           </span>
-          <input id="open-registration" class="switch" type="checkbox" role="switch" disabled aria-describedby="open-registration-hint" />
+          <input id="open-registration" class="switch" type="checkbox" role="switch" disabled />
         </label>
-      </section>
-
-      <section class="card stack" aria-labelledby="pin-settings-title">
-        <h3 id="pin-settings-title" class="list-item__headline">PIN de rexistro</h3>
-        <p class="body-medium">
-          Quen se rexistre dende a pantalla de inicio terá que escribilo. Tras 3 fallos seguidos, o rexistro bloquéase 72 h
-          e avísase aos administradores. Crear usuarios dende aquí non o pide.
-        </p>
-        <p id="pin-status" class="pin-status" aria-live="polite"></p>
-        <div id="pin-locked" class="notice stack" role="status" hidden>
-          <p id="pin-locked-text"></p>
-          <div class="row">
-            <button id="pin-unlock" class="btn btn--filled" type="button"><Icon name="lockOpen" />Desbloquear o rexistro</button>
-          </div>
-        </div>
-        <form id="pin-settings-form" class="stack" novalidate>
-          <span id="pin-new-label" class="section-title">Novo PIN</span>
-          <div id="pin-new" role="group" aria-labelledby="pin-new-label"></div>
-          <div class="row pin-settings__actions">
-            <button id="pin-save" class="btn btn--tonal" type="submit" disabled>Gardar PIN</button>
-          </div>
-        </form>
       </section>
     </div>
   </section>
@@ -112,6 +86,20 @@ import Icon from '../components/Icon.astro';
           <label class="text-field__label" for="create-username">Nome de usuario</label>
           <span class="text-field__supporting">Letras minúsculas, números, «_», «.» ou «-».</span>
         </div>
+        <div class="text-field">
+          <input
+            id="create-email"
+            class="text-field__input"
+            type="email"
+            placeholder=" "
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            maxlength="254"
+          />
+          <label class="text-field__label" for="create-email">Email</label>
+          <span class="text-field__supporting">Entrará con el. Enviarémoslle unha invitación.</span>
+        </div>
         <label class="checkbox-row">
           <input id="create-admin" class="checkbox" type="checkbox" />
           <span>Administrador</span>
@@ -125,7 +113,6 @@ import Icon from '../components/Icon.astro';
     <div id="create-done" class="stack" hidden>
       <h2 class="dialog__title">Usuario creado</h2>
       <p id="create-done-text" class="dialog__body"></p>
-      <div id="create-link"></div>
       <div class="dialog__actions">
         <button id="create-close" class="btn btn--text" type="button">Listo</button>
       </div>
@@ -145,9 +132,24 @@ import Icon from '../components/Icon.astro';
       </div>
       <p id="ud-error" class="notice" role="alert" hidden></p>
 
-      <h3 class="section-title">Ligazón de acceso</h3>
-      <div id="ud-link"><p class="body-medium">Cargando…</p></div>
-      <button id="ud-rotate" class="btn btn--outlined" type="button"><Icon name="refresh" />Rexenerar a ligazón</button>
+      <h3 class="section-title">Email</h3>
+      <form id="ud-email-form" class="row" style="flex-wrap: nowrap; align-items: flex-start" novalidate>
+        <div class="text-field" style="flex: 1; min-width: 0">
+          <input
+            id="ud-email"
+            class="text-field__input"
+            type="email"
+            placeholder=" "
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            maxlength="254"
+          />
+          <label class="text-field__label" for="ud-email">Email</label>
+          <span class="text-field__supporting">Entra con el. Cambialo pecha as súas sesións e borra as súas passkeys.</span>
+        </div>
+        <button id="ud-email-save" class="btn btn--tonal" type="submit" style="margin-top: 8px" disabled>Gardar</button>
+      </form>
 
       <h3 class="section-title">Avisos</h3>
       <div class="row">
@@ -168,7 +170,7 @@ import Icon from '../components/Icon.astro';
             required
           />
           <label class="text-field__label" for="ud-username">Usuario</label>
-          <span class="text-field__supporting">Non cambia a súa ligazón de acceso.</span>
+          <span class="text-field__supporting"></span>
         </div>
         <button id="ud-rename-save" class="btn btn--tonal" type="submit" style="margin-top: 8px" disabled>Gardar</button>
       </form>
@@ -237,7 +239,7 @@ import Icon from '../components/Icon.astro';
         <ul class="steps">
           <li><strong>Substitúense todos os datos</strong> actuais polos da copia.</li>
           <li>Antes gárdase automaticamente unha copia do estado actual.</li>
-          <li>Péchanse todas as sesións: todos, ti tamén, teredes que volver entrar coa vosa ligazón.</li>
+          <li>Péchanse todas as sesións: todos, ti tamén, teredes que volver entrar.</li>
         </ul>
         <div class="text-field">
           <input id="restore-confirm-input" class="text-field__input" placeholder=" " autocomplete="off" autocapitalize="characters" spellcheck="false" />

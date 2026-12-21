@@ -8,7 +8,7 @@ import { startTestApp } from './test-helpers.ts';
 async function setup() {
   const env = startTestApp();
   const admin = env.client();
-  await admin.post('/api/auth/register', { username: 'root' });
+  await admin.register('root');
   return { env, admin, list: async (): Promise<BackupInfo[]> => (await admin.get('/api/admin/backups')).json.backups };
 }
 

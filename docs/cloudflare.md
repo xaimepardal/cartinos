@@ -15,6 +15,7 @@ npx wrangler r2 bucket create colegas-app-files          # avatares y tickets (a
 npm run db:migrate:remote                            # crea las tablas en D1
 openssl rand -hex 32 > ~/colegas-secret.txt         # GUÁRDALO fuera del repo
 npx wrangler secret put COLEGAS_SECRET --config apps/api/wrangler.jsonc < ~/colegas-secret.txt
+npx wrangler secret put RESEND_API_KEY --config apps/api/wrangler.jsonc   # ver "Email"
 npm run vapid                                        # opcional (push): sigue las instrucciones que imprime
 npm run deploy                                       # build de la web + wrangler deploy
 ```
@@ -23,9 +24,13 @@ El dominio de `routes` tiene que ser una zona de la cuenta: `wrangler deploy` cr
 
 **Tras desplegar, en seguida:**
 
-1. Abre la URL y **regístrate el primero**: con la base de datos vacía el registro está abierto solo para ese primer usuario (sin PIN), que es el administrador (`/admin`). Guarda tu enlace personal. Si al entrar no eres admin, alguien se te adelantó: borra la base de datos y vuelve a empezar.
-2. El registro **viene cerrado**: los demás no pueden darse de alta. O creas tú las cuentas en `/admin` → Usuarios, o
-3. en `/admin` → Ajustes **fijas un PIN de registro** de 4 dígitos y **abres el registro** si quieres. Pasa el PIN a quien vaya a apuntarse; tras 3 fallos seguidos el registro se bloquea 72 h y te llega un aviso (puedes desbloquearlo antes). Ciérralo cuando se haya apuntado todo el mundo.
+1. Abre la URL y **regístrate el primero**: ese usuario es el administrador (`/admin`). Si al entrar no eres admin, alguien se te adelantó: borra la base de datos y vuelve a empezar.
+2. El registro queda abierto a cualquiera con un email. Puedes cerrarlo en `/admin` → Ajustes y crear tú las cuentas.
+
+### Email (Resend, gratis: 100 al día)
+
+1. Cuenta en [resend.com](https://resend.com) → *Domains* → añade el dominio de `MAIL_FROM` y crea en el DNS de Cloudflare los registros que indica.
+2. *API Keys* → clave con permiso *Sending access* → `wrangler secret put RESEND_API_KEY`.
 
 ## 2. Configuración
 
@@ -33,14 +38,16 @@ El dominio de `routes` tiene que ser una zona de la cuenta: `wrangler deploy` cr
 |---|---|---|
 | `database_id` | `apps/api/wrangler.jsonc` | No es secreto; va en el repo. |
 | KV `BACKUPS` (id) | `kv_namespaces` en `apps/api/wrangler.jsonc` | Copias de seguridad. No es secreto. En local no hace falta. Sin binding, `/api/admin/backups` responde 503. |
-| `COLEGAS_SECRET` | `wrangler secret put` | 32 bytes (hex o base64). Cifra los enlaces de acceso. **Si se pierde o cambia, todos los enlaces dejan de valer.** |
+| `COLEGAS_SECRET` | `wrangler secret put` | 32 bytes (hex o base64). Cifra las VPN y firma los códigos de acceso. Si se pierde, hay que volver a subir las VPN. |
+| `RESEND_API_KEY` | `wrangler secret put` | Envío de los emails de acceso. Sin ella solo se entra con passkey o con la sesión ya abierta (503 `email_unavailable`). |
+| `MAIL_FROM` | `vars` en `apps/api/wrangler.jsonc` | Remitente, de un dominio verificado en Resend. |
 | `VAPID_PUBLIC_KEY` | `vars` en `apps/api/wrangler.jsonc` | Clave pública VAPID (de `npm run vapid`). Vacía = sin push: los avisos solo quedan en el historial y `GET /api/push/public-key` responde 503. |
 | `VAPID_SUBJECT` | `wrangler secret put VAPID_SUBJECT` | Contacto `mailto:` del JWT VAPID. Secret para que el email no quede en el repo; sin él, `mailto:admin@example.com`. |
 | `VAPID_PRIVATE_KEY` | `wrangler secret put VAPID_PRIVATE_KEY` | Escalar privado del par VAPID. Si se cambia el par, cada dispositivo debe volver a activar los avisos. |
 | `ANDROID_PACKAGE` | `vars` en `apps/api/wrangler.jsonc` | applicationId de la TWA (`/.well-known/assetlinks.json`). |
 | `ANDROID_CERT_SHA256` | `wrangler secret put ANDROID_CERT_SHA256` | Huellas SHA-256 separadas por comas (clave de subida y la de firma de Play). Sin ella, `assetlinks.json` da 404 y la app muestra la barra de URL. |
-| Cron | `triggers.crons` en `apps/api/wrangler.jsonc` | Cada 5 min (`*/5 * * * *`): genera cargos, avisa del día de pago desde las 08:00 de Madrid, agrupa los avisos de pagos (regla 16), envía y reintenta push pendientes (48 h; libera los envíos de invocaciones que murieron) y en la hora de las 03:00 hace la copia automática (independiente del resto). Una vez por hora **purga** las sesiones sin uso en 180 días, los avisos leídos de más de 180 días y los que pasen de 500 por usuario. |
-| Registro abierto y PIN | `/admin` → Ajustes | Por defecto cerrado: solo el admin crea cuentas. Para abrirlo hay que fijar antes un PIN de 4 dígitos (se guarda como HMAC). Desde ahí también se desbloquea tras 3 fallos de PIN. |
+| Cron | `triggers.crons` en `apps/api/wrangler.jsonc` | Cada 5 min (`*/5 * * * *`): genera cargos, avisa del día de pago desde las 08:00 de Madrid, agrupa los avisos de pagos (regla 16), envía y reintenta push pendientes (48 h; libera los envíos de invocaciones que murieron) y en la hora de las 03:00 hace la copia automática (independiente del resto). Una vez por hora **purga** las sesiones sin uso en 400 días, los códigos de acceso de más de 24 h, los avisos leídos de más de 180 días y los que pasen de 500 por usuario. |
+| Registro abierto | `/admin` → Ajustes | Abierto por defecto. Cerrado, solo el admin crea cuentas. |
 | URL pública | — | No se configura: se toma del origen de cada petición. |
 | Local | `apps/api/.dev.vars` | Copia de `.dev.vars.example`. No se sube (`.gitignore`). |
 
@@ -62,7 +69,7 @@ Aplica las migraciones **antes** del deploy: el código nuevo espera el esquema 
 
 `0004_payment_events.sql` añade la cola de avisos de pagos agrupados; las copias hechas con `0003` se siguen pudiendo restaurar.
 
-`0005_security.sql` **cierra el registro** (también en despliegues que ya lo tenían abierto) y añade el índice para purgar sesiones caducadas. Para volver a abrirlo: fija un PIN y ábrelo en `/admin` → Ajustes.
+`0013_accounts.sql` retira los enlaces de acceso y el PIN y deja el registro abierto. Configura antes `RESEND_API_KEY`. Las sesiones abiertas siguen valiendo: cada uno añade su email en el perfil. A quien no tenga sesión se lo pone un admin o `set-email` (abajo).
 
 `0006_prices.sql` crea el historial de precios (`product_prices`, con un tramo por producto: su precio actual desde que empezó), las pausas de los desarchivados (`product_pauses`) y la marca de cargos corregidos a mano (`charges.adjusted_at`). Las copias de `0003` a `0005` se siguen pudiendo restaurar: a cada producto se le crea su tramo inicial.
 
@@ -71,21 +78,21 @@ Volver a una versión anterior: `npx wrangler rollback --config apps/api/wrangle
 ## 4. Mantenimiento
 
 **Copias de seguridad**
-- Desde `/admin` → Copias: crear, descargar (`.json.gz`), restaurar, subir un `.json.gz` y borrar. Se guardan en KV (`BACKUPS`). Automática cada día a las 03:00 de Madrid; se conservan 14 automáticas, 30 manuales y 5 `pre-restore` (la que se crea sola antes de cada restauración). Solo se restauran copias de un esquema compatible (hoy, hechas con 0003 a 0012; las anteriores a 0008, sin VPN, y las anteriores a 0009, sin los grupos retirados) y de como mucho 20 MB comprimidas y 8 M caracteres descomprimidas. Restaurar reemplaza todas las tablas (salvo las imágenes actuales, que se conservan), vacía `sessions` y `payment_events` y cierra todas las sesiones: cada uno vuelve a entrar con su enlace (los enlaces son los de la copia y solo valen con el mismo `COLEGAS_SECRET`).
+- Desde `/admin` → Copias: crear, descargar (`.json.gz`), restaurar, subir un `.json.gz` y borrar. Se guardan en KV (`BACKUPS`). Automática cada día a las 03:00 de Madrid; se conservan 14 automáticas, 30 manuales y 5 `pre-restore` (la que se crea sola antes de cada restauración). Solo se restauran copias de un esquema compatible (hoy, hechas con 0003 a 0014; las anteriores a 0008, sin VPN, y las anteriores a 0009, sin los grupos retirados) y de como mucho 20 MB comprimidas y 8 M caracteres descomprimidas. Restaurar reemplaza todas las tablas (salvo las imágenes actuales, que se conservan), vacía `sessions` y `payment_events` y cierra todas las sesiones. El email y las passkeys actuales se conservan.
 - D1 Time Travel guarda 7 días en el plan gratuito. Restaurar a un momento: `npx wrangler d1 time-travel restore colegas-app --timestamp=<ISO8601> --config apps/api/wrangler.jsonc`.
 - Copia fuera de Cloudflare (recomendado, p. ej. semanal desde tu homelab con cron):
   ```sh
   npx wrangler d1 export colegas-app --remote --output backup-$(date +%F).sql --config apps/api/wrangler.jsonc
   ```
-  Guárdala junto con `COLEGAS_SECRET`: sin el secreto, la copia no permite entrar a nadie.
+  Guárdala junto con `COLEGAS_SECRET`: sin el secreto no se pueden leer las VPN.
 
-**Enlace de acceso perdido**: un admin lo ve en `/admin` → Usuarios (enlace y QR) y puede regenerarlo. Si quien lo perdió es el único admin:
+**Cuenta sin email, o email perdido**: un admin lo cambia en `/admin` → Usuarios. Si es el único admin:
 ```sh
-COLEGAS_SECRET=$(cat ~/colegas-secret.txt) npm run admin -- reset-key <username> --url https://colegasapp.com
+npm run admin -- set-email <username> <email>
 ```
-Imprime un enlace nuevo y cierra las sesiones de ese usuario.
+Cierra sus sesiones y borra sus passkeys.
 
-**Administradores y cuentas** (sin secreto; añade `--local` para la D1 local):
+**Administradores y cuentas** (añade `--local` para la D1 local):
 ```sh
 npm run admin -- make-admin <username>     # da el rol de admin
 npm run admin -- disable <username>        # desactiva y cierra sus sesiones (no si es el último admin activo)

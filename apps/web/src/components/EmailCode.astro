@@ -1,0 +1,34 @@
+---
+/** Email → código de 6 cifras (regla 27). Lo maneja lib/email-code.ts; como mucho uno por página. */
+interface Props { submit: string }
+const { submit } = Astro.props;
+---
+
+<form id="email-form" class="stack" novalidate>
+  <div class="text-field">
+    <input
+      id="email"
+      class="text-field__input"
+      name="email"
+      type="email"
+      placeholder=" "
+      autocomplete="email"
+      autocapitalize="none"
+      spellcheck="false"
+      maxlength="254"
+      required
+    />
+    <label class="text-field__label" for="email">Email</label>
+    <span class="text-field__supporting"></span>
+  </div>
+  <button id="email-submit" class="btn btn--filled" type="submit" disabled>{submit}</button>
+</form>
+<div id="email-code" class="stack" hidden>
+  <p id="email-code-text" class="body-medium"></p>
+  <div id="email-code-boxes" role="group" aria-label="Código de 6 díxitos"></div>
+  <p id="email-code-message" class="code-message" role="alert"></p>
+  <div class="row">
+    <button id="email-change" class="btn btn--text" type="button">Cambiar o email</button>
+    <button id="email-resend" class="btn btn--text" type="button">Enviar outro código</button>
+  </div>
+</div>

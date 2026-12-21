@@ -1,5 +1,5 @@
 import { createApp } from './app.ts';
-import { deriveKeys, parseSecret, pinHash, toHex } from './crypto.ts';
+import { toHex } from './crypto.ts';
 import type { AppEnv } from './context.ts';
 import type { Kv } from './backup.ts';
 import type { FileStore } from './files.ts';
@@ -7,8 +7,6 @@ import { openTestDb } from './test-d1.ts';
 import type { FetchFn } from './webpush.ts';
 
 export const BASE = 'http://localhost';
-/** PIN de registro de los tests (regla 27): startTestApp lo fija y Client lo añade a /auth/register si el cuerpo no trae `pin`. */
-export const TEST_PIN = '2468';
 
 export type TestEnv = {
   env: AppEnv;
@@ -22,31 +20,33 @@ export type TestEnv = {
   db: ReturnType<typeof openTestDb>;
   kv: MemoryKv;
   files: MemoryFiles;
+  /** Emails enviados, del más antiguo al más reciente. */
+  mails: TestMail[];
 };
+
+export type TestMail = { to: string[]; subject: string; text: string; html: string };
+export const codeOf = (m: TestMail): string => /\d{6}/.exec(m.text)![0];
+export const linkTokenOf = (m: TestMail): string => /#t=([\w-]+)/.exec(m.text)![1]!;
 
 export type TestOptions = {
   vapid?: { publicKey: string; privateKey: string };
   pushFetch?: FetchFn;
   pushTimeoutMs?: number;
-  /** El registro está cerrado por defecto (0005); los tests registran varios usuarios, así que se abre (con TEST_PIN) salvo `false`. */
-  openRegistration?: boolean;
+  mailFetch?: FetchFn;
 };
 
 /** La misma factoría que exporta worker.ts, con reloj inyectado, D1 sobre node:sqlite y ASSETS falso. */
 export function startTestApp(start = '2026-12-15T12:00:00Z', rateLimit = 1000, opts: TestOptions = {}): TestEnv {
   const db = openTestDb();
   const secret = toHex(crypto.getRandomValues(new Uint8Array(32)));
-  // node:sqlite es síncrono por debajo: el UPDATE ya está hecho al volver. El PIN depende de WebCrypto (asíncrono):
-  // cada petición espera a `ready`.
-  let ready: Promise<unknown> = Promise.resolve();
-  if (opts.openRegistration !== false) {
-    void db.prepare("UPDATE settings SET value = '1' WHERE key = 'open_registration'").run();
-    ready = deriveKeys(parseSecret(secret)).then((keys) => pinHash(keys, TEST_PIN))
-      .then((hash) => db.prepare("INSERT INTO settings (key, value) VALUES ('registration_pin', ?)").bind(hash).run());
-  }
   const clock = { now: new Date(start) };
+  const mails: TestMail[] = [];
   const worker = createApp({
     now: () => clock.now, rateLimit,
+    mailFetch: opts.mailFetch ?? (async (req) => {
+      mails.push(await req.json() as TestMail);
+      return Response.json({ id: 'x' });
+    }),
     ...(opts.pushFetch ? { pushFetch: opts.pushFetch } : {}),
     ...(opts.pushTimeoutMs ? { pushTimeoutMs: opts.pushTimeoutMs } : {}),
   });
@@ -58,35 +58,68 @@ export function startTestApp(start = '2026-12-15T12:00:00Z', rateLimit = 1000, o
     FILES: files,
     ASSETS: { fetch: async (req) => new Response(`asset ${new URL(req.url).pathname}`, { headers: { 'content-type': 'text/html' } }) },
     COLEGAS_SECRET: secret,
+    RESEND_API_KEY: 're_test',
+    MAIL_FROM: 'Colegas <acceso@example.com>',
   };
   if (opts.vapid) {
     env.VAPID_PUBLIC_KEY = opts.vapid.publicKey;
     env.VAPID_PRIVATE_KEY = opts.vapid.privateKey;
     env.VAPID_SUBJECT = 'mailto:test@example.com';
   }
+  const people: People = new Map();
   const waiting: Promise<unknown>[] = [];
   const exec = { waitUntil: (p: Promise<unknown>) => void waiting.push(p) };
-  const fetch = async (req: Request) => {
-    await ready;
-    return worker.fetch(req, env, exec);
-  };
+  const fetch = (req: Request) => worker.fetch(req, env, exec);
   const flush = async () => {
     while (waiting.length > 0) await waiting.shift();
   };
   return {
-    env, clock, db, kv, files, flush,
-    client: () => new Client(fetch),
+    env, clock, db, kv, files, mails, flush,
+    client: () => new Client(fetch, mails, people),
     cron: () => worker.scheduled({}, env, exec).then(flush),
     close: () => db.close(),
   };
 }
 
+/** Quién es cada id y con qué cliente entró por última vez. */
+type People = Map<number, { username: string; client: Client }>;
+
 /** Cliente con su propia cookie de sesión que llama directamente a worker.fetch. */
 export class Client {
   #fetch: (req: Request) => Promise<Response>;
+  #mails: TestMail[];
+  #people: People;
   cookie = '';
-  constructor(fetch: (req: Request) => Promise<Response>) {
+  constructor(fetch: (req: Request) => Promise<Response>, mails: TestMail[], people: People) {
     this.#fetch = fetch;
+    this.#mails = mails;
+    this.#people = people;
+  }
+
+  /**
+   * Crea o edita un producto y hace que los invitados acepten (regla 35), para los tests que parten de participantes ya
+   * dentro. Devuelve la respuesta con el detalle final. Los tests de invitaciones usan post/patch.
+   */
+  async saveProduct(method: 'POST' | 'PATCH', path: string, body: { shares?: unknown[] } & Record<string, unknown>) {
+    const shares = (body.shares as { userId: number }[] | undefined)?.map((s) => ({ username: this.#people.get(s.userId)?.username, ...s }));
+    const r = await this.req(method, path, { ...body, shares });
+    if (r.status >= 400) return r;
+    for (const i of r.json.invited as { id: number; user: { id: number } }[]) {
+      const a = await this.#people.get(i.user.id)!.client.post(`/api/invitations/${i.id}/accept`);
+      if (a.status !== 200) throw new Error(`accept: ${a.status} ${JSON.stringify(a.json)}`);
+    }
+    return { ...r, json: (await this.get(`/api/products/${r.json.id}`)).json };
+  }
+
+  /** Invita a un calendario o bote y acepta cada uno. */
+  async addMembers(path: string, ...ids: number[]): Promise<void> {
+    for (const id of ids) {
+      const { username, client } = this.#people.get(id)!;
+      const r = await this.post(`${path}/members`, { username });
+      if (r.status !== 201) throw new Error(`invite: ${r.status} ${JSON.stringify(r.json)}`);
+      const invite = r.json.invited.find((i: { user: { id: number } }) => i.user.id === id);
+      await client.post(`/api/invitations/${invite.id}/accept`);
+    }
   }
 
   async req(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number; json: any; res: Response }> {
@@ -98,7 +131,6 @@ export class Client {
       payload = body;
     } else if (body !== undefined || method === 'POST' || method === 'PATCH' || method === 'PUT') {
       h['content-type'] ??= 'application/json';
-      if (path === '/api/auth/register' && typeof body === 'object' && body !== null && !('pin' in body)) body = { ...body, pin: TEST_PIN };
       if (body !== undefined) payload = typeof body === 'string' ? body : JSON.stringify(body);
     }
     const res = await this.#fetch(new Request(BASE + path, { method, headers: h, body: payload }));
@@ -109,6 +141,8 @@ export class Client {
     }
     const text = await res.text();
     const json = res.headers.get('content-type')?.includes('json') && text ? JSON.parse(text) : text;
+    const user = json?.user;
+    if (res.ok && user && (path === '/api/auth/register' || path === '/api/auth/email/verify')) this.#people.set(user.id, { username: user.username, client: this });
     return { status: res.status, json, res };
   }
 
@@ -123,10 +157,24 @@ export class Client {
   put = (path: string, body?: unknown) => this.req('PUT', path, body);
   del = (path: string) => this.req('DELETE', path);
 
-  async register(username: string): Promise<{ id: number; key: string }> {
-    const r = await this.post('/api/auth/register', { username });
+  /** Verifica `email` desde una IP propia y devuelve la respuesta de /auth/email/verify. */
+  async verifyEmail(email: string) {
+    const headers = { 'cf-connecting-ip': `test-${crypto.randomUUID()}` };
+    const start = await this.req('POST', '/api/auth/email/start', { email }, headers);
+    if (start.status !== 200) return start;
+    return this.req('POST', '/api/auth/email/verify', { challenge: start.json.challenge, code: codeOf(this.#mails.at(-1)!) }, headers);
+  }
+
+  async signUp(username: string, email = `${crypto.randomUUID()}@example.com`) {
+    const v = await this.verifyEmail(email);
+    return v.status === 200 ? this.post('/api/auth/register', { username, ticket: v.json.ticket }) : v;
+  }
+
+  /** Cuenta nueva con sesión abierta. */
+  async register(username: string, email = `${username.toLowerCase()}@example.com`): Promise<{ id: number; email: string }> {
+    const r = await this.signUp(username, email);
     if (r.status !== 201) throw new Error(`register ${username}: ${r.status} ${JSON.stringify(r.json)}`);
-    return { id: r.json.user.id, key: new URL(r.json.accessLink).hash.replace('#k=', '') };
+    return { id: r.json.user.id, email };
   }
 }
 
@@ -142,7 +190,7 @@ export function fakeWebp(size = 64): Uint8Array {
 
 /** Workers KV en memoria: get/put/delete/list con metadata, en orden de clave y paginado como KV. */
 export class MemoryKv implements Kv {
-  store = new Map<string, { value: Uint8Array; metadata: unknown }>();
+  store = new Map<string, { value: Uint8Array; metadata: unknown; expirationTtl: number | undefined }>();
   pageSize: number;
   constructor(pageSize = 1000) {
     this.pageSize = pageSize;
@@ -153,8 +201,8 @@ export class MemoryKv implements Kv {
     return e ? e.value.slice().buffer : null;
   }
 
-  async put(key: string, value: Uint8Array, options?: { metadata?: unknown }): Promise<void> {
-    this.store.set(key, { value: new Uint8Array(value), metadata: options?.metadata });
+  async put(key: string, value: Uint8Array, options?: { metadata?: unknown; expirationTtl?: number }): Promise<void> {
+    this.store.set(key, { value: new Uint8Array(value), metadata: options?.metadata, expirationTtl: options?.expirationTtl });
   }
 
   async delete(key: string): Promise<void> {

@@ -28,6 +28,7 @@ import {
 } from '@colegas/shared';
 import { initPurgeDialog, purgeProduct, unarchiveProduct } from '../lib/archived.ts';
 import { iconSvg } from '../lib/icons.ts';
+import { pendingInviteItem } from '../lib/invitations.ts';
 import {
   $,
   api,
@@ -129,7 +130,9 @@ function renderHeader(): void {
 function renderShares(): void {
   const container = $('#shares');
   container.replaceChildren(...product.shares.map(shareCard));
-  $('#no-shares').hidden = product.shares.length > 0 || !canManage();
+  $('#no-shares').hidden = product.shares.length + product.invited.length > 0 || !canManage();
+  $('#invited-block').hidden = product.invited.length === 0;
+  $('#invited-list').replaceChildren(...product.invited.map((i) => pendingInviteItem(i, reload, `Pendente de aceptar · ${formatCents(i.monthlyCents)}/mes`)));
 }
 
 /** El propietario o un admin (reglas 19 y 36). La API ya debería marcar isOwner para admins; isAdmin es el respaldo. */

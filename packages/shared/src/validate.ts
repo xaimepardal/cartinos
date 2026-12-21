@@ -11,8 +11,6 @@ export const MAX_SHARES = 50;
 /** Regla 23: meses por petición de cargos atrasados y antigüedad máxima del primero (respecto al mes en curso). */
 export const MAX_BACKFILL_MONTHS = 36;
 export const MAX_BACKFILL_AGE_MONTHS = 120;
-/** Regla 27: PIN de registro. */
-export const PIN_RE = /^\d{4}$/;
 
 export type ValidationError = { field: string; code: string; message: string };
 
@@ -101,7 +99,7 @@ export function validateProductInput(
       name,
       monthlyCostCents: cost as number,
       billingDay: billingDay as number,
-      shares: shares.map(({ userId, kind, value }) => ({ userId, kind, value })),
+      shares: shares.map(({ userId, username, kind, value }) => ({ userId, kind, value, ...(typeof username === 'string' ? { username } : {}) })),
       ...(priceFrom !== undefined ? { priceFrom } : {}),
     },
   };
@@ -155,11 +153,12 @@ export function validateChargeAmount(raw: unknown): ValidationError | null {
   return null;
 }
 
-/** Regla 27: PIN de 4 dígitos (formato; sin PIN lo decide el servidor: 403 pin_required). Ningún error de formato cuenta como fallo. */
-export const isPinMissing = (raw: unknown): boolean => raw === undefined || raw === null || raw === '';
-export function validatePin(raw: unknown): ValidationError | null {
-  if (isPinMissing(raw)) return { field: 'pin', code: 'pin_required', message: 'Fai falta o PIN de rexistro.' };
-  if (typeof raw !== 'string' || !PIN_RE.test(raw)) return { field: 'pin', code: 'invalid_pin_format', message: 'O PIN son 4 díxitos.' };
+/** Regla 27. La validación de verdad es recibir el código. */
+export const normalizeEmail = (raw: string): string => raw.trim().toLowerCase();
+export function validateEmail(raw: unknown): ValidationError | null {
+  if (typeof raw !== 'string' || raw.length > 254 || !/^[^\s@<>",;:\\]+@[^\s@<>",;:\\.]+(\.[^\s@<>",;:\\.]+)+$/.test(normalizeEmail(raw))) {
+    return { field: 'email', code: 'invalid_email', message: 'Escribe un email válido.' };
+  }
   return null;
 }
 

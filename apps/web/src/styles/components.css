@@ -1383,53 +1383,55 @@ textarea.text-field__input {
 .theme-toggle[data-mode='dark'] .icon:first-child { display: none; }
 .theme-toggle[data-mode='dark'] .icon:last-child { display: inline; }
 
-/* ---- PIN de 4 casillas (regla 27) ---- */
+/* ---- Código de 6 casillas (regla 27) ---- */
 
-.pin {
+.code {
   display: flex;
   justify-content: center;
-  gap: 12px;
+  gap: 8px;
 }
 
-.pin__digit {
-  width: 56px;
-  height: 64px;
+.code__digit {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 52px;
+  height: 60px;
   padding: 0;
   border: 1px solid var(--md-sys-color-outline);
   border-radius: var(--md-sys-shape-corner-medium);
   background: var(--md-sys-color-surface-container-highest);
   color: var(--md-sys-color-on-surface);
-  font: var(--md-sys-typescale-display-small);
+  font: var(--md-sys-typescale-headline-small);
   text-align: center;
   caret-color: var(--md-sys-color-primary);
   transition: border-color var(--md-sys-motion-duration-short) linear;
 }
 
-.pin__digit:hover {
+.code__digit:hover {
   border-color: var(--md-sys-color-on-surface);
 }
 
-.pin__digit:focus-visible,
-.pin__digit:focus {
+.code__digit:focus-visible,
+.code__digit:focus {
   outline: 3px solid var(--md-sys-color-primary);
   outline-offset: 1px;
   border-color: var(--md-sys-color-primary);
 }
 
-.pin__digit:disabled {
+.code__digit:disabled {
   opacity: 0.5;
 }
 
-.pin--error .pin__digit {
+.code--error .code__digit {
   border-color: var(--md-sys-color-error);
   border-width: 2px;
 }
 
-.pin--shake {
-  animation: pin-shake 400ms var(--md-sys-motion-easing-standard);
+.code--shake {
+  animation: code-shake 400ms var(--md-sys-motion-easing-standard);
 }
 
-@keyframes pin-shake {
+@keyframes code-shake {
   0%, 100% { transform: translateX(0); }
   20% { transform: translateX(-10px); }
   40% { transform: translateX(10px); }
@@ -1438,34 +1440,18 @@ textarea.text-field__input {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pin--shake { animation: none; }
+  .code--shake { animation: none; }
 }
 
-.pin-message {
+.code-message {
   min-height: 1.25rem;
   font: var(--md-sys-typescale-body-medium);
   color: var(--md-sys-color-error);
   text-align: center;
 }
 
-.pin-message--locked {
-  color: var(--md-sys-color-on-error-container);
-  background: var(--md-sys-color-error-container);
-  padding: 12px 16px;
-  border-radius: var(--md-sys-shape-corner-medium);
-  text-align: start;
-}
-
-.pin-status {
-  font: var(--md-sys-typescale-title-small);
-}
-
-.pin-settings__actions {
+.row--end {
   justify-content: flex-end;
-}
-
-.settings-hint {
-  color: var(--md-sys-color-error);
 }
 
 /* ---- Detalle: deuda por meses (reglas 23 y 28) ---- */

@@ -77,8 +77,10 @@ colegas-app/
 │     ├─ model.ts        Filas, USER_COLS, isWebp, nextVersion
 │     ├─ images.ts       Lectura WebP (≤100 KB) y respuesta con ETag
 │     ├─ http.ts         Router, errores, lectura de cuerpos, cookies
-│     ├─ auth.ts         Registro (con PIN y bloqueo, regla 27), canje de clave, sesiones, rate limit
-│     ├─ crypto.ts       HKDF (subclaves: enlace enc/mac y PIN), HMAC, AES-GCM, SHA-256 (WebCrypto)
+│     ├─ auth.ts         Registro, sesiones, rate limit
+│     ├─ email-login.ts · mail.ts · passkeys.ts   Acceso con email (Resend) y passkeys (regla 27)
+│     ├─ account.ts      Eliminar la cuenta (regla 34)
+│     ├─ crypto.ts       HKDF (subclaves: códigos de acceso y VPN), HMAC, AES-GCM, SHA-256 (WebCrypto)
 │     ├─ ledger.ts       Sincronización perezosa de cargos (precio por tramos), saldos y vistas
 │     ├─ notify.ts       Inserción de avisos en el historial
 │     ├─ push.ts         Entrega de push con presupuesto de subpeticiones
@@ -87,7 +89,7 @@ colegas-app/
 │     ├─ cron.ts         Tarea programada (cada 5 min)
 │     ├─ backup.ts       Copias en KV
 │     └─ routes/         users (+ /me/summary), products (+ unarchive/purge), charges (+ correcciones y atrasados),
-│                        notifications, admin (+ ajustes del PIN y avisos), vpn (regla 29)
+│                        notifications, admin (+ ajustes y avisos), vpn (regla 29)
 ├─ apps/web/             Astro estático
 │  ├─ src/pages/         Una página por pantalla
 │  ├─ src/scripts/       Lógica de cada página (TS)
@@ -197,7 +199,7 @@ Principios:
 - **Sin estado en memoria que importe.** Cada petición crea su `Ctx`. Lo único por isolate es la caché de claves derivadas, la de claves VAPID importadas y el rate limit (best-effort).
 - **D1 es asíncrono y sin transacciones interactivas.** Toda escritura que toca varias tablas va en un único `db.batch()`, que es atómico. Las lecturas de validación van antes del batch.
 - **Límites del plan gratuito.** Como máximo 50 consultas y 50 subpeticiones por invocación. La API usa unas 8 consultas en el peor caso, y el push tiene un presupuesto de 40 `fetch`. Sin N+1: las listas viajan como JSON a `json_each` y los agregados (saldos, "desde cuándo", resumen) se calculan con `GROUP BY` o subconsultas en el mismo batch.
-- **Atomicidad.** Las decisiones que dependen del estado (PIN de registro, purgar, desarchivar, corregir un cargo) se repiten como condición en SQL dentro del batch, no solo en la lectura previa.
+- **Atomicidad.** Las decisiones que dependen del estado (límites de email, purgar, desarchivar, corregir un cargo) se repiten como condición en SQL dentro del batch, no solo en la lectura previa.
 - **Reloj inyectable** (`createApp({ now })`) para que los tests simulen meses.
 
 ## Frontend
@@ -211,7 +213,7 @@ flowchart TB
     N["/notificaciones"]
     PF["/perfil"]
     A["/admin"]
-    AC["/acceso#k="]
+    AC["/acceso#t="]
   end
   P --> S["scripts/*.ts"]
   S --> LIB["lib/api.ts · lib/ui.ts · lib/products.ts · lib/user-search.ts"]
@@ -234,6 +236,6 @@ Un único cron cada 5 minutos (`*/5 * * * *`, en UTC) que decide qué hacer seg�
 | Avisos de día de pago | A partir de las 08:00 de Madrid | Avisa a cada participante con el cargo del mes sin pagar y lo marca como avisado. |
 | Avisos de pagos | Siempre | Agrupa la cola `payment_events` por destinatario y actor; si el último evento del grupo tiene ≥ 5 min, crea un aviso y borra los eventos (regla 16). |
 | Avisos de pagos (límite) | Siempre | Un grupo cuyo primer evento tiene > 30 min se envía aunque siga habiendo cambios. |
-| Purgas | Primer pase de cada hora (minuto < 5 UTC) | Borra sesiones sin uso en 180 días, avisos leídos de más de 180 días y los que pasen de 500 por usuario. |
+| Purgas | Primer pase de cada hora (minuto < 5 UTC) | Borra sesiones sin uso en 400 días, códigos de acceso de más de 24 h, avisos leídos de más de 180 días y los que pasen de 500 por usuario. |
 | Push pendientes | Siempre | Libera las reclamaciones de más de 15 min (invocaciones que murieron), envía los avisos nuevos y reintenta los de las últimas 48 h, hasta 40 envíos con 10 s de tiempo máximo cada uno. |
 | Copia automática | En la hora de las 03:00 de Madrid, una al día | Guarda una copia en KV y aplica la retención. Corre en paralelo e independiente del resto: si el envío se cuelga o falla, la copia se hace igual. |

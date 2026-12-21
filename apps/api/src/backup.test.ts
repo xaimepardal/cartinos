@@ -10,16 +10,11 @@ import { fakeWebp, startTestApp, type Client, type TestEnv } from './test-helper
 let env: TestEnv;
 let admin: Client, ana: Client;
 let ids: { admin: number; ana: number };
-let adminKey: string;
-
-const keyOf = (link: string) => new URL(link).hash.slice(3);
 
 beforeEach(async () => {
   env = startTestApp('2026-12-15T12:00:00Z');
   [admin, ana] = [env.client(), env.client()];
-  const root = await admin.register('root');
-  ids = { admin: root.id, ana: (await ana.register('ana')).id };
-  adminKey = root.key;
+  ids = { admin: (await admin.register('root')).id, ana: (await ana.register('ana')).id };
 });
 afterEach(() => env.close());
 
@@ -45,7 +40,7 @@ const upload = (c: Client, data: Uint8Array) => c.req('POST', '/api/admin/backup
 
 async function relogin(): Promise<void> {
   admin = env.client();
-  assert.equal((await admin.post('/api/auth/key', { key: adminKey })).status, 200);
+  assert.equal((await admin.verifyEmail('root@example.com')).status, 200);
 }
 
 test('TABLES y SCHEMA_MIGRATION coinciden con las migraciones', () => {
@@ -54,8 +49,7 @@ test('TABLES y SCHEMA_MIGRATION coinciden con las migraciones', () => {
   const db = new DatabaseSync(':memory:');
   for (const f of files) db.exec(readFileSync(join(MIGRATIONS, f), 'utf8'));
   const all = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[]).map((r) => r.name);
-  // Fuera de la copia solo sessions y la cola de avisos de pagos (payment_events), de forma explícita.
-  assert.deepEqual([...NOT_BACKED_UP].sort(), ['payment_events', 'sessions']);
+  assert.deepEqual([...NOT_BACKED_UP].sort(), ['login_codes', 'passkey_challenges', 'payment_events', 'sessions']);
   for (const t of NOT_BACKED_UP) assert.ok(all.includes(t), t);
   const excluded: readonly string[] = [...NOT_BACKED_UP, ...BACKUP_METADATA_TABLES];
   for (const t of BACKUP_METADATA_TABLES) assert.ok(all.includes(t), t);
@@ -90,7 +84,7 @@ test('crear, listar, descargar y borrar; no admin 403', async () => {
   assert.equal(info.kind, 'manual');
   assert.equal(info.createdAt, '2026-12-15T12:00:00.000Z');
   assert.ok(info.sizeBytes > 0);
-  assert.equal(info.rows, 4, '2 usuarios + open_registration + registration_pin');
+  assert.equal(info.rows, 2, '2 usuarios');
   assert.deepEqual(await list(), [info]);
 
   const res = await admin.raw('GET', `/api/admin/backups/${info.id}/download`);
@@ -102,7 +96,6 @@ test('crear, listar, descargar y borrar; no admin 403', async () => {
   const file = await gunzipJson(data);
   assert.deepEqual([file.format, file.version, file.migration, file.createdAt], ['colegas-backup', 1, SCHEMA_MIGRATION, info.createdAt]);
   assert.ok(!('sessions' in file.tables));
-  assert.match(file.tables.users[0].access_key_enc, /^[A-Za-z0-9+/]+=*$/, 'BLOB en base64');
 
   for (const [method, path] of [['GET', '/api/admin/backups'], ['POST', '/api/admin/backups'], ['GET', `/api/admin/backups/${info.id}/download`],
     ['DELETE', `/api/admin/backups/${info.id}`], ['POST', `/api/admin/backups/${info.id}/restore`]] as const) {
@@ -120,7 +113,7 @@ test('crear, listar, descargar y borrar; no admin 403', async () => {
 
 test('ida y vuelta: copia → cambios → restaurar deja los datos iguales, conserva las imágenes actuales y cierra sesiones', async () => {
   await admin.put('/api/me/avatar', fakeWebp(300));
-  const p = (await ana.post('/api/products', {
+  const p = (await ana.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.admin, kind: 'fixed', value: 400 }],
   })).json;
   await ana.put(`/api/products/${p.id}/image`, fakeWebp(200));
@@ -159,7 +152,7 @@ test('ida y vuelta: copia → cambios → restaurar deja los datos iguales, cons
 test('subir un .json.gz descargado; incompatible_backup e invalid_backup', async () => {
   const backup: BackupInfo = (await admin.post('/api/admin/backups')).json;
   const data = await download(backup.id);
-  await admin.post('/api/admin/users', { username: 'despues' });
+  await admin.post('/api/admin/users', { username: 'despues', email: 'despues@example.com' });
   assert.equal((await upload(admin, data)).status, 204);
   assert.deepEqual((await env.db.prepare('SELECT username FROM users ORDER BY id').all<{ username: string }>()).results.map((u) => u.username), ['root', 'ana']);
   await relogin();
@@ -172,7 +165,7 @@ test('subir un .json.gz descargado; incompatible_backup e invalid_backup', async
     [{ tables: { ...file.tables, extra: [] } }, 'incompatible_backup'],
     [{ tables: { ...file.tables, groups: [] } }, 'incompatible_backup'],
     [{ tables: { ...file.tables, users: [{ id: 1 }] } }, 'invalid_backup'],
-    [{ tables: { ...file.tables, users: [{ ...file.tables.users[0], access_key_enc: '%%%' }] } }, 'invalid_backup'],
+    [{ tables: { ...file.tables, passkeys: [{ public_key: '%%%' }] } }, 'invalid_backup'],
   ] as const) {
     const r = await upload(admin, await gzip(JSON.stringify({ ...file, ...patch })));
     assert.equal(r.status, 400, JSON.stringify(patch));
@@ -182,13 +175,14 @@ test('subir un .json.gz descargado; incompatible_backup e invalid_backup', async
 
   // Una copia de 0003–0005 (sin product_prices ni product_pauses) se restaura: cada producto recibe su tramo inicial.
   // La cola de avisos de pagos se vacía al restaurar.
-  const p = (await admin.post('/api/products', {
+  assert.equal((await ana.verifyEmail('ana@example.com')).status, 200);
+  const p = (await admin.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.ana, kind: 'fixed', value: 400 }],
   })).json;
   assert.equal((await admin.post(`/api/charges/${p.shares[0].unpaid[0].id}/pay`)).status, 200);
   const queued = () => env.db.prepare('SELECT count(*) AS n FROM payment_events').first<{ n: number }>().then((r) => r!.n);
   assert.equal(await queued(), 1);
-  const { product_prices: _pp, product_pauses: _pz, vpn_configs: _vpn, ...legacyTables } = file.tables;
+  const { product_prices: _pp, product_pauses: _pz, ...legacyTables } = file.tables;
   // Los grupos (retirados en 0009) se ignoran.
   const legacy = { ...legacyTables, groups: [{ id: 3, owner_id: ids.ana, name: 'Piso', created_at: 'x' }],
     group_members: [{ group_id: 3, user_id: ids.ana, added_at: 'x' }],
@@ -208,7 +202,7 @@ test('subir un .json.gz descargado; incompatible_backup e invalid_backup', async
 });
 
 test('copias 0003–0008 con grupos: se restauran sin las tablas, la columna ni los avisos de grupo', async () => {
-  const p = (await ana.post('/api/products', {
+  const p = (await ana.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.admin, kind: 'fixed', value: 400 }],
   })).json;
   const before = await snapshot();
@@ -217,12 +211,12 @@ test('copias 0003–0008 con grupos: se restauran sin las tablas, la columna ni 
   const notice = (id: number, kind: string, url: string) =>
     ({ id, user_id: ids.admin, kind, title: 't', body: 'b', url, created_at: '2026-12-01T00:00:00.000Z', read_at: null, pushed_at: null });
   const groupNotices = [notice(900, 'group_added', '/group?id=3'), notice(901, 'group_removed', '/groups'), notice(902, 'share_added', '/group?id=3')];
-  const { vpn_configs: _vpn, ...noVpn } = file.tables;
   const withGroups = (migration: string) => ({
     ...file,
     migration,
     tables: {
-      ...(migration < '0008' ? noVpn : file.tables),
+      ...file.tables,
+      ...(migration === '0008' && { vpn_configs: [{ user_id: ids.ana }] }),
       groups: [{ id: 3, owner_id: ids.ana, name: 'Piso', created_at: '2026-11-01T00:00:00.000Z' }],
       group_members: [{ group_id: 3, user_id: ids.ana, added_at: 'x' }, { group_id: 3, user_id: ids.admin, added_at: 'x' }],
       products: file.tables.products.map((r: Record<string, unknown>) => ({ ...r, group_id: 3 })),
@@ -234,7 +228,7 @@ test('copias 0003–0008 con grupos: se restauran sin las tablas, la columna ni 
     assert.equal(r.status, 204, `${migration}: ${JSON.stringify(r.json)}`);
     await relogin();
     const after = await snapshot();
-    // 0006–0007 no traen VPN; aquí no hay, así que todo queda igual que antes de la copia.
+    // La VPN por usuario de 0008 se descarta: todo queda igual que antes de la copia.
     assert.deepEqual(after, before, migration);
     assert.equal((await admin.get(`/api/products/${p.id}`)).json.name, 'Netflix');
   }
@@ -244,7 +238,7 @@ test('copias 0003–0008 con grupos: se restauran sin las tablas, la columna ni 
 
 test('regla 31: lo pagado y el saldo a favor van en la copia; las copias 0003–0009 quedan con pagado = importe y saldo 0', async () => {
   // ana es propietaria; root (admin) participa con 4 €, debe noviembre (atrasado), paga diciembre y adelanta por importe.
-  const p = (await ana.post('/api/products', {
+  const p = (await ana.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.admin, kind: 'fixed', value: 400 }],
   })).json;
   const share = p.shares[0].id;
@@ -337,31 +331,28 @@ test('sin binding BACKUPS: 503', async () => {
   await env.cron();
 });
 
-test('historial de precios y PIN van en la copia; el estado del bloqueo del PIN no (y se conserva al restaurar)', async () => {
-  const p = (await ana.post('/api/products', {
+test('historial de precios, emails y passkeys van en la copia; los códigos de acceso no', async () => {
+  const p = (await ana.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.admin, kind: 'fixed', value: 400 }],
   })).json;
-  await ana.patch(`/api/products/${p.id}`, {
+  await ana.saveProduct('PATCH', `/api/products/${p.id}`, {
     name: 'Netflix', monthlyCostCents: 1500, priceFrom: '2027-03', billingDay: 15, shares: [{ userId: ids.admin, kind: 'fixed', value: 400 }],
   });
-  for (let i = 0; i < 3; i++) await env.client().post('/api/auth/register', { username: 'intruso', pin: '0000' });
-  const locked = (await admin.get('/api/admin/settings')).json.registrationLockedUntil;
-  assert.ok(locked);
+  await env.db.prepare("UPDATE users SET email = 'ana@example.com' WHERE id = ?").bind(ids.ana).run();
+  await env.db.prepare("INSERT INTO passkeys (user_id, credential_id, public_key, alg, name, created_at) VALUES (?, 'cred', x'0102ff', -7, 'Móbil', 'x')").bind(ids.ana).run();
+  const passkeys = async () => (await env.db.prepare('SELECT * FROM passkeys').all()).results;
+  const before = await passkeys();
   const backup: BackupInfo = (await admin.post('/api/admin/backups')).json;
   const file = await gunzipJson(await download(backup.id));
   assert.deepEqual(file.tables.product_prices, [
     { product_id: p.id, from_period: '2026-12', monthly_cost_cents: 1200 }, { product_id: p.id, from_period: '2027-03', monthly_cost_cents: 1500 }]);
-  assert.deepEqual(file.tables.settings.map((r: { key: string }) => r.key).sort(), ['open_registration', 'registration_pin']);
+  for (const t of ['sessions', 'login_codes', 'passkey_challenges']) assert.ok(!(t in file.tables), t);
 
-  await admin.patch('/api/admin/settings', { registrationPin: '9999' });
   assert.equal((await admin.post(`/api/admin/backups/${backup.id}/restore`)).status, 204);
   await relogin();
-  assert.equal((await admin.get('/api/admin/settings')).json.registrationLockedUntil, locked, 'el bloqueo no se pierde al restaurar');
   assert.deepEqual((await admin.get(`/api/products/${p.id}`)).json.prices.map((x: { from: string }) => x.from), ['2026-12', '2027-03']);
-  // El PIN restaurado es el de la copia (TEST_PIN), no el 9999.
-  await admin.patch('/api/admin/settings', { unlockRegistration: true });
-  assert.equal((await env.client().post('/api/auth/register', { username: 'nueva', pin: '9999' })).json.error.code, 'invalid_pin');
-  assert.equal((await env.client().post('/api/auth/register', { username: 'nueva' })).status, 201);
+  assert.deepEqual(await passkeys(), before);
+  assert.equal((await env.client().verifyEmail('ana@example.com')).json.user.username, 'ana');
 });
 
 test('0006 crea el tramo inicial de cada producto existente', () => {
