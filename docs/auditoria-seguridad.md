@@ -106,7 +106,7 @@ En cada hallazgo, **Antes** es el resultado de la prueba de concepto contra `f73
 
 - **Dónde:** `routes/notifications.ts` (`parseEndpoint` solo exigía `https:`) y `webpush.ts` (`sendPush`).
 - **Problema:** cualquier usuario podía registrar como endpoint una URL `https` arbitraria: IPs privadas, hosts internos, webhooks de terceros con token en la query o la propia app. Cada aviso dirigido a él hacía que el Worker enviara un POST (siguiendo redirecciones) con `Authorization: vapid …`.
-- **Antes:** el Worker hizo `POST https://127.0.0.1/admin/reset`, `https://10.0.0.1:8443/x`, `https://api.example-internal.corp/hook?token=1` y `https://cartinos.example.workers.dev/api/auth/logout`.
+- **Antes:** el Worker hizo `POST https://127.0.0.1/admin/reset`, `https://10.0.0.1:8443/x`, `https://api.example-internal.corp/hook?token=1` y `https://colegas-app.example.workers.dev/api/auth/logout`.
 - **Corrección:** `isAllowedPushEndpoint` en `webpush.ts`.
   - Admite solo `https`, puerto 443, sin credenciales en la URL y sin IP literal (IPv4 en cualquier notación que normalice el parser, o IPv6).
   - Hosts: `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.push.services.mozilla.com`, `web.push.apple.com`, `*.push.apple.com` y `*.notify.windows.com`.
@@ -227,10 +227,10 @@ En cada hallazgo, **Antes** es el resultado de la prueba de concepto contra `f73
 ### Informativas
 
 - **I1 · CSRF sin `Origin` · Corregido.** Se rechazan las mutaciones con `Sec-Fetch-Site: cross-site` (403 `bad_origin`), además de la comprobación de `Origin`. Test `I1/P12`.
-- **I2 · Cookie sin prefijo `__Host-` · Aceptado.** En `*.workers.dev` cada subdominio es un sitio distinto (está en la Public Suffix List), así que no cabe cookie tossing. Con un dominio propio compartido con subdominios de terceros convendría `__Host-cartinos_session`.
+- **I2 · Cookie sin prefijo `__Host-` · Aceptado.** En `*.workers.dev` cada subdominio es un sitio distinto (está en la Public Suffix List), así que no cabe cookie tossing. Con un dominio propio compartido con subdominios de terceros convendría `__Host-colegas_session`.
 - **I3 · AES-GCM de la clave sin AAD · Aceptado.** Intercambiar blobs entre usuarios exige escribir en D1, y quien puede eso ya controla todo.
 - **I4 · El 500 de configuración revelaba qué faltaba · Corregido.** Ahora responde "Error de configuración del servidor." y el detalle va al log. Test en `auth.test.ts`.
-- **I5 · `docs/cloudflare.md` generaba el secreto en la raíz del repo · Corregido.** Ahora se guarda en `~/cartinos-secret.txt`, y `.gitignore` incluye `cartinos-secret.txt` y `*.secret.txt`.
+- **I5 · `docs/cloudflare.md` generaba el secreto en la raíz del repo · Corregido.** Ahora se guarda en `~/colegas-secret.txt`, y `.gitignore` incluye `colegas-secret.txt` y `*.secret.txt`.
 - **I6 · CI sin `permissions` · Corregido.** Se añade `permissions: contents: read`. Las acciones siguen fijadas por tag (`@v6`), no por SHA (aceptado).
 - **I7 · Avatares de usuarios desactivados · Corregido.** Siguen visibles para cualquier usuario con sesión, pero los de desactivados dan 404. Test `I7`.
 - **I8 · Restaurar no valida reglas de negocio · Aceptado.** Solo el admin restaura, las CHECK del esquema siguen vigentes y se documenta que solo deben restaurarse copias de origen fiable.
@@ -278,7 +278,7 @@ Esto ya estaba bien antes de la auditoría y lo cubren tests:
   - la API lleva `no-store` y CSP `default-src 'none'`.
 - **Copias:** solo admin, protegidas contra CSRF, con id numérico (no se pueden inyectar claves de KV), nombre de archivo derivado del id, restauración atómica con copia previa y sesiones cerradas al terminar.
 - **Secretos:**
-  - ni `.dev.vars` ni secretos en el historial (el `.env.example` borrado tenía `CARTINOS_SECRET=` vacío);
+  - ni `.dev.vars` ni secretos en el historial (el `.env.example` borrado tenía `COLEGAS_SECRET=` vacío);
   - `dist/`, `.wrangler/` y `.astro/` están ignorados;
   - los errores 500 son genéricos.
 - **`/acceso`:** la clave va en el fragmento y se borra antes de canjear; `no-referrer`; tras el canje siempre va a `/` (no hay open redirect).
@@ -299,7 +299,7 @@ Esto ya estaba bien antes de la auditoría y lo cubren tests:
 | H10 | `H10: alternar pagar/desmarcar…`, `H10: el cron purga avisos…` | 400 eventos sin consumir | ≤ 4 en cola; 500 avisos por usuario; leídos antiguos purgados |
 | H11 | `H11: el endpoint de otro…` | Reasignado a otro usuario | 409 `subscription_conflict` |
 | I1 | `I1/P12: CSRF…` | `Sec-Fetch-Site: cross-site` aceptado | 403 `bad_origin` |
-| I4 | `auth.test.ts`: `… → 500 genérico` | Mensaje con "CARTINOS_SECRET no está definido" | "Error de configuración del servidor." |
+| I4 | `auth.test.ts`: `… → 500 genérico` | Mensaje con "COLEGAS_SECRET no está definido" | "Error de configuración del servidor." |
 | I7 | `I7: avatares…` | Avatar de desactivado visible | 404 |
 | P10 | `P10: una imagen políglota…` | Correcto | Correcto |
 | P12 | Incluido en `I1/P12` | Correcto | Correcto |
