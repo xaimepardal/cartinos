@@ -25,7 +25,7 @@ const username = normalizeUsername(rawUsername);
 function d1(sql: string): Record<string, unknown>[] {
   const out = execFileSync(
     'npx',
-    ['wrangler', 'd1', 'execute', 'colegas-app', values.local ? '--local' : '--remote', '--config', 'apps/api/wrangler.jsonc', '--json', '--command', sql],
+    ['wrangler', 'd1', 'execute', 'colegas-app-eu', values.local ? '--local' : '--remote', '--config', 'apps/api/wrangler.jsonc', '--json', '--command', sql],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
   );
   return (JSON.parse(out) as { results: Record<string, unknown>[] }[]).flatMap((r) => r.results);

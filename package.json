@@ -12,9 +12,9 @@
   "scripts": {
     "dev": "node scripts/dev.ts",
     "build": "npm run build -w @colegas/web",
-    "deploy": "npm run build && wrangler deploy --config apps/api/wrangler.jsonc",
-    "db:migrate:local": "wrangler d1 migrations apply colegas-app --local --config apps/api/wrangler.jsonc",
-    "db:migrate:remote": "wrangler d1 migrations apply colegas-app --remote --config apps/api/wrangler.jsonc",
+    "deploy": "REQUIRE_PRIVACY=1 npm run build && wrangler deploy --config apps/api/wrangler.jsonc",
+    "db:migrate:local": "wrangler d1 migrations apply colegas-app-eu --local --config apps/api/wrangler.jsonc",
+    "db:migrate:remote": "wrangler d1 migrations apply colegas-app-eu --remote --config apps/api/wrangler.jsonc",
     "admin": "node scripts/admin.ts",
     "vapid": "node scripts/vapid.ts",
     "typecheck": "tsc -p packages/shared && tsc -p apps/api && tsc -p apps/api/tsconfig.node.json && tsc -p apps/web",

@@ -2192,3 +2192,30 @@ fieldset.segmented {
 .day-propose {
   margin-top: 16px;
 }
+
+/* ---- Textos longos (/privacidade) ---- */
+
+.prose {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  scroll-margin-top: 72px;
+}
+
+.prose h2 {
+  font: var(--md-sys-typescale-title-medium);
+  margin-top: 8px;
+}
+
+.prose ul {
+  margin: 0;
+  padding-inline-start: 20px;
+  display: grid;
+  gap: 8px;
+}
+
+.prose-divider {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}

@@ -55,7 +55,6 @@ async function loadUsers(): Promise<void> {
 function chipsFor(u: AdminUser): HTMLElement[] {
   const chips: HTMLElement[] = [];
   if (u.isAdmin) chips.push(h('span', { class: 'chip chip--plain chip--small chip--success' }, 'Admin'));
-  if (u.email === null) chips.push(h('span', { class: 'chip chip--plain chip--small', title: 'Sen email non pode volver entrar' }, 'Sen email'));
   if (u.disabled) chips.push(h('span', { class: 'chip chip--plain chip--small chip--error' }, 'Desactivado'));
   chips.push(
     u.pushDevices > 0

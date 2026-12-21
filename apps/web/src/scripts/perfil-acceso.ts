@@ -5,9 +5,6 @@ import { iconSvg } from '../lib/icons.ts';
 import { createPasskey, passkeyErrorText, passkeysSupported } from '../lib/passkey.ts';
 import { $, api, confirmDialog, h, handleError, parseServerDate, relativeTime, svg, toast } from '../lib/ui.ts';
 
-let current: string | null = null;
-export const hasEmail = (): boolean => current !== null;
-
 export function initAccess(user: UserPublic, email: string | null): void {
   const editor = $('#email-editor');
   const form = initEmailCode<MyAccountResponse>({
@@ -20,12 +17,10 @@ export function initAccess(user: UserPublic, email: string | null): void {
     },
   });
   const render = (email: string | null) => {
-    current = email;
-    $('#email-current').textContent = current ?? '';
-    $('#email-current').hidden = current === null;
-    $('#email-edit').hidden = current === null;
-    $('#email-missing').hidden = current !== null;
-    editor.hidden = current !== null;
+    $('#email-current').textContent = email ?? '';
+    $('#email-current').hidden = email === null;
+    $('#email-edit').hidden = email === null;
+    editor.hidden = email !== null;
   };
   render(email);
   $('#email-edit').addEventListener('click', () => {
