@@ -49,7 +49,7 @@ async function requireTarget(ctx: Ctx, id: number): Promise<VpnRow | null> {
   const row = await first<VpnRow & { found: number; has_row: number }>(
     ctx.db,
     `SELECT 1 AS found, v.user_id IS NOT NULL AS has_row, v.file_name, v.size_bytes, v.config_updated_at, v.extras_enc
-     FROM users u LEFT JOIN vpn_configs v ON v.user_id = u.id WHERE u.id = ?`,
+     FROM users u LEFT JOIN vpn_configs v ON v.user_id = u.id WHERE u.id = ? AND u.deleted_at IS NULL`,
     id,
   );
   if (!row) throw notFound('Usuario non atopado.');

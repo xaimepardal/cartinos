@@ -9,6 +9,9 @@ export interface Env {
   VAPID_SUBJECT?: string;
   BACKUPS?: KVNamespace;
   FILES?: R2Bucket;
+  RESEND_API_KEY?: string;
+  MAIL_FROM?: string;
+  RESEND_API_URL?: string;
   ANDROID_PACKAGE?: string;
   ANDROID_CERT_SHA256?: string;
 }

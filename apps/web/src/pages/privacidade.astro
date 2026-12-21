@@ -23,7 +23,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>O que apuntas na app:</strong> subscricións, partes, débedas e pagos; gastos de botes e os seus tickets; calendarios, días libres ou ocupados, propostas e votos; convites.</li>
       <li><strong>Avisos:</strong> o historial e, se activas os avisos push, o identificador do teu dispositivo.</li>
       <li><strong>VPN:</strong> se o administrador che configura unha, a configuración, as notas e as ligazóns, cifradas.</li>
-      <li><strong>Datos técnicos:</strong> sesións abertas (data e navegador), enderezo IP e rexistros das peticións.</li>
+      <li><strong>Datos técnicos:</strong> sesións abertas (data de uso e navegador), enderezo IP e rexistros das peticións.</li>
     </ul>
     <p>Danos estes datos ti, ou outros membros cando te inclúen nun gasto, nunha subscrición ou nun calendario. Os pagos só se anotan: a app non move cartos nin pide datos bancarios. Non subas tickets con datos que non queiras compartir.</p>
 
@@ -37,8 +37,8 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
 
     <h2>Quen os ve</h2>
     <ul>
-      <li><strong>Outros membros:</strong> o teu nome de usuario e a foto, e o que compartes con eles. Nunha subscrición, o propietario ve o que lle debe cada un e os demais só a súa parte. Nun bote privado cada un ve o seu; nun público, todos ven todo. Nun calendario, todos ven os días e os votos.</li>
-      <li><strong>O administrador da app:</strong> pode ver e corrixir todo, tamén os botes privados, agás o ficheiro da VPN doutra persoa, que a app non lle mostra.</li>
+      <li><strong>Outros membros:</strong> o teu nome de usuario e a foto, e o que compartes con eles. O email non o ven. Nunha subscrición, o propietario ve o que lle debe cada un e os demais só a súa parte. Nun bote privado cada un ve o seu; nun público, todos ven todo. Nun calendario, todos ven os días e os votos.</li>
+      <li><strong>O administrador da app:</strong> pode ver e corrixir todo, tamén os emails e os botes privados, agás o ficheiro da VPN doutra persoa, que a app non lle mostra.</li>
       <li><strong>Provedores:</strong> Cloudflare (aloxamento, base de datos, ficheiros e copias), Resend (envío de emails) e, se activas os avisos push, o servizo do teu navegador (Google, Apple, Mozilla ou Microsoft), que recibe o contido cifrado.</li>
     </ul>
     <p>Algúns destes provedores tratan datos fóra da UE, sobre todo en Estados Unidos. Cloudflare e Resend están adheridos ao Marco de Privacidade de Datos UE-EE. UU. e aplican as cláusulas contractuais tipo da Comisión Europea.</p>
@@ -46,6 +46,8 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
     <h2>Canto tempo os gardamos</h2>
     <ul>
       <li><strong>Conta e contido:</strong> mentres teñas a conta.</li>
+      <li><strong>Sesións:</strong> ata que as pechas ou pasan 400 días sen uso.</li>
+      <li><strong>Códigos de acceso:</strong> 24 horas.</li>
       <li><strong>Avisos:</strong> os lidos, 180 días; como máximo, os 500 máis recentes.</li>
       <li><strong>Rexistros técnicos:</strong> 7 días como máximo.</li>
       <li><strong>Copias de seguridade:</strong> as automáticas, 14 días; as demais, 90 días como máximo.</li>
@@ -53,7 +55,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
 
     <h2>Eliminar a conta</h2>
     <p>Podes facelo ti no perfil ou seguindo <a href="/eliminar-conta">estas instrucións</a>. É inmediato: bórranse o email, o nome, a foto, as claves de acceso, as sesións, os avisos, a VPN, os teus días e votos, e os calendarios e botes nos que estabas só.</p>
-    <p>Para non descadrar as contas dos demais, consérvanse sen o teu nome («Usuario eliminado») as subscricións, os cargos, os pagos, os gastos e os tickets compartidos. Os avisos que xa recibiron outros poden seguir mencionándote ata que se borren, e as copias, ata que caduquen.</p>
+    <p>Para non descadrar as contas dos demais, consérvanse sen o teu nome («Usuario eliminado») as subscricións, os cargos, os pagos, os gastos, os tickets compartidos e as quedadas que propuxeches. Os avisos que xa recibiron outros poden seguir mencionándote ata que se borren, e as copias, ata que caduquen.</p>
 
     <h2>Os teus dereitos</h2>
     <p>Podes pedir acceso, rectificación, supresión, portabilidade, limitación ou oposición escribindo a <a href={`mailto:${email}`}>{email ?? '(sen configurar)'}</a>. Respondemos nun mes. Se cres que non tratamos ben os teus datos, podes reclamar ante a <a href="https://www.aepd.es" rel="noopener noreferrer">Axencia Española de Protección de Datos</a>.</p>
@@ -62,7 +64,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
     <p>As conexións van cifradas (HTTPS), as sesións gárdanse como resumo criptográfico e a configuración da VPN, cifrada.</p>
 
     <h2>Cookies</h2>
-    <p>Só unha, <code>colegas_session</code>, necesaria para manter a sesión. O navegador garda ademais o tema e se xa che ofrecemos os avisos.</p>
+    <p>Só unha, <code>colegas_session</code>, necesaria para manter a sesión. O navegador garda ademais o tema e se xa che ofrecemos os avisos ou unha passkey.</p>
 
     <h2>Menores</h2>
     <p>Para usar Colegas hai que ter 14 anos ou máis.</p>
@@ -86,7 +88,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>Lo que apuntas en la app:</strong> suscripciones, partes, deudas y pagos; gastos de botes y sus tickets; calendarios, días libres u ocupados, propuestas y votos; invitaciones.</li>
       <li><strong>Avisos:</strong> el historial y, si activas los avisos push, el identificador de tu dispositivo.</li>
       <li><strong>VPN:</strong> si el administrador te configura una, la configuración, las notas y los enlaces, cifrados.</li>
-      <li><strong>Datos técnicos:</strong> sesiones abiertas (fecha y navegador), dirección IP y registros de las peticiones.</li>
+      <li><strong>Datos técnicos:</strong> sesiones abiertas (fecha de uso y navegador), dirección IP y registros de las peticiones.</li>
     </ul>
     <p>Estos datos nos los das tú, u otros miembros cuando te incluyen en un gasto, una suscripción o un calendario. Los pagos solo se anotan: la app no mueve dinero ni pide datos bancarios. No subas tickets con datos que no quieras compartir.</p>
 
@@ -100,8 +102,8 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
 
     <h2>Quién los ve</h2>
     <ul>
-      <li><strong>Otros miembros:</strong> tu nombre de usuario y la foto, y lo que compartes con ellos. En una suscripción, el propietario ve lo que le debe cada uno y los demás solo su parte. En un bote privado cada uno ve lo suyo; en uno público, todos ven todo. En un calendario, todos ven los días y los votos.</li>
-      <li><strong>El administrador de la app:</strong> puede ver y corregir todo, también los botes privados, salvo el archivo de la VPN de otra persona, que la app no le muestra.</li>
+      <li><strong>Otros miembros:</strong> tu nombre de usuario y la foto, y lo que compartes con ellos. El email no lo ven. En una suscripción, el propietario ve lo que le debe cada uno y los demás solo su parte. En un bote privado cada uno ve lo suyo; en uno público, todos ven todo. En un calendario, todos ven los días y los votos.</li>
+      <li><strong>El administrador de la app:</strong> puede ver y corregir todo, también los emails y los botes privados, salvo el archivo de la VPN de otra persona, que la app no le muestra.</li>
       <li><strong>Proveedores:</strong> Cloudflare (alojamiento, base de datos, archivos y copias), Resend (envío de emails) y, si activas los avisos push, el servicio de tu navegador (Google, Apple, Mozilla o Microsoft), que recibe el contenido cifrado.</li>
     </ul>
     <p>Algunos de estos proveedores tratan datos fuera de la UE, sobre todo en Estados Unidos. Cloudflare y Resend están adheridos al Marco de Privacidad de Datos UE-EE. UU. y aplican las cláusulas contractuales tipo de la Comisión Europea.</p>
@@ -109,6 +111,8 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
     <h2>Cuánto tiempo los guardamos</h2>
     <ul>
       <li><strong>Cuenta y contenido:</strong> mientras tengas la cuenta.</li>
+      <li><strong>Sesiones:</strong> hasta que las cierras o pasan 400 días sin uso.</li>
+      <li><strong>Códigos de acceso:</strong> 24 horas.</li>
       <li><strong>Avisos:</strong> los leídos, 180 días; como máximo, los 500 más recientes.</li>
       <li><strong>Registros técnicos:</strong> 7 días como máximo.</li>
       <li><strong>Copias de seguridad:</strong> las automáticas, 14 días; las demás, 90 días como máximo.</li>
@@ -116,7 +120,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
 
     <h2>Eliminar la cuenta</h2>
     <p>Puedes hacerlo tú en el perfil o siguiendo <a href="/eliminar-conta">estas instrucciones</a>. Es inmediato: se borran el email, el nombre, la foto, las claves de acceso, las sesiones, los avisos, la VPN, tus días y votos, y los calendarios y botes en los que estabas solo.</p>
-    <p>Para no descuadrar las cuentas de los demás, se conservan sin tu nombre («Usuario eliminado») las suscripciones, los cargos, los pagos, los gastos y los tickets compartidos. Los avisos que ya recibieron otros pueden seguir mencionándote hasta que se borren, y las copias, hasta que caduquen.</p>
+    <p>Para no descuadrar las cuentas de los demás, se conservan sin tu nombre («Usuario eliminado») las suscripciones, los cargos, los pagos, los gastos, los tickets compartidos y las quedadas que propusiste. Los avisos que ya recibieron otros pueden seguir mencionándote hasta que se borren, y las copias, hasta que caduquen.</p>
 
     <h2>Tus derechos</h2>
     <p>Puedes pedir acceso, rectificación, supresión, portabilidad, limitación u oposición escribiendo a <a href={`mailto:${email}`}>{email ?? '(sin configurar)'}</a>. Respondemos en un mes. Si crees que no tratamos bien tus datos, puedes reclamar ante la <a href="https://www.aepd.es" rel="noopener noreferrer">Agencia Española de Protección de Datos</a>.</p>
@@ -125,7 +129,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
     <p>Las conexiones van cifradas (HTTPS), las sesiones se guardan como resumen criptográfico y la configuración de la VPN, cifrada.</p>
 
     <h2>Cookies</h2>
-    <p>Solo una, <code>colegas_session</code>, necesaria para mantener la sesión. El navegador guarda además el tema y si ya te ofrecimos los avisos.</p>
+    <p>Solo una, <code>colegas_session</code>, necesaria para mantener la sesión. El navegador guarda además el tema y si ya te ofrecimos los avisos o una passkey.</p>
 
     <h2>Menores</h2>
     <p>Para usar Colegas hay que tener 14 años o más.</p>

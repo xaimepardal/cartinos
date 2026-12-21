@@ -245,22 +245,12 @@ export function hundredthsToInput(n: number): string {
   return formatDecimal(n / 100, 2, false);
 }
 
-// ---- Enlace de acceso ----
+// ---- QR ----
 
-export function renderQr(container: HTMLElement, text: string, label = 'Código QR da túa ligazón de acceso'): void {
+export function renderQr(container: HTMLElement, text: string, label: string): void {
   container.replaceChildren(svg(renderSVG(text, { ecc: 'M', pixelSize: 4 })));
   container.setAttribute('role', 'img');
   container.setAttribute('aria-label', label);
-}
-
-export async function copyText(text: string, fallbackInput?: HTMLInputElement): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text);
-    toast('Ligazón copiada');
-  } catch {
-    fallbackInput?.select();
-    toast('Non se puido copiar automaticamente: cópiaa a man');
-  }
 }
 
 // ---- Imágenes ----

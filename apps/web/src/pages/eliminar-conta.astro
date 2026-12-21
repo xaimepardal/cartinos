@@ -1,0 +1,26 @@
+---
+import App from '../layouts/App.astro';
+
+const email = import.meta.env.PRIVACY_EMAIL;
+---
+
+<App title="Eliminar a conta" back="/" noAvatar>
+  <article class="stack">
+    <h2 class="headline">Eliminar a túa conta de Colegas</h2>
+    <ol class="steps">
+      <li>Entra en <a href="/">Colegas</a> co teu email.</li>
+      <li>Abre o <a href="/perfil">teu perfil</a> e preme <strong>Eliminar a conta</strong>.</li>
+      <li>Escribe o teu nome de usuario para confirmalo. Elimínase no momento.</li>
+    </ol>
+
+    <h3 class="section-title">O que se borra</h3>
+    <p class="body-medium">O email, o nome, a foto, as passkeys, as sesións, os avisos, a VPN e o teu sitio en calendarios e botes.</p>
+
+    <h3 class="section-title">O que se conserva</h3>
+    <p class="body-medium">
+      Os pagos e gastos compartidos con outras persoas, porque son tamén as súas contas: aparecen como «Usuario eliminado». Os avisos que
+      xa recibiron os demais poden conter o teu nome. As copias de seguridade automáticas bórranse aos 14 días.
+    </p>
+    <p class="body-medium">Se non podes entrar, escribe a <a href={`mailto:${email}`}>{email ?? '(sen configurar)'}</a>. <a href="/privacidade">Política de privacidade</a></p>
+  </article>
+</App>

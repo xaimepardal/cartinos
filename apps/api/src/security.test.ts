@@ -49,18 +49,21 @@ async function otherKeys(): Promise<{ p256dh: string; auth: string }> {
 
 // ---- H1 ----
 
-test('H1: registro cerrado por defecto; solo el primero (admin) puede registrarse sin invitación', async () => {
-  const t = startTestApp(START, 1000, { openRegistration: false });
-  const anon = t.client();
-  // Con la BD vacía el registro está abierto solo para el primero (será el admin); después, cerrado.
-  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: true, registrationLockedUntil: null });
-  const first = await anon.post('/api/auth/register', { username: 'owner' });
-  assert.equal(first.status, 201);
-  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: false, registrationLockedUntil: null });
-  assert.equal((await anon.get('/api/me')).json.isAdmin, true);
-  const stranger = await t.client().post('/api/auth/register', { username: 'stranger' });
-  assert.equal(stranger.status, 403);
-  assert.equal(stranger.json.error.code, 'registration_closed');
+test('H1: el primero en registrarse es el admin; con el registro cerrado no entra nadie más', async () => {
+  const t = startTestApp(START);
+  const owner = t.client();
+  assert.equal((await owner.signUp('owner', 'owner@example.com')).status, 201);
+  assert.equal((await owner.get('/api/me')).json.isAdmin, true);
+  assert.equal((await t.client().signUp('second')).status, 201, 'abierto por defecto');
+
+  // Un ticket conseguido antes de cerrar tampoco vale.
+  const late = t.client();
+  const { ticket } = (await late.verifyEmail('late@example.com')).json;
+  await owner.patch('/api/admin/settings', { openRegistration: false });
+  const r = await late.post('/api/auth/register', { username: 'late', ticket });
+  assert.equal(r.status, 403);
+  assert.equal(r.json.error.code, 'registration_closed');
+  assert.equal((await t.client().verifyEmail('owner@example.com')).json.user.username, 'owner', 'quien ya tiene cuenta sí entra');
   t.close();
 });
 
@@ -190,17 +193,16 @@ test('H4: las reclamaciones de más de 15 min se liberan; la copia diaria no dep
 
 // ---- H5 ----
 
-test('H5: la sesión caduca a los 180 días sin uso y el cron purga las caducadas', async () => {
+test('H5: el cron purga las sesiones cuya cookie ya no existe (400 días sin uso)', async () => {
   const t = startTestApp(START);
   const a = t.client(); const b = t.client();
   await a.register('alice'); await b.register('bob');
-  t.clock.now = new Date('2027-06-10T12:00:00Z'); // 177 días
-  assert.equal((await a.get('/api/me')).status, 200, 'dentro del plazo (y se renueva last_seen_at)');
-  t.clock.now = new Date('2027-12-01T12:00:00Z'); // 174 días después del último uso de alice, 351 de bob
+  t.clock.now = new Date('2027-12-01T12:00:00Z'); // 351 días
   assert.equal((await a.get('/api/me')).status, 200);
-  assert.equal((await b.get('/api/me')).status, 401, 'antes: 200 años después');
+  t.clock.now = new Date('2028-02-01T12:00:00Z'); // 413 días para bob
+  assert.equal((await b.get('/api/me')).status, 401);
   await t.cron();
-  assert.deepEqual((await q(t, 'SELECT user_id FROM sessions')).map((r) => r.user_id), [1], 'la de bob se ha purgado');
+  assert.deepEqual((await q(t, 'SELECT user_id FROM sessions')).map((r) => r.user_id), [1]);
   t.close();
 });
 
@@ -265,19 +267,13 @@ test('H8: una copia que descomprime a más de MAX_JSON_CHARS se corta (413) sin 
 
 // ---- H9 ----
 
-test('H9: canjear un enlace cierra la sesión anterior de la cookie; /auth/key/check no abre sesión', async () => {
+test('H9: entrar con otra cuenta cierra la sesión anterior de la cookie', async () => {
   const t = startTestApp();
-  const victim = t.client();
-  await victim.register('victim');
-  const attacker = t.client();
-  const { key } = await attacker.register('attacker');
-  const check = await victim.post('/api/auth/key/check', { key });
-  assert.equal(check.json.user.username, 'attacker');
-  assert.equal(check.res.headers.get('set-cookie'), null);
-  assert.equal((await victim.get('/api/me')).json.user.username, 'victim', 'check no cambia de cuenta');
-  assert.equal((await victim.post('/api/auth/key/check', { key: 'x' })).status, 401);
-  assert.equal((await victim.post('/api/auth/key', { key })).status, 200);
-  assert.deepEqual((await q(t, 'SELECT user_id FROM sessions ORDER BY user_id')).map((r) => r.user_id), [2, 2], 'ya no queda la sesión de la víctima');
+  const c = t.client();
+  await c.register('victim');
+  await t.client().register('attacker');
+  assert.equal((await c.verifyEmail('attacker@example.com')).status, 200);
+  assert.deepEqual((await q(t, 'SELECT user_id FROM sessions ORDER BY user_id')).map((r) => r.user_id), [2, 2]);
   t.close();
 });
 
