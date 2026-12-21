@@ -21,6 +21,10 @@ const KIND_ICON: Record<NotificationKind, IconName> = {
   admin_message: 'campaign',
   credit_refunded: 'savings',
   meetup_proposed: 'event',
+  pot_expense: 'savings',
+  pot_settled: 'paid',
+  pot_unsettled: 'undo',
+  pot_visibility: 'visibilityOff',
 };
 
 const list = $('#notification-list');

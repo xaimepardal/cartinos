@@ -17,6 +17,7 @@
   ],
   // Copias de seguridad (regla 22). `npx wrangler kv namespace create BACKUPS` y pega aquí el id (en local no hace falta).
   "kv_namespaces": [{ "binding": "BACKUPS", "id": "d7338c4653b644c1968a7fd6db90cdf6" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "colegas-files" }],
   "assets": {
     "directory": "../web/dist",
     "binding": "ASSETS",

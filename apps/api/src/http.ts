@@ -19,7 +19,7 @@ export const badRequest = (e: ValidationError): HttpError => new HttpError(400, 
 export const notFound = (message = 'Non atopado.'): HttpError => new HttpError(404, 'not_found', message);
 export const forbidden = (message = 'Non tes permiso.'): HttpError => new HttpError(403, 'forbidden', message);
 
-export type Reply = { status?: number; json?: unknown; body?: Uint8Array; headers?: Record<string, string> };
+export type Reply = { status?: number; json?: unknown; body?: Uint8Array | ReadableStream; headers?: Record<string, string> };
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 type Handler<C> = (ctx: C, params: Record<string, number>) => Promise<Reply>;
@@ -98,7 +98,7 @@ export const mediaType = (req: Request): string => (req.headers.get('content-typ
 
 export function toResponse(method: string, reply: Reply): Response {
   const headers = new Headers(reply.headers);
-  let body: string | Uint8Array | null = reply.body ?? null;
+  let body: string | Uint8Array | ReadableStream | null = reply.body ?? null;
   if (reply.json !== undefined) {
     body = JSON.stringify(reply.json);
     headers.set('content-type', 'application/json; charset=utf-8');

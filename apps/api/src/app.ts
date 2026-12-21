@@ -1,3 +1,4 @@
+import { TICKET_TYPES } from '@cartinos/shared';
 import { deriveKeys, parseSecret, type Keys } from './crypto.ts';
 import { errorReply, HttpError, mediaType, Router, toResponse, type Reply } from './http.ts';
 import { authRoutes, loadSession, RateLimiter } from './auth.ts';
@@ -8,6 +9,8 @@ import { notificationRoutes } from './routes/notifications.ts';
 import { adminRoutes } from './routes/admin.ts';
 import { vpnRoutes } from './routes/vpn.ts';
 import { calendarRoutes } from './routes/calendars.ts';
+import { potRoutes } from './routes/pots.ts';
+import { moveAvatars } from './files.ts';
 import { autoBackup } from './backup.ts';
 import { madridHour, runCron } from './cron.ts';
 import { deliverPending, PUSH_TIMEOUT_MS, vapidLoader } from './push.ts';
@@ -47,6 +50,7 @@ notificationRoutes(router);
 adminRoutes(router);
 vpnRoutes(router);
 calendarRoutes(router);
+potRoutes(router);
 
 function checkCsrf(req: Request, url: URL): void {
   if (!MUTATING.has(req.method)) return;
@@ -56,6 +60,10 @@ function checkCsrf(req: Request, url: URL): void {
   if (origin !== null && origin !== url.origin) throw new HttpError(403, 'bad_origin', 'Orixe non permitida.');
   // DELETE no lleva cuerpo y un DELETE entre orígenes siempre requiere preflight CORS.
   if (req.method === 'DELETE') return;
+  if (req.method === 'PUT' && /\/ticket$/.test(url.pathname)) {
+    if (!(TICKET_TYPES as readonly string[]).includes(mediaType(req))) throw new HttpError(415, 'unsupported_media_type', 'Agardábase PDF, JPEG ou PNG.');
+    return;
+  }
   const expected = /\/(avatar|image)$/.test(url.pathname) && req.method === 'PUT' ? 'image/webp'
     : url.pathname === '/api/admin/backups/restore-upload' ? 'application/gzip' : 'application/json';
   if (mediaType(req) !== expected) throw new HttpError(415, 'unsupported_media_type', `Agardábase Content-Type ${expected}.`);
@@ -97,7 +105,7 @@ export function createApp(opts: AppOptions = {}) {
         checkCsrf(request, url);
         const ctx: Ctx = {
           db: env.DB, keys: await keysFor(env.CARTINOS_SECRET), now, limiter, req: request, url, user: null, isAdmin: false, sessionHash: null,
-          pushPending: false, vapid: () => loadVapid(env), backups: env.BACKUPS ?? null,
+          pushPending: false, vapid: () => loadVapid(env), backups: env.BACKUPS ?? null, files: env.FILES ?? null,
         };
         Object.assign(ctx, await loadSession(env.DB, now(), request));
         reply = await match.handler(ctx, match.params);
@@ -133,7 +141,8 @@ export function createApp(opts: AppOptions = {}) {
         const info = await autoBackup(env.DB, env.BACKUPS, t, madridHour(t));
         if (info) console.log('backup', JSON.stringify(info));
       })();
-      const task = Promise.allSettled([cron, backup]).then((results) => {
+      const files = env.FILES ? moveAvatars(env.DB, env.FILES) : Promise.resolve(0);
+      const task = Promise.allSettled([cron, backup, files]).then((results) => {
         const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
         for (const f of failed) console.error('cron:', f.reason);
         // Se relanza para que Cloudflare marque la ejecución como fallida.

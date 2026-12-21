@@ -5,6 +5,7 @@ import type { UserRow } from './model.ts';
 import { HttpError } from './http.ts';
 import type { Vapid } from './webpush.ts';
 import type { Kv } from './backup.ts';
+import type { FileStore } from './files.ts';
 
 /** Bindings que necesita la app (worker.ts los tipa con D1Database/Fetcher). */
 export type AppEnv = {
@@ -19,6 +20,8 @@ export type AppEnv = {
   VAPID_SUBJECT?: string;
   /** Workers KV de copias de seguridad (regla 22). */
   BACKUPS?: Kv;
+  /** R2: avatares e tickets. */
+  FILES?: FileStore;
 };
 
 export type Ctx = {
@@ -36,6 +39,7 @@ export type Ctx = {
   pushPending: boolean;
   /** KV de copias (null si no hay binding). */
   backups: Kv | null;
+  files: FileStore | null;
   /** Claves VAPID, o null si no hay push configurado. */
   vapid: () => Promise<Vapid | null>;
 };

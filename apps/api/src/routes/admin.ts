@@ -14,6 +14,7 @@ import {
   type BackupInfo,
   type PublicSettings,
 } from '@cartinos/shared';
+import { avatarKey, removeFiles } from '../files.ts';
 import { requireAdmin, type Ctx } from '../context.ts';
 import { all, first, run, stmt, toBytes, type Stmt } from '../d1.ts';
 import { clampNotice } from '../notify.ts';
@@ -274,6 +275,7 @@ export function adminRoutes(router: Router<Ctx>): void {
     const user = await adminUser(ctx, id!, [
       stmt(ctx.db, 'UPDATE users SET avatar = NULL, avatar_mime = NULL, avatar_updated_at = NULL WHERE id = ?', id!),
     ]);
+    await removeFiles(ctx, [avatarKey(id!)]);
     return { json: { user } };
   });
 
