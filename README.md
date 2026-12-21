@@ -27,11 +27,13 @@ Só se pide un nome de usuario. A conta queda ligada a unha **ligazón persoal**
 
 Botón **+** na lista. Nome, prezo mensual, día de pagamento (1–31) e participantes, cada un cunha parte **fixa** (€) ou en **porcentaxe**. A túa parte é o que sobra.
 
-Exemplo: *Netflix 17,99 €, día 15; bruno 33 %, carla 33 %* → cada un debe 5,94 € ao mes e a túa parte é 6,11 €.
+Ao engadir xente, a parte proponse **a partes iguais** contigo (ata que a cambies a man). **Repartir a partes iguais** volve igualar a todos, útil ao meter alguén nun produto xa creado.
+
+Exemplo: *Netflix 17,99 €, día 15; bruno e carla* → cada un debe 5,99 € ao mes (ou 33,33 %) e a túa parte é 6,01 €.
 
 Cada mes, ao chegar o día de pagamento, xérase o cargo de cada participante. Se cambias o prezo, pregúntase **desde que mes** rexe; os meses pasados non cambian.
 
-<img src="docs/gifs/crear-producto.gif" width="300" alt="Crear Netflix e repartilo ao 33 %">
+<img src="docs/gifs/crear-producto.gif" width="300" alt="Crear Netflix e repartilo a partes iguais">
 
 ### Pagos (propietario)
 
