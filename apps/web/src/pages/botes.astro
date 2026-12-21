@@ -1,0 +1,174 @@
+---
+// Regla 33: botes (/botes?id=N, a URL dos avisos).
+import App from '../layouts/App.astro';
+import Icon from '../components/Icon.astro';
+import UserSearch from '../components/UserSearch.astro';
+---
+
+<App title="Botes">
+  <p id="loading" class="loading">Cargando…</p>
+
+  <section id="pot" class="stack" hidden aria-label="Bote">
+    <div class="row">
+      <div class="text-field" style="flex: 1">
+        <select id="pot-select" class="text-field__input text-field__select" aria-labelledby="pot-select-label"></select>
+        <label id="pot-select-label" class="text-field__label" for="pot-select">Bote</label>
+      </div>
+      <button id="rename" class="icon-button" type="button" aria-label="Renomear" hidden><Icon name="edit" /></button>
+      <button class="icon-button new-pot" type="button" aria-label="Novo bote"><Icon name="add" /></button>
+    </div>
+    <p id="visibility-note" class="body-medium"></p>
+
+    <div class="card stack">
+      <p class="body-medium">O teu saldo</p>
+      <p id="my-balance" class="headline"></p>
+      <ul id="transfer-list" class="list" aria-label="Pagamentos para cuadrar"></ul>
+      <p id="transfers-empty" class="body-medium" hidden>Non hai nada pendente.</p>
+    </div>
+
+    <div class="row" style="flex-wrap: wrap">
+      <button id="add-expense" class="btn btn--filled" type="button"><Icon name="add" />Engadir gasto</button>
+      <button id="add-ticket" class="btn btn--tonal" type="button"><Icon name="receipt" />Engadir ticket</button>
+      <button id="import" class="btn btn--outlined" type="button"><Icon name="history" />Engadir débedas de subscrición</button>
+    </div>
+
+    <div id="balances-block" class="stack" hidden>
+      <h3 class="section-title">Saldos</h3>
+      <ul id="balance-list" class="list" aria-label="Saldos"></ul>
+    </div>
+
+    <h3 class="section-title">Gastos</h3>
+    <ul id="expense-list" class="list" aria-label="Gastos"></ul>
+    <p id="expenses-empty" class="body-medium" hidden>Aínda non hai gastos.</p>
+
+    <h3 class="section-title">Persoas</h3>
+    <ul id="member-list" class="list" aria-label="Persoas"></ul>
+    <div id="add-member" class="stack" hidden>
+      <UserSearch label="Engadir persoa" />
+    </div>
+    <div class="row" style="flex-wrap: wrap">
+      <button id="toggle-visibility" class="btn btn--text" type="button" hidden></button>
+      <button id="leave" class="btn btn--text btn--danger" type="button">Saír do bote</button>
+      <button id="delete" class="btn btn--text btn--danger" type="button" hidden>Borrar o bote</button>
+    </div>
+  </section>
+
+  <div id="empty" class="empty-state" hidden>
+    <Icon name="savings" />
+    <p class="headline">Aínda non tes botes</p>
+    <p class="body-medium">Crea un bote, engade a xente e apuntade os gastos: a app di quen lle debe a quen co mínimo de pagamentos.</p>
+    <button class="btn btn--filled new-pot" type="button">Novo bote</button>
+  </div>
+
+  <dialog id="create-dialog" class="dialog" aria-labelledby="create-title">
+    <form method="dialog" novalidate class="stack">
+      <h2 id="create-title" class="dialog__title">Novo bote</h2>
+      <div class="text-field">
+        <input id="create-name" class="text-field__input" placeholder=" " maxlength="60" autocomplete="off" />
+        <label class="text-field__label" for="create-name">Nome</label>
+        <span class="text-field__supporting">Despois poderás engadir a xente.</span>
+      </div>
+      <label class="checkbox-row">
+        <input class="checkbox" type="radio" name="visibility" value="private" checked />
+        <span><strong>Privado</strong>: os demais membros non ven as túas débedas, só as que teñen contigo (o admin da app si).</span>
+      </label>
+      <label class="checkbox-row">
+        <input class="checkbox" type="radio" name="visibility" value="public" />
+        <span><strong>Público</strong>: todos os do bote ven todos os gastos, saldos e pagamentos.</span>
+      </label>
+      <div class="dialog__actions">
+        <button class="btn btn--text" value="cancel">Cancelar</button>
+        <button class="btn btn--text" value="confirm">Crear</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="expense-dialog" class="dialog dialog--wide" aria-labelledby="expense-title">
+    <form method="dialog" novalidate class="stack">
+      <h2 id="expense-title" class="dialog__title">Gasto</h2>
+      <div class="text-field">
+        <input id="e-title" class="text-field__input" placeholder=" " maxlength="80" autocomplete="off" />
+        <label class="text-field__label" for="e-title">Concepto</label>
+        <span class="text-field__supporting"></span>
+      </div>
+      <div class="row">
+        <div class="text-field" style="flex: 1">
+          <input id="e-amount" class="text-field__input" placeholder=" " inputmode="decimal" autocomplete="off" />
+          <label class="text-field__label" for="e-amount">Importe</label>
+          <span class="text-field__suffix" aria-hidden="true">€</span>
+          <span class="text-field__supporting"></span>
+        </div>
+        <div class="text-field" style="flex: 1">
+          <input id="e-day" class="text-field__input" type="date" placeholder=" " />
+          <label class="text-field__label" for="e-day">Data</label>
+        </div>
+      </div>
+      <div class="text-field">
+        <select id="e-payer" class="text-field__input text-field__select"></select>
+        <label class="text-field__label" for="e-payer">Pagou</label>
+      </div>
+      <div id="e-ticket-field" class="stack">
+        <label class="btn btn--outlined" for="e-ticket"><Icon name="upload" /><span id="e-ticket-label">Ticket (PDF, JPEG ou PNG)</span></label>
+        <input id="e-ticket" class="visually-hidden" type="file" accept="application/pdf,image/jpeg,image/png" />
+      </div>
+      <div class="segmented" role="radiogroup" aria-label="Reparto">
+        <label><input type="radio" name="split" value="equal" checked />Partes iguais</label>
+        <label><input type="radio" name="split" value="amounts" />Cada un o seu</label>
+      </div>
+      <div id="equal-block" class="stack">
+        <label class="switch-row">
+          <span class="list-item__content"><span class="list-item__headline">Todos os do bote</span></span>
+          <input id="e-all" class="switch" type="checkbox" role="switch" checked />
+        </label>
+        <div id="e-people" class="stack" hidden></div>
+      </div>
+      <div id="amounts-block" class="stack" hidden></div>
+      <p id="e-error" class="error-text" role="alert"></p>
+      <div class="dialog__actions">
+        <button class="btn btn--text" value="cancel">Cancelar</button>
+        <button class="btn btn--text" value="confirm">Gardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="import-dialog" class="dialog dialog--wide" aria-labelledby="import-title">
+    <form method="dialog" class="stack">
+      <h2 id="import-title" class="dialog__title">Débedas de subscrición</h2>
+      <p class="body-medium">Cargos sen pagar dos teus produtos de xente deste bote. Ao traelos, en Subscricións quedan pagados e a débeda pasa ao bote.</p>
+      <div id="import-list" class="stack"></div>
+      <div class="dialog__actions">
+        <button class="btn btn--text" value="cancel">Cancelar</button>
+        <button id="import-ok" class="btn btn--text" value="confirm">Traer ao bote</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 id="confirm-title" class="dialog__title"></h2>
+      <p id="confirm-body" class="dialog__body"></p>
+      <div class="dialog__actions">
+        <button class="btn btn--text" value="cancel">Cancelar</button>
+        <button class="btn btn--text btn--danger" value="confirm">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="rename-dialog" class="dialog" aria-labelledby="rename-title">
+    <form method="dialog" novalidate>
+      <h2 id="rename-title" class="dialog__title">Renomear</h2>
+      <div class="text-field">
+        <input id="rename-input" class="text-field__input" placeholder=" " maxlength="60" autocomplete="off" />
+        <label class="text-field__label" for="rename-input">Nome</label>
+      </div>
+      <div class="dialog__actions">
+        <button class="btn btn--text" value="cancel">Cancelar</button>
+        <button class="btn btn--text" value="confirm">Gardar</button>
+      </div>
+    </form>
+  </dialog>
+</App>
+
+<script>
+  import '../scripts/botes.ts';
+</script>

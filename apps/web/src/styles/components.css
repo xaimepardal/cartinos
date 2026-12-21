@@ -674,6 +674,17 @@ textarea.text-field__input {
   transform: rotate(45deg);
 }
 
+.checkbox[type='radio'] { border-radius: 50%; }
+.checkbox[type='radio']:checked::after {
+  width: 8px;
+  height: 8px;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--md-sys-color-on-primary);
+  transform: none;
+}
+
 .checkbox:disabled {
   opacity: 0.38;
   cursor: default;

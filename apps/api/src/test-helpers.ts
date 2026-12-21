@@ -2,6 +2,7 @@ import { createApp } from './app.ts';
 import { deriveKeys, parseSecret, pinHash, toHex } from './crypto.ts';
 import type { AppEnv } from './context.ts';
 import type { Kv } from './backup.ts';
+import type { FileStore } from './files.ts';
 import { openTestDb } from './test-d1.ts';
 import type { FetchFn } from './webpush.ts';
 
@@ -20,6 +21,7 @@ export type TestEnv = {
   cron: () => Promise<void>;
   db: ReturnType<typeof openTestDb>;
   kv: MemoryKv;
+  files: MemoryFiles;
 };
 
 export type TestOptions = {
@@ -49,9 +51,11 @@ export function startTestApp(start = '2026-12-15T12:00:00Z', rateLimit = 1000, o
     ...(opts.pushTimeoutMs ? { pushTimeoutMs: opts.pushTimeoutMs } : {}),
   });
   const kv = new MemoryKv();
+  const files = new MemoryFiles();
   const env: AppEnv = {
     DB: db,
     BACKUPS: kv,
+    FILES: files,
     ASSETS: { fetch: async (req) => new Response(`asset ${new URL(req.url).pathname}`, { headers: { 'content-type': 'text/html' } }) },
     CARTINOS_SECRET: secret,
   };
@@ -70,7 +74,7 @@ export function startTestApp(start = '2026-12-15T12:00:00Z', rateLimit = 1000, o
     while (waiting.length > 0) await waiting.shift();
   };
   return {
-    env, clock, db, kv, flush,
+    env, clock, db, kv, files, flush,
     client: () => new Client(fetch),
     cron: () => worker.scheduled({}, env, exec).then(flush),
     close: () => db.close(),
@@ -167,5 +171,24 @@ export class MemoryKv implements Kv {
       list_complete: done,
       ...(done ? {} : { cursor: String(start + this.pageSize) }),
     };
+  }
+}
+
+/** R2 en memoria. */
+export class MemoryFiles implements FileStore {
+  store = new Map<string, { value: Uint8Array; type: string | undefined }>();
+
+  async get(key: string) {
+    const e = this.store.get(key);
+    if (!e) return null;
+    return { body: new Blob([e.value.slice()]).stream(), httpMetadata: { contentType: e.type } };
+  }
+
+  async put(key: string, value: Uint8Array, options?: { httpMetadata?: { contentType?: string } }) {
+    this.store.set(key, { value: new Uint8Array(value), type: options?.httpMetadata?.contentType });
+  }
+
+  async delete(keys: string | string[]) {
+    for (const k of Array.isArray(keys) ? keys : [keys]) this.store.delete(k);
   }
 }

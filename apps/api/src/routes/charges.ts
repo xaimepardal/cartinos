@@ -94,6 +94,8 @@ export function chargeRoutes(router: Router<Ctx>): void {
     if (c.paid_at === null) return { json: { charge: reply(ctx, c, user.id) } satisfies ChargeResponse };
     if (!any && c.paid_marked_by !== user.id) throw forbidden('Só podes desmarcar os pagamentos que marcaches ti.');
     if (c.paid_marked_by === null && c.from_credit_cents > 0) throw new HttpError(409, 'paid_by_credit', 'Pagouse co saldo a favor: non se pode desmarcar.');
+    // Regla 33: a débeda pasou a un bote; desmárcase borrando ese gasto do bote.
+    if (await first(ctx.db, 'SELECT 1 FROM pot_expenses WHERE charge_id = ?', id!)) throw new HttpError(409, 'in_pot', 'Este cargo está nun bote: bórrao de alí.');
     const { db } = ctx;
     const now = ctx.now();
     const parties = { debtorId: c.debtor_id, ownerId: c.owner_id };

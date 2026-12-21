@@ -54,7 +54,7 @@ async function requireCalendarAdmin(ctx: Ctx, calendarId: number, userId: number
   return m;
 }
 
-function parseName(v: unknown): string {
+export function parseName(v: unknown): string {
   const name = typeof v === 'string' ? v.trim() : '';
   if (name.length < 1 || name.length > MAX_NAME_LENGTH) throw bad('invalid_name', `Nome de 1 a ${MAX_NAME_LENGTH} caracteres.`, 'name');
   return name;
@@ -70,7 +70,7 @@ function parseFutureDay(ctx: Ctx, v: unknown, field: string): string {
 }
 
 /** Usuarios activos que existen; 400 co índice do primeiro que non. */
-async function checkUsers(ctx: Ctx, ids: number[], field: string): Promise<void> {
+export async function checkUsers(ctx: Ctx, ids: number[], field: string): Promise<void> {
   if (ids.length === 0) return;
   const rows = await all<{ id: number }>(ctx.db,
     'SELECT id FROM users WHERE disabled_at IS NULL AND id IN (SELECT value FROM json_each(?))', JSON.stringify(ids));

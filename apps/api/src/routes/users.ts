@@ -24,6 +24,7 @@ import { accessLink, decryptKey } from '../crypto.ts';
 import { badRequest, isUniqueViolation, readJson, type Reply, type Router } from '../http.ts';
 import { usernameTaken } from '../auth.ts';
 import { imageReply, readWebp, type ImageRow } from '../images.ts';
+import { avatarKey, readFile, removeFiles, requireFiles, versionedReply } from '../files.ts';
 import { after, creditSql, currentPrice, parsePrices, pricesSql, readSync, syncWrites, totalsFor } from '../ledger.ts';
 import { nextVersion, toUserPublic, USER_COLS, type UserRow } from '../model.ts';
 
@@ -177,12 +178,15 @@ export function userRoutes(router: Router<Ctx>): void {
   router.add('PUT', '/api/me/avatar', async (ctx) => {
     const user = requireUser(ctx);
     const data = await readWebp(ctx.req);
-    return updateMe(ctx, "avatar = ?, avatar_mime = 'image/webp', avatar_updated_at = ?", data, nextVersion(ctx.now(), user.avatar_updated_at));
+    await requireFiles(ctx).put(avatarKey(user.id), data, { httpMetadata: { contentType: 'image/webp' } });
+    return updateMe(ctx, 'avatar = NULL, avatar_mime = NULL, avatar_updated_at = ?', nextVersion(ctx.now(), user.avatar_updated_at));
   });
 
   router.add('DELETE', '/api/me/avatar', async (ctx) => {
-    requireUser(ctx);
-    return updateMe(ctx, 'avatar = NULL, avatar_mime = NULL, avatar_updated_at = NULL');
+    const user = requireUser(ctx);
+    const reply = await updateMe(ctx, 'avatar = NULL, avatar_mime = NULL, avatar_updated_at = NULL');
+    await removeFiles(ctx, [avatarKey(user.id)]);
+    return reply;
   });
 
   router.add('GET', '/api/users', async (ctx) => {
@@ -206,6 +210,9 @@ export function userRoutes(router: Router<Ctx>): void {
       // I7: los avatares de usuarios desactivados no se sirven (404 como si no hubiera).
       ctx.db, 'SELECT avatar AS data, avatar_mime AS mime, avatar_updated_at AS version FROM users WHERE id = ? AND disabled_at IS NULL', id!,
     );
-    return imageReply(ctx.req, row);
+    // Os que aínda non moveu o cron seguen en D1.
+    if (row?.data != null || !row?.version) return imageReply(ctx.req, row);
+    const files = requireFiles(ctx);
+    return versionedReply(ctx.req, row.version, () => readFile(files, avatarKey(id!), 'image/webp'));
   });
 }

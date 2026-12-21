@@ -15,12 +15,13 @@ interface Props {
   wide?: boolean;
 }
 const { title, back, noAvatar = false, wide = false } = Astro.props;
-// Sección activa da navegación principal (regla 32).
+// Sección activa da navegación principal (reglas 32 e 33).
 const path = Astro.url.pathname;
-const section = /^\/quedadas?(\/|$)/.test(path) ? 'quedadas' : /^\/(product|resumen)?(\/|$)/.test(path) ? 'subs' : null;
+const section = /^\/quedadas?(\/|$)/.test(path) ? 'quedadas' : /^\/botes(\/|$)/.test(path) ? 'botes' : /^\/(product|resumen)?(\/|$)/.test(path) ? 'subs' : null;
 const NAV = [
   { id: 'subs', href: '/', label: 'Subscricións', icon: 'receipt' },
   { id: 'quedadas', href: '/quedadas', label: 'Quedadas', icon: 'groups' },
+  { id: 'botes', href: '/botes', label: 'Botes', icon: 'savings' },
 ] as const;
 ---
 

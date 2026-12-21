@@ -137,6 +137,7 @@ Fuera de D1:
 | Almacén | Contenido |
 |---|---|
 | KV `BACKUPS` | Contenido de las copias `.json.gz` (sin imágenes). El listado sale de la tabla `backups` de D1 (migración 0007), porque `kv.list` es eventualmente consistente. Los metadatos (tipo, fecha, tamaño, filas) permiten listarlas sin leerlas. |
+| R2 `FILES` | `avatars/<userId>` (WebP; `users.avatar_updated_at` es la versión) y `tickets/<expenseId>` (regla 33). No va en las copias. |
 | Secrets del Worker | `CARTINOS_SECRET`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` |
 | Vars del Worker | `VAPID_PUBLIC_KEY` |
 
@@ -154,6 +155,8 @@ Fuera de D1:
 | `0008_vpn.sql` | `vpn_configs`: `.conf` WireGuard, notas y enlaces por usuario, cifrados (regla 29) |
 | `0009_drop_groups.sql` | Retira los grupos: borra `groups`, `group_members`, `products.group_id` y los avisos de grupo (ver abajo) |
 | `0010_advance_payments.sql` | `charges.paid_cents` (los pagados, = `amount_cents`) y `from_credit_cents`, `shares.credit_cents` (0); reconstruye `payment_events` para admitir `advance`, `unadvance` y `credit` (regla 31) |
+| `0011_meetups.sql` | Quedadas: calendarios, miembros, marcas, propuestas y votos (regla 32) |
+| `0012_pots.sql` | Botes: `pots`, `pot_members`, `pot_expenses` (gastos y transferencias, `charge_id` de subscrición, `ticket_type`), `pot_splits` (regla 33) |
 
 Las copias de 0003–0005 se restauran sin pérdida: a cada producto se le crea su tramo inicial, como hace la migración. Las de 0003–0007 se restauran sin VPN (`vpn_configs` vacía). En las de 0003–0008 se ignoran las tablas `groups` y `group_members`, la columna `products.group_id` y los avisos de grupo (lo mismo que borra 0009). En las de 0003–0009 los cargos pagados quedan con `paid_cents = amount_cents` y el saldo a 0 (como 0010).
 

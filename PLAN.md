@@ -37,7 +37,7 @@ cartinos/
 
 Dinero siempre en **céntimos (INTEGER)**. Porcentajes en **puntos básicos** (100 % = 10000). Periodo = `'YYYY-MM'`.
 
-El esquema vigente está en `apps/api/migrations/*.sql` (0001–0010) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
+El esquema vigente está en `apps/api/migrations/*.sql` (0001–0012) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
 
 23. **Meses anteriores y correcciones** (propietario y admin): dar de alta cargos sin pagar de meses pasados (rango `from`–`to`, ≤ 36 meses, `to` ≤ mes en curso, `from` como mucho 10 años atrás, importe > 0; los meses que ya existen se omiten) y corregir el importe de un cargo no pagado (0 = condonado). Cada acción genera un único aviso al deudor (`charges_added` con nº de meses y total; `charge_changed`). La sincronización perezosa no rellena huecos hacia atrás, así que estos cargos no interfieren con la regla 5. Los cargos dados de alta o corregidos quedan marcados (`adjusted_at`): editar el producto o su precio no los recalcula (regla 6), y los atrasados no generan aviso de día de pago.
     - **Condonado** (importe 0, sin pagar): no es deuda, no sale entre los pendientes (`unpaid`) ni cuenta en "desde cuándo no paga" (regla 28); sale entre los liquidados (`paid`) con `paidAt` null y sin poder desmarcarse. Sigue sin pagar, así que se puede revertir con otro importe. "Pagar todo" no lo marca.
@@ -257,6 +257,13 @@ Cada fase termina con `npm run check` (type-check + tests) en verde y un PR pequ
 - Commits pequeños, Conventional Commits.
 
 32. **Quedadas** (migración 0011, `/quedadas`, abre el primero; desplegable para cambiar y + para crear): calendarios compartidos entre usuarios existentes. Quien crea uno es admin; los admins (≥ 1 siempre, 409 `last_admin`) añaden/quitan personas, nombran admins, renombran, borran el calendario y cualquier propuesta. Cada miembro marca sus días como libre u ocupado (sin fila = indiferente), solo desde hoy y hasta 2 años. Vista por defecto: días que nadie marcó ocupado (más fuerte si todos libre); filtro por personas: los de una persona, o los libres para todas las elegidas. Cualquier miembro propone una quedada en un día (vota Sí automáticamente) y los demás votan Sí/No; la borra quien la propuso o un admin. Solo se avisa (push + historial, `meetup_proposed`) al proponer. Quitar a alguien borra sus marcas y votos; si sale el último, se borra el calendario. Semana de luns a domingo, grilla propia sin librerías. Navegación Subscricións/Quedadas en la barra superior (≥ 720 px) o en un cajón lateral.
+
+33. **Botes** (migración 0012, `/botes`, misma navegación que Quedadas): gastos compartidos entre usuarios existentes. Quien crea uno es admin (≥ 1 siempre); los admins gestionan personas, nombre, visibilidad y borrado. Al crear se elige **privado** (cada uno solo ve los gastos en los que paga, participa o que creó, su saldo y sus transferencias; quien solo participa ve su parte) o **público** (todo); cambiarla avisa a todos (`pot_visibility`). El **admin de la app** es admin de todos los botes y lo ve todo.
+    - **Gasto**: concepto, importe total, fecha, quién pagó y reparto **a partes iguales** (todos o los elegidos; los céntimos sobrantes, de uno en uno por id) o **cada uno lo suyo** (importes que suman el total). 1:1 = un único beneficiario. Lo editan o borran quien lo creó, quien pagó o un admin. Avisa (`pot_expense`) al que pagó y a los participantes.
+    - **Ticket**: PDF, JPEG o PNG (por los bytes de cabecera, ≤ 10 MB; las imágenes grandes se reducen a JPEG en el navegador) en R2 (`tickets/<id>`). Lo ve quien ve el gasto; los PDF se descargan.
+    - **Saldos y liquidación**: neto = pagado − consumido. Transferencias mínimas: exacto (máximo nº de subgrupos que suman 0, DP sobre subconjuntos) hasta 14 saldos no nulos; por encima, voraz. **Marcar pagado** lo hace el que paga, el que cobra o un admin: crea un movimiento `transfer` y avisa a la otra parte (`pot_settled`); borrarlo avisa igual (`pot_unsettled`).
+    - **Deudas de subscripción**: el propietario trae al bote cargos vencidos sin pagar de sus productos cuyo deudor es miembro. Cada uno es un gasto 1:1 ligado al cargo (`charge_id`), que queda pagado en Subscricións y no se puede desmarcar allí (409 `in_pot`); borrar el gasto o el bote lo devuelve a pendiente.
+    - Nadie sale (ni es quitado) con saldo ≠ 0 (409 `has_balance`). Si sale el último, se borra el bote.
 
 ## Fuera de alcance
 
