@@ -156,7 +156,7 @@ export function fakeWebp(size = 64): Uint8Array {
 
 /** Workers KV en memoria: get/put/delete/list con metadata, en orden de clave y paginado como KV. */
 export class MemoryKv implements Kv {
-  store = new Map<string, { value: Uint8Array; metadata: unknown }>();
+  store = new Map<string, { value: Uint8Array; metadata: unknown; expirationTtl: number | undefined }>();
   pageSize: number;
   constructor(pageSize = 1000) {
     this.pageSize = pageSize;
@@ -167,8 +167,8 @@ export class MemoryKv implements Kv {
     return e ? e.value.slice().buffer : null;
   }
 
-  async put(key: string, value: Uint8Array, options?: { metadata?: unknown }): Promise<void> {
-    this.store.set(key, { value: new Uint8Array(value), metadata: options?.metadata });
+  async put(key: string, value: Uint8Array, options?: { metadata?: unknown; expirationTtl?: number }): Promise<void> {
+    this.store.set(key, { value: new Uint8Array(value), metadata: options?.metadata, expirationTtl: options?.expirationTtl });
   }
 
   async delete(key: string): Promise<void> {

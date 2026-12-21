@@ -3,7 +3,7 @@
 // Al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo (mismo id).
 // Los metadatos de KV (BackupMeta) permiten listar sin leer los valores.
 import { TIME_ZONE, type BackupInfo, type BackupKind } from '@colegas/shared';
-import { closeProducts, eraseStatements } from './account.ts';
+import { closeProducts, deletedKeys, eraseStatements, userKey } from './account.ts';
 import { all, first, stmt, type Db, type Stmt } from './d1.ts';
 import { newHandle } from './crypto.ts';
 import { HttpError } from './http.ts';
@@ -12,7 +12,7 @@ import { isAppPath } from './notify.ts';
 /** Subconjunto de KVNamespace que se usa (worker.ts: KVNamespace lo cumple; tests: test-helpers.ts). */
 export interface Kv {
   get(key: string, type: 'arrayBuffer'): Promise<ArrayBuffer | null>;
-  put(key: string, value: Uint8Array, options?: { metadata?: unknown }): Promise<void>;
+  put(key: string, value: Uint8Array, options?: { metadata?: unknown; expirationTtl?: number }): Promise<void>;
   delete(key: string): Promise<void>;
   list<M = unknown>(options?: { prefix?: string; cursor?: string }): Promise<{
     keys: { name: string; metadata?: M }[];
@@ -433,9 +433,8 @@ export async function deleteBackup(db: Db, kv: Kv, id: string): Promise<void> {
 /** Copia previa ('pre-restore') y restauración en un único batch. Si el batch falla, nada cambia. */
 export async function restore(db: Db, kv: Kv, file: BackupFile, now: Date): Promise<void> {
   // Regla 34: quien eliminó su cuenta después de la copia sigue eliminado.
-  const users = new Map(file.tables.users!.map((u) => [u.id, u.created_at]));
-  const deleted = (await all<{ id: number; created_at: string }>(db, 'SELECT id, created_at FROM users WHERE deleted_at IS NOT NULL'))
-    .filter((u) => users.get(u.id) === u.created_at).map((u) => u.id);
+  const keys = await deletedKeys(db, kv);
+  const deleted = (file.tables.users as { id: number; created_at: string }[]).filter((u) => keys.has(userKey(u))).map((u) => u.id);
   const statements = [...restoreStatements(db, file), ...(deleted.length > 0 ? eraseStatements(db, deleted, now) : [])];
   await createBackup(db, kv, 'pre-restore', now);
   try {
