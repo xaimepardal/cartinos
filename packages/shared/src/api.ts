@@ -440,7 +440,7 @@ export type BackupInfo = { id: string; createdAt: string; kind: BackupKind; size
 /** GET /admin/backups → de más reciente a más antigua */
 export type AdminBackupListResponse = { backups: BackupInfo[] };
 /** POST /admin/backups → 201 BackupInfo (kind manual) */
-/** GET /admin/backups/:id/download → application/gzip, Content-Disposition attachment cartinos-<fecha>.json.gz */
+/** GET /admin/backups/:id/download → application/gzip, Content-Disposition attachment colegas-<fecha>.json.gz */
 /** DELETE /admin/backups/:id → 204 */
 /** POST /admin/backups/:id/restore → 204. Antes crea una copia 'pre-restore'. Cierra todas las sesiones. */
 /** POST /admin/backups/restore-upload (cuerpo application/gzip con un .json.gz descargado) → 204. Igual que restore. */

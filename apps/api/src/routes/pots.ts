@@ -21,7 +21,7 @@ import {
   type PotVisibility,
   type Split,
   type TicketType,
-} from '@cartinos/shared';
+} from '@colegas/shared';
 import { requireUser, type Ctx } from '../context.ts';
 import { all, first, stmt, type Stmt } from '../d1.ts';
 import { readFile, readTicket, removeFiles, requireFiles, ticketKey, versionedReply } from '../files.ts';

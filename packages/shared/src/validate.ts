@@ -168,12 +168,12 @@ export function validatePin(raw: unknown): ValidationError | null {
 /** Tamaño máximo del .conf en bytes UTF-8. */
 export const MAX_VPN_CONFIG_BYTES = 8 * 1024;
 export const MAX_VPN_FILE_NAME = 64;
-export const DEFAULT_VPN_FILE_NAME = 'cartinos.conf';
+export const DEFAULT_VPN_FILE_NAME = 'colegas.conf';
 
 /** Clave WireGuard: base64 estándar de 32 bytes (43 caracteres + "="; el último solo puede llevar 4 bits). */
 export const WG_KEY_RE = /^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/;
 
-/** Nombre de archivo seguro (cabecera Content-Disposition, nombre del túnel): si no lo es, "cartinos.conf". */
+/** Nombre de archivo seguro (cabecera Content-Disposition, nombre del túnel): si no lo es, "colegas.conf". */
 export function sanitizeVpnFileName(raw: unknown): string {
   const name = typeof raw === 'string' ? raw.trim() : '';
   return name.length <= MAX_VPN_FILE_NAME && /^[A-Za-z0-9_-][A-Za-z0-9._-]*\.conf$/.test(name) ? name : DEFAULT_VPN_FILE_NAME;

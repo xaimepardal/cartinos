@@ -1,7 +1,7 @@
 // Avisos de pagos agrupados (regla 16). Marcar/desmarcar inserta eventos en `payment_events` dentro del mismo batch
 // del cambio (uno por destinatario: deudor y propietario, salvo el actor). El cron agrupa por (destinatario, actor)
 // y, cuando el último evento del grupo tiene ≥ 5 min, crea los avisos y borra los eventos en un único batch.
-import { formatCents, type NotificationKind, type Period } from '@cartinos/shared';
+import { formatCents, type NotificationKind, type Period } from '@colegas/shared';
 import { stmt, type Db, type Stmt } from './d1.ts';
 import { clampNotice, monthLabel, monthName, productUrl } from './notify.ts';
 

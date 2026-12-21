@@ -1,7 +1,7 @@
 // Regla 27: PIN de registro, bloqueo global de 72 h tras 3 fallos seguidos y ajustes del admin.
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AdminSettings } from '@cartinos/shared';
+import type { AdminSettings } from '@colegas/shared';
 import { startTestApp, TEST_PIN, type Client, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;
@@ -35,7 +35,7 @@ test('PIN: sin PIN 403 pin_required y formato 400, sin contar; fallos con intent
 
   const ok = await reg('ana', TEST_PIN);
   assert.equal(ok.status, 201);
-  assert.match(ok.res.headers.get('set-cookie')!, /cartinos_session=/);
+  assert.match(ok.res.headers.get('set-cookie')!, /colegas_session=/);
   assert.equal(ok.json.user.username, 'ana');
   assert.equal((await settings()).failedPinAttempts, 0, 'un acierto pone los fallos a 0');
   // Seguido de dos fallos más no se bloquea (los fallos tienen que ser seguidos).

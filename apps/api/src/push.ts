@@ -1,5 +1,5 @@
 // Entrega de los avisos pendientes por Web Push, con un presupuesto de subpeticiones (plan gratuito: 50 por invocación).
-import type { PushPayload } from '@cartinos/shared';
+import type { PushPayload } from '@colegas/shared';
 import type { Db } from './d1.ts';
 import { toHex } from './crypto.ts';
 import { importVapid, isAllowedPushEndpoint, PUSH_TIMEOUT_MS, sendPush, vapidAuthorization, type FetchFn, type PushResult, type Vapid } from './webpush.ts';

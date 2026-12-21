@@ -13,7 +13,7 @@ import {
   type AdminUserListResponse,
   type BackupInfo,
   type PublicSettings,
-} from '@cartinos/shared';
+} from '@colegas/shared';
 import { avatarKey, removeFiles } from '../files.ts';
 import { requireAdmin, type Ctx } from '../context.ts';
 import { all, first, run, stmt, toBytes, type Stmt } from '../d1.ts';

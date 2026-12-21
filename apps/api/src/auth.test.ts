@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_IMAGE_BYTES } from '@cartinos/shared';
+import { MAX_IMAGE_BYTES } from '@colegas/shared';
 import { createApp } from './app.ts';
 import { fakeWebp, startTestApp, TEST_PIN, type TestEnv } from './test-helpers.ts';
 
@@ -24,7 +24,7 @@ test('registro, cookie de sesión y canje de clave en otro dispositivo', async (
   assert.equal(r.json.user.avatarVersion, null);
   assert.match(r.json.accessLink, /^http:\/\/localhost\/acceso#k=[A-Za-z0-9_-]{43}$/);
   const cookie = r.res.headers.get('set-cookie')!;
-  assert.match(cookie, /^cartinos_session=[^;]+; HttpOnly; SameSite=Lax; Path=\/; Max-Age=31536000$/);
+  assert.match(cookie, /^colegas_session=[^;]+; HttpOnly; SameSite=Lax; Path=\/; Max-Age=31536000$/);
 
   const me = await a.get('/api/me');
   assert.equal(me.status, 200);
@@ -176,9 +176,9 @@ test('Worker: https → cookie Secure y enlace con el origin de la petición; IP
     const app = createApp({ now: () => t.clock.now, rateLimit: 1 });
     const register = (ip: string, username: string) =>
       app.fetch(
-        new Request('https://cartinos.example.workers.dev/api/auth/register', {
+        new Request('https://colegas.example.workers.dev/api/auth/register', {
           method: 'POST',
-          headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip, origin: 'https://cartinos.example.workers.dev' },
+          headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip, origin: 'https://colegas.example.workers.dev' },
           body: JSON.stringify({ username, pin: TEST_PIN }),
         }),
         t.env,
@@ -186,7 +186,7 @@ test('Worker: https → cookie Secure y enlace con el origin de la petición; IP
     const r = await register('1.1.1.1', 'segura');
     assert.equal(r.status, 201);
     assert.match(r.headers.get('set-cookie')!, /; Secure$/);
-    assert.match(((await r.json()) as { accessLink: string }).accessLink, /^https:\/\/cartinos\.example\.workers\.dev\/acceso#k=/);
+    assert.match(((await r.json()) as { accessLink: string }).accessLink, /^https:\/\/colegas\.example\.workers\.dev\/acceso#k=/);
     assert.equal((await register('1.1.1.1', 'segura2')).status, 429);
     assert.equal((await register('2.2.2.2', 'segura3')).status, 201, 'otra IP, otro contador');
   } finally {

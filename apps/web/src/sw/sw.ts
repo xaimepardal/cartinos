@@ -1,8 +1,8 @@
 /// <reference lib="webworker" />
-// Service Worker de Cartiños: solo avisos push. Sin caché offline (no intercepta fetch).
+// Service Worker de Colegas: solo avisos push. Sin caché offline (no intercepta fetch).
 // Se compila a public/sw.js con scripts/build-sw.ts (quitando tipos): debe ser un script clásico,
 // así que aquí solo caben imports de tipos.
-import type { PushPayload } from '@cartinos/shared';
+import type { PushPayload } from '@colegas/shared';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 
@@ -43,7 +43,7 @@ sw.addEventListener('push', (event) => {
     data: { url: appUrl(data.url) },
   };
   if (data.tag) options.tag = data.tag;
-  event.waitUntil(sw.registration.showNotification(data.title || 'Cartiños', options));
+  event.waitUntil(sw.registration.showNotification(data.title || 'Colegas', options));
 });
 
 sw.addEventListener('notificationclick', (event) => {

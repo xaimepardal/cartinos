@@ -17,7 +17,7 @@ import {
   type MeResponse,
   type UpdateMeResponse,
   type UserSearchResponse,
-} from '@cartinos/shared';
+} from '@colegas/shared';
 import { requireUser, type Ctx } from '../context.ts';
 import { all, first, stmt, toBytes } from '../d1.ts';
 import { accessLink, decryptKey } from '../crypto.ts';

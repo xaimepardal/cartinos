@@ -5,7 +5,7 @@ import Icon from '../components/Icon.astro';
 import Logo from '../components/Logo.astro';
 
 interface Props {
-  /** Título de la pestaña (además de "Cartiños"). */
+  /** Título de la pestaña (además de "Colegas"). */
   title?: string;
   /** Si se indica, muestra flecha atrás hacia esta URL. */
   back?: string;
@@ -41,10 +41,10 @@ const NAV = [
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="Cartiños" />
+    <meta name="apple-mobile-web-app-title" content="Colegas" />
     <!-- Bloqueante y externo (la CSP no permite inline): aplica el tema guardado antes de pintar. -->
     <script is:inline src="/theme.js"></script>
-    <title>{title ? `${title} · Cartiños` : 'Cartiños'}</title>
+    <title>{title ? `${title} · Colegas` : 'Colegas'}</title>
   </head>
   <body>
     <div class="beta-ribbon" aria-hidden="true">En probas</div>

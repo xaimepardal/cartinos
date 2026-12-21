@@ -1,6 +1,6 @@
-import type { BackupKind } from '@cartinos/shared';
+import type { BackupKind } from '@colegas/shared';
 import { api, HttpError } from './api.ts';
-import { formatDecimal } from '@cartinos/shared';
+import { formatDecimal } from '@colegas/shared';
 import { $, confirmDialog, formatDateTime as formatDateTimeIn } from './ui.ts';
 
 /** api() para /admin/*: un 403 (ya no es admin, o nunca lo fue) manda al inicio y deja la promesa pendiente. */

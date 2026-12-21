@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { AdminProductListResponse, AdminUser, AdminUserListResponse, ProductDetail } from '@cartinos/shared';
+import type { AdminProductListResponse, AdminUser, AdminUserListResponse, ProductDetail } from '@colegas/shared';
 import { fakeWebp, startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;

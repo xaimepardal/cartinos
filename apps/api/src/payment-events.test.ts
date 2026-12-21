@@ -1,7 +1,7 @@
 // Regla 16: avisos de pagos agrupados (cola payment_events + cron cada 5 min) y regla 8: lista de pagados y desmarcar.
 import { afterEach, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatCents, type AppNotification, type ProductDetail, type PushPayload } from '@cartinos/shared';
+import { formatCents, type AppNotification, type ProductDetail, type PushPayload } from '@colegas/shared';
 import { digestRead, monthsLabel, sendDigests, type EventRow } from './payment-events.ts';
 import { startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 import { decryptAsUa, RFC8291 } from './test-push.ts';

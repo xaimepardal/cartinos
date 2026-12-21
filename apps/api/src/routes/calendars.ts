@@ -16,7 +16,7 @@ import {
   type CalendarListResponse,
   type DayStatus,
   type Meetup,
-} from '@cartinos/shared';
+} from '@colegas/shared';
 import { requireUser, type Ctx } from '../context.ts';
 import { all, first, stmt } from '../d1.ts';
 import { forbidden, HttpError, notFound, readJson, type Router } from '../http.ts';

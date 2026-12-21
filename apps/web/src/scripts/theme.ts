@@ -1,5 +1,5 @@
 // Botón de la top app bar: alterna claro/oscuro y guarda la elección (ver public/theme.js).
-const KEY = 'cartinos-theme';
+const KEY = 'colegas-theme';
 const COLORS = { light: '#f6faf7', dark: '#111613' } as const;
 type Mode = keyof typeof COLORS;
 

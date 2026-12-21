@@ -1,4 +1,4 @@
-import { MAX_IMAGE_BYTES } from '@cartinos/shared';
+import { MAX_IMAGE_BYTES } from '@colegas/shared';
 import { toBytes } from './d1.ts';
 import { HttpError, readBody, type Reply } from './http.ts';
 import { isWebp } from './model.ts';

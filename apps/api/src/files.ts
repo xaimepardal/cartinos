@@ -1,5 +1,5 @@
 // Ficheiros en R2 (binding FILES): avatares (avatars/<userId>) e tickets dos botes (tickets/<expenseId>).
-import { MAX_TICKET_BYTES, type TicketType } from '@cartinos/shared';
+import { MAX_TICKET_BYTES, type TicketType } from '@colegas/shared';
 import type { Ctx } from './context.ts';
 import { stmt, toBytes, type Db } from './d1.ts';
 import { HttpError, readBody, type Reply } from './http.ts';

@@ -1,4 +1,4 @@
-# Cartiños
+# Colegas
 
 Gastos recorrentes compartidos (Spotify, Netflix, a luz…): quen paga, canto lle debe cada un e que meses faltan. E **quedadas**: calendarios compartidos para atopar un día libre para todos. E **botes**: gastos dun grupo (viaxes, ceas) e quen lle debe a quen co mínimo de pagamentos. PWA en galego, sen contrasinais: cada persoa entra coa súa ligazón persoal.
 
@@ -127,7 +127,7 @@ Unha soa vez:
 
 ```sh
 npx wrangler login
-npx wrangler d1 create cartinos                 # id → database_id en apps/api/wrangler.jsonc
+npx wrangler d1 create colegas                 # id → database_id en apps/api/wrangler.jsonc
 npx wrangler kv namespace create BACKUPS        # id → kv_namespaces en apps/api/wrangler.jsonc
 npx wrangler r2 bucket create colegas-files      # avatares e tickets; antes activa R2 no panel (pide tarxeta, non cobra)
 openssl rand -hex 32 > ~/cartinos-secret.txt    # gárdao fóra do repo
@@ -137,7 +137,7 @@ npm run db:migrate:remote
 npm run deploy
 ```
 
-`wrangler deploy` imprime a URL (`https://cartinos.<subdominio>.workers.dev`). **Entra e rexístrate de seguida**: o primeiro é o admin.
+`wrangler deploy` imprime a URL (`https://colegas.<subdominio>.workers.dev`). **Entra e rexístrate de seguida**: o primeiro é o admin.
 
 Redespregar:
 
@@ -162,11 +162,11 @@ Volver á versión anterior do código: `npx wrangler rollback --config apps/api
 - **Web** (`/admin` → Copias): ver [arriba](#administración-copias-rexistro-e-pin). Antes de restaurar gárdase unha copia do estado actual; despois todos volven entrar coa súa ligazón. Non inclúen imaxes (límite de CPU do plan gratuíto); ao restaurar consérvanse as actuais.
 - **Terminal** (copia completa):
   ```sh
-  npx wrangler d1 export cartinos --remote --output cartinos-$(date +%F).sql --config apps/api/wrangler.jsonc
+  npx wrangler d1 export colegas --remote --output colegas-$(date +%F).sql --config apps/api/wrangler.jsonc
   ```
 - **Emerxencia** (D1 Time Travel, ata 7 días):
   ```sh
-  npx wrangler d1 time-travel restore cartinos --timestamp=2026-12-09T10:00:00Z --config apps/api/wrangler.jsonc
+  npx wrangler d1 time-travel restore colegas --timestamp=2026-12-09T10:00:00Z --config apps/api/wrangler.jsonc
   ```
 
 Garda `CARTINOS_SECRET` (e a clave privada VAPID) xunto ás copias: sen el, as ligazóns de acceso e as VPN dunha copia non serven.
@@ -175,7 +175,7 @@ Garda `CARTINOS_SECRET` (e a clave privada VAPID) xunto ás copias: sen el, as l
 
 ```sh
 export CARTINOS_SECRET=$(cat ~/cartinos-secret.txt)
-npm run admin -- reset-key <usuario> --url https://cartinos.<sub>.workers.dev   # nova ligazón
+npm run admin -- reset-key <usuario> --url https://colegas.<sub>.workers.dev   # nova ligazón
 npm run admin -- make-admin <usuario>
 npm run admin -- disable|enable <usuario>
 ```
@@ -194,4 +194,4 @@ node scripts/gifs.mjs              # todos; ou só algúns: node scripts/gifs.mj
 
 ## Licenza
 
-[MIT](LICENSE)
+[MIT](LICENSE). Icona 🤙: [Twemoji](https://github.com/jdecked/twemoji) ([CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)).

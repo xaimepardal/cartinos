@@ -1,5 +1,5 @@
 {
-  "name": "@cartinos/web",
+  "name": "@colegas/web",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
     "build": "npm run build:sw && astro build"
   },
   "dependencies": {
-    "@cartinos/shared": "*",
+    "@colegas/shared": "*",
     "astro": "7.5.2",
     "uqr": "0.1.3"
   },

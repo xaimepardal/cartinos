@@ -1,4 +1,4 @@
-import { TICKET_TYPES } from '@cartinos/shared';
+import { TICKET_TYPES } from '@colegas/shared';
 import { deriveKeys, parseSecret, type Keys } from './crypto.ts';
 import { errorReply, HttpError, mediaType, Router, toResponse, type Reply } from './http.ts';
 import { authRoutes, loadSession, RateLimiter } from './auth.ts';

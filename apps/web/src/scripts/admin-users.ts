@@ -21,7 +21,7 @@ import {
   type AdminUser,
   type AdminUserLinkResponse,
   type AdminUserListResponse,
-} from '@cartinos/shared';
+} from '@colegas/shared';
 import { accessLinkPanel } from '../lib/access-link.ts';
 import { adminApi, adminUserErrorText, ask, formatBytes, formatDateTime } from '../lib/admin.ts';
 import { iconSvg } from '../lib/icons.ts';
@@ -525,7 +525,7 @@ vpnDelete.addEventListener('click', async () => {
   if (!u) return;
   const ok = await ask(
     'Eliminar a VPN?',
-    `${u.username} deixará de ter a súa configuración WireGuard en Cartiños (as notas e ligazóns quedan). Avisarémoslle.`,
+    `${u.username} deixará de ter a súa configuración WireGuard en Colegas (as notas e ligazóns quedan). Avisarémoslle.`,
     'Eliminar',
   );
   if (!ok) return;

@@ -1,4 +1,4 @@
-import type { AdminProductListResponse, AdminSettings, AdminSettingsUpdate } from '@cartinos/shared';
+import type { AdminProductListResponse, AdminSettings, AdminSettingsUpdate } from '@colegas/shared';
 import { adminApi } from '../lib/admin.ts';
 import { iconSvg } from '../lib/icons.ts';
 import { initPurgeDialog, purgeProduct, unarchiveProduct } from '../lib/archived.ts';

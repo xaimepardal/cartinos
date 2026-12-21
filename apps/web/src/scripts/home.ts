@@ -8,7 +8,7 @@ import {
   type RegisterPinError,
   type RegisterRequest,
   type RegisterResponse,
-} from '@cartinos/shared';
+} from '@colegas/shared';
 import { productCard } from '../lib/products.ts';
 import { maybeAskPush } from './push-prompt.ts';
 import { createPinInput } from '../lib/pin.ts';

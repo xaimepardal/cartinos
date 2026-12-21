@@ -1,4 +1,4 @@
-import type { ApiError, ValidationError } from '@cartinos/shared';
+import type { ApiError, ValidationError } from '@colegas/shared';
 
 export class HttpError extends Error {
   status: number;

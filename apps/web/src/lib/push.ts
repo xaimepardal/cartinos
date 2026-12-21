@@ -1,4 +1,4 @@
-import type { PushPublicKeyResponse, PushSubscriptionInput } from '@cartinos/shared';
+import type { PushPublicKeyResponse, PushSubscriptionInput } from '@colegas/shared';
 import { api, HttpError } from './ui.ts';
 
 export function isIos(): boolean {

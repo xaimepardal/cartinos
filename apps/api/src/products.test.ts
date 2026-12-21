@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { ProductDetail, ProductListResponse, ProductSummary, ShareDetail } from '@cartinos/shared';
+import type { ProductDetail, ProductListResponse, ProductSummary, ShareDetail } from '@colegas/shared';
 import { fakeWebp, startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;

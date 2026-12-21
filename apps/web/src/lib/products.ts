@@ -1,4 +1,4 @@
-import { formatCents, type AdminProductListResponse, type ProductSummary } from '@cartinos/shared';
+import { formatCents, type AdminProductListResponse, type ProductSummary } from '@colegas/shared';
 import { iconSvg } from './icons.ts';
 import { h, monthLabel, monthName, monthsText, productThumb, svg, userAvatar } from './ui.ts';
 

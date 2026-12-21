@@ -14,7 +14,7 @@ import {
   type PotSummary,
   type Transfer,
   type UserPublic,
-} from '@cartinos/shared';
+} from '@colegas/shared';
 import { iconSvg } from '../lib/icons.ts';
 import { $, api, confirmDialog, h, handleError, hundredthsToInput, loadMe, setFieldError, svg, toast, userAvatar } from '../lib/ui.ts';
 import { attachUserSearch } from '../lib/user-search.ts';

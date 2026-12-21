@@ -1,4 +1,4 @@
-import type { AppNotification, NotificationKind, NotificationListResponse, PushPublicKeyResponse } from '@cartinos/shared';
+import type { AppNotification, NotificationKind, NotificationListResponse, PushPublicKeyResponse } from '@colegas/shared';
 import { requireUser, type Ctx } from '../context.ts';
 import { stmt } from '../d1.ts';
 import { HttpError, readJson, type Router } from '../http.ts';

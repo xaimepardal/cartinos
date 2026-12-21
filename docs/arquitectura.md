@@ -20,7 +20,7 @@ flowchart LR
     SW["Service Worker /sw.js"]
   end
 
-  subgraph CF["Cloudflare (cartinos.&lt;sub&gt;.workers.dev)"]
+  subgraph CF["Cloudflare (colegas.&lt;sub&gt;.workers.dev)"]
     EDGE["Edge HTTPS :443"]
     ASSETS["Static Assets<br/>apps/web/dist"]
     W["Worker<br/>fetch() · scheduled()"]
@@ -214,7 +214,7 @@ flowchart TB
   end
   P --> S["scripts/*.ts"]
   S --> LIB["lib/api.ts · lib/ui.ts · lib/products.ts · lib/user-search.ts"]
-  LIB --> SH["@cartinos/shared<br/>tipos + formatCents + validación"]
+  LIB --> SH["@colegas/shared<br/>tipos + formatCents + validación"]
   LIB -- "fetch /api" --> API[(API)]
 ```
 

@@ -1,4 +1,4 @@
-import { monthNameOf, weekdayIndex, WEEKDAYS_GL, type Day } from '@cartinos/shared';
+import { monthNameOf, weekdayIndex, WEEKDAYS_GL, type Day } from '@colegas/shared';
 
 /** "luns, 21 de decembro" (con ano se non é o actual). */
 export function dayLabel(d: Day, withYear = d.slice(0, 4) !== String(new Date().getFullYear())): string {

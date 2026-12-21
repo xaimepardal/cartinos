@@ -1,7 +1,7 @@
 // Regla 24 (desarchivar y borrar definitivamente) y regla 26 (resumen personal).
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatCents as eur, type AppNotification, type ProductDetail, type ShareDetail, type SummaryResponse } from '@cartinos/shared';
+import { formatCents as eur, type AppNotification, type ProductDetail, type ShareDetail, type SummaryResponse } from '@colegas/shared';
 import { startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;
