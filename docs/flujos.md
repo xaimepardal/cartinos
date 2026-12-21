@@ -1,63 +1,41 @@
 # Flujos
 
-## 1. Alta de usuario
+## 1. Entrar o registrarse con el email (regla 27)
 
 ```mermaid
 sequenceDiagram
   actor U as Usuario
-  participant W as Web (/)
+  participant W as Web
   participant A as Worker /api
   participant D as D1
-  U->>W: elige username
-  W->>A: POST /auth/register {username}
-  A->>A: rate limit por IP · ¿BD vacía? ¿registro abierto con PIN? ¿bloqueado?
-  alt BD vacía (primer usuario)
-    A->>D: batch[INSERT users … WHERE NOT EXISTS users (será admin), INSERT sessions]
-  else registro abierto sin pin en el cuerpo
-    A-->>W: 403 pin_required (no cuenta)
-    W-->>U: modal del PIN (4 casillas)
-    U->>W: PIN
-    W->>A: POST /auth/register {username, pin}
-    A->>D: batch único (ver flujo 10)
-  end
-  A->>A: clave = 32 bytes aleatorios<br/>lookup = HMAC(k_mac, clave)<br/>enc = AES-GCM(k_enc, clave)
-  A-->>W: 201 {user, accessLink} + Set-Cookie
-  W-->>U: enlace + copiar + QR ("guárdalo")
-```
-
-Un admin también puede crear usuarios desde `/admin`, con el mismo resultado pero sin PIN y sin sesión para el usuario nuevo. Con el registro cerrado: 403 `registration_closed`.
-
-## 2. Entrar con el enlace personal
-
-```mermaid
-sequenceDiagram
-  actor U as Usuario
-  participant B as Navegador
-  participant W as /acceso
-  participant A as Worker
-  participant D as D1
-  U->>B: abre https://…/acceso#35;k=CLAVE
-  Note over B: el fragmento #35;k= no se envía al servidor
-  B->>W: GET /acceso (sin la clave)
-  W->>W: lee location.hash y lo borra (history.replaceState)
-  opt ya hay una sesión en este navegador
-    W->>A: POST /auth/key/check {key}
-    A-->>W: {user} (sin abrir sesión)
-    W-->>U: "Vas a entrar como X, se cerrará la sesión de Y" (si es otro usuario)
+  participant R as Resend
+  U->>W: email
+  W->>A: POST /auth/email/start {email}
+  A->>D: INSERT login_codes (hash del código y del enlace) si no supera los límites
+  A->>R: código + enlace /acceso#35;t=TOKEN
+  A-->>W: {challenge}
+  alt código
+    U->>W: 6 cifras
+    W->>A: POST /auth/email/verify {challenge, code}
+  else enlace (cualquier dispositivo; en Android abre la app)
+    W->>A: POST /auth/email/check {token} (sin gastarlo)
     U->>W: confirma
+    W->>A: POST /auth/email/verify {token}
   end
-  W->>A: POST /auth/key {key}
-  A->>D: SELECT … WHERE access_key_lookup = HMAC(clave)
-  alt no existe
-    A-->>W: 401 invalid_key
-  else desactivado
-    A-->>W: 403 account_disabled
-  else válido
-    A->>D: batch[DELETE la sesión anterior de la cookie, INSERT sessions (sha256(token))]
-    A-->>W: 200 + Set-Cookie colegas_session (HttpOnly, 1 año)
-    W-->>U: location.replace('/')
+  alt ya tiene cuenta
+    A-->>W: {user} + Set-Cookie
+  else
+    A-->>W: {ticket} (30 min)
+    U->>W: nombre de usuario
+    W->>A: POST /auth/register {username, ticket}
+    A->>D: batch[INSERT users (admin si es el primero), INSERT sessions, gastar el ticket]
+    A-->>W: 201 {user} + Set-Cookie
   end
 ```
+
+## 2. Entrar con passkey
+
+`POST /auth/passkey/options` da un reto de un solo uso, el dispositivo lo firma y `POST /auth/passkey/login` lo comprueba con la clave pública guardada y abre sesión. Se crean desde el perfil o al entrar con el email.
 
 ## 3. Petición autenticada (cualquier `/api/*`)
 
@@ -86,7 +64,7 @@ flowchart TD
   B -. avisos generados .-> WU[waitUntil: enviar push]
 ```
 
-Rutas públicas (sin el paso de sesión obligatoria): `/health`, `/auth/register`, `/auth/key`, `/auth/key/check`, `/settings/public` y `/push/public-key`.
+Rutas públicas (sin el paso de sesión obligatoria): `/health`, `/auth/*` (salvo `logout-others`), `/settings/public` y `/push/public-key`.
 
 ## 4. Crear o editar un producto
 
@@ -185,7 +163,7 @@ flowchart TD
   PE -- sí --> PG[agrupar por destinatario y actor,<br/>anular pay+unpay del mismo cargo →<br/>INSERT avisos + DELETE eventos<br/>mismo batch, si el grupo sigue intacto]
   PE -- no --> PU
   PG --> PZ{¿primer pase de la hora?}
-  PZ -- sí --> PR[purgas: sesiones sin uso 180 días,<br/>avisos leídos de más de 180 días,<br/>más de 500 avisos por usuario]
+  PZ -- sí --> PR[purgas: sesiones sin uso 400 días, códigos de acceso,<br/>avisos leídos de más de 180 días,<br/>más de 500 avisos por usuario]
   PZ -- no --> PU
   PR --> PU{¿claves VAPID?}
   PU -- sí --> DP[liberar reclamaciones de más de 15 min →<br/>deliverPending ≤ 40 fetch, 10 s cada uno]
@@ -220,10 +198,10 @@ sequenceDiagram
   A->>K: put(id, gz, metadata{kind, fecha, tamaño, filas})
   AD->>UI: Restaurar (escribe RESTAURAR)
   UI->>A: POST /admin/backups/:id/restore
-  A->>K: get(id) → gunzip (máx. 8 M caracteres) → validar formato, versión y migración (0003–0009,<br/>las anteriores a 0006 reciben el tramo de precio inicial de cada producto, las anteriores a 0008 sin VPN,<br/>las anteriores a 0009 sin tablas, columna ni avisos de grupos)
+  A->>K: get(id) → gunzip (máx. 8 M caracteres) → validar formato, versión y migración (0003–0013,<br/>las anteriores a 0006 reciben el tramo de precio inicial de cada producto, las anteriores a 0008 sin VPN,<br/>las anteriores a 0009 sin tablas, columna ni avisos de grupos)
   A->>K: copia pre-restore del estado actual
-  A->>D: batch único: borrar sesiones y payment_events → apartar imágenes actuales →<br/>borrar tablas (salvo el estado del bloqueo del PIN) → insertar filas → reponer imágenes
-  A-->>UI: 204 + Set-Cookie que caduca la sesión → todos vuelven a entrar con su enlace
+  A->>D: batch único: borrar sesiones y colas → apartar imágenes y credenciales actuales →<br/>borrar tablas → insertar filas → reponer lo apartado → reaplicar cuentas eliminadas
+  A-->>UI: 204 + Set-Cookie que caduca la sesión → todos vuelven a entrar
 ```
 
 ## 9. Cambio de precio con fecha (regla 25)
@@ -243,29 +221,9 @@ sequenceDiagram
 - Cada cargo que genere después la sincronización usa el precio del tramo de **su** mes. Los ya generados no cambian (regla 6).
 - Cancelar un cambio programado para M: guardar el precio anterior desde M (el tramo se fusiona con el anterior y desaparece). Repetir lo mismo no hace nada ni avisa.
 
-## 10. PIN de registro (regla 27)
+## 10. Eliminar la cuenta (regla 34)
 
-```mermaid
-sequenceDiagram
-  actor U as Visitante
-  participant A as Worker
-  participant D as D1
-  participant AD as Admins activos
-  U->>A: POST /auth/register {username, pin}
-  A->>A: rate limit por IP · formato (400) · ¿cerrado? (403) · ¿bloqueado? (423)
-  A->>A: h = HMAC(k_pin, pin)
-  A->>D: batch único:<br/>1. INSERT users … WHERE abierto AND no bloqueado AND registration_pin = h<br/>2. INSERT sessions … del usuario recién creado (si lo hay)<br/>3. pin_failures = 0 si se creó, +1 si abierto, no bloqueado y PIN distinto<br/>4. si pin_failures ≥ 3 → registration_locked_until = ahora + 72 h<br/>5. si pin_failures ≥ 3 → INSERT avisos registration_locked<br/>6. si pin_failures ≥ 3 → pin_failures = 0<br/>7. SELECT estado
-  alt creado
-    A-->>U: 201 + Set-Cookie
-  else bloqueado
-    A-->>U: 423 registration_locked {lockedUntil}
-    A--)AD: push "Registro bloqueado durante 72 h"
-  else PIN incorrecto
-    A-->>U: 403 invalid_pin {remainingAttempts}
-  end
-```
-
-Como todo se decide dentro del batch (una transacción), dos intentos simultáneos se serializan: el que llega tras el 3.er fallo ve el bloqueo y no cuenta ni entra, aunque traiga el PIN correcto. El bloqueo caduca solo a las 72 h o lo quita un admin (`PATCH /admin/settings {unlockRegistration: true}`).
+`POST /me/delete {username}`: un único batch con los cargos pendientes al día, archivar sus productos y terminar sus partes (como al archivar y quitar), los avisos, borrar sus datos y anonimizar la fila de `users`. Después, avatar y tickets de R2.
 
 ## 11. Correcciones, atrasados, desarchivar y borrar (reglas 23 y 24)
 
