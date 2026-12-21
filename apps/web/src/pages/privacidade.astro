@@ -41,7 +41,21 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>O administrador da app:</strong> pode ver e corrixir todo, tamén os emails e os botes privados, agás o ficheiro da VPN doutra persoa, que a app non lle mostra.</li>
       <li><strong>Provedores:</strong> Cloudflare (aloxamento, base de datos, ficheiros e copias), Resend (envío de emails) e, se activas os avisos push, o servizo do teu navegador (Google, Apple, Mozilla ou Microsoft), que recibe o contido cifrado.</li>
     </ul>
-    <p>A base de datos, os ficheiros e as copias almacénanse na UE. Aínda así, Cloudflare pode procesar as peticións e gardar temporalmente algúns datos en caché fóra dela, e os demais provedores tratan datos tamén fóra da UE, sobre todo en Estados Unidos (Resend garda alí o email e os envíos). Cloudflare e Resend están adheridos ao Marco de Privacidade de Datos UE-EE. UU. e aplican as cláusulas contractuais tipo da Comisión Europea.</p>
+    <h2>Onde están os datos</h2>
+    <p>Servizos de Cloudflare que <strong>almacenan os datos na UE</strong>:</p>
+    <ul>
+      <li><strong>D1:</strong> a base de datos (conta, gastos, calendarios e avisos).</li>
+      <li><strong>R2:</strong> as fotos de perfil e os tickets.</li>
+      <li><strong>KV:</strong> as copias de seguridade e o rexistro de contas eliminadas. Pode haber copias temporais en caché fóra da UE.</li>
+    </ul>
+    <p>Servizos de Cloudflare que <strong>poden tratar datos fóra da UE</strong>:</p>
+    <ul>
+      <li><strong>Workers e a rede de Cloudflare:</strong> executan a app e reciben as peticións (enderezo IP e contido), normalmente no centro de datos máis próximo a ti.</li>
+      <li><strong>Workers Logs:</strong> os rexistros técnicos.</li>
+      <li><strong>Email Routing:</strong> reenvía as mensaxes que mandas ao email de contacto.</li>
+    </ul>
+    <p>Fóra de Cloudflare, Resend garda en Estados Unidos o teu email e os envíos, e os servizos de avisos push tamén poden tratar datos fóra da UE.</p>
+    <p>Cloudflare e Resend están adheridos ao Marco de Privacidade de Datos UE-EE. UU. e aplican as cláusulas contractuais tipo da Comisión Europea.</p>
 
     <h2>Canto tempo os gardamos</h2>
     <ul>
@@ -107,7 +121,21 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>El administrador de la app:</strong> puede ver y corregir todo, también los emails y los botes privados, salvo el archivo de la VPN de otra persona, que la app no le muestra.</li>
       <li><strong>Proveedores:</strong> Cloudflare (alojamiento, base de datos, archivos y copias), Resend (envío de emails) y, si activas los avisos push, el servicio de tu navegador (Google, Apple, Mozilla o Microsoft), que recibe el contenido cifrado.</li>
     </ul>
-    <p>La base de datos, los archivos y las copias se almacenan en la UE. Aun así, Cloudflare puede procesar las peticiones y guardar temporalmente algunos datos en caché fuera de ella, y los demás proveedores tratan datos también fuera de la UE, sobre todo en Estados Unidos (Resend guarda allí el email y los envíos). Cloudflare y Resend están adheridos al Marco de Privacidad de Datos UE-EE. UU. y aplican las cláusulas contractuales tipo de la Comisión Europea.</p>
+    <h2>Dónde están los datos</h2>
+    <p>Servicios de Cloudflare que <strong>almacenan los datos en la UE</strong>:</p>
+    <ul>
+      <li><strong>D1:</strong> la base de datos (cuenta, gastos, calendarios y avisos).</li>
+      <li><strong>R2:</strong> las fotos de perfil y los tickets.</li>
+      <li><strong>KV:</strong> las copias de seguridad y el registro de cuentas eliminadas. Puede haber copias temporales en caché fuera de la UE.</li>
+    </ul>
+    <p>Servicios de Cloudflare que <strong>pueden tratar datos fuera de la UE</strong>:</p>
+    <ul>
+      <li><strong>Workers y la red de Cloudflare:</strong> ejecutan la app y reciben las peticiones (dirección IP y contenido), normalmente en el centro de datos más cercano a ti.</li>
+      <li><strong>Workers Logs:</strong> los registros técnicos.</li>
+      <li><strong>Email Routing:</strong> reenvía los mensajes que mandas al email de contacto.</li>
+    </ul>
+    <p>Fuera de Cloudflare, Resend guarda en Estados Unidos tu email y los envíos, y los servicios de avisos push también pueden tratar datos fuera de la UE.</p>
+    <p>Cloudflare y Resend están adheridos al Marco de Privacidad de Datos UE-EE. UU. y aplican las cláusulas contractuales tipo de la Comisión Europea.</p>
 
     <h2>Cuánto tiempo los guardamos</h2>
     <ul>
