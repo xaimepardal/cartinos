@@ -129,6 +129,7 @@ Unha soa vez:
 npx wrangler login
 npx wrangler d1 create cartinos                 # id → database_id en apps/api/wrangler.jsonc
 npx wrangler kv namespace create BACKUPS        # id → kv_namespaces en apps/api/wrangler.jsonc
+npx wrangler r2 bucket create colegas-files      # avatares e tickets; antes activa R2 no panel (pide tarxeta, non cobra)
 openssl rand -hex 32 > ~/cartinos-secret.txt    # gárdao fóra do repo
 npx wrangler secret put CARTINOS_SECRET --config apps/api/wrangler.jsonc < ~/cartinos-secret.txt
 npm run vapid                                   # opcional, push: indica onde vai cada clave e o VAPID_SUBJECT
@@ -145,6 +146,14 @@ git pull && npm ci && npm run check
 npm run db:migrate:remote    # sempre antes do deploy (non fai nada se non hai migracións novas)
 npm run deploy
 ```
+
+**Ao actualizar a botes (migración 0012)**, unha vez antes do deploy: activa R2 no panel de Cloudflare (*R2 Object Storage*; pide tarxeta pero o plan gratuíto non cobra) e crea o bucket:
+
+```sh
+npx wrangler r2 bucket create colegas-files
+```
+
+As fotos de perfil que xa hai en D1 seguen víndose e o cron pásaas a R2 soas (10 cada 5 min).
 
 Volver á versión anterior do código: `npx wrangler rollback --config apps/api/wrangler.jsonc` (non desfai migracións). Máis detalle en [docs/cloudflare.md](docs/cloudflare.md).
 
