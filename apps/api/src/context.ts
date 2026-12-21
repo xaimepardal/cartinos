@@ -22,6 +22,9 @@ export type AppEnv = {
   BACKUPS?: Kv;
   /** R2: avatares e tickets. */
   FILES?: FileStore;
+  /** App Android (TWA): applicationId (var) e huellas SHA-256 do certificado separadas por comas (secret). */
+  ANDROID_PACKAGE?: string;
+  ANDROID_CERT_SHA256?: string;
 };
 
 export type Ctx = {

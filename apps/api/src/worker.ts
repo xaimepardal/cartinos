@@ -9,6 +9,8 @@ export interface Env {
   VAPID_SUBJECT?: string;
   BACKUPS?: KVNamespace;
   FILES?: R2Bucket;
+  ANDROID_PACKAGE?: string;
+  ANDROID_CERT_SHA256?: string;
 }
 
 export default createApp() satisfies ExportedHandler<Env>;

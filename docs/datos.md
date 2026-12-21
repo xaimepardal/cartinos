@@ -138,8 +138,8 @@ Fuera de D1:
 |---|---|
 | KV `BACKUPS` | Contenido de las copias `.json.gz` (sin imágenes). El listado sale de la tabla `backups` de D1 (migración 0007), porque `kv.list` es eventualmente consistente. Los metadatos (tipo, fecha, tamaño, filas) permiten listarlas sin leerlas. |
 | R2 `FILES` | `avatars/<userId>` (WebP; `users.avatar_updated_at` es la versión) y `tickets/<expenseId>` (regla 33). No va en las copias. |
-| Secrets del Worker | `COLEGAS_SECRET`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` |
-| Vars del Worker | `VAPID_PUBLIC_KEY` |
+| Secrets del Worker | `COLEGAS_SECRET`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `ANDROID_CERT_SHA256` |
+| Vars del Worker | `VAPID_PUBLIC_KEY`, `ANDROID_PACKAGE` |
 
 ## Migraciones
 

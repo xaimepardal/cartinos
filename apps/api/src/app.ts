@@ -52,6 +52,17 @@ vpnRoutes(router);
 calendarRoutes(router);
 potRoutes(router);
 
+/** Digital Asset Links: sen el, a TWA de Android mostra a barra de URL. */
+function assetLinks(env: AppEnv): Response {
+  const fingerprints = (env.ANDROID_CERT_SHA256 ?? '').split(',').map((f) => f.trim().toUpperCase()).filter(Boolean);
+  if (!env.ANDROID_PACKAGE || fingerprints.length === 0) return new Response('Not found', { status: 404 });
+  const body = [{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: { namespace: 'android_app', package_name: env.ANDROID_PACKAGE, sha256_cert_fingerprints: fingerprints },
+  }];
+  return Response.json(body, { headers: { 'cache-control': 'public, max-age=3600', ...API_SECURITY_HEADERS } });
+}
+
 function checkCsrf(req: Request, url: URL): void {
   if (!MUTATING.has(req.method)) return;
   // I1: los navegadores modernos marcan las peticiones entre sitios aunque no manden Origin.
@@ -97,6 +108,7 @@ export function createApp(opts: AppOptions = {}) {
     async fetch(request: Request, env: AppEnv, exec?: ExecCtx): Promise<Response> {
       const url = new URL(request.url);
       // Con run_worker_first: ["/api/*"] solo llegan aquí /api/* y lo que no es un asset.
+      if (url.pathname === '/.well-known/assetlinks.json') return assetLinks(env);
       if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
       let reply: Reply;
       try {

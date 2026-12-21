@@ -6,7 +6,7 @@ Cloudflare Workers + D1 + KV + R2 e web estática con Astro, sen frameworks de U
 
 - [Funcionalidades](#funcionalidades)
 - [Probala en local](#probala-en-local-sen-conta-de-cloudflare)
-- [Despregar en Cloudflare](#despregar-en-cloudflare-gratis-sen-dominio)
+- [Despregar en Cloudflare](#despregar-en-cloudflare-gratis-sen-dominio) · [App Android](#app-android-google-play)
 - [Copias de seguridade](#copias-de-seguridade) · [Administración por terminal](#administración-por-terminal)
 
 ## Funcionalidades
@@ -158,6 +158,28 @@ npx wrangler r2 bucket create colegas-app-files
 As fotos de perfil que xa hai en D1 seguen víndose e o cron pásaas a R2 soas (10 cada 5 min).
 
 Volver á versión anterior do código: `npx wrangler rollback --config apps/api/wrangler.jsonc` (non desfai migracións). Máis detalle en [docs/cloudflare.md](docs/cloudflare.md).
+
+## App Android (Google Play)
+
+A app é unha [TWA](https://developer.chrome.com/docs/android/trusted-web-activity): un APK mínimo que abre a web en Chrome a pantalla completa, cos avisos push como de Colegas. Xérase con [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap) (pide JDK 17 e Android SDK e ofrece descargalos). O proxecto vai en `android/`, fóra do repo.
+
+```sh
+npm i -g @bubblewrap/cli
+mkdir android && cd android
+bubblewrap init --manifest https://colegas-app.<sub>.workers.dev/manifest.webmanifest
+#   Application ID = ANDROID_PACKAGE de apps/api/wrangler.jsonc; notificacións: si.
+#   Crea android.keystore: gárdao (e os contrasinais) fóra do repo; sen el non hai actualizacións.
+bubblewrap build                # app-release-bundle.aab (Play) e app-release-signed.apk (probar)
+keytool -list -v -keystore android.keystore -alias android | grep SHA256
+```
+
+Para que non saia a barra de URL, o Worker serve `/.well-known/assetlinks.json` coas pegadas do certificado: a da túa clave e a de Google Play (*Play Console → Proba e publicación → Integridade da app → Sinatura de apps*), separadas por comas:
+
+```sh
+npx wrangler secret put ANDROID_CERT_SHA256 --config apps/api/wrangler.jsonc   # AA:BB:…,CC:DD:…
+```
+
+Novas versións: `bubblewrap update && bubblewrap build` (sobe o `versionCode`). Só fai falta se cambian o manifest ou as iconas; o resto actualízase coa web.
 
 ## Copias de seguridade
 

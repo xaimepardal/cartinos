@@ -7,3 +7,4 @@ dist/
 apps/web/public/sw.js
 colegas-secret.txt
 *.secret.txt
+android/

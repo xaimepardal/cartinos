@@ -37,6 +37,8 @@ La primera vez, Cloudflare pide elegir el subdominio de `workers.dev` de la cuen
 | `VAPID_PUBLIC_KEY` | `vars` en `apps/api/wrangler.jsonc` | Clave pública VAPID (de `npm run vapid`). Vacía = sin push: los avisos solo quedan en el historial y `GET /api/push/public-key` responde 503. |
 | `VAPID_SUBJECT` | `wrangler secret put VAPID_SUBJECT` | Contacto `mailto:` del JWT VAPID. Secret para que el email no quede en el repo; sin él, `mailto:admin@example.com`. |
 | `VAPID_PRIVATE_KEY` | `wrangler secret put VAPID_PRIVATE_KEY` | Escalar privado del par VAPID. Si se cambia el par, cada dispositivo debe volver a activar los avisos. |
+| `ANDROID_PACKAGE` | `vars` en `apps/api/wrangler.jsonc` | applicationId de la TWA (`/.well-known/assetlinks.json`). |
+| `ANDROID_CERT_SHA256` | `wrangler secret put ANDROID_CERT_SHA256` | Huellas SHA-256 separadas por comas (clave de subida y la de firma de Play). Sin ella, `assetlinks.json` da 404 y la app muestra la barra de URL. |
 | Cron | `triggers.crons` en `apps/api/wrangler.jsonc` | Cada 5 min (`*/5 * * * *`): genera cargos, avisa del día de pago desde las 08:00 de Madrid, agrupa los avisos de pagos (regla 16), envía y reintenta push pendientes (48 h; libera los envíos de invocaciones que murieron) y en la hora de las 03:00 hace la copia automática (independiente del resto). Una vez por hora **purga** las sesiones sin uso en 180 días, los avisos leídos de más de 180 días y los que pasen de 500 por usuario. |
 | Registro abierto y PIN | `/admin` → Ajustes | Por defecto cerrado: solo el admin crea cuentas. Para abrirlo hay que fijar antes un PIN de 4 dígitos (se guarda como HMAC). Desde ahí también se desbloquea tras 3 fallos de PIN. |
 | URL pública | — | No se configura: se toma del origen de cada petición. |
