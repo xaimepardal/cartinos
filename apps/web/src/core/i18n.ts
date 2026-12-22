@@ -457,6 +457,11 @@ export const texts = {
     'Open Colegas from the new icon and come back to this section.',
   ],
   'Usuarios, denuncias, copias e axustes': ['Usuarios, denuncias, copias y ajustes', 'Users, reports, backups and settings'],
+  'Axuda e soporte': ['Ayuda y soporte', 'Help and support'],
+  'Se tes unha dúbida ou algo falla, envíanos un email:': [
+    'Si tienes una duda o algo falla, envíanos un email:',
+    'If you have a question or something isn’t working, email us:',
+  ],
   'Sesión': ['Sesión', 'Session'],
   'Queda aberta neste dispositivo ata que a peches.': [
     'Queda abierta en este dispositivo hasta que la cierres.',
