@@ -5,15 +5,15 @@ Gastos recorrentes compartidos (Spotify, Netflix, a luz…): quen paga, canto ll
 Cloudflare Workers + D1 + KV + R2 e web estática con Astro, sen frameworks de UI. Funciona enteira en local, sen conta de Cloudflare. Documentación técnica en [docs/](docs/README.md); regras de dominio en [PLAN.md](PLAN.md).
 
 - [Instrucións de uso](#instrucións-de-uso)
-- [Probala en local](#probala-en-local-sen-conta-de-cloudflare)
-- [Despregar en Cloudflare](#despregar-en-cloudflare) · [App Android](#app-android-google-play)
+- [Despregar en Cloudflare](#despregar-en-cloudflare) · [App Android](#app-android)
 - [Copias de seguridade](#copias-de-seguridade) · [Administración por terminal](#administración-por-terminal)
+- [Desenvolvemento](#desenvolvemento): [arrancar en local](#arrancar-en-local) · [estrutura](#estrutura) · [tests](#tests) · [cambios habituais](#cambios-habituais) · [contribuír](#contribuír) · [GIFs](#gifs-do-readme)
 
 ## Instrucións de uso
 
 A app ten tres seccións no menú ☰ (arriba, en pantallas anchas): **Subscricións** (o inicio), **Quedadas** e **Botes**. Na barra están o tema claro ou escuro, os avisos e o teu perfil.
 
-- **Conta**: [entrar](#entrar-e-crear-a-conta) · [invitacións](#invitacións-e-privacidade) · [avisos e perfil](#avisos-e-perfil) · [almacenamento](#almacenamento) · [idiomas](#idiomas) · [sen conexión](#sen-conexión) · [denunciar e bloquear](#denunciar-e-bloquear)
+- **Conta**: [entrar](#entrar-e-crear-a-conta) · [instalar no móbil](#instalar-no-móbil) · [invitacións](#invitacións-e-privacidade) · [avisos e perfil](#avisos-e-perfil) · [almacenamento](#almacenamento) · [idiomas](#idiomas) · [sen conexión](#sen-conexión) · [denunciar e bloquear](#denunciar-e-bloquear)
 - **Subscricións**: [crear](#crear-un-produto-e-repartilo) · [editar, prezo e arquivar](#editar-cambiar-o-prezo-e-arquivar) · [pagos](#pagos-propietario) · [participante](#participante-débeda-e-pagos-por-adiantado) · [meses anteriores](#meses-anteriores-e-correccións) · [administradores](#administradores-da-subscrición) · [VPN](#vpn-wireguard) · [resumo](#resumo-persoal)
 - **Grupos**: [quedadas](#quedadas) · [botes](#botes)
 - **Administrador da app**: [usuarios](#usuarios-admin) · [denuncias, copias e axustes](#administración-denuncias-copias-e-axustes) · [límites](#límites)
@@ -23,6 +23,13 @@ A app ten tres seccións no menú ☰ (arriba, en pantallas anchas): **Subscrici
 Escribes o teu email e chega un **código de 6 cifras** e unha **ligazón** (en Android abre a app). Se é a primeira vez, escolles o nome de usuario e aceptas as [condicións de uso](https://colegasapp.com/condicions). Despois podes crear unha **passkey** para entrar coa pegada, a cara ou o PIN. A sesión queda aberta ata que a peches. O código vale 10 minutos. Calquera pode rexistrarse e só xestiona o seu; **o primeiro usuario é o administrador**.
 
 <img src="docs/gifs/primer-acceso.gif" width="300" alt="Rexistro co código recibido por email">
+
+### Instalar no móbil
+
+Colegas instálase dende o navegador e queda como unha app máis:
+
+- **Android** (Chrome): menú ⋮ → *Engadir á pantalla de inicio* → *Instalar*.
+- **iPhone** (Safari): Compartir → *Engadir á pantalla de inicio*. Sen isto non chegan os avisos push.
 
 ### Invitacións e privacidade
 
@@ -34,7 +41,7 @@ Perfil → Privacidade → **Non recibir invitacións**: non apareces nas buscas
 
 ### Avisos e perfil
 
-A campá mostra as invitacións pendentes e o historial: invitacións, cambios de prezo, pagos marcados (agrupados), meses engadidos… Con push activado (Perfil → *Avisos neste dispositivo*) chegan tamén ao móbil, incluído o aviso do **día de pagamento**. En iPhone hai que engadir antes a app á pantalla de inicio (Safari → Compartir).
+A campá mostra as invitacións pendentes e o historial: invitacións, cambios de prezo, pagos marcados (agrupados), meses engadidos… Con push activado (Perfil → *Avisos neste dispositivo*) chegan tamén ao móbil, incluído o aviso do **día de pagamento**. En iPhone hai que [instalala](#instalar-no-móbil) antes.
 
 No perfil: foto, nome de usuario, [almacenamento usado](#almacenamento), email, [idioma](#idiomas), passkeys, pechar a sesión (aquí ou nos demais dispositivos) e **eliminar a conta**: bórranse os teus datos, arquívanse as túas subscricións e os pagos compartidos quedan para os demais como «Usuario eliminado». Abaixo de todo, o logo de GitHub abre este repositorio.
 
@@ -195,32 +202,6 @@ Os administradores reciben un aviso cando os usuarios ou o espazo total chegan a
 
 <img src="docs/gifs/limites.gif" width="300" alt="O admin sobe o máximo de usuarios e o espazo por usuario">
 
-## Probala en local (sen conta de Cloudflare)
-
-`wrangler dev` simula Workers, D1, KV e R2 en local (miniflare): non fai falta `wrangler login` nin conta. Require Node 26 (`nvm install` le `.nvmrc`).
-
-```sh
-git clone https://github.com/xaimepardal/colegas-app.git && cd colegas-app
-npm ci
-cp apps/api/.dev.vars.example apps/api/.dev.vars
-sed -i "s/^COLEGAS_SECRET=.*/COLEGAS_SECRET=$(openssl rand -hex 32)/" apps/api/.dev.vars   # macOS: sed -i ''
-npm run dev          # migracións locais + API :8787 + web :4321 con recarga en quente
-```
-
-Abre http://localhost:4321 e rexístrate: es o admin. Para probar como outra persoa, rexístrate con outro email nunha xanela privada. Os emails non se envían: saen na consola de `npm run dev`.
-
-| Para… | Fai… |
-|---|---|
-| Ter débedas sen esperar meses | No detalle → *Engadir meses anteriores* |
-| Executar o cron (cargos, avisos, copia) | `curl http://localhost:8787/cdn-cgi/local/scheduled` |
-| Probar os avisos push | `npm run vapid`, pega as claves en `apps/api/.dev.vars` e reinicia; activa os avisos no perfil (push funciona en `localhost`) |
-| Probar como en produción (service worker e `_headers`, un só porto) | `npm run build && npx wrangler dev --infer-origin-from-routes=false --config apps/api/wrangler.jsonc` → :8787 |
-| Typecheck e tests | `npm run check` |
-| Empezar de cero | `rm -rf apps/api/.wrangler/state` |
-| Non enviar telemetría de wrangler | `export WRANGLER_SEND_METRICS=false` |
-
-Os IDs de `apps/api/wrangler.jsonc` só se usan ao despregar; en local ignóranse.
-
 ## Despregar en Cloudflare
 
 Cabe no plan gratuíto. Fan falta Node 26, unha conta de Cloudflare co teu dominio, [R2 activado](https://dash.cloudflare.com/?to=/:account/r2) (pide tarxeta, non cobra) e unha conta de [Resend](https://resend.com) co dominio verificado ([pasos](docs/cloudflare.md#email-resend-gratis-100-al-día)).
@@ -262,7 +243,7 @@ npm run deploy
 
 Volver á versión anterior do código: `npx wrangler rollback --config apps/api/wrangler.jsonc` (non desfai migracións). Máis detalle en [docs/cloudflare.md](docs/cloudflare.md).
 
-## App Android (Google Play)
+## App Android
 
 A app é unha [TWA](https://developer.chrome.com/docs/android/trusted-web-activity): un APK mínimo que abre a web en Chrome a pantalla completa, cos avisos push como de Colegas. Xérase con [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap) (pide JDK 17 e Android SDK e ofrece descargalos). O proxecto vai en `android/`, fóra do repo.
 
@@ -282,7 +263,13 @@ Para que non saia a barra de URL, o Worker serve `/.well-known/assetlinks.json` 
 npx wrangler secret put ANDROID_CERT_SHA256 --config apps/api/wrangler.jsonc   # AA:BB:…,CC:DD:…
 ```
 
-Para a ficha de Google Play: política de privacidade en `/privacidade` e eliminación da conta en `/eliminar-conta`.
+**Sen Google Play**: sube o APK asinado a unha [release](https://github.com/xaimepardal/colegas-app/releases) e quen a queira descárgao e permite instalar apps desa orixe. Abonda coa pegada da túa clave. O APK non se actualiza só (o contido si, que é a web), e para pasar á versión de Play (outra sinatura) hai que desinstalala antes.
+
+```sh
+gh release create android-v1 app-release-signed.apk --repo xaimepardal/colegas-app --title "Android v1"
+```
+
+**Con Google Play**: na ficha, política de privacidade en `/privacidade` e eliminación da conta en `/eliminar-conta`.
 
 Novas versións: `bubblewrap update && bubblewrap build` (sobe o `versionCode`). Só fai falta se cambian o manifest ou as iconas; o resto actualízase coa web.
 
@@ -298,7 +285,7 @@ Novas versións: `bubblewrap update && bubblewrap build` (sobe o `versionCode`).
   npx wrangler d1 time-travel restore colegas-app-eu --timestamp=2026-12-09T10:00:00Z --config apps/api/wrangler.jsonc
   ```
 
-Garda `COLEGAS_SECRET` (e a clave privada VAPID) xunto ás copias: sen el, as VPN dunha copia non serven.
+Garda `COLEGAS_SECRET` á parte das copias, por exemplo nun xestor de contrasinais: sen el, as VPN dunha copia non se poden ler, e quen teña as dúas cousas pode descifralas.
 
 ## Administración por terminal
 
@@ -310,7 +297,65 @@ npm run admin -- disable|enable <usuario>
 
 `--local` actúa sobre a base de datos de desenvolvemento. Todo isto tamén se fai desde `/admin`.
 
-## GIFs do README
+## Desenvolvemento
+
+### Arrancar en local
+
+`wrangler dev` simula Workers, D1, KV e R2 en local (miniflare): non fai falta `wrangler login` nin conta. Require Node 26 (`nvm install` le `.nvmrc`).
+
+```sh
+git clone https://github.com/xaimepardal/colegas-app.git && cd colegas-app
+npm ci
+cp apps/api/.dev.vars.example apps/api/.dev.vars
+sed -i "s/^COLEGAS_SECRET=.*/COLEGAS_SECRET=$(openssl rand -hex 32)/" apps/api/.dev.vars   # macOS: sed -i ''
+npm run dev          # migracións locais + API :8787 + web :4321 con recarga en quente
+```
+
+Abre http://localhost:4321 e rexístrate: es o admin. Para probar como outra persoa, rexístrate con outro email nunha xanela privada. Os emails non se envían: saen na consola de `npm run dev`.
+
+| Para… | Fai… |
+|---|---|
+| Ter débedas sen esperar meses | No detalle → *Engadir meses anteriores* |
+| Executar o cron (cargos, avisos, copia) | `curl http://localhost:8787/cdn-cgi/local/scheduled` |
+| Probar os avisos push | `npm run vapid`, pega as claves en `apps/api/.dev.vars` e reinicia; activa os avisos no perfil (push funciona en `localhost`) |
+| Probar como en produción (service worker e `_headers`, un só porto) | `npm run build && npx wrangler dev --infer-origin-from-routes=false --config apps/api/wrangler.jsonc` → :8787 |
+| Empezar de cero | `rm -rf apps/api/.wrangler/state` |
+| Non enviar telemetría de wrangler | `export WRANGLER_SEND_METRICS=false` |
+
+Os IDs de `apps/api/wrangler.jsonc` só se usan ao despregar; en local ignóranse.
+
+### Estrutura
+
+- `packages/shared`: tipos da API e regras de dominio puras, comúns á API e á web.
+- `apps/api`: o Worker. `core/` (contas, avisos, copias…) e `modules/` (`subs`, `pots`, `meetups`).
+- `apps/web`: Astro estático, coa mesma división.
+- `scripts/`: desenvolvemento, administración, claves VAPID e GIFs.
+
+Un módulo só importa do núcleo, dos contratos e de si mesmo; compróbao un test. Máis en [docs/arquitectura.md](docs/arquitectura.md).
+
+### Tests
+
+```sh
+npm run check                                            # typecheck e todos os tests
+node --test apps/api/src/modules/pots/pots.test.ts       # só un ficheiro
+npm run build                                            # tamén falla se falta ou sobra unha tradución
+```
+
+Os da API chaman a `createApp().fetch()` cun D1 en memoria: non precisan `npm run dev`.
+
+### Cambios habituais
+
+- **Regra de negocio**: actualiza a súa regra numerada en [PLAN.md](PLAN.md).
+- **Texto**: escríbese en galego, con `tr('…')` na web e `msg('…')` na API, e tradúcese no `i18n.ts` do módulo como `'texto': ['español', 'inglés']` ([Idiomas](docs/arquitectura.md#idiomas)).
+- **Base de datos**: nova `apps/api/migrations/00NN_*.sql` (nunca edites unha xa aplicada) e sobe `SCHEMA_MIGRATION` en `apps/api/src/schema.ts`. As táboas e columnas novas decláranse tamén no `index.ts` do módulo (ou en `core/backup.ts`), para que entren nas copias, e `upgradeBackup` adapta as copias anteriores ([Migracións](docs/datos.md#migraciones)).
+- **Módulo novo**: [pasos](docs/arquitectura.md#módulos).
+- **Funcionalidade visible**: actualiza a súa sección deste README e o seu GIF.
+
+### Contribuír
+
+Rama dende `main` e pull request. A CI executa `npm run check`, o build e un despregue en seco. O repo é público: nada de datos persoais nin segredos.
+
+### GIFs do README
 
 Grávaos [`scripts/gifs.mjs`](scripts/gifs.mjs) con Playwright contra `npm run dev` coa BD baleira (require `ffmpeg`):
 
