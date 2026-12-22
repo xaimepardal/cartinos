@@ -6,7 +6,7 @@ Toda orden de `wrangler` se ejecuta desde la raíz del repo con `--config apps/a
 
 ## 1. Primer despliegue
 
-Pasos en el [README](../README.md#despregar-en-cloudflare).
+Pasos en el [README](../README.es.md#desplegar-en-cloudflare).
 
 El dominio de `routes` tiene que ser una zona de la cuenta: `wrangler deploy` crea el DNS y el certificado (falla si ya hay un registro con ese nombre).
 
@@ -75,7 +75,7 @@ Volver a una versión anterior: `npx wrangler rollback --config apps/api/wrangle
   ```sh
   npx wrangler d1 export colegas-app-eu --remote --output backup-$(date +%F).sql --config apps/api/wrangler.jsonc
   ```
-  Guárdala junto con `COLEGAS_SECRET`: sin el secreto no se pueden leer las VPN.
+  Guarda `COLEGAS_SECRET` aparte: sin él no se pueden leer las VPN, y con la copia y el secreto juntos cualquiera puede descifrarlas.
 
 **Email perdido**: un admin lo cambia en `/admin` → Usuarios. Si es el único admin:
 ```sh
@@ -109,12 +109,4 @@ Estado de uso: panel de Cloudflare → Workers & Pages → `colegas-app` → Met
 
 ## 6. Desarrollo local
 
-```sh
-cp apps/api/.dev.vars.example apps/api/.dev.vars
-sed -i "s/^COLEGAS_SECRET=.*/COLEGAS_SECRET=$(openssl rand -hex 32)/" apps/api/.dev.vars
-npm run dev                                        # migraciones locales + wrangler :8787 + astro :4321
-```
-
-La D1 local vive en `apps/api/.wrangler/`; bórrala para empezar de cero.
-
-Probar el cron en local: `npx wrangler dev --test-scheduled --config apps/api/wrangler.jsonc` y `curl "http://localhost:8787/__scheduled?cron=*/5+*+*+*+*"`.
+En el [README](../README.es.md#desarrollo).
