@@ -29,6 +29,7 @@ El dominio de `routes` tiene que ser una zona de la cuenta: `wrangler deploy` cr
 | `COLEGAS_SECRET` | `wrangler secret put` | 32 bytes (hex o base64). Cifra las VPN y firma los códigos de acceso. Si se pierde, hay que volver a subir las VPN. |
 | `RESEND_API_KEY` | `wrangler secret put` | Envío de los emails de acceso. Sin ella solo se entra con passkey o con la sesión ya abierta (503 `email_unavailable`). |
 | `MAIL_FROM` | `vars` en `apps/api/wrangler.jsonc` | Remitente, de un dominio verificado en Resend. |
+| `APP_ORIGIN` | `vars` en `apps/api/wrangler.jsonc` | Origen público, para los enlaces de los correos a los administradores (regla 40). Vacía = no se envían. |
 | `PRIVACY_CONTROLLER`, `PRIVACY_EMAIL` | `apps/web/.env` | Responsable y contacto de `/privacidade`, `/condicions` y `/eliminar-conta`. Se leen al compilar; sin ellas `npm run deploy` falla. |
 | `VAPID_PUBLIC_KEY` | `vars` en `apps/api/wrangler.jsonc` | Clave pública VAPID (de `npm run vapid`). Vacía = sin push: los avisos solo quedan en el historial y `GET /api/push/public-key` responde 503. |
 | `VAPID_SUBJECT` | `wrangler secret put VAPID_SUBJECT` | Contacto `mailto:` del JWT VAPID. Secret para que el email no quede en el repo; sin él, `mailto:admin@example.com`. |

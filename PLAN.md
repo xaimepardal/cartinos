@@ -79,6 +79,8 @@ El esquema vigente está en `apps/api/migrations/*.sql` (0001–0018) y se descr
 
 39. **Almacenamiento** (migración 0019): cada usuario puede ocupar **128 MB** entre su foto, las imágenes de los productos que creó y los tickets que subió, aunque el gasto sea de otro o ya no esté en el bote. Lo que no cabe da 413 `storage_full`. Entre todos, como mucho **9 GB** (margen sobre los 10 GB gratis de R2): 413 `app_storage_full`. Al llegar al 90 % del total, o del máximo de usuarios (regla 21), el cron avisa a los administradores (`limit_near`), una vez hasta que baje del 80 % o cambie el límite. El admin cambia ambos (`DEFAULT_LIMITS` en `packages/shared` son los valores por defecto). El uso se ve en `/perfil` y en la ficha del admin.
 
+40. **Correo a los administradores**: el cron envía a cada admin activo con email cuántas denuncias, cuentas eliminadas y registros nuevos hay desde el último correo, sin datos personales y con un enlace al panel. No cuentan las cuentas que crea un admin. Para no gastar el cupo de los códigos (regla 27) se agrupan: como mucho uno cada 3 h × número de admins. Si falla, se reintenta pasado ese tiempo.
+
 ## Reglas de dominio (cálculo puro en `packages/shared`; cargos, permisos y vistas en `apps/api`)
 
 1. `username`: único, sin distinguir mayúsculas, `^[a-z0-9_.-]{3,24}$`. Es el único dato obligatorio.

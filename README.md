@@ -179,6 +179,10 @@ O único que non ve é o ficheiro da VPN.
 
 <img src="docs/gifs/admin.gif" width="300" alt="Revisar unha denuncia, crear unha copia e pechar o rexistro">
 
+### Correos aos administradores
+
+Cando hai denuncias, contas eliminadas ou rexistros novos, cada administrador recibe un correo no email da súa conta: só cantos hai, sen nomes, e un botón ao panel. O primeiro sae en 5 minutos; os seguintes agrúpanse, como moito un cada 3 horas (6 se hai dous administradores, etc.). Das denuncias chega ademais un aviso na app no momento.
+
 ### Límites
 
 `/admin` → **Axustes** mostra cantos usuarios hai e canto espazo ocupan entre todos, e permite cambiar:
@@ -231,7 +235,7 @@ npx wrangler kv namespace create BACKUPS_EU --jurisdiction=eu   # → kv_namespa
 npx wrangler r2 bucket create colegas-app-files-eu --jurisdiction=eu
 ```
 
-**2. Configuración propia**, tamén en `apps/api/wrangler.jsonc`: `routes` (o teu dominio), `MAIL_FROM` (remitente do dominio verificado en Resend) e `VAPID_PUBLIC_KEY` (a de `npm run vapid`, ou baleira para non ter push).
+**2. Configuración propia**, tamén en `apps/api/wrangler.jsonc`: `routes` e `APP_ORIGIN` (o teu dominio), `MAIL_FROM` (remitente do dominio verificado en Resend) e `VAPID_PUBLIC_KEY` (a de `npm run vapid`, ou baleira para non ter push).
 
 **3. Segredos, responsable da privacidade, táboas e despregue**:
 

@@ -4,6 +4,7 @@
 // Los metadatos de KV (BackupMeta) permiten listar sin leer los valores.
 import { type Text, TIME_ZONE, type BackupInfo, type BackupKind } from '@colegas/shared';
 import { closeAccounts, deletedKeys, eraseAccounts, userKey } from './account.ts';
+import { ADMIN_MAIL_KEY } from './admin-mail.ts';
 import { all, first, stmt, type Db, type Stmt } from './d1.ts';
 import { HttpError } from './http.ts';
 import type { ModuleEnv, Registry, TableSpec } from './module.ts';
@@ -25,7 +26,7 @@ export interface Kv {
 export const BACKUP_FORMAT = 'colegas-backup';
 export const BACKUP_VERSION = 1;
 /** Ajustes que no van en la copia ni se tocan al restaurar. */
-export const EPHEMERAL_SETTINGS = ['backups_indexed'] as const;
+export const EPHEMERAL_SETTINGS = ['backups_indexed', ADMIN_MAIL_KEY] as const;
 const EPHEMERAL_SQL = EPHEMERAL_SETTINGS.map((k) => `'${k}'`).join(', ');
 const CORE_EPHEMERAL = ['sessions', 'login_codes', 'passkey_challenges'];
 export const notBackedUp = (modules: Registry): string[] => [...modules.list.flatMap((m) => m.ephemeral ?? []), ...CORE_EPHEMERAL];
