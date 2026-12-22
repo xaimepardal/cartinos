@@ -159,7 +159,7 @@ Para POST, PUT, PATCH y DELETE:
 - **Quién ve qué:** el `.conf` solo lo lee su usuario (`GET /products/:id/vpn/config`). Los administradores de la suscripción lo suben, sustituyen o eliminan y ven metadatos (nombre, fecha, tamaño), notas y enlaces, pero **no hay ninguna ruta** que les devuelva el contenido de otro usuario. Un usuario desactivado no puede leerla (401). El contenido nunca se registra en logs ni va en avisos.
 - **Respuestas:** `Cache-Control: no-store` en todas; el `.conf` va como `text/plain; charset=utf-8` con `Content-Disposition: attachment`, `nosniff` y la CSP `default-src 'none'` de la API.
 - **En el navegador:** el QR se genera localmente (uqr) solo al pulsar "Mostrar QR", con el aviso de que contiene la clave privada, y se borra del DOM al ocultarlo, al pasar a segundo plano y al salir. Las notas se pintan con `textContent` y los enlaces con `target="_blank" rel="noopener noreferrer"`.
-- **Riesgo residual:** un administrador puede sustituir el `.conf` por otro (por ejemplo, con otro `Endpoint`); el usuario recibe aviso de cada cambio. Quien controle la cuenta de Cloudflare (BD + secreto) puede descifrarlo, .
+- **Riesgo residual:** un administrador puede sustituir el `.conf` por otro (por ejemplo, con otro `Endpoint`); el usuario recibe aviso de cada cambio. Quien controle la cuenta de Cloudflare (BD + secreto) puede descifrarlo; la app lo avisa al subirlo y en el detalle.
 
 ## Avisos del admin (regla 30)
 

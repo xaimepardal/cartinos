@@ -307,6 +307,10 @@ export const texts = {
   ],
   'Notas': ['Notas', 'Notes'],
   'Ligazóns': ['Enlaces', 'Links'],
+  'Gárdase cifrada no servidor, pero non é 100% privada: o administrador da app ten a clave e podería descifrala.': [
+    'Se guarda cifrada en el servidor, pero no es 100% privada: el administrador de la app tiene la clave y podría descifrarla.',
+    'It’s stored encrypted on the server, but it isn’t 100% private: the app’s admin has the key and could decrypt it.',
+  ],
   'Administradores e VPN': ['Administradores y VPN', 'Admins and VPN'],
   'Os administradores editan a subscrición, xestionan os pagos e poñen a VPN de cada persoa.': [
     'Los administradores editan la suscripción, gestionan los pagos y ponen la VPN de cada persona.',
