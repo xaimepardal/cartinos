@@ -1,8 +1,8 @@
 ---
 import App from '../layouts/App.astro';
-import Icon from '../components/Icon.astro';
-import ReportDialog from '../components/ReportDialog.astro';
-import ArchivedDialogs from '../components/ArchivedDialogs.astro';
+import Icon from '../core/components/Icon.astro';
+import ReportDialog from '../core/components/ReportDialog.astro';
+import ArchivedDialogs from '../modules/subs/ArchivedDialogs.astro';
 ---
 
 <App title="Produto" back="/">
@@ -295,5 +295,5 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
 </App>
 
 <script>
-  import '../scripts/product.ts';
+  import '../modules/subs/product.ts';
 </script>

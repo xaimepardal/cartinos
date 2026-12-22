@@ -1,7 +1,7 @@
 ---
 import App from '../layouts/App.astro';
-import Icon from '../components/Icon.astro';
-import AdminDialogs from '../components/AdminDialogs.astro';
+import Icon from '../core/components/Icon.astro';
+import AdminDialogs from '../core/components/AdminDialogs.astro';
 ---
 
 <App title="Administración" back="/perfil">
@@ -157,5 +157,9 @@ import AdminDialogs from '../components/AdminDialogs.astro';
 </App>
 
 <script>
-  import '../scripts/admin.ts';
+  import { initAdmin } from '../core/scripts/admin.ts';
+  import { ADMIN } from '../modules-admin.ts';
+  import { MODULES } from '../modules.ts';
+
+  void initAdmin(MODULES, ADMIN);
 </script>

@@ -25,7 +25,7 @@ colegas-app/
 ├─ apps/api/               # Worker: /api/*; el resto lo sirve Static Assets desde apps/web/dist
 │  ├─ wrangler.jsonc
 │  ├─ migrations/          # migraciones D1 (0001_init.sql, ...)
-│  └─ src/routes/
+│  └─ src/                 # core/, contracts/ y modules/{subs,pots,meetups} (docs/arquitectura.md)
 └─ apps/web/               # Astro (output: static) + <script> TS + CSS
 ```
 
@@ -37,7 +37,7 @@ colegas-app/
 
 Dinero siempre en **céntimos (INTEGER)**. Porcentajes en **puntos básicos** (100 % = 10000). Periodo = `'YYYY-MM'`.
 
-El esquema vigente está en `apps/api/migrations/*.sql` (0001–0016) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
+El esquema vigente está en `apps/api/migrations/*.sql` (0001–0017) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
 
 23. **Meses anteriores y correcciones** (propietario y admin): dar de alta cargos sin pagar de meses pasados (rango `from`–`to`, ≤ 36 meses, `to` ≤ mes en curso, `from` como mucho 10 años atrás, importe > 0; los meses que ya existen se omiten) y corregir el importe de un cargo no pagado (0 = condonado). Cada acción genera un único aviso al deudor (`charges_added` con nº de meses y total; `charge_changed`). La sincronización perezosa no rellena huecos hacia atrás, así que estos cargos no interfieren con la regla 5. Los cargos dados de alta o corregidos quedan marcados (`adjusted_at`): editar el producto o su precio no los recalcula (regla 6), y los atrasados no generan aviso de día de pago.
     - **Condonado** (importe 0, sin pagar): no es deuda, no sale entre los pendientes (`unpaid`) ni cuenta en "desde cuándo no paga" (regla 28); sale entre los liquidados (`paid`) con `paidAt` null y sin poder desmarcarse. Sigue sin pagar, así que se puede revertir con otro importe. "Pagar todo" no lo marca.
@@ -135,7 +135,7 @@ Regla 27. Detalle en [docs/seguridad.md](docs/seguridad.md).
 
 ## API (JSON, prefijo `/api`)
 
-Los tipos de request/response viven en `packages/shared/src/api.ts` y son el contrato entre agentes.
+Los tipos de request/response viven en `packages/shared/src/{core,subs,pots,meetups}` y son el contrato entre agentes.
 
 | Método | Ruta | Descripción |
 |---|---|---|
@@ -175,11 +175,11 @@ Los tipos de request/response viven en `packages/shared/src/api.ts` y son el con
 | GET | `/notifications?before=` | historial paginado (30) + `unread` |
 | POST | `/notifications/read` | marca todas como leídas |
 | GET | `/health` · `/settings/public` | comprobación de vida · registro abierto (sin sesión) |
-| — | `/admin/*` | administración y copias de seguridad: ver `packages/shared/src/api.ts` (secciones Administración y Copias) |
+| — | `/admin/*` | administración y copias de seguridad: ver `packages/shared/src/core/api.ts` (secciones Administración y Copias) |
 
 `ProductInput` y los productos devueltos incluyen `billingDay` (un `groupId` de clientes antiguos se ignora); `ProductInput.priceFrom` y `ProductDetail.prices` (regla 25). `MeResponse` incluye `unreadNotifications`.
 
-Errores: `{error: {code, message}}` con el status HTTP correcto. Validación manual en `packages/shared/src/validate.ts`.
+Errores: `{error: {code, message}}` con el status HTTP correcto. Validación manual en el `validate.ts` de cada carpeta de `packages/shared/src`.
 
 ## Frontend
 
@@ -264,7 +264,7 @@ Cada fase termina con `npm run check` (type-check + tests) en verde y un PR pequ
     - **Gasto**: concepto, importe total, fecha, quién pagó y reparto **a partes iguales** (todos o los elegidos; los céntimos sobrantes, de uno en uno por id) o **cada uno lo suyo** (importes que suman el total). 1:1 = un único beneficiario. Lo editan o borran quien lo creó, quien pagó o un admin. Avisa (`pot_expense`) al que pagó y a los participantes.
     - **Ticket**: PDF, JPEG o PNG (por los bytes de cabecera, ≤ 10 MB; las imágenes grandes se reducen a JPEG en el navegador) en R2 (`tickets/<id>`). Lo ve quien ve el gasto; los PDF se descargan.
     - **Saldos y liquidación**: neto = pagado − consumido. Transferencias mínimas: exacto (máximo nº de subgrupos que suman 0, DP sobre subconjuntos) hasta 14 saldos no nulos; por encima, voraz. **Marcar pagado** lo hace el que paga, el que cobra o un admin: crea un movimiento `transfer` y avisa a la otra parte (`pot_settled`); borrarlo avisa igual (`pot_unsettled`).
-    - **Deudas de subscripción**: el propietario trae al bote cargos vencidos sin pagar de sus productos cuyo deudor es miembro. Cada uno es un gasto 1:1 ligado al cargo (`charge_id`), que queda pagado en Subscricións y no se puede desmarcar allí (409 `in_pot`); borrar el gasto o el bote lo devuelve a pendiente.
+    - **Deudas de subscripción**: el propietario trae al bote cargos vencidos sin pagar de sus productos cuyo deudor es miembro. Cada uno es un gasto 1:1 ligado al cargo (`charge_id`), que queda pagado en Subscricións y no se puede desmarcar allí (409 `held`); borrar el gasto o el bote lo devuelve a pendiente.
     - Nadie sale (ni es quitado) con saldo ≠ 0 (409 `has_balance`). Si sale el último, se borra el bote.
 
 35. **Invitaciones y privacidad** (migración 0014): nadie entra en un producto, calendario o bote sin aceptar (tampoco si invita el admin). Invitar exige el username exacto: `GET /users?q=` solo devuelve coincidencias completas y las rutas no aceptan ids sin nombre, para que no se pueda recorrer la lista de usuarios. El invitado acepta o rechaza en `/notificaciones`; quien gestiona ve las pendientes y puede cancelarlas. Aceptar, rechazar o cancelar borra la invitación.

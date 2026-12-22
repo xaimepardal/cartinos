@@ -1,7 +1,7 @@
 ---
 import App from '../layouts/App.astro';
-import Icon from '../components/Icon.astro';
-import ReportDialog from '../components/ReportDialog.astro';
+import Icon from '../core/components/Icon.astro';
+import ReportDialog from '../core/components/ReportDialog.astro';
 ---
 
 <App title="Avisos" back="/">
@@ -27,5 +27,8 @@ import ReportDialog from '../components/ReportDialog.astro';
 </App>
 
 <script>
-  import '../scripts/notificaciones.ts';
+  import { initNotifications } from '../core/scripts/notificaciones.ts';
+  import { MODULES } from '../modules.ts';
+
+  void initNotifications(MODULES);
 </script>

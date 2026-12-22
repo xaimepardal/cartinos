@@ -62,39 +62,23 @@ En desarrollo se abre **:4321**. Para probar como en producción (un solo origen
 
 ```
 colegas-app/
-├─ packages/shared/      Contrato HTTP (api.ts) y dominio puro: dinero, periodos, historial de precios, validación
+├─ packages/shared/      Contrato HTTP y dominio puro: core (`@colegas/shared`) y uno por módulo (`@colegas/shared/subs`…)
 ├─ apps/api/             Worker
 │  ├─ wrangler.jsonc     Bindings (DB, ASSETS, BACKUPS), cron, vars
-│  ├─ migrations/        0001 base · 0002 día de pago y avisos · 0003 admin · 0004 cola de avisos de pagos ·
-│  │                     0005 seguridad (registro cerrado, índice de sesiones) · 0006 precios, pausas y cargos ajustados ·
-│  │                     0007 índice de copias · 0008 VPN · 0009 retirada de los grupos · … · 0015 administradores · 0016 moderación
-│  │                     y VPN por suscripción
+│  ├─ migrations/        Una secuencia para todos los módulos (docs/datos.md)
 │  └─ src/
-│     ├─ worker.ts       Punto de entrada (export default)
-│     ├─ app.ts          createApp(): fetch + scheduled, CSRF, sesión, despacho
-│     ├─ context.ts      Ctx por petición, AppEnv, requireUser/requireAdmin
-│     ├─ d1.ts           Subconjunto tipado de D1 (stmt, first, all, run, batch)
-│     ├─ model.ts        Filas, USER_COLS, isWebp, nextVersion
-│     ├─ images.ts       Lectura WebP (≤100 KB) y respuesta con ETag
-│     ├─ http.ts         Router, errores, lectura de cuerpos, cookies
-│     ├─ auth.ts         Registro, sesiones, rate limit
-│     ├─ email-login.ts · mail.ts · passkeys.ts   Acceso con email (Resend) y passkeys (regla 27)
-│     ├─ account.ts      Eliminar la cuenta (regla 34)
-│     ├─ crypto.ts       HKDF (subclaves: códigos de acceso y VPN), HMAC, AES-GCM, SHA-256 (WebCrypto)
-│     ├─ ledger.ts       Sincronización perezosa de cargos (precio por tramos), saldos y vistas
-│     ├─ notify.ts       Inserción de avisos en el historial
-│     ├─ push.ts         Entrega de push con presupuesto de subpeticiones
-│     ├─ webpush.ts      VAPID (RFC 8292) y cifrado aes128gcm (RFC 8291)
-│     ├─ payment-events.ts Cola y agrupación de avisos de pagos
-│     ├─ cron.ts         Tarea programada (cada 5 min)
-│     ├─ backup.ts       Copias en KV
-│     └─ routes/         users (+ /me/summary), products (+ unarchive/purge), charges (+ correcciones y atrasados),
-│                        notifications, admin (+ ajustes y avisos), vpn (regla 29)
+│     ├─ worker.ts · app.ts   Entrada y createApp(): fetch + scheduled, CSRF, sesión, despacho
+│     ├─ modules.ts      Los módulos activos
+│     ├─ schema.ts       Versión del esquema y adaptación de copias antiguas
+│     ├─ core/           Cuentas, avisos y push, invitaciones, grupos, moderación, administración, copias, router, D1
+│     ├─ contracts/      Puertos entre módulos
+│     └─ modules/        subs · pots · meetups
 ├─ apps/web/             Astro estático
-│  ├─ src/pages/         Una página por pantalla
-│  ├─ src/scripts/       Lógica de cada página (TS)
-│  ├─ src/lib/           api(), UI común, buscador, tarjetas y filas de producto, admin, iconos
-│  ├─ src/components/ · src/layouts/ · src/styles/   Formularios, layout App.astro, tokens.css y components.css
+│  ├─ src/pages/         Una página por pantalla: une el núcleo y los módulos
+│  ├─ src/layouts/       App.astro
+│  ├─ src/modules.ts · modules-admin.ts   Lo que aporta cada módulo a la navegación, avisos, perfil y panel de administración
+│  ├─ src/core/          components, lib (api(), UI común, iconos), scripts y styles
+│  ├─ src/modules/       subs · pots · meetups
 │  ├─ src/sw/sw.ts       Service Worker (compilado a public/sw.js)
 │  ├─ scripts/build-sw.ts  Compila src/sw/sw.ts → public/sw.js
 │  └─ public/            manifest, iconos, _headers (CSP y cabeceras)
@@ -102,97 +86,33 @@ colegas-app/
 └─ docs/
 ```
 
-## Módulos del backend
+## Módulos
 
 ```mermaid
-classDiagram
-  direction LR
-  class worker_ts {
-    +default ExportedHandler~Env~
-  }
-  class App {
-    +fetch(Request, Env, ExecCtx) Response
-    +scheduled(Controller, Env, ExecCtx)
-    -checkCsrf()
-    -keysFor(secret) Keys
-  }
-  class Router {
-    +add(method, pattern, handler)
-    +match(method, path)
-  }
-  class Ctx {
-    db: Db
-    keys: Keys
-    now() Date
-    limiter: RateLimiter
-    req: Request
-    url: URL
-    user: UserRow?
-    isAdmin: boolean
-    sessionHash: string?
-    pushPending: boolean
-    backups: Kv?
-    vapid() Vapid?
-  }
-  class RateLimiter {
-    +check(key)
-  }
-  class Ledger {
-    +readSync()
-    +syncWrites()
-    +parsePrices()
-    +currentPrice()
-    +totalsFor()
-    +listViews()
-    +detailView()
-  }
-  class Notify {
-    +notificationsInsert(actor, items) Stmt
-  }
-  class Push {
-    +deliverPending(budget=40)
-    +vapidLoader()
-  }
-  class WebPush {
-    +vapidAuthorization()
-    +encryptPayload()
-    +sendPush()
-  }
-  class Cron {
-    +runCron()
-  }
-  class PaymentEvents {
-    +paymentEventsInsert()
-    +digestRead()
-    +sendDigests()
-  }
-  class Backup {
-    +createBackup()
-    +listBackups()
-    +restore()
-    +autoBackup()
-  }
-  class Routes {
-    auth · users · products · charges · notifications · admin · vpn
-  }
-
-  worker_ts --> App
-  App --> Router
-  App --> RateLimiter
-  App ..> Ctx : crea por petición
-  Router --> Routes
-  Routes --> Ledger
-  Routes --> Notify
-  Notify ..> Push : pushPending → waitUntil
-  Push --> WebPush
-  App --> Cron : scheduled()
-  Routes --> PaymentEvents
-  Cron --> Ledger
-  Cron --> PaymentEvents
-  Cron --> Push
-  App --> Backup : scheduled() · autoBackup
-  Routes --> Backup : /admin/backups
+flowchart TB
+  APP["app.ts · modules.ts"] --> subs & pots & meetups
+  subgraph M["modules/"]
+    subs["subs<br/>productos, cargos, VPN"]
+    pots["pots<br/>botes"]
+    meetups["meetups<br/>calendarios, quedadas"]
+  end
+  C["contracts/<br/>ChargesPort"]
+  subs -- "publica" --> C
+  pots -- "usa" --> C
+  M --> CORE["core/"]
 ```
+
+- Un módulo solo importa de `core/`, de `contracts/` (solo tipos) y de sí mismo; el núcleo no importa ninguno. Su SQL solo nombra sus tablas y las del núcleo. Lo comprueba `boundaries.test.ts`, que además arranca la app con cada módulo por separado.
+- Cada módulo exporta un `AppModule` (`core/module.ts`) con lo que aporta: rutas, tablas (para las copias), destinos de invitación y de denuncia, cierre y borrado de cuentas, cron y datos para el panel del admin.
+- **Entre módulos** se habla por puertos (`provides` → `ctx.modules.ports`). Los que escriben devuelven sentencias que van en el `db.batch()` de quien llama, así que la operación es atómica aunque toque dos módulos; con eventos asíncronos un cargo podría quedar pagado sin estar en el bote. Un puerto puede faltar si su módulo no está activo.
+- `ChargesPort`: el bote pide los cargos pendientes (`pending`), los da por pagados (`settle`) y los devuelve (`release`). `charges.held_by` guarda qué módulo asumió el cargo.
+
+Añadir un módulo:
+
+1. `packages/shared/src/<id>/` con sus tipos y reglas, y su entrada en `exports`.
+2. Migración con sus tablas; subir `SCHEMA_MIGRATION` en `schema.ts` y marcar las tablas con `since`.
+3. `apps/api/src/modules/<id>/index.ts` y una línea en `modules.ts`. Si otro módulo necesita algo suyo, un puerto en `contracts/`.
+4. `apps/web/src/modules/<id>/module.ts` (y `admin.ts` si sale en la ficha de usuario), una línea en `modules.ts` y sus páginas en `pages/`.
 
 Principios:
 
@@ -213,16 +133,19 @@ flowchart TB
     N["/notificaciones"]
     PF["/perfil"]
     A["/admin · /usuario"]
+    G["/botes · /quedadas"]
     AC["/acceso#t="]
   end
-  P --> S["scripts/*.ts"]
-  S --> LIB["lib/api.ts · lib/ui.ts · lib/products.ts · lib/user-search.ts"]
+  P --> M["modules/*"]
+  P --> S["core/scripts"]
+  M --> LIB["core/lib"]
+  S --> LIB
   LIB --> SH["@colegas/shared<br/>tipos + formatCents + validación"]
   LIB -- "fetch /api" --> API[(API)]
 ```
 
 - **Páginas estáticas.** Los datos se cargan con `fetch` al abrir cada página. Si la API responde 401, se redirige a `/`.
-- **Diseño Material You con CSS propio** (`styles/tokens.css` y `styles/components.css`), con claro/oscuro mediante `light-dark()`.
+- **Diseño Material You con CSS propio** (`core/styles/`), con claro/oscuro mediante `light-dark()`.
 - **Imágenes** (avatar y producto): el navegador las recorta y convierte a WebP de 256 px antes de subirlas.
 - **PWA instalable:** manifest, iconos y metas de iOS. El Service Worker solo gestiona los avisos push; no cachea ni funciona offline.
 

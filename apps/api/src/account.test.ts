@@ -1,7 +1,7 @@
 // Regla 34: eliminar la cuenta, y credenciales al restaurar copias.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gzip } from './backup.ts';
+import { gzip } from './core/backup.ts';
 import { fakeWebp, startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
 async function setup() {

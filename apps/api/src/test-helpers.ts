@@ -1,11 +1,12 @@
 import { TERMS_VERSION } from '@colegas/shared';
 import { createApp } from './app.ts';
-import { toHex } from './crypto.ts';
-import type { AppEnv } from './context.ts';
-import type { Kv } from './backup.ts';
-import type { FileStore } from './files.ts';
+import { toHex } from './core/crypto.ts';
+import type { AppEnv } from './core/context.ts';
+import type { Kv } from './core/backup.ts';
+import type { AppModule } from './core/module.ts';
+import type { FileStore } from './core/files.ts';
 import { openTestDb } from './test-d1.ts';
-import type { FetchFn } from './webpush.ts';
+import type { FetchFn } from './core/webpush.ts';
 
 export const BASE = 'http://localhost';
 
@@ -34,6 +35,7 @@ export type TestOptions = {
   pushFetch?: FetchFn;
   pushTimeoutMs?: number;
   mailFetch?: FetchFn;
+  modules?: readonly AppModule[];
 };
 
 /** La misma factoría que exporta worker.ts, con reloj inyectado, D1 sobre node:sqlite y ASSETS falso. */
@@ -48,6 +50,7 @@ export function startTestApp(start = '2026-12-15T12:00:00Z', rateLimit = 1000, o
       mails.push(await req.json() as TestMail);
       return Response.json({ id: 'x' });
     }),
+    ...(opts.modules ? { modules: opts.modules } : {}),
     ...(opts.pushFetch ? { pushFetch: opts.pushFetch } : {}),
     ...(opts.pushTimeoutMs ? { pushTimeoutMs: opts.pushTimeoutMs } : {}),
   });

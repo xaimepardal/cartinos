@@ -1,11 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  freeMonths,
-  planAdvance,
-  validateAdvance,
   addMonths,
-  billablePeriods,
   formatCents,
   formatDecimal,
   formatPercent,
@@ -13,9 +9,16 @@ import {
   parseEuros,
   periodOf,
   periodRange,
+  validateUsername,
+  validateEmail,
+} from './core/index.ts';
+import {
+  freeMonths,
+  planAdvance,
+  validateAdvance,
+  billablePeriods,
   shareAmountCents,
   validateProductInput,
-  validateUsername,
   MAX_SHARES,
   MAX_BACKFILL_MONTHS,
   normalizePrices,
@@ -25,9 +28,8 @@ import {
   setPriceFrom,
   validateAddCharges,
   validateChargeAmount,
-  validateEmail,
   validateSharesWithinPrices,
-} from './index.ts';
+} from './subs/index.ts';
 
 test('periodOf usa la zona horaria de Madrid', () => {
   // 31/12/2026 23:30 UTC = 01/01/2027 00:30 en Madrid
@@ -104,7 +106,7 @@ test('validateProductInput: reglas', () => {
 });
 
 test('día de pago', async () => {
-  const { lastDuePeriod, firstPeriod, isDueToday, dueDay } = await import('./index.ts');
+  const { lastDuePeriod, firstPeriod, isDueToday, dueDay } = await import('./subs/index.ts');
   const d = (iso: string) => new Date(iso);
   assert.equal(dueDay('2027-02', 31), 28);
   assert.equal(dueDay('2028-02', 31), 29);

@@ -3,7 +3,8 @@
 //   node --expose-gc scripts/security/backup-bomb.ts [millones de caracteres, por defecto 63]
 // Antes de la corrección (tope 64 M): +219 MB de heap y ~1,2 s de CPU (el isolate de Workers tiene 128 MB).
 // Ahora (tope MAX_JSON_CHARS = 8 M): se corta con 413 al descomprimir; por debajo del tope, la memoria queda acotada.
-import { gzip, MAX_JSON_CHARS, parseBackup, restoreStatements } from '../../apps/api/src/backup.ts';
+import { gzip, MAX_JSON_CHARS, parseBackup, restoreStatements } from '../../apps/api/src/core/backup.ts';
+import { createRegistry } from '../../apps/api/src/modules.ts';
 
 const target = Number(process.argv[2] ?? 63) * 1e6;
 const row = (i: number) => ({ id: i, user_id: 1, kind: 'billing_due', title: 'x'.repeat(40), body: 'y'.repeat(40), url: '/', created_at: '2026-01-01T00:00:00Z', read_at: null, pushed_at: null });
@@ -16,8 +17,8 @@ console.log(`JSON ${(json.length / 1e6).toFixed(1)} M caracteres; gzip ${(gz.len
 const before = process.memoryUsage().heapUsed;
 const t0 = performance.now();
 try {
-  const f = await parseBackup(gz);
-  const stmts = restoreStatements({ prepare: () => ({ bind: () => ({}) }) } as never, f);
+  const f = await parseBackup(gz, createRegistry());
+  const stmts = restoreStatements({ prepare: () => ({ bind: () => ({}) }) } as never, createRegistry(), f);
   console.log(`aceptada: ${stmts.length} sentencias`);
 } catch (err) {
   console.log(`rechazada: ${(err as { status?: number }).status ?? ''} ${(err as Error).message}`);

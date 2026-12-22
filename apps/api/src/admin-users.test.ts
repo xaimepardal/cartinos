@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AdminChargeListResponse, AdminUserDetail, ProductDetail } from '@colegas/shared';
+import type { AdminUserDetail } from '@colegas/shared';
+import type { MeetupsAdminDetail } from '@colegas/shared/meetups';
+import type { PotsAdminDetail } from '@colegas/shared/pots';
+import type { AdminChargeListResponse, ProductDetail, SubsAdminDetail, SubsAdminUser } from '@colegas/shared/subs';
 import { startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;
@@ -14,7 +17,8 @@ beforeEach(async () => {
 });
 afterEach(() => env.close());
 
-const detail = async (id: number): Promise<AdminUserDetail> => {
+type Detail = AdminUserDetail & SubsAdminDetail & PotsAdminDetail & MeetupsAdminDetail & { user: SubsAdminUser };
+const detail = async (id: number): Promise<Detail> => {
   const r = await admin.get(`/api/admin/users/${id}`);
   assert.equal(r.status, 200, JSON.stringify(r.json));
   return r.json;

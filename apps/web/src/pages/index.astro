@@ -1,7 +1,8 @@
 ---
 import App from '../layouts/App.astro';
-import EmailCode from '../components/EmailCode.astro';
-import Icon from '../components/Icon.astro';
+import EmailCode from '../core/components/EmailCode.astro';
+import Icon from '../core/components/Icon.astro';
+import ProductList from '../modules/subs/ProductList.astro';
 ---
 
 <App wide>
@@ -66,18 +67,7 @@ import Icon from '../components/Icon.astro';
 
   <section id="home" class="stack" hidden aria-label="Os teus produtos">
     <p id="add-email" class="notice" hidden>As ligazóns de acceso xa non funcionan. <a href="/perfil">Engade o teu email</a> antes de pechar a sesión ou non poderás volver entrar.</p>
-    <ul id="product-list" class="product-grid" aria-label="Produtos"></ul>
-    <div id="empty" class="empty-state" hidden>
-      <Icon name="receipt" />
-      <p class="headline">Aínda non hai nada que repartir</p>
-      <p class="body-medium">Crea un produto co botón + (Spotify, Netflix, a luz…) e engade a quen comparte o gasto contigo.</p>
-    </div>
-    <a class="fab" href="/product/new" aria-label="Novo produto"><Icon name="add" /></a>
-    <div class="bottom-bar" aria-live="polite">
-      <span>Debes <span id="total-owes" class="amount-owe">–</span></span>
-      <span class="bottom-bar__sep" aria-hidden="true">·</span>
-      <span>Débenche <span id="total-owed" class="amount-owed">–</span></span>
-    </div>
+    <ProductList />
   </section>
 
   <dialog id="push-prompt" class="dialog" aria-labelledby="push-prompt-title" aria-describedby="push-prompt-body">
@@ -96,5 +86,8 @@ import Icon from '../components/Icon.astro';
 </App>
 
 <script>
-  import '../scripts/home.ts';
+  import { initHome } from '../core/scripts/home.ts';
+  import { showProducts } from '../modules/subs/home.ts';
+
+  void initHome(showProducts);
 </script>

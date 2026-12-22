@@ -3,14 +3,15 @@
 //   node --test apps/api/src/security.test.ts
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TERMS_VERSION, MAX_SHARES } from '@colegas/shared';
+import { TERMS_VERSION } from '@colegas/shared';
+import { MAX_SHARES } from '@colegas/shared/subs';
 import { fakeWebp, startTestApp, type TestEnv, type TestOptions } from './test-helpers.ts';
 import { decryptAsUa, RFC8291 } from './test-push.ts';
-import { base64url } from './crypto.ts';
-import { generateVapidKeys, isAllowedPushEndpoint, MAX_PLAINTEXT, sendPush } from './webpush.ts';
-import { gzip, MAX_JSON_CHARS } from './backup.ts';
-import { clampText, isAppPath, MAX_NOTICE_BODY, MAX_NOTICE_TITLE, notificationsInsert } from './notify.ts';
-import { MAX_NOTIFICATIONS_PER_USER } from './cron.ts';
+import { base64url } from './core/crypto.ts';
+import { generateVapidKeys, isAllowedPushEndpoint, MAX_PLAINTEXT, sendPush } from './core/webpush.ts';
+import { gzip, MAX_JSON_CHARS } from './core/backup.ts';
+import { clampText, isAppPath, MAX_NOTICE_BODY, MAX_NOTICE_TITLE, notificationsInsert } from './core/notify.ts';
+import { MAX_NOTIFICATIONS_PER_USER } from './core/cron.ts';
 
 let vapid: { publicKey: string; privateKey: string };
 before(async () => {

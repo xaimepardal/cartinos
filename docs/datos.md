@@ -72,6 +72,7 @@ erDiagram
     int paid_marked_by FK
     text notified_at
     text adjusted_at "alta o corrección a mano"
+    text held_by "módulo que asumió la deuda (solo pagados)"
   }
   product_prices {
     int product_id PK, FK
@@ -174,6 +175,7 @@ Fuera de D1:
 | `0014_invitations.sql` | `users.hidden` e `invitations`: una fila por invitación sin responder a un producto (con su parte), calendario o bote (regla 35) |
 | `0015_product_admins.sql` | `product_admins` y `product_vpns` (reglas 36 y 29); borra `vpn_configs` |
 | `0016_moderation.sql` | `users.terms_version` y `terms_accepted_at`, `blocks` y `reports` (regla 37) |
+| `0017_modules.sql` | `charges.held_by` (módulo que asumió la deuda); `invitations` y `reports` admiten destinos de cualquier módulo |
 
 Las copias de 0003–0005 se restauran sin pérdida: a cada producto se le crea su tramo inicial, como hace la migración. Las de 0003–0014 se restauran sin administradores nombrados ni VPN (la VPN por usuario se descarta). Las de 0003–0015, sin bloqueos ni denuncias, y hay que volver a aceptar las condiciones. En las de 0003–0008 se ignoran las tablas `groups` y `group_members`, la columna `products.group_id` y los avisos de grupo (lo mismo que borra 0009). En las de 0003–0009 los cargos pagados quedan con `paid_cents = amount_cents` y el saldo a 0 (como 0010). En las de 0003–0012 se ignoran las claves de acceso y se conservan el email y las passkeys actuales.
 

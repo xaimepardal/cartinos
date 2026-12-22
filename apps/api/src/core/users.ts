@@ -1,0 +1,81 @@
+import { normalizeUsername, validateUsername, type MeResponse, type UpdateMeResponse, type UserSearchResponse } from '@colegas/shared';
+import { requireUser, type Ctx } from './context.ts';
+import { after, first, stmt } from './d1.ts';
+import { badRequest, HttpError, isUniqueViolation, readJson, type Reply, type Router } from './http.ts';
+import { usernameTaken } from './auth.ts';
+import { imageReply, readWebp, WEBP, type ImageRow } from './images.ts';
+import { avatarKey, readFile, removeFiles, requireFiles, versionedReply } from './files.ts';
+import { nextVersion, toUserPublic, USER_COLS, type UserRow } from './model.ts';
+import { findInvitable } from './invitations.ts';
+import { statsColumns, statsSync } from './stats.ts';
+
+/** UPDATE … RETURNING del usuario actual. */
+async function updateMe(ctx: Ctx, set: string, ...params: unknown[]): Promise<Reply> {
+  const user = await first<UserRow>(ctx.db, `UPDATE users SET ${set} WHERE id = ? RETURNING ${USER_COLS}`, ...params, ctx.user!.id);
+  return { json: { user: toUserPublic(user!) } satisfies UpdateMeResponse };
+}
+
+export function userRoutes(router: Router<Ctx>): void {
+  router.add('GET', '/api/me', async (ctx) => {
+    const user = requireUser(ctx);
+    const pre = await statsSync(ctx, user.id);
+    const [rows] = after(await ctx.db.batch([...pre, stmt(ctx.db,
+      `SELECT u.hidden, (SELECT count(*) FROM notifications WHERE user_id = u.id AND read_at IS NULL) AS unread${statsColumns(ctx.modules)}
+       FROM users u WHERE u.id = ?`, user.id)]), pre) as [{ hidden: number; unread: number }[]];
+    const row = rows[0]!;
+    const json: MeResponse = {
+      user: toUserPublic(user), unreadNotifications: row.unread, isAdmin: ctx.isAdmin, hasEmail: ctx.hasEmail, termsAccepted: ctx.termsAccepted,
+      hidden: row.hidden === 1, ...Object.assign({}, ...ctx.modules.list.map((m) => m.userStats?.me(row))),
+    };
+    return { json };
+  });
+
+  router.add('PATCH', '/api/me', async (ctx) => {
+    requireUser(ctx);
+    const { username, hidden } = await readJson(ctx.req);
+    if (hidden !== undefined && typeof hidden !== 'boolean') throw new HttpError(400, 'invalid_hidden', 'hidden debe ser true ou false.', 'hidden');
+    const invalid = username === undefined && hidden !== undefined ? null : validateUsername(username);
+    if (invalid) throw badRequest(invalid);
+    try {
+      return await updateMe(ctx, 'username = coalesce(?, username), hidden = coalesce(?, hidden)',
+        username === undefined ? null : normalizeUsername(username as string), hidden === undefined ? null : Number(hidden));
+    } catch (err) {
+      if (isUniqueViolation(err)) throw usernameTaken();
+      throw err;
+    }
+  });
+
+  router.add('PUT', '/api/me/avatar', async (ctx) => {
+    const user = requireUser(ctx);
+    const data = await readWebp(ctx.req);
+    await requireFiles(ctx).put(avatarKey(user.id), data, { httpMetadata: { contentType: 'image/webp' } });
+    return updateMe(ctx, 'avatar = NULL, avatar_mime = NULL, avatar_updated_at = ?', nextVersion(ctx.now(), user.avatar_updated_at));
+  }, { accept: WEBP });
+
+  router.add('DELETE', '/api/me/avatar', async (ctx) => {
+    const user = requireUser(ctx);
+    const reply = await updateMe(ctx, 'avatar = NULL, avatar_mime = NULL, avatar_updated_at = NULL');
+    await removeFiles(ctx, [avatarKey(user.id)]);
+    return reply;
+  });
+
+  router.add('GET', '/api/users', async (ctx) => {
+    const user = requireUser(ctx);
+    // Regla 35: só o nome exacto, para que ninguén poida percorrer a lista de usuarios.
+    const found = await findInvitable(ctx, ctx.url.searchParams.get('q'));
+    const users = found && found.id !== user.id ? [found] : [];
+    return { json: { users: users.map(toUserPublic) } satisfies UserSearchResponse };
+  });
+
+  router.add('GET', '/api/users/:id/avatar', async (ctx, { id }) => {
+    requireUser(ctx);
+    const row = await first<ImageRow>(
+      // I7: los avatares de usuarios desactivados no se sirven (404 como si no hubiera).
+      ctx.db, 'SELECT avatar AS data, avatar_mime AS mime, avatar_updated_at AS version FROM users WHERE id = ? AND disabled_at IS NULL', id!,
+    );
+    // Os que aínda non moveu o cron seguen en D1.
+    if (row?.data != null || !row?.version) return imageReply(ctx.req, row);
+    const files = requireFiles(ctx);
+    return versionedReply(ctx.req, row.version, () => readFile(files, avatarKey(id!), 'image/webp'));
+  });
+}

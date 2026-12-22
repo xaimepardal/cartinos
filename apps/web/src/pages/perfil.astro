@@ -1,7 +1,8 @@
 ---
 import App from '../layouts/App.astro';
-import EmailCode from '../components/EmailCode.astro';
-import Icon from '../components/Icon.astro';
+import EmailCode from '../core/components/EmailCode.astro';
+import Icon from '../core/components/Icon.astro';
+import { MODULES } from '../modules.ts';
 ---
 
 <App title="Perfil" back="/">
@@ -99,16 +100,18 @@ import Icon from '../components/Icon.astro';
     </section>
 
     <ul class="list">
-      <li>
-        <a class="list-item" href="/resumen">
-          <Icon name="pieChart" />
-          <span class="list-item__content">
-            <span class="list-item__headline">O teu resumo</span>
-            <span class="list-item__supporting">Canto levas pagado en cada servizo e canto pesa no teu gasto</span>
-          </span>
-          <Icon name="chevronRight" />
-        </a>
-      </li>
+      {MODULES.flatMap((m) => m.profile ?? []).map((e) => (
+        <li>
+          <a class="list-item" href={e.href}>
+            <Icon name={e.icon} />
+            <span class="list-item__content">
+              <span class="list-item__headline">{e.label}</span>
+              <span class="list-item__supporting">{e.hint}</span>
+            </span>
+            <Icon name="chevronRight" />
+          </a>
+        </li>
+      ))}
     </ul>
 
     <ul id="admin-entry" class="list" hidden>
@@ -170,5 +173,5 @@ import Icon from '../components/Icon.astro';
 </App>
 
 <script>
-  import '../scripts/perfil.ts';
+  import '../core/scripts/perfil.ts';
 </script>

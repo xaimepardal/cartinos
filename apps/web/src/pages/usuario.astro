@@ -1,8 +1,11 @@
 ---
 // Regla 20: ficha de un usuario para el admin (/usuario?id=N).
 import App from '../layouts/App.astro';
-import Icon from '../components/Icon.astro';
-import AdminDialogs from '../components/AdminDialogs.astro';
+import Icon from '../core/components/Icon.astro';
+import AdminDialogs from '../core/components/AdminDialogs.astro';
+import MeetupsPanel from '../modules/meetups/AdminPanel.astro';
+import PotsPanel from '../modules/pots/AdminPanel.astro';
+import SubsPanels from '../modules/subs/AdminPanels.astro';
 ---
 
 <App title="Usuario" back="/admin">
@@ -82,31 +85,12 @@ import AdminDialogs from '../components/AdminDialogs.astro';
       <ul id="push-list" class="list" aria-label="Dispositivos con avisos"></ul>
     </div>
 
-    <!-- Subscricións -->
-    <div id="panel-subscricions" class="stack" role="tabpanel" aria-labelledby="tab-subscricions" hidden>
-      <section class="card summary-totals" aria-label="Totais">
-        <dl id="totals" class="summary-totals__grid"></dl>
-      </section>
-      <p class="body-medium">Abre unha para cambiar o prezo, as partes ou os participantes, engadir meses ou rexistrar un adianto.</p>
-      <ul id="product-list" class="list" aria-label="Subscricións"></ul>
-    </div>
-
-    <!-- Cargos -->
-    <div id="panel-cargos" class="stack" role="tabpanel" aria-labelledby="tab-cargos" hidden>
-      <div class="segmented" role="radiogroup" aria-label="Cargos">
-        <label><input type="radio" name="charges" value="pending" checked />Pendentes</label>
-        <label><input type="radio" name="charges" value="all" />Todos</label>
-      </div>
-      <ul id="charge-list" class="list" aria-label="Cargos"></ul>
-      <button id="charges-more" class="btn btn--text" type="button" hidden>Ver máis</button>
-    </div>
+    <SubsPanels />
 
     <!-- Botes e quedadas -->
     <div id="panel-grupos" class="stack" role="tabpanel" aria-labelledby="tab-grupos" hidden>
-      <h3 class="section-title">Botes</h3>
-      <ul id="pot-list" class="list" aria-label="Botes"></ul>
-      <h3 class="section-title">Quedadas</h3>
-      <ul id="calendar-list" class="list" aria-label="Calendarios"></ul>
+      <PotsPanel />
+      <MeetupsPanel />
     </div>
 
     <!-- Avisos -->
@@ -119,29 +103,13 @@ import AdminDialogs from '../components/AdminDialogs.astro';
     </div>
   </section>
 
-  <!-- Corrixir un cargo (regla 23) -->
-  <dialog id="charge-dialog" class="dialog" aria-labelledby="charge-title">
-    <form id="charge-form" novalidate>
-      <h2 id="charge-title" class="dialog__title">Corrixir o importe</h2>
-      <div class="stack">
-        <p id="charge-intro" class="dialog__body"></p>
-        <div class="text-field">
-          <input id="charge-amount" class="text-field__input" placeholder=" " inputmode="decimal" autocomplete="off" />
-          <label class="text-field__label" for="charge-amount">Importe</label>
-          <span class="text-field__suffix" aria-hidden="true">€</span>
-          <span class="text-field__supporting">0 = condonar: o mes deixa de contar como débeda.</span>
-        </div>
-      </div>
-      <div class="dialog__actions">
-        <button id="charge-cancel" class="btn btn--text" type="button">Cancelar</button>
-        <button id="charge-ok" class="btn btn--text" type="submit">Gardar</button>
-      </div>
-    </form>
-  </dialog>
-
   <AdminDialogs />
 </App>
 
 <script>
-  import '../scripts/usuario.ts';
+  import { initUser } from '../core/scripts/usuario.ts';
+  import { ADMIN } from '../modules-admin.ts';
+  import { MODULES } from '../modules.ts';
+
+  void initUser(MODULES, ADMIN);
 </script>

@@ -4,7 +4,8 @@ import { TERMS_VERSION } from '@colegas/shared';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { AdminUser, AdminUserListResponse, ProductDetail } from '@colegas/shared';
+import type { AdminUser, AdminUserListResponse } from '@colegas/shared';
+import type { ProductDetail, SubsAdminUser } from '@colegas/shared/subs';
 import { fakeWebp, startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;
@@ -208,7 +209,7 @@ test('listados de admin: usuarios con contadores; quitar foto', async () => {
   await ana.del(`/api/products/${old.id}`);
   await bob.put('/api/me/avatar', fakeWebp());
 
-  const users: AdminUser[] = (await admin.get('/api/admin/users')).json.users;
+  const users: (AdminUser & SubsAdminUser)[] = (await admin.get('/api/admin/users')).json.users;
   assert.deepEqual(users.map((u) => u.username), ['ana', 'bob', 'root']);
   const a = users.find((u) => u.username === 'ana')!;
   assert.deepEqual([a.ownedProducts, a.participations, a.totals, a.isAdmin], [1, 0, { owesCents: 0, owedCents: 400 }, false]);

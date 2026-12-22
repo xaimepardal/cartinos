@@ -82,7 +82,7 @@ Para POST, PUT, PATCH y DELETE:
 
 ## Validación de entrada
 
-- **Esquema compartido** (`packages/shared/src/validate.ts`) en cliente y servidor:
+- **Esquema compartido** (`packages/shared/src/*/validate.ts`) en cliente y servidor:
   - usernames con `^[a-z0-9_.-]{3,24}$`;
   - nombres con longitud acotada;
   - importes enteros positivos con máximo;

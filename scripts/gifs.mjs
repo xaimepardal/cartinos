@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { TERMS_VERSION } from '../packages/shared/src/moderation.ts';
+import { TERMS_VERSION } from '../packages/shared/src/core/moderation.ts';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:4321';
 const OUT = 'docs/gifs';

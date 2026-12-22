@@ -4,7 +4,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { BackupInfo } from '@colegas/shared';
-import { BACKUP_METADATA_TABLES, base64ToHex, gzip, hexToBase64, NOT_BACKED_UP, RETENTION, SCHEMA_MIGRATION, TABLES } from './backup.ts';
+import { BACKUP_METADATA_TABLES, backupTables, base64ToHex, gzip, hexToBase64, notBackedUp, RETENTION } from './core/backup.ts';
+import { createRegistry } from './modules.ts';
+import { SCHEMA_MIGRATION } from './schema.ts';
 import { fakeWebp, startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;
@@ -18,6 +20,8 @@ beforeEach(async () => {
 });
 afterEach(() => env.close());
 
+const registry = createRegistry();
+const TABLES = backupTables(registry);
 const MIGRATIONS = join(import.meta.dirname, '..', 'migrations');
 
 /** Todas las tablas salvo sessions, tal cual (BLOB incluidos). */
@@ -49,9 +53,9 @@ test('TABLES y SCHEMA_MIGRATION coinciden con las migraciones', () => {
   const db = new DatabaseSync(':memory:');
   for (const f of files) db.exec(readFileSync(join(MIGRATIONS, f), 'utf8'));
   const all = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[]).map((r) => r.name);
-  assert.deepEqual([...NOT_BACKED_UP].sort(), ['login_codes', 'passkey_challenges', 'payment_events', 'sessions']);
-  for (const t of NOT_BACKED_UP) assert.ok(all.includes(t), t);
-  const excluded: readonly string[] = [...NOT_BACKED_UP, ...BACKUP_METADATA_TABLES];
+  assert.deepEqual([...notBackedUp(registry)].sort(), ['login_codes', 'passkey_challenges', 'payment_events', 'sessions']);
+  for (const t of notBackedUp(registry)) assert.ok(all.includes(t), t);
+  const excluded: readonly string[] = [...notBackedUp(registry), ...BACKUP_METADATA_TABLES];
   for (const t of BACKUP_METADATA_TABLES) assert.ok(all.includes(t), t);
   assert.deepEqual(TABLES.map((t) => t.name).sort(), all.filter((t) => !excluded.includes(t)));
   for (const t of TABLES) {
@@ -188,8 +192,8 @@ test('subir un .json.gz descargado; incompatible_backup e invalid_backup', async
     group_members: [{ group_id: 3, user_id: ids.ana, added_at: 'x' }],
     products: [{ id: 7, owner_id: ids.ana, name: 'Viejo', monthly_cost_cents: 900, start_period: '2026-05',
       archived_at: null, created_at: '2026-05-01T00:00:00.000Z', billing_day: 1, group_id: 3 }] };
-  assert.equal((await upload(admin, await gzip(JSON.stringify({ ...file, migration: '0003', tables: { ...file.tables, products: [] } })))).json.error.code,
-    'incompatible_backup', 'una copia antigua no puede traer tablas de 0006');
+  assert.equal((await upload(admin, await gzip(JSON.stringify({ ...file, migration: '0003', tables: { ...legacy, product_prices: [{ product_id: 7, from_period: '2026-05', monthly_cost_cents: 900 }] } })))).json.error.code,
+    'incompatible_backup', 'una copia antigua no puede traer filas de tablas posteriores');
   assert.equal((await upload(admin, await gzip(JSON.stringify({ ...file, migration: '0003', tables: legacy })))).status, 204);
   assert.equal(await queued(), 0);
   assert.deepEqual({ ...(await env.db.prepare('SELECT * FROM product_prices').first()) }, { product_id: 7, from_period: '2026-05', monthly_cost_cents: 900 });
@@ -375,4 +379,23 @@ test('0006 crea el tramo inicial de cada producto existente', () => {
   for (const f of files.filter((f) => f >= '0006')) db.exec(readFileSync(join(MIGRATIONS, f), 'utf8'));
   assert.deepEqual(db.prepare('SELECT * FROM product_prices').all().map((r) => ({ ...r })), [{ product_id: 5, from_period: '2025-03', monthly_cost_cents: 999 }]);
   db.close();
+});
+
+test('copias anteriores a 0017: las invitaciones pasan a su formato y los cargos de un bote siguen en él', async () => {
+  const p = (await ana.saveProduct('POST', '/api/products', {
+    name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.admin, kind: 'fixed', value: 400 }],
+  })).json;
+  const pot = (await ana.post('/api/pots', { name: 'Piso', visibility: 'public' })).json;
+  await ana.addMembers(`/api/pots/${pot.id}`, ids.admin);
+  const charge = p.shares[0].unpaid[0].id as number;
+  assert.equal((await ana.post(`/api/pots/${pot.id}/import`, { chargeIds: [charge] })).status, 201);
+  const file = await gunzipJson(await download(((await admin.post('/api/admin/backups')).json as BackupInfo).id));
+  for (const c of file.tables.charges) delete c.held_by;
+  const old = { invited_by: ids.ana, user_id: ids.admin, product_id: null, calendar_id: null, pot_id: null, share_kind: null, share_value: null, created_at: 'x' };
+  file.tables.invitations = [{ ...old, id: 1, product_id: p.id, share_kind: 'percent', share_value: 2500 }, { ...old, id: 2, pot_id: pot.id }];
+  assert.equal((await upload(admin, await gzip(JSON.stringify({ ...file, migration: '0016' })))).status, 204);
+  assert.deepEqual((await env.db.prepare('SELECT id FROM charges WHERE held_by = ?').bind('pots').all()).results.map((r) => ({ ...r })), [{ id: charge }]);
+  assert.deepEqual((await env.db.prepare('SELECT kind, target_id, data FROM invitations ORDER BY id').all()).results.map((r) => ({ ...r })), [
+    { kind: 'product', target_id: p.id, data: '{"kind":"percent","value":2500}' }, { kind: 'pot', target_id: pot.id, data: '{}' },
+  ]);
 });

@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { TERMS_VERSION } from '@colegas/shared';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { base64url, fromBase64 } from './crypto.ts';
-import { DAILY_MAILS, DAILY_MAILS_NEW, ipBucket, MAILS_PER_EMAIL_HOUR, MAILS_PER_IP_DAY } from './email-login.ts';
-import { derToRaw } from './passkeys.ts';
+import { base64url, fromBase64 } from './core/crypto.ts';
+import { DAILY_MAILS, DAILY_MAILS_NEW, ipBucket, MAILS_PER_EMAIL_HOUR, MAILS_PER_IP_DAY } from './core/email-login.ts';
+import { derToRaw } from './core/passkeys.ts';
 import { BASE, codeOf, linkTokenOf, startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
 const wrong = (code: string) => (code === '000000' ? '111111' : '000000');

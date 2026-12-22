@@ -1,7 +1,9 @@
 // Regla 35: ninguén entra en nada sen aceptar; busca por nome exacto e usuarios que non queren invitacións.
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AppNotification, Invitation, PotDetail, ProductDetail } from '@colegas/shared';
+import type { AppNotification } from '@colegas/shared';
+import type { PotDetail } from '@colegas/shared/pots';
+import type { ProductDetail, ProductInvitation } from '@colegas/shared/subs';
 import { startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;
@@ -17,7 +19,7 @@ beforeEach(async () => {
 });
 afterEach(() => env.close());
 
-const invitations = async (c: Client): Promise<Invitation[]> => (await c.get('/api/invitations')).json.invitations;
+const invitations = async (c: Client): Promise<ProductInvitation[]> => (await c.get('/api/invitations')).json.invitations;
 const kinds = async (c: Client) => ((await c.get('/api/notifications')).json.notifications as AppNotification[]).map((n) => n.kind);
 const accept = (c: Client, id: number) => c.post(`/api/invitations/${id}/accept`);
 const share = (value: number, kind = 'fixed') => ({ userId: ids.andrea, username: 'andrea', kind, value });
@@ -39,7 +41,7 @@ test('produto: sen aceptar non se ve nin se debe nada; ao aceptar empeza a pagar
   // Acepta en xaneiro: decembro non se lle cobra.
   env.clock.now = new Date('2027-01-15T12:00:00Z');
   const [inv] = await invitations(andrea);
-  assert.deepEqual([inv!.type, inv!.name, inv!.from.username, inv!.share], ['product', 'Netflix', 'xaime', { monthlyCents: 400, billingDay: 15 }]);
+  assert.deepEqual([inv!.type, inv!.targetId, inv!.name, inv!.from.username, inv!.share], ['product', 1, 'Netflix', 'xaime', { monthlyCents: 400, billingDay: 15 }]);
   assert.equal((await accept(juan, inv!.id)).status, 404, 'só o invitado');
   assert.equal((await accept(xaime, inv!.id)).status, 404);
   assert.deepEqual((await accept(andrea, inv!.id)).json, { url: `/product?id=${p.id}` });

@@ -1,7 +1,7 @@
 // Utilidades de test para Web Push: vector de RFC 8291 y descifrado del lado del navegador.
 import assert from 'node:assert/strict';
-import { base64url } from './crypto.ts';
-import { b64uDecode } from './webpush.ts';
+import { base64url } from './core/crypto.ts';
+import { b64uDecode } from './core/webpush.ts';
 
 // RFC 8291, apéndice A.
 export const RFC8291 = {
