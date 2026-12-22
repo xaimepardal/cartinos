@@ -1,5 +1,5 @@
 // Email y passkeys del perfil (regla 27).
-import type { MyAccountResponse, Passkey, PasskeyListResponse, UserPublic } from '@colegas/shared';
+import type { ChangeEmailResponse, Passkey, PasskeyListResponse, UserPublic } from '@colegas/shared';
 import { initEmailCode } from '../lib/email-code.ts';
 import { iconSvg } from '../lib/icons.ts';
 import { createPasskey, passkeyErrorText, passkeysSupported } from '../lib/passkey.ts';
@@ -8,7 +8,7 @@ import { tr } from '../i18n.ts';
 
 export function initAccess(user: UserPublic, email: string | null): void {
   const editor = $('#email-editor');
-  const form = initEmailCode<MyAccountResponse>({
+  const form = initEmailCode<ChangeEmailResponse>({
     base: '/me/email',
     hint: tr('Escríbeo aquí para confirmalo.'),
     onDone: (res) => {

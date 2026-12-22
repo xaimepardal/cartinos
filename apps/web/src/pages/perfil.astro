@@ -2,6 +2,7 @@
 import App from '../layouts/App.astro';
 import EmailCode from '../core/components/EmailCode.astro';
 import Icon from '../core/components/Icon.astro';
+import Meter from '../core/components/Meter.astro';
 import { MODULES } from '../modules.ts';
 ---
 
@@ -41,6 +42,12 @@ import { MODULES } from '../modules.ts';
         <button id="username-save" class="btn btn--filled" type="submit" disabled>Gardar</button>
       </div>
     </form>
+
+    <section class="card stack" aria-labelledby="storage-title">
+      <h2 id="storage-title" class="section-title">Almacenamento</h2>
+      <Meter id="storage-bar" label="Almacenamento" />
+      <p class="body-medium">Contan a túa foto, as imaxes dos teus produtos e os tickets que subes aos botes.</p>
+    </section>
 
     <section class="card stack" aria-labelledby="email-title">
       <h2 id="email-title" class="section-title">Email</h2>
@@ -152,6 +159,7 @@ import { MODULES } from '../modules.ts';
 
     <button id="delete-account" class="btn btn--text btn--danger" type="button"><Icon name="delete" />Eliminar a conta</button>
     <p class="body-medium" style="text-align: center"><a href="/condicions">Condicións de uso</a> · <a href="/privacidade">Política de privacidade</a></p>
+    <a class="btn btn--text" href="https://github.com/xaimepardal/colegas-app" target="_blank" rel="noopener noreferrer"><Icon name="github" />Código aberto en GitHub</a>
   </div>
 
   <dialog id="passkey-dialog" class="dialog" aria-labelledby="passkey-dialog-title">

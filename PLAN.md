@@ -77,6 +77,8 @@ El esquema vigente está en `apps/api/migrations/*.sql` (0001–0018) y se descr
 
 38. **Idiomas** (migración 0018): gallego, español e inglés. Manda el elegido en el perfil (`users.locale`); si es automático, el primero de los tres que tenga el dispositivo, e inglés si no tiene ninguno. Los avisos, el push y los emails van en el idioma de quien los recibe: el elegido o, si no, el último visto en su dispositivo (`users.locale_seen`). Los avisos se guardan ya traducidos: cambiar de idioma no cambia los antiguos. No se traduce lo que escriben las personas, incluidos los avisos del administrador.
 
+39. **Almacenamiento** (migración 0019): cada usuario puede ocupar **128 MB** entre su foto, las imágenes de los productos que creó y los tickets que subió, aunque el gasto sea de otro o ya no esté en el bote. Lo que no cabe da 413 `storage_full`. Entre todos, como mucho **9 GB** (margen sobre los 10 GB gratis de R2): 413 `app_storage_full`. Al llegar al 90 % del total, o del máximo de usuarios (regla 21), el cron avisa a los administradores (`limit_near`), una vez hasta que baje del 80 % o cambie el límite. El admin cambia ambos (`DEFAULT_LIMITS` en `packages/shared` son los valores por defecto). El uso se ve en `/perfil` y en la ficha del admin.
+
 ## Reglas de dominio (cálculo puro en `packages/shared`; cargos, permisos y vistas en `apps/api`)
 
 1. `username`: único, sin distinguir mayúsculas, `^[a-z0-9_.-]{3,24}$`. Es el único dato obligatorio.
@@ -98,11 +100,11 @@ El esquema vigente está en `apps/api/migrations/*.sql` (0001–0018) y se descr
 18. Usuarios con `is_admin`. El **primer usuario registrado** es admin; más admins desde el panel o con `npm run admin -- make-admin <username>`. Siempre debe quedar al menos un admin activo, y un admin no puede desactivarse ni quitarse el rol a sí mismo.
 19. El admin **controla todo**: pasa los permisos de productos, cargos, botes y calendarios como si fuera propietario o administrador (salvo la VPN, regla 36). En las quedadas corrige también las marcas y votos de otro miembro (`userId` en la petición). Los avisos de esos cambios llegan a los afectados como siempre (el actor es el admin).
 20. Usuarios: crear (con su email, que recibe una invitación), corregir el email (cierra sus sesiones y borra sus passkeys), renombrar, quitar foto, dar o quitar admin y **desactivar/reactivar**: desactivar impide entrar, cierra sesiones, **borra sus suscripciones push** y los quita del buscador; su historial de cargos se conserva. **Ficha** (`/usuario?id=`, `GET /admin/users/:id`): reúne lo de una persona y permite además cambiar `hidden` (regla 35), cerrar sesiones, borrar passkeys, dispositivos push y avisos, cancelar invitaciones y pagar, desmarcar o corregir sus cargos. No puede aceptar invitaciones en su nombre.
-21. Ajuste **registro abierto**, abierto por defecto. Cerrado: solo el admin crea cuentas. Con la BD vacía siempre está abierto y el primero en registrarse es el admin.
+21. Ajustes **registro abierto** (abierto por defecto) y **máximo de usuarios** (64 por defecto; cuentan las cuentas no eliminadas, también las desactivadas). Cerrado (403 `registration_closed`) o completo (403 `users_full`): solo el admin crea cuentas. Con la BD vacía siempre está abierto y el primero en registrarse es el admin.
 
 22. **Copias de seguridad** gestionadas desde `/admin`: crear ahora, listar, descargar (`.json.gz`), restaurar (con confirmación escribiendo RESTAURAR), subir un `.json.gz` y restaurarlo, y borrar. Se guardan en **Workers KV** (binding `BACKUPS`, gratis y sin tarjeta). Automática diaria a las 03:00 de Madrid desde el cron; se conservan 14 automáticas, 5 `pre-restore` y hasta 30 manuales, ninguna de más de 30 días. Restaurar crea antes una copia `pre-restore`, reemplaza todas las tablas en un único `batch` (salvo `sessions` y las colas y códigos efímeros, que se vacían) y cierra todas las sesiones. El **email y las passkeys actuales mandan sobre los de la copia**. Solo se restauran copias de migraciones compatibles sin pérdida (`COMPATIBLE_MIGRATIONS` en `backup.ts`: hoy 0003–0013; a las anteriores a 0006 se les crea el tramo de precio inicial de cada producto, las anteriores a 0008 se restauran sin VPN, en las anteriores a 0009 se ignoran las tablas, la columna y los avisos de los grupos retirados y en las anteriores a 0010 los pagados quedan con pagado = importe y saldo 0) y de como mucho **8 M caracteres** descomprimidas (20 MB comprimidas). Las copias **no incluyen imágenes** (avatar y producto) por el límite de CPU; al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo. D1 Time Travel (7 días) queda como red de seguridad por CLI.
 
-Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, "Aviso a todos", filtros y enlace a la ficha de cada uno, regla 20), **Denuncias** (regla 37), **Copias** (regla 22) y **Ajustes** (registro abierto).
+Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, "Aviso a todos", filtros y enlace a la ficha de cada uno, regla 20), **Denuncias** (regla 37), **Copias** (regla 22) y **Ajustes** (registro abierto, uso y límites, reglas 21 y 39).
 
 ## Notificaciones
 
@@ -176,7 +178,7 @@ Los tipos de request/response viven en `packages/shared/src/{core,subs,pots,meet
 | POST / DELETE | `/push/subscriptions` | alta `{endpoint, keys:{p256dh, auth}}` (400 `invalid_endpoint` si el servicio no está permitido, 409 `subscription_conflict` si el endpoint es de otro usuario con otras claves) / baja `{endpoint}` |
 | GET | `/notifications?before=` | historial paginado (30) + `unread` |
 | POST | `/notifications/read` | marca todas como leídas |
-| GET | `/health` · `/settings/public` | comprobación de vida · registro abierto (sin sesión) |
+| GET | `/health` · `/settings/public` | comprobación de vida · si se admiten cuentas nuevas (sin sesión) |
 | — | `/admin/*` | administración y copias de seguridad: ver `packages/shared/src/core/api.ts` (secciones Administración y Copias) |
 
 `ProductInput` y los productos devueltos incluyen `billingDay` (un `groupId` de clientes antiguos se ignora); `ProductInput.priceFrom` y `ProductDetail.prices` (regla 25). `MeResponse` incluye `unreadNotifications`.

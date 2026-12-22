@@ -221,10 +221,11 @@ export async function parseBackup(data: Uint8Array, modules: Registry): Promise<
  */
 /** Columnas de imagen que no van en la copia y se conservan al restaurar (los avatares en R2 solo tienen la versión). */
 const imagesOf = (modules: Registry) => [
-  { table: 'users', data: 'avatar', mime: 'avatar_mime', at: 'avatar_updated_at' },
-  ...modules.list.flatMap((m) => m.images ?? []),
+  { table: 'users', cols: ['avatar', 'avatar_mime', 'avatar_updated_at', 'avatar_bytes'] },
+  ...modules.list.flatMap((m) => m.images ?? []).map((i) => ({ table: i.table, cols: [i.data, i.mime, i.at] })),
 ];
 const KEEP = '_restore_images';
+const keepCols = (i: { cols: string[] }) => ['data', 'mime', 'at', 'bytes'].slice(0, i.cols.length).join(', ');
 /**
  * Las credenciales actuales (email y passkeys) mandan sobre las de la copia: así una copia antigua ni deja fuera a nadie ni
  * revive un acceso retirado. `created_at` evita dárselas a otra persona si la copia es de otra BD.
@@ -255,8 +256,8 @@ export function restoreStatements(db: Db, modules: Registry, file: BackupFile): 
     ...keepAccounts(db),
     ...notBackedUp(modules).map((t) => stmt(db, `DELETE FROM ${t}`)),
     stmt(db, `DROP TABLE IF EXISTS ${KEEP}`),
-    stmt(db, `CREATE TABLE ${KEEP} (tbl TEXT NOT NULL, id INTEGER NOT NULL, data BLOB, mime TEXT, at TEXT)`),
-    ...images.map((i) => stmt(db, `INSERT INTO ${KEEP} SELECT '${i.table}', id, ${i.data}, ${i.mime}, ${i.at} FROM ${i.table} WHERE ${i.at} IS NOT NULL`)),
+    stmt(db, `CREATE TABLE ${KEEP} (tbl TEXT NOT NULL, id INTEGER NOT NULL, data BLOB, mime TEXT, at TEXT, bytes INTEGER)`),
+    ...images.map((i) => stmt(db, `INSERT INTO ${KEEP} (tbl, id, ${keepCols(i)}) SELECT '${i.table}', id, ${i.cols.join(', ')} FROM ${i.table} WHERE ${i.cols[2]} IS NOT NULL`)),
   ];
   for (const t of [...specs].reverse()) out.push(stmt(db, `DELETE FROM ${t.name}${t.where ? ` WHERE ${t.where}` : ''}`));
   for (const t of specs) {
@@ -289,7 +290,7 @@ export function restoreStatements(db: Db, modules: Registry, file: BackupFile): 
     flush();
   }
   for (const i of images) {
-    out.push(stmt(db, `UPDATE ${i.table} SET (${i.data}, ${i.mime}, ${i.at}) = (SELECT data, mime, at FROM ${KEEP} k WHERE k.tbl = '${i.table}' AND k.id = ${i.table}.id)
+    out.push(stmt(db, `UPDATE ${i.table} SET (${i.cols.join(', ')}) = (SELECT ${keepCols(i)} FROM ${KEEP} k WHERE k.tbl = '${i.table}' AND k.id = ${i.table}.id)
       WHERE id IN (SELECT id FROM ${KEEP} WHERE tbl = '${i.table}')`));
   }
   out.push(stmt(db, `DROP TABLE ${KEEP}`), ...restoreAccounts(db));

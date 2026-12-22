@@ -3,6 +3,7 @@
 import App from '../layouts/App.astro';
 import Icon from '../core/components/Icon.astro';
 import AdminDialogs from '../core/components/AdminDialogs.astro';
+import Meter from '../core/components/Meter.astro';
 import MeetupsPanel from '../modules/meetups/AdminPanel.astro';
 import PotsPanel from '../modules/pots/AdminPanel.astro';
 import SubsPanels from '../modules/subs/AdminPanels.astro';
@@ -71,6 +72,9 @@ import SubsPanels from '../modules/subs/AdminPanels.astro';
         <button id="remove-photo" class="btn btn--text" type="button"><Icon name="delete" />Quitar a foto</button>
         <button id="disable" class="btn btn--text btn--danger" type="button"></button>
       </div>
+
+      <h3 class="section-title">Almacenamento</h3>
+      <Meter id="storage-bar" label="Almacenamento" />
 
       <h3 class="section-title">Sesións abertas</h3>
       <ul id="session-list" class="list" aria-label="Sesións abertas"></ul>

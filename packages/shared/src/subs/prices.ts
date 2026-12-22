@@ -38,5 +38,9 @@ export function pricesFrom(prices: readonly PricePoint[], period: Period): numbe
   return [priceAt(prices, period), ...prices.filter((p) => comparePeriods(p.from, period) > 0).map((p) => p.monthlyCostCents)];
 }
 
+/** Cambios de precio posteriores a `now`. El primer tramo no cuenta: es el precio inicial, aunque el producto aún no haya empezado. */
+export const scheduledPrices = (prices: readonly PricePoint[], now: Period): PricePoint[] =>
+  prices.slice(1).filter((p) => comparePeriods(p.from, now) > 0);
+
 export const samePrices = (a: readonly PricePoint[], b: readonly PricePoint[]): boolean =>
   a.length === b.length && a.every((p, i) => p.from === b[i]!.from && p.monthlyCostCents === b[i]!.monthlyCostCents);

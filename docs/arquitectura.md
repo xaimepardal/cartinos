@@ -103,7 +103,7 @@ flowchart TB
 ```
 
 - Un módulo solo importa de `core/`, de `contracts/` (solo tipos) y de sí mismo; el núcleo no importa ninguno. Su SQL solo nombra sus tablas y las del núcleo. Lo comprueba `boundaries.test.ts`, que además arranca la app con cada módulo por separado.
-- Cada módulo exporta un `AppModule` (`core/module.ts`) con lo que aporta: rutas, tablas (para las copias), destinos de invitación y de denuncia, cierre y borrado de cuentas, cron y datos para el panel del admin.
+- Cada módulo exporta un `AppModule` (`core/module.ts`) con lo que aporta: rutas, tablas (para las copias), destinos de invitación y de denuncia, cierre y borrado de cuentas, bytes que ocupa cada usuario (`storage`), cron y datos para el panel del admin.
 - **Entre módulos** se habla por puertos (`provides` → `ctx.modules.ports`). Los que escriben devuelven sentencias que van en el `db.batch()` de quien llama, así que la operación es atómica aunque toque dos módulos; con eventos asíncronos un cargo podría quedar pagado sin estar en el bote. Un puerto puede faltar si su módulo no está activo.
 - `ChargesPort`: el bote pide los cargos pendientes (`pending`), los da por pagados (`settle`) y los devuelve (`release`). `charges.held_by` guarda qué módulo asumió el cargo.
 
@@ -163,6 +163,7 @@ Un único cron cada 5 minutos (`*/5 * * * *`, en UTC) que decide qué hacer seg�
 
 | Paso | Cuándo | Qué |
 |---|---|---|
+| Límites | Siempre | Avisa a los administradores si los usuarios o el espacio total llegan al 90 % (regla 39). |
 | Cargos | Siempre | Genera los cargos pendientes de todos los productos. |
 | Avisos de día de pago | A partir de las 08:00 de Madrid | Avisa a cada participante con el cargo del mes sin pagar y lo marca como avisado. |
 | Avisos de pagos | Siempre | Agrupa la cola `payment_events` por destinatario y actor; si el último evento del grupo tiene ≥ 5 min, crea un aviso y borra los eventos (regla 16). |

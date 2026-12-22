@@ -98,6 +98,8 @@ export interface AppModule {
   /** Condición SQL: los usuarios `a` y `b` se ven en este módulo (regla 37). */
   related?: (a: string, b: string) => string;
   account?: AccountHooks;
+  /** Expresión SQL con los bytes de ficheros que tiene aquí el usuario `user` (regla 39). */
+  storage?: (user: string) => string;
   userStats?: UserStats;
   /** Lo que añade a la ficha del admin (GET /admin/users/:id). */
   adminUser?: (ctx: Ctx, userId: number) => Promise<object>;

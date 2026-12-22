@@ -87,6 +87,7 @@ export const subs: AppModule = {
     },
   },
   account: subsAccount,
+  storage: (user) => `(SELECT coalesce(sum(length(image)), 0) FROM products WHERE owner_id = ${user})`,
   userStats: {
     // Cargos pendientes al día.
     sync: async ({ db, now }, userId) => syncWrites(db, await readSync(db, userId, now()), now()),

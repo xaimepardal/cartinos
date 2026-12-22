@@ -19,14 +19,15 @@ import {
   type TicketType,
 } from '@colegas/shared/pots';
 import { requireUser, type Ctx } from '../../core/context.ts';
-import { all, first, stmt, type Stmt } from '../../core/d1.ts';
+import { all, first, run, stmt, type Stmt } from '../../core/d1.ts';
 import { readFile, removeFiles, requireFiles, versionedReply } from '../../core/files.ts';
 import { deleteGroup, inviteToGroup, parseName, pendingStatement, toPending } from '../../core/groups.ts';
 import { forbidden, HttpError, isConstraintViolation, notFound, readJson, type Router } from '../../core/http.ts';
 import type { ModuleEnv } from '../../core/module.ts';
 import { toUserPublic, type UserRow } from '../../core/model.ts';
+import { storageFits, storageFull } from '../../core/storage.ts';
 import { compact, notificationsInsert, type NotificationItem } from '../../core/notify.ts';
-import { readTicket, ticketKey } from './files.ts';
+import { NO_TICKET, readTicket, ticketKey } from './files.ts';
 import { POT, potUrl } from './group.ts';
 import { msg } from './i18n.ts';
 
@@ -58,9 +59,9 @@ async function requirePotAdmin(ctx: Ctx, potId: number, userId: number): Promise
 
 type ExpenseRow = {
   id: number; kind: ExpenseKind; title: string; day: string; amount_cents: number; paid_by: number; created_by: number;
-  charge_id: number | null; ticket_type: TicketType | null; splits: string;
+  charge_id: number | null; ticket_type: TicketType | null; ticket_bytes: number; ticket_by: number | null; splits: string;
 };
-const EXPENSE_SQL = `SELECT e.id, e.kind, e.title, e.day, e.amount_cents, e.paid_by, e.created_by, e.charge_id, e.ticket_type,
+const EXPENSE_SQL = `SELECT e.id, e.kind, e.title, e.day, e.amount_cents, e.paid_by, e.created_by, e.charge_id, e.ticket_type, e.ticket_bytes, e.ticket_by,
   (SELECT json_group_array(json_object('userId', user_id, 'amountCents', amount_cents)) FROM pot_splits s WHERE s.expense_id = e.id) AS splits
   FROM pot_expenses e`;
 
@@ -383,8 +384,18 @@ export function potRoutes(router: Router<Ctx>): void {
     if (!canEdit(a, row, splits, user.id) || row.kind !== 'expense') throw forbidden(msg('Non podes cambiar o ticket deste gasto.'));
     const files = requireFiles(ctx);
     const { data, type } = await readTicket(ctx.req);
-    await files.put(ticketKey(expenseId!), data, { httpMetadata: { contentType: type } });
-    await stmt(ctx.db, 'UPDATE pot_expenses SET ticket_type = ? WHERE id = ?', type, expenseId!).run();
+    // Resérvase o espazo antes de subir e nunha soa sentenza: dúas subidas á vez non poden pasar do límite (regla 39).
+    const { changes } = await run(ctx.db, `UPDATE pot_expenses SET ticket_type = ?2, ticket_bytes = ?3, ticket_by = ?4 WHERE id = ?1
+      AND ${storageFits(ctx.modules, '?4', '?3', 'CASE WHEN ticket_by = ?4 THEN ticket_bytes ELSE 0 END', 'ticket_bytes')}`,
+    expenseId!, type, data.length, user.id);
+    if (changes === 0) throw await storageFull(ctx, user.id, data.length, row.ticket_by === user.id ? row.ticket_bytes : 0);
+    try {
+      await files.put(ticketKey(expenseId!), data, { httpMetadata: { contentType: type } });
+    } catch (err) {
+      await run(ctx.db, 'UPDATE pot_expenses SET ticket_type = ?, ticket_bytes = ?, ticket_by = ? WHERE id = ?',
+        row.ticket_type, row.ticket_bytes, row.ticket_by, expenseId!);
+      throw err;
+    }
     return { json: toExpense(a, { ...row, ticket_type: type }, user.id) };
   }, { accept: TICKET_TYPES });
 
@@ -406,7 +417,7 @@ export function potRoutes(router: Router<Ctx>): void {
     const a = await access(ctx, id!, user.id);
     const { row, splits } = await loadExpense(ctx, a, expenseId!, user.id);
     if (!canEdit(a, row, splits, user.id)) throw forbidden(msg('Non podes cambiar o ticket deste gasto.'));
-    await stmt(ctx.db, 'UPDATE pot_expenses SET ticket_type = NULL WHERE id = ?', expenseId!).run();
+    await stmt(ctx.db, `UPDATE pot_expenses SET ${NO_TICKET} WHERE id = ?`, expenseId!).run();
     await removeFiles(ctx, [ticketKey(expenseId!)]);
     return { status: 204 };
   });

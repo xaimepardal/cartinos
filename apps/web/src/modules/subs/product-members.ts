@@ -12,10 +12,10 @@ import {
   type VpnInfo,
   type VpnLink,
 } from '@colegas/shared/subs';
-import { ask, formatBytes, formatDateTime } from '../../core/lib/admin.ts';
+import { ask, formatDateTime } from '../../core/lib/admin.ts';
 import { iconSvg } from '../../core/lib/icons.ts';
 import { lang } from '../../core/lib/lang.ts';
-import { $, api, h, handleError, HttpError, parseServerDate, svg, toast, userAvatar } from '../../core/lib/ui.ts';
+import { $, api, formatBytes, h, handleError, HttpError, parseServerDate, svg, toast, userAvatar } from '../../core/lib/ui.ts';
 import { loadVpn as loadMyVpn } from './product-vpn.ts';
 import { tr } from './i18n.ts';
 

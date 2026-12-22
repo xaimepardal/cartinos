@@ -1,6 +1,6 @@
 import type { BackupKind } from '@colegas/shared';
 import { api, HttpError } from './api.ts';
-import { $, confirmDialog, formatDateTime as formatDateTimeIn, formatDecimal } from './ui.ts';
+import { $, confirmDialog, formatDateTime as formatDateTimeIn } from './ui.ts';
 import { tr } from '../i18n.ts';
 
 /** api() para /admin/*: un 403 (ya no es admin, o nunca lo fue) manda al inicio y deja la promesa pendiente. */
@@ -22,19 +22,6 @@ export function adminUserErrorText(err: unknown): string | null {
   if (err.code === 'last_admin') return tr('Debe quedar polo menos un administrador activo. Nomea antes outro administrador.');
   if (err.code === 'self') return tr('Non podes desactivarte nin quitarte o rol de administrador a ti mesmo.');
   return null;
-}
-
-/** 12345 → "12,1 KB" */
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ['KB', 'MB', 'GB'];
-  let v = bytes / 1024;
-  let i = 0;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
-    i++;
-  }
-  return `${formatDecimal(v, 1)} ${units[i]}`;
 }
 
 /** Fecha y hora de Madrid: "10 de decembro de 2026, 14:05". */

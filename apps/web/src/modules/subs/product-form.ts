@@ -1,7 +1,8 @@
-import { addMonths, comparePeriods, parseEuros, parsePercent, type Period, type UserPublic } from '@colegas/shared';
+import { addMonths, parseEuros, parsePercent, type Period, type UserPublic } from '@colegas/shared';
 import {
   firstPeriod,
   PERCENT_SCALE,
+  scheduledPrices,
   shareAmountCents,
   type ProductDetail,
   type ProductInput,
@@ -120,11 +121,8 @@ function fill(p: ProductDetail): void {
 
 // ---- Precio por tramos (regla 25) ----
 
-/** Tramo futuro ya programado, si lo hay. */
-function scheduledPrice(p: ProductDetail): PricePoint | null {
-  const now = currentPeriod();
-  return (p.prices ?? []).filter((x) => comparePeriods(x.from, now) > 0).at(-1) ?? null;
-}
+/** Último cambio de precio programado, si lo hay. */
+const scheduledPrice = (p: ProductDetail): PricePoint | null => scheduledPrices(p.prices ?? [], currentPeriod()).at(-1) ?? null;
 
 /** Precio con el que se compara el formulario: el programado si lo hay; si no, el vigente. */
 const referencePrice = (p: ProductDetail): number => scheduledPrice(p)?.monthlyCostCents ?? p.monthlyCostCents;

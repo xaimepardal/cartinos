@@ -25,6 +25,7 @@ import {
   priceAt,
   pricesFrom,
   samePrices,
+  scheduledPrices,
   setPriceFrom,
   validateAddCharges,
   validateChargeAmount,
@@ -147,6 +148,14 @@ test('historial de precios: priceAt, setPriceFrom (sustituye posteriores y fusio
   assert.deepEqual(pricesFrom(up, '2027-01'), [1000, 1500]);
   assert.deepEqual(normalizePrices([{ from: '2027-01', monthlyCostCents: 5 }, { from: '2026-01', monthlyCostCents: 5 }]), [{ from: '2026-01', monthlyCostCents: 5 }]);
   assert.ok(samePrices(base, [{ from: '2026-12', monthlyCostCents: 1000 }]));
+});
+
+test('scheduledPrices: el precio inicial de un producto que aún no empezó no es un cambio programado', () => {
+  const initial = [{ from: '2027-01', monthlyCostCents: 1000 }];
+  assert.deepEqual(scheduledPrices(initial, '2026-12'), []);
+  const change = { from: '2027-03', monthlyCostCents: 1500 };
+  assert.deepEqual(scheduledPrices([...initial, change], '2026-12'), [change]);
+  assert.deepEqual(scheduledPrices([...initial, change], '2027-03'), []);
 });
 
 test('validación de reglas 23, 25 y 27', () => {

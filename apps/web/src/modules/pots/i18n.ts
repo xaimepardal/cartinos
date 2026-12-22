@@ -72,6 +72,7 @@ export const texts = {
     'You can only leave with a zero balance. If you’re the last person, the pot is deleted.',
   ],
   'Só se pode se o seu saldo está a cero.': ['Solo se puede si su saldo está a cero.', 'Only possible if their balance is zero.'],
+  'Quitar o ticket': ['Quitar el ticket', 'Remove receipt'],
   'Ticket (PDF, JPEG ou PNG)': ['Ticket (PDF, JPEG o PNG)', 'Receipt (PDF, JPEG or PNG)'],
   'Todos os do bote verán todos os gastos e saldos.': ['Todos los del bote verán todos los gastos y saldos.', 'Everyone in the pot will see all expenses and balances.'],
   'Ver o ticket de {title}': ['Ver el ticket de {title}', 'View the receipt for {title}'],

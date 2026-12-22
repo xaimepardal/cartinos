@@ -1,5 +1,6 @@
 // Administración (reglas 18–22). Todo bajo /api/admin salvo /api/settings/public.
 import {
+  isPositiveInt,
   normalizeEmail,
   normalizeUsername,
   validateEmail,
@@ -8,7 +9,6 @@ import {
   type AdminBackupListResponse,
   type AdminCreateUserResponse,
   type AdminMessageResponse,
-  type AdminSettings,
   type AdminUser,
   type AdminUserListResponse,
   type BackupInfo,
@@ -20,7 +20,9 @@ import { after, first, stmt, type Stmt } from './d1.ts';
 import { broadcastInsert } from './notify.ts';
 import { newHandle } from './crypto.ts';
 import { badRequest, HttpError, isUniqueViolation, notFound, readBody, readJson, type Reply, type Router } from './http.ts';
-import { OPEN_SQL, putSetting, sessionCookie, userConflict } from './auth.ts';
+import { sessionCookie, userConflict } from './auth.ts';
+import { readSettings } from './limits.ts';
+import { LIMITS, putLimit, putOpenRegistration, registration } from './settings.ts';
 import { inviteMail } from './mail.ts';
 import { statsColumns, statsSync } from './stats.ts';
 import type { Registry } from './module.ts';
@@ -85,9 +87,6 @@ function readEmail(body: Record<string, unknown>): string {
   return normalizeEmail(body.email as string);
 }
 
-const settings = async (ctx: Ctx): Promise<AdminSettings> =>
-  ({ openRegistration: (await first<{ open: number }>(ctx.db, `SELECT ${OPEN_SQL} AS open`))!.open === 1 });
-
 function backups(ctx: Ctx): Kv {
   if (!ctx.backups) throw backupsUnavailable();
   return ctx.backups;
@@ -97,18 +96,28 @@ function backups(ctx: Ctx): Kv {
 const restoredReply = (ctx: Ctx): Reply => ({ status: 204, headers: { 'set-cookie': sessionCookie(ctx.url, '', 0) } });
 
 export function adminRoutes(router: Router<Ctx>): void {
-  router.add('GET', '/api/settings/public', async (ctx) => ({ json: (await settings(ctx)) satisfies PublicSettings }));
+  router.add('GET', '/api/settings/public', async (ctx) => {
+    const { open, full } = await registration(ctx.db);
+    return { json: { openRegistration: open, usersFull: full } satisfies PublicSettings };
+  });
 
   router.add('GET', '/api/admin/settings', async (ctx) => {
     requireAdmin(ctx);
-    return { json: await settings(ctx) };
+    return { json: await readSettings(ctx) };
   });
 
   router.add('PATCH', '/api/admin/settings', async (ctx) => {
     requireAdmin(ctx);
-    const open = optionalBool(await readJson(ctx.req), 'openRegistration');
-    if (open !== undefined) await putSetting(ctx.db, 'open_registration', open ? '1' : '0').run();
-    return { json: await settings(ctx) };
+    const body = await readJson(ctx.req);
+    const open = optionalBool(body, 'openRegistration');
+    const writes = LIMITS.filter((l) => body[l] !== undefined).map((l) => {
+      const value = body[l];
+      if (!isPositiveInt(value)) throw new HttpError(400, 'invalid_limit', msg('Escribe un número enteiro maior ca 0.'), l);
+      return putLimit(ctx.db, l, value);
+    });
+    if (open !== undefined) writes.push(putOpenRegistration(ctx.db, open));
+    if (writes.length > 0) await ctx.db.batch(writes);
+    return { json: await readSettings(ctx) };
   });
 
   // ---- Usuarios ----
@@ -217,7 +226,7 @@ export function adminRoutes(router: Router<Ctx>): void {
   router.add('DELETE', '/api/admin/users/:id/avatar', async (ctx, { id }) => {
     requireAdmin(ctx);
     const user = await adminUser(ctx, id!, [
-      stmt(ctx.db, 'UPDATE users SET avatar = NULL, avatar_mime = NULL, avatar_updated_at = NULL WHERE id = ?', id!),
+      stmt(ctx.db, 'UPDATE users SET avatar = NULL, avatar_mime = NULL, avatar_updated_at = NULL, avatar_bytes = 0 WHERE id = ?', id!),
     ]);
     await removeFiles(ctx, [avatarKey(id!)]);
     return { json: { user } };

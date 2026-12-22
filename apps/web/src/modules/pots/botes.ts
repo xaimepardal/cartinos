@@ -166,6 +166,7 @@ const f = {
   day: $<HTMLInputElement>('#e-day'),
   payer: $<HTMLSelectElement>('#e-payer'),
   ticket: $<HTMLInputElement>('#e-ticket'),
+  removeTicket: $<HTMLInputElement>('#e-ticket-remove'),
   all: $<HTMLInputElement>('#e-all'),
 };
 const splitMode = () => ($<HTMLInputElement>('input[name=split]:checked').value as 'equal' | 'amounts');
@@ -241,6 +242,8 @@ async function openExpense(existing?: Expense, ticketFirst = false): Promise<voi
   f.payer.replaceChildren(...pot.members.map((m) => h('option', { value: String(m.user.id) }, m.user.username)));
   f.payer.value = String(existing?.paidBy ?? me);
   f.ticket.value = '';
+  f.removeTicket.checked = false;
+  $('#e-ticket-remove-row').hidden = !existing?.ticket;
   $('#e-ticket-label').textContent = existing?.ticket ? tr('Cambiar o ticket') : tr('Ticket (PDF, JPEG ou PNG)');
   $('#e-error').textContent = '';
   const memberIds = pot.members.map((m) => m.user.id);
@@ -268,6 +271,7 @@ async function openExpense(existing?: Expense, ticketFirst = false): Promise<voi
         ? await api<Expense>('PATCH', `/pots/${id}/expenses/${existing.id}`, body)
         : await api<Expense>('POST', `/pots/${id}/expenses`, body);
       if (ticket) await api('PUT', `/pots/${id}/expenses/${saved.id}/ticket`, ticket);
+      else if (f.removeTicket.checked) await api('DELETE', `/pots/${id}/expenses/${saved.id}/ticket`);
       toast(existing ? tr('Gasto gardado') : tr('Gasto engadido'));
       await act(async () => {});
       return;

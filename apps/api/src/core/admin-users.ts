@@ -8,6 +8,7 @@ import { toPasskey, type PasskeyRow } from './passkeys.ts';
 import { adminUser, userNotFound } from './admin.ts';
 import { adminInvitationsOf } from './invitations.ts';
 import { notificationPage } from './notifications.ts';
+import { storageOf } from './storage.ts';
 import { msg } from './i18n.ts';
 
 /** Lo que el admin borra de un usuario por su id. Las sesiones no tienen id propio: se usa el rowid. */
@@ -44,6 +45,7 @@ export function adminUserRoutes(router: Router<Ctx>): void {
       passkeys: (passkeys!.results as PasskeyRow[]).map(toPasskey),
       pushDevices: (push!.results as { id: number; endpoint: string; created_at: string }[])
         .map((p): AdminPushDevice => ({ id: p.id, service: new URL(p.endpoint).hostname, createdAt: p.created_at })),
+      storage: await storageOf(ctx, id!),
       invitations: await adminInvitationsOf(ctx, id!),
       ...Object.assign({}, ...extra),
     };

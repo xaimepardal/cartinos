@@ -37,7 +37,7 @@ export function eraseAccounts(env: ModuleEnv, userIds: number[]): Stmt[] {
     stmt(db, `DELETE FROM reports WHERE reporter_id ${IN} OR (author_id ${IN} AND type = 'user')`, ids),
     ...env.modules.list.flatMap((m) => m.account?.erase(env, ids) ?? []),
     stmt(db, `UPDATE users SET username = 'Usuario eliminado ' || users.id, handle = j.value ->> '$.handle', email = NULL, is_admin = 0,
-                avatar = NULL, avatar_mime = NULL, avatar_updated_at = NULL,
+                avatar = NULL, avatar_mime = NULL, avatar_updated_at = NULL, avatar_bytes = 0,
                 deleted_at = coalesce(deleted_at, ?2), disabled_at = coalesce(disabled_at, ?2)
               FROM json_each(?1) j WHERE users.id = j.value ->> '$.id'`, handles, env.now().toISOString()),
   ];

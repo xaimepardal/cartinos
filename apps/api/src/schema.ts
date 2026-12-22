@@ -2,7 +2,7 @@
 import { newHandle } from './core/crypto.ts';
 
 /** Última migración: una copia solo se restaura sobre el mismo esquema (backup.test.ts comprueba que coincide). */
-export const SCHEMA_MIGRATION = '0018';
+export const SCHEMA_MIGRATION = '0019';
 const OLDEST = '0003';
 
 export const isCompatible = (migration: unknown): migration is string =>
@@ -52,5 +52,11 @@ export function upgradeBackup(migration: string, t: Tables): void {
       ...(product_id ? { kind: 'product', target_id: product_id, data: JSON.stringify({ kind: share_kind, value: share_value }) }
         : calendar_id ? { kind: 'calendar', target_id: calendar_id, data: '{}' } : { kind: 'pot', target_id: pot_id, data: '{}' }),
     }));
+  }
+  if (before('0019')) {
+    for (const e of t.pot_expenses!) {
+      e.ticket_bytes = 0;
+      e.ticket_by = e.ticket_type ? e.created_by : null;
+    }
   }
 }

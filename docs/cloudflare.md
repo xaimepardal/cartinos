@@ -13,7 +13,7 @@ El dominio de `routes` tiene que ser una zona de la cuenta: `wrangler deploy` cr
 **Tras desplegar, en seguida:**
 
 1. Abre la URL y **regístrate el primero**: ese usuario es el administrador (`/admin`). Si al entrar no eres admin, alguien se te adelantó: borra la base de datos y vuelve a empezar.
-2. El registro queda abierto a cualquiera con un email. Puedes cerrarlo en `/admin` → Ajustes y crear tú las cuentas.
+2. El registro queda abierto a cualquiera con un email, hasta 64 usuarios. Puedes cerrarlo en `/admin` → Ajustes y crear tú las cuentas.
 
 ### Email (Resend, gratis: 100 al día)
 
@@ -37,6 +37,7 @@ El dominio de `routes` tiene que ser una zona de la cuenta: `wrangler deploy` cr
 | `ANDROID_CERT_SHA256` | `wrangler secret put ANDROID_CERT_SHA256` | Huellas SHA-256 separadas por comas (clave de subida y la de firma de Play). Sin ella, `assetlinks.json` da 404 y la app muestra la barra de URL. |
 | Cron | `triggers.crons` en `apps/api/wrangler.jsonc` | Cada 5 min (`*/5 * * * *`): genera cargos, avisa del día de pago desde las 08:00 de Madrid, agrupa los avisos de pagos (regla 16), envía y reintenta push pendientes (48 h; libera los envíos de invocaciones que murieron) y en la hora de las 03:00 hace la copia automática (independiente del resto). Una vez por hora **purga** las sesiones sin uso en 400 días, los códigos de acceso de más de 24 h, los avisos leídos de más de 180 días y los que pasen de 500 por usuario. |
 | Registro abierto | `/admin` → Ajustes | Abierto por defecto. Cerrado, solo el admin crea cuentas. |
+| Límites | `/admin` → Ajustes | 64 usuarios, 128 MB por usuario y 9 GB en total (reglas 21 y 39). |
 | URL pública | — | No se configura: se toma del origen de cada petición. |
 | Local | `apps/api/.dev.vars` | Copia de `.dev.vars.example`. No se sube (`.gitignore`). |
 
@@ -95,11 +96,11 @@ npm run admin -- enable <username>
 ## 5. Límites del plan gratuito
 
 - Workers: 100 000 peticiones/día y 10 ms de CPU por petición. Si se supera el cupo diario, la app responde error hasta medianoche UTC.
-- D1: 500 MB por base de datos y 50 consultas por invocación (un `batch` cuenta como una). La API usa como máximo ~8 por petición (incluido el envío push posterior) y el cron 7.
+- D1: 500 MB por base de datos y 50 consultas por invocación (un `batch` cuenta como una). La API usa como máximo ~8 por petición (incluido el envío push posterior) y el cron 12.
 - Subpeticiones: 50 `fetch` por invocación. El envío push usa como máximo 40 por invocación; lo que no cabe lo envía el cron siguiente (5 min).
 - Cron Triggers: 5 por cuenta en el plan gratuito; Colegas usa 1.
 - Imágenes: WebP de 256 px, máx. 100 KB. Las de producto en D1; los avatares en R2 (los antiguos de D1 los mueve el cron, 10 por ejecución).
-- R2 (`FILES`): 10 GB, 1 M escrituras y 10 M lecturas/mes, salida gratis. Avatares y tickets de botes (≤ 10 MB). No van en las copias.
+- R2 (`FILES`): 10 GB, 1 M escrituras y 10 M lecturas/mes, salida gratis. Avatares y tickets de botes (≤ 10 MB) con el tope total de `/admin` → Ajustes (9 GB, regla 39). Lo que haya en otros buckets de la cuenta también gasta los 10 GB. No van en las copias.
 - KV: 1 000 escrituras/día y 1 GB. Las copias usan unas pocas al día.
 - Copias y CPU: crear o restaurar se hace en una sola invocación. Las copias no incluyen imágenes (al restaurar se conservan las actuales), que era lo que más CPU consumía. Aun así, con muchos miles de filas podría superarse el límite de 10 ms (error 1102). La restauración es atómica, así que no cambia nada si falla. En ese caso usa Time Travel, `wrangler d1 export` o el plan de pago (30 s de CPU).
 

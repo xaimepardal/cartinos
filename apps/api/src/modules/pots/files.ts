@@ -4,6 +4,8 @@ import { HttpError, readBody } from '../../core/http.ts';
 import { msg } from './i18n.ts';
 
 export const ticketKey = (expenseId: number) => `tickets/${expenseId}`;
+/** SET de pot_expenses ao quitar o ticket. */
+export const NO_TICKET = 'ticket_type = NULL, ticket_bytes = 0, ticket_by = NULL';
 
 const startsWith = (b: Uint8Array, sig: number[]) => sig.every((v, i) => b[i] === v);
 

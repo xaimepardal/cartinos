@@ -72,3 +72,16 @@ export function relativeTime(date: Date, now = Date.now()): string {
 
 /** Céntimos o puntos básicos → texto editable ("12,5", "10"). */
 export const hundredthsToInput = (n: number): string => formatDecimal(n / 100, 2, false);
+
+/** 12345 → "12,1 KB" */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ['KB', 'MB', 'GB'];
+  let v = bytes / 1024;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${formatDecimal(v, 1)} ${units[i]}`;
+}

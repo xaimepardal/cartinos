@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TERMS_VERSION } from '@colegas/shared';
+import { DEFAULT_LIMITS, TERMS_VERSION } from '@colegas/shared';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -54,11 +54,10 @@ test('el primer usuario es admin y el segundo no; /admin/* exige admin', async (
 
 test('registro cerrado: 403 registration_closed; el admin sigue creando cuentas', async () => {
   const anon = env.client();
-  const closed = { openRegistration: false };
-  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: true });
-  assert.deepEqual((await admin.patch('/api/admin/settings', { openRegistration: false })).json, closed);
-  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: false });
-  assert.deepEqual((await admin.get('/api/admin/settings')).json, closed);
+  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: true, usersFull: false });
+  assert.deepEqual((await admin.patch('/api/admin/settings', { openRegistration: false })).json.openRegistration, false);
+  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: false, usersFull: false });
+  assert.equal((await admin.get('/api/admin/settings')).json.openRegistration, false);
   const sent = env.mails.length;
   const r = await anon.post('/api/auth/email/start', { email: 'nadie@example.com' });
   assert.equal(r.status, 200, 'no revela que no hay cuenta');
@@ -77,6 +76,83 @@ test('registro cerrado: 403 registration_closed; el admin sigue creando cuentas'
   assert.equal(login.status, 200);
   assert.equal((await anon.get('/api/me')).json.isAdmin, true);
   assert.equal((await admin.post('/api/admin/users', { username: 'sinemail' })).json.error.code, 'invalid_email');
+});
+
+test('máximo de usuarios: 403 users_full, las cuentas que hay siguen entrando y al liberar un sitio se reabre', async () => {
+  const anon = env.client();
+  const defaults = (await admin.get('/api/admin/settings')).json;
+  assert.deepEqual(defaults, { openRegistration: true, ...DEFAULT_LIMITS, usage: { users: 3, storageBytes: 0 } });
+  const { ticket } = (await anon.verifyEmail('nuevo@example.com')).json;
+  assert.equal((await admin.patch('/api/admin/settings', { maxUsers: 3 })).json.maxUsers, 3);
+  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: false, usersFull: true });
+
+  // Quien ya había verificado su email tampoco entra, y a emails nuevos no se les envía código.
+  const register = () => anon.post('/api/auth/register', { username: 'nuevo', ticket, terms: TERMS_VERSION });
+  const full = await register();
+  assert.equal(full.status, 403);
+  assert.equal(full.json.error.code, 'users_full');
+  const sent = env.mails.length;
+  assert.equal((await anon.post('/api/auth/email/start', { email: 'otro@example.com' })).status, 200);
+  assert.equal(env.mails.length, sent);
+  assert.equal((await env.client().verifyEmail('ana@example.com')).status, 200);
+
+  // El admin puede pasarse; las desactivadas cuentan y las eliminadas no.
+  const extra = (await admin.post('/api/admin/users', { username: 'extra', email: 'extra@example.com' })).json.user;
+  await admin.patch(`/api/admin/users/${extra.id}`, { disabled: true });
+  assert.equal((await admin.get('/api/admin/settings')).json.usage.users, 4);
+  assert.equal((await bob.post('/api/me/delete', { username: 'bob' })).status, 204);
+  assert.equal((await register()).json.error.code, 'users_full');
+  await ana.post('/api/me/delete', { username: 'ana' });
+  assert.equal((await register()).status, 201);
+  assert.equal((await env.client().get('/api/settings/public')).json.usersFull, true);
+});
+
+test('dos registros a la vez no pasan del máximo de usuarios', async () => {
+  const people = [env.client(), env.client()];
+  const tickets: string[] = [];
+  for (const [i, c] of people.entries()) tickets.push((await c.verifyEmail(`p${i}@example.com`)).json.ticket);
+  await admin.patch('/api/admin/settings', { maxUsers: 4 });
+  const codes = await Promise.all(people.map((c, i) => c.post('/api/auth/register', { username: `persoa${i}`, ticket: tickets[i], terms: TERMS_VERSION })));
+  assert.deepEqual(codes.map((r) => r.status).sort(), [201, 403]);
+});
+
+test('al 90 % de un límite se avisa a los administradores, una vez por límite', async () => {
+  await admin.patch(`/api/admin/users/${ids.bob}`, { isAdmin: true });
+  const near = async (c: Client) => (await notices(c)).filter((n) => n.kind === 'limit_near').length;
+  const setUsers = (maxUsers: number) => admin.patch('/api/admin/settings', { maxUsers });
+  await setUsers(4);
+  await env.cron();
+  assert.equal(await near(admin), 0);
+  await setUsers(3);
+  await Promise.all([env.cron(), env.cron()]);
+  await env.cron();
+  assert.deepEqual([await near(admin), await near(bob), await near(ana)], [1, 1, 0]);
+
+  // Al bajar del 80 % se vuelve a avisar la próxima vez.
+  await setUsers(10);
+  await env.cron();
+  await setUsers(3);
+  await env.cron();
+  assert.equal(await near(admin), 2);
+
+  await ana.put('/api/me/avatar', fakeWebp(900));
+  await admin.patch('/api/admin/settings', { totalStorageBytes: 1000 });
+  await env.cron();
+  assert.equal(await near(admin), 3);
+  assert.equal((await notices(admin))[0]!.title, 'Colegas está quedando sen espazo');
+  await admin.patch('/api/admin/settings', { totalStorageBytes: 950 });
+  await env.cron();
+  assert.equal(await near(admin), 4);
+});
+
+test('límites: enteros positivos; uno mal no cambia ninguno', async () => {
+  for (const bad of [0, -1, 1.5, '64', null, 1e300]) {
+    const r = await admin.patch('/api/admin/settings', { openRegistration: false, userStorageBytes: 5, maxUsers: bad });
+    assert.equal(r.status, 400, String(bad));
+    assert.deepEqual([r.json.error.code, r.json.error.field], ['invalid_limit', 'maxUsers']);
+  }
+  const { openRegistration, userStorageBytes } = (await admin.get('/api/admin/settings')).json;
+  assert.deepEqual([openRegistration, userStorageBytes], [true, DEFAULT_LIMITS.userStorageBytes]);
 });
 
 test('desactivar: entrar 403, sesión vieja 401, fuera del buscador y de nuevas shares; sus shares se mantienen', async () => {

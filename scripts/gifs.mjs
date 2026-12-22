@@ -363,7 +363,9 @@ await scene('avisos-perfil', 'ana', async (page) => {
   await click(page, '#appbar-avatar');
   await page.waitForTimeout(1200);
   await scroll(page, 450);
-  await scroll(page, -450);
+  await scroll(page, 2000);
+  await page.waitForTimeout(800);
+  await scroll(page, -2450);
   await click(page, '#theme-toggle');
   await page.waitForTimeout(1200);
 });
@@ -402,6 +404,44 @@ await scene('sen-conexion', 'ana', async (page) => {
   await page.context().setOffline(false);
   await page.waitForTimeout(1500);
 });
+
+// 9. Almacenamiento: ana ve lo que ocupa y lo libera quitando un ticket. El bote se borra para no salir en otras escenas.
+{
+  const ana = await browser.newContext({ storageState: sessions.ana });
+  const pot = await api(ana, 'POST', '/api/pots', { name: 'Obra da cociña', visibility: 'private' });
+  const pdf = (mb) => Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(mb * 1024 * 1024 - 9)]);
+  for (const [title, mb] of [['Azulexos', 9], ['Fontaneiro', 8], ['Electricista', 9], ['Pintura', 7], ['Mobles', 10], ['Electrodomésticos', 10]]) {
+    const e = await api(ana, 'POST', `/api/pots/${pot.id}/expenses`, {
+      title, day: new Date().toISOString().slice(0, 10), amountCents: 25000, paidBy: ids.ana, split: { mode: 'equal', userIds: [ids.ana] },
+    });
+    const res = await ana.request.fetch(`${BASE}/api/pots/${pot.id}/expenses/${e.id}/ticket`, {
+      method: 'PUT', headers: { 'content-type': 'application/pdf', origin: BASE }, data: pdf(mb),
+    });
+    if (!res.ok()) throw new Error(`ticket: ${res.status()} ${await res.text()}`);
+  }
+  const showBar = async (page) => {
+    await page.waitForSelector('#profile:not([hidden])');
+    await page.waitForTimeout(500);
+    await scroll(page, 250);
+    await page.waitForTimeout(1500);
+  };
+  await scene('almacenamento', 'ana', async (page) => {
+    await page.ready('/perfil');
+    await showBar(page);
+    await page.goto(`${BASE}/botes`);
+    await page.waitForTimeout(1000);
+    await click(page, '[aria-label="Editar Electrodomésticos"]');
+    await page.waitForTimeout(600);
+    await click(page, '#e-ticket-remove-row');
+    await page.waitForTimeout(600);
+    await click(page, '#expense-dialog button[value=confirm]');
+    await page.waitForTimeout(1200);
+    await click(page, '#appbar-avatar');
+    await showBar(page);
+  });
+  await api(ana, 'DELETE', `/api/pots/${pot.id}`);
+  await ana.close();
+}
 
 // 10. Administradores y VPN: ana nombra a bruno y le sube un .conf, que él ve como QR en la suscripción.
 let vpnProduct;
@@ -558,6 +598,18 @@ await scene('denuncias', 'carla', async (page) => {
   }
   await ana.close();
 }
+await scene('limites', 'ana', async (page) => {
+  await page.ready('/admin#axustes');
+  await scroll(page, 250);
+  for (const [input, value] of [['#max-users', '100'], ['#user-storage', '256']]) {
+    await click(page, input);
+    await page.locator(input).selectText();
+    await page.locator(input).pressSequentially(value, { delay: 70 });
+    await page.waitForTimeout(400);
+    await click(page, `.limits-form:has(${input}) button`);
+    await page.waitForTimeout(900);
+  }
+});
 await scene('admin', 'ana', async (page) => {
   await page.ready('/admin');
   await click(page, '#tab-denuncias');

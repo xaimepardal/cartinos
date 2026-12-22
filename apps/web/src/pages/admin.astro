@@ -1,5 +1,6 @@
 ---
 import App from '../layouts/App.astro';
+import Meter from '../core/components/Meter.astro';
 import Icon from '../core/components/Icon.astro';
 import AdminDialogs from '../core/components/AdminDialogs.astro';
 ---
@@ -74,6 +75,38 @@ import AdminDialogs from '../core/components/AdminDialogs.astro';
           </span>
           <input id="open-registration" class="switch" type="checkbox" role="switch" disabled />
         </label>
+      </section>
+
+      <section class="card stack" aria-labelledby="limit-users-title">
+        <h3 id="limit-users-title" class="section-title">Usuarios</h3>
+        <Meter id="users-bar" label="Usuarios" />
+        <form class="limits-form stack" novalidate>
+          <div class="text-field">
+            <input id="max-users" name="maxUsers" class="text-field__input" type="number" inputmode="numeric" min="1" step="1" placeholder=" " autocomplete="off" />
+            <label class="text-field__label" for="max-users">Máximo de usuarios</label>
+            <span class="text-field__supporting">Ao chegar, ninguén máis pode rexistrarse. Os administradores poden seguir creando contas.</span>
+          </div>
+          <div class="row row--end"><button class="btn btn--filled" type="submit" disabled>Gardar</button></div>
+        </form>
+      </section>
+
+      <!-- Regla 39 -->
+      <section class="card stack" aria-labelledby="limit-storage-title">
+        <h3 id="limit-storage-title" class="section-title">Almacenamento</h3>
+        <Meter id="total-storage-bar" label="Almacenamento" />
+        <form class="limits-form stack" novalidate>
+          <div class="text-field">
+            <input id="total-storage" name="totalStorageBytes" class="text-field__input" type="number" inputmode="numeric" min="1" step="1" placeholder=" " autocomplete="off" />
+            <label class="text-field__label" for="total-storage">Espazo total (GB)</label>
+            <span class="text-field__supporting">Ao encherse, ninguén pode subir ficheiros. Cloudflare dá 10 GB gratis e cobra o que pase.</span>
+          </div>
+          <div class="text-field">
+            <input id="user-storage" name="userStorageBytes" class="text-field__input" type="number" inputmode="numeric" min="1" step="1" placeholder=" " autocomplete="off" />
+            <label class="text-field__label" for="user-storage">Espazo por usuario (MB)</label>
+            <span class="text-field__supporting">Se o baixas, quen xa o supere conserva o seu pero non pode subir máis.</span>
+          </div>
+          <div class="row row--end"><button class="btn btn--filled" type="submit" disabled>Gardar</button></div>
+        </form>
       </section>
     </div>
   </section>

@@ -2,11 +2,10 @@
 // el QR se borra del DOM al ocultarlo y al salir de la página.
 import { safeHttpsUrl, type MyVpnResponse, type VpnLink } from '@colegas/shared/subs';
 import { renderSVG } from 'uqr';
-import { formatBytes } from '../../core/lib/admin.ts';
 import { request } from '../../core/lib/api.ts';
 import { iconSvg } from '../../core/lib/icons.ts';
 import { lang } from '../../core/lib/lang.ts';
-import { $, api, formatDateTime, h, handleError, HttpError, parseServerDate, svg, toast } from '../../core/lib/ui.ts';
+import { $, api, formatBytes, formatDateTime, h, handleError, HttpError, parseServerDate, svg, toast } from '../../core/lib/ui.ts';
 import { tr } from './i18n.ts';
 
 const qrBox = $('#vpn-qr-box');

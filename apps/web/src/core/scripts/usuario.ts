@@ -16,6 +16,7 @@ import { chip, fill, iconButton, lastSeen, line, row, userChips, when } from '..
 import { adminApi, adminUserErrorText, ask } from '../lib/admin.ts';
 import { iconSvg } from '../lib/icons.ts';
 import type { ModuleAdmin, WebModule } from '../lib/module.ts';
+import { renderStorage } from '../lib/meter.ts';
 import { initTabs } from '../lib/tabs.ts';
 import { $, api, h, handleError, HttpError, loadMe, setFieldError, svg, toast, userAvatar } from '../lib/ui.ts';
 import { tr } from '../i18n.ts';
@@ -86,6 +87,7 @@ let shown: { username: string; email: string | null } | null = null;
 
 function render(): void {
   renderUser(data.user);
+  renderStorage(data.storage);
   renderAccess();
   for (const p of panels) p.render(data);
   fill('#invitation-list', data.invitations.map(invitationItem), tr('Ningunha.'));
