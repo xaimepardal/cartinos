@@ -2,6 +2,7 @@ import { deriveKeys, parseSecret, type Keys } from './core/crypto.ts';
 import { errorReply, HttpError, mediaType, Router, toResponse, type Reply } from './core/http.ts';
 import { authRoutes, loadSession, RateLimiter } from './core/auth.ts';
 import { emailRoutes } from './core/email-login.ts';
+import { mailAdmins } from './core/admin-mail.ts';
 import { mailer } from './core/mail.ts';
 import { passkeyRoutes } from './core/passkeys.ts';
 import { userRoutes } from './core/users.ts';
@@ -168,7 +169,8 @@ export function createApp(opts: AppOptions = {}) {
         if (info) console.log('backup', JSON.stringify(info));
       })();
       const files = env.FILES ? moveAvatars(env.DB, env.FILES) : Promise.resolve(0);
-      const task = Promise.allSettled([cron, backup, files]).then((results) => {
+      const mails = env.APP_ORIGIN ? mailAdmins(env.DB, t, env.APP_ORIGIN, mailer(env, mailFetch)) : Promise.resolve(0);
+      const task = Promise.allSettled([cron, backup, files, mails]).then((results) => {
         const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
         for (const f of failed) console.error('cron:', f.reason);
         // Se relanza para que Cloudflare marque la ejecución como fallida.

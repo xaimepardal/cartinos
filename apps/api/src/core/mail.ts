@@ -1,4 +1,5 @@
 import type { Lang } from '@colegas/shared';
+import type { AdminNews } from './admin-mail.ts';
 import type { AppEnv } from './context.ts';
 import { HttpError } from './http.ts';
 import { msg } from './i18n.ts';
@@ -80,5 +81,23 @@ export function inviteMail(lang: Lang, to: string, username: string, origin: str
     text: `${created(username)}\n\n${enter} ${to}\n${origin}\n`,
     html: layout(lang, origin, `<div class="text" style="font-size:22px;line-height:30px;font-weight:600;color:#181d19">${title}</div><div style="padding:12px 0 24px">${
       text(`${created(`<strong>${esc(username)}</strong>`)}<br><br>${enter}<br>${address}`)}</div>${button(origin, msg('Abrir Colegas')(lang))}`),
+  };
+}
+
+/** Regla 40. Solo cifras: ni nombres ni contenido. */
+export function adminMail(lang: Lang, to: string, news: AdminNews, origin: string): Mail {
+  const title = msg('Novidades en Colegas')(lang);
+  const lines = [
+    news.reports > 0 && msg('Denuncias novas: {n}', { n: news.reports })(lang),
+    news.deleted > 0 && msg('Contas eliminadas: {n}', { n: news.deleted })(lang),
+    news.registered > 0 && msg('Rexistros novos: {n}', { n: news.registered })(lang),
+  ].filter((l) => l !== false);
+  const url = `${origin}/admin#${news.reports > 0 ? 'denuncias' : 'usuarios'}`;
+  return {
+    to,
+    subject: `Colegas · ${lines.join(' · ')}`,
+    text: `${title}\n\n${lines.join('\n')}\n\n${url}\n`,
+    html: layout(lang, origin, `<div class="text" style="font-size:22px;line-height:30px;font-weight:600;color:#181d19">${title}</div><div style="padding:12px 0 24px">${
+      text(lines.join('<br>'))}</div>${button(url, msg('Abrir o panel')(lang))}`),
   };
 }

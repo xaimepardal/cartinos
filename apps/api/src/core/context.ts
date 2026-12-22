@@ -30,6 +30,8 @@ export type AppEnv = {
   RESEND_API_KEY?: string;
   MAIL_FROM?: string;
   RESEND_API_URL?: string;
+  /** Origen público, para los enlaces de los correos del cron (regla 40). Sin él no se envían. */
+  APP_ORIGIN?: string;
   /** App Android (TWA): applicationId (var) e huellas SHA-256 do certificado separadas por comas (secret). */
   ANDROID_PACKAGE?: string;
   ANDROID_CERT_SHA256?: string;

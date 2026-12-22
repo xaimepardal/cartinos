@@ -38,7 +38,9 @@
     // applicationId da app Android (TWA). Non se pode cambiar despois de publicala en Google Play.
     "ANDROID_PACKAGE": "com.colegasapp.app",
     // Remitente de los emails de acceso: el dominio tiene que estar verificado en Resend.
-    "MAIL_FROM": "Colegas <acceso@colegasapp.com>"
+    "MAIL_FROM": "Colegas <acceso@colegasapp.com>",
+    // Para los enlaces de los correos a los administradores (regla 40). Vacía = no se envían.
+    "APP_ORIGIN": "https://colegasapp.com"
   }
   // Secrets (local: apps/api/.dev.vars):
   //   COLEGAS_SECRET:   `npx wrangler secret put COLEGAS_SECRET --config apps/api/wrangler.jsonc`
