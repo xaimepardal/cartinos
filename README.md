@@ -294,4 +294,6 @@ node scripts/gifs.mjs              # todos; ou só algúns: node scripts/gifs.mj
 
 ## Licenza
 
-[MIT](LICENSE). Icona 🤙: [Twemoji](https://github.com/jdecked/twemoji) ([CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+Copyright (C) 2026 Xaime Pardal. [AGPL-3.0](LICENSE): quen distribúa a app ou a ofreza como servizo cos seus cambios ten que publicar o código baixo a mesma licenza.
+
+Icona 🤙: [Twemoji](https://github.com/jdecked/twemoji) ([CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)).

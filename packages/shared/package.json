@@ -8,5 +8,5 @@
     "./pots": "./src/pots/index.ts",
     "./meetups": "./src/meetups/index.ts"
   },
-  "license": "MIT"
+  "license": "AGPL-3.0-only"
 }
