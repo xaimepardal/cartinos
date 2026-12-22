@@ -1,214 +1,216 @@
 # Colegas
 
-Gastos recorrentes compartidos (Spotify, Netflix, a luz…): quen paga, canto lle debe cada un e que meses faltan. E **quedadas**: calendarios compartidos para atopar un día libre para todos. E **botes**: gastos dun grupo (viaxes, ceas) e quen lle debe a quen co mínimo de pagamentos. PWA en galego, español e inglés, sen contrasinais: éntrase co email ou cunha passkey.
+**English** · [Español](README.es.md) · [Galego](README.gl.md)
 
-[![Convídame a un café en Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/xaimepardal)
+Shared recurring expenses (Spotify, Netflix, electricity…): who pays, how much each person owes and which months are missing. Plus **meetups**: shared calendars to find a day when everyone is free. Plus **pots**: a group's expenses (trips, dinners) and who owes whom, with as few payments as possible. A PWA in Galician, Spanish and English, with no passwords: you sign in with your email or a passkey.
 
-Cloudflare Workers + D1 + KV + R2 e web estática con Astro, sen frameworks de UI. Funciona enteira en local, sen conta de Cloudflare. Documentación técnica en [docs/](docs/README.md); regras de dominio en [PLAN.md](PLAN.md).
+[![Buy me a coffee on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/xaimepardal)
 
-- [Instrucións de uso](#instrucións-de-uso)
-- [Despregar en Cloudflare](#despregar-en-cloudflare) · [App Android](#app-android)
-- [Copias de seguridade](#copias-de-seguridade) · [Administración por terminal](#administración-por-terminal)
-- [Desenvolvemento](#desenvolvemento): [arrancar en local](#arrancar-en-local) · [estrutura](#estrutura) · [tests](#tests) · [cambios habituais](#cambios-habituais) · [contribuír](#contribuír) · [GIFs](#gifs-do-readme)
+Cloudflare Workers + D1 + KV + R2 and a static Astro site, with no UI frameworks. It runs entirely locally, without a Cloudflare account. Technical documentation in [docs/](docs/README.md) and domain rules in [PLAN.md](PLAN.md), both in Spanish.
 
-## Instrucións de uso
+- [User guide](#user-guide)
+- [Deploy to Cloudflare](#deploy-to-cloudflare) · [Android app](#android-app)
+- [Backups](#backups) · [Command-line administration](#command-line-administration)
+- [Development](#development): [run locally](#run-locally) · [structure](#structure) · [tests](#tests) · [common changes](#common-changes) · [contributing](#contributing) · [GIFs](#readme-gifs)
 
-A app ten tres seccións no menú ☰ (arriba, en pantallas anchas): **Subscricións** (o inicio), **Quedadas** e **Botes**. Na barra están o tema claro ou escuro, os avisos e o teu perfil.
+## User guide
 
-- **Conta**: [entrar](#entrar-e-crear-a-conta) · [instalar no móbil](#instalar-no-móbil) · [invitacións](#invitacións-e-privacidade) · [avisos e perfil](#avisos-e-perfil) · [almacenamento](#almacenamento) · [idiomas](#idiomas) · [sen conexión](#sen-conexión) · [denunciar e bloquear](#denunciar-e-bloquear)
-- **Subscricións**: [crear](#crear-un-produto-e-repartilo) · [editar, prezo e arquivar](#editar-cambiar-o-prezo-e-arquivar) · [pagos](#pagos-propietario) · [participante](#participante-débeda-e-pagos-por-adiantado) · [meses anteriores](#meses-anteriores-e-correccións) · [administradores](#administradores-da-subscrición) · [VPN](#vpn-wireguard) · [resumo](#resumo-persoal)
-- **Grupos**: [quedadas](#quedadas) · [botes](#botes)
-- **Administrador da app**: [usuarios](#usuarios-admin) · [denuncias, copias e axustes](#administración-denuncias-copias-e-axustes) · [límites](#límites)
+The app has three sections in the ☰ menu (at the top on wide screens): **Subscriptions** (the home page), **Meetups** and **Pots**. The bar holds the light or dark theme, notifications and your profile. The GIFs show the app in Galician.
 
-### Entrar e crear a conta
+- **Account**: [sign in](#sign-in-and-create-an-account) · [install on your phone](#install-on-your-phone) · [invitations](#invitations-and-privacy) · [notifications and profile](#notifications-and-profile) · [storage](#storage) · [languages](#languages) · [offline](#offline) · [report and block](#report-and-block)
+- **Subscriptions**: [create](#create-a-subscription-and-split-it) · [edit, price and archive](#edit-change-the-price-and-archive) · [payments](#payments-owner) · [participant](#participant-debt-and-advance-payments) · [previous months](#previous-months-and-corrections) · [admins](#subscription-admins) · [VPN](#wireguard-vpn) · [summary](#personal-summary)
+- **Groups**: [meetups](#meetups) · [pots](#pots)
+- **App admin**: [users](#users-admin) · [reports, backups and settings](#administration-reports-backups-and-settings) · [limits](#limits)
 
-Escribes o teu email e chega un **código de 6 cifras** e unha **ligazón** (en Android abre a app). Se é a primeira vez, escolles o nome de usuario e aceptas as [condicións de uso](https://colegasapp.com/condicions). Despois podes crear unha **passkey** para entrar coa pegada, a cara ou o PIN. A sesión queda aberta ata que a peches. O código vale 10 minutos. Calquera pode rexistrarse e só xestiona o seu; **o primeiro usuario é o administrador**.
+### Sign in and create an account
 
-<img src="docs/gifs/primer-acceso.gif" width="300" alt="Rexistro co código recibido por email">
+Enter your email and you get a **6-digit code** and a **link** (on Android it opens the app). The first time, you choose a username and accept the [terms of use](https://colegasapp.com/condicions). You can then create a **passkey** to sign in with your fingerprint, face or PIN. You stay signed in until you sign out. The code lasts 10 minutes. Anyone can sign up and only manages their own things; **the first user is the admin**.
 
-### Instalar no móbil
+<img src="docs/gifs/primer-acceso.gif" width="300" alt="Signing up with the code received by email">
 
-Colegas instálase dende o navegador e queda como unha app máis:
+### Install on your phone
 
-- **Android** (Chrome): menú ⋮ → *Engadir á pantalla de inicio* → *Instalar*.
-- **iPhone** (Safari): Compartir → *Engadir á pantalla de inicio*. Sen isto non chegan os avisos push.
+Colegas installs from the browser and behaves like any other app:
 
-### Invitacións e privacidade
+- **Android** (Chrome): ⋮ menu → *Add to Home screen* → *Install*.
+- **iPhone** (Safari): Share → *Add to Home Screen*. Push notifications don't arrive without this.
 
-Para engadir a alguén a un produto, calendario ou bote hai que escribir o seu **nome de usuario completo**, e non entra ata que **acepta** a invitación en Avisos (tamén pode rexeitala). Mentres, quen invita veo como *Pendente de aceptar* e pode cancelala; nun produto non se lle cobra nada, e se cambia a súa parte recibe unha invitación nova.
+### Invitations and privacy
 
-Perfil → Privacidade → **Non recibir invitacións**: non apareces nas buscas e ninguén pode invitarte. Segues no que xa participas.
+To add someone to a subscription, calendar or pot you have to type their **full username**, and they aren't in until they **accept** the invitation in Notifications (they can also decline it). Meanwhile, whoever invited them sees *Not accepted yet* and can cancel it; in a subscription they aren't charged anything, and if their share changes they get a new invitation.
 
-<img src="docs/gifs/invitaciones.gif" width="300" alt="bruno acepta a invitación a Netflix e desactiva as invitacións no perfil">
+Profile → Privacy → **Don't receive invitations**: you don't show up in searches and no one can invite you. You stay in whatever you already take part in.
 
-### Avisos e perfil
+<img src="docs/gifs/invitaciones.gif" width="300" alt="bruno accepts the invitation to Netflix and turns off invitations in the profile">
 
-A campá mostra as invitacións pendentes e o historial: invitacións, cambios de prezo, pagos marcados (agrupados), meses engadidos… Con push activado (Perfil → *Avisos neste dispositivo*) chegan tamén ao móbil, incluído o aviso do **día de pagamento**. En iPhone hai que [instalala](#instalar-no-móbil) antes.
+### Notifications and profile
 
-No perfil: foto, nome de usuario, [almacenamento usado](#almacenamento), email, [idioma](#idiomas), passkeys, axuda e soporte (o email ao que escribir), pechar a sesión (aquí ou nos demais dispositivos) e **eliminar a conta**: bórranse os teus datos, arquívanse as túas subscricións e os pagos compartidos quedan para os demais como «Usuario eliminado». Abaixo de todo, o logo de GitHub abre este repositorio e a cunca leva a [Ko-fi](https://ko-fi.com/xaimepardal), por se queres convidar a un café.
+The bell shows pending invitations and the history: invitations, price changes, payments marked (grouped), months added… With push on (Profile → *Notifications on this device*) they also reach your phone, including the **payment day** reminder. On iPhone you have to [install it](#install-on-your-phone) first.
 
-<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Historial de avisos, perfil e tema escuro">
+In your profile: photo, username, [storage used](#storage), email, [language](#languages), passkeys, help and support (the email to write to), signing out (here or on your other devices) and **deleting your account**: your data is deleted, your subscriptions are archived and shared payments remain for the others as a deleted user. At the very bottom, the GitHub logo opens this repository and the cup leads to [Ko-fi](https://ko-fi.com/xaimepardal), in case you'd like to buy me a coffee.
 
-### Almacenamento
+<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Notification history, profile and dark theme">
 
-Cada usuario ten **128 MB** ([axustable](#límites)) para a súa foto, as imaxes dos seus produtos e os tickets que sobe aos botes. O perfil mostra canto leva usado; ao chegar ao límite non se pode subir nada máis ata borrar algo (nun ticket: editar o gasto → *Quitar o ticket*).
+### Storage
 
-<img src="docs/gifs/almacenamento.gif" width="300" alt="ana mira o almacenamento usado no perfil e libera espazo quitando un ticket">
+Each user has **128 MB** ([adjustable](#limits)) for their photo, the images of their subscriptions and the receipts they upload to pots. The profile shows how much is used; at the limit you can't upload anything else until you delete something (for a receipt: edit the expense → *Remove receipt*).
 
-### Idiomas
+<img src="docs/gifs/almacenamento.gif" width="300" alt="ana checks the storage used in the profile and frees space by removing a receipt">
 
-Galego, español e inglés. A app sae no idioma do móbil (en inglés se non é ningún dos tres). En Perfil → *Idioma* podes escoller outro, que manda en todos os teus dispositivos e tamén nos avisos e nos emails.
+### Languages
 
-<img src="docs/gifs/idiomas.gif" width="300" alt="ana cambia o idioma a inglés no perfil">
+Galician, Spanish and English. The app uses your phone's language (English if it's none of the three). In Profile → *Language* you can choose another, which applies to all your devices as well as to notifications and emails.
 
-### Sen conexión
+<img src="docs/gifs/idiomas.gif" width="300" alt="ana switches the language to English in the profile">
 
-Colegas necesita internet. Se a abres sen conexión, sae unha pantalla cun botón para tentalo de novo, e volve soa cando hai rede. Se se corta mentres a usas, avísate unha barra arriba.
+### Offline
 
-<img src="docs/gifs/sen-conexion.gif" width="300" alt="Córtase a rede, sae o aviso e a pantalla Necesitas internet, e a app volve ao recuperala">
+Colegas needs the internet. If you open it offline, you see a screen with a retry button, and it comes back by itself when the network does. If the connection drops while you're using it, a bar at the top tells you.
 
-### Denunciar e bloquear
+<img src="docs/gifs/sen-conexion.gif" width="300" alt="The network drops, the warning and the offline screen appear, and the app comes back when it recovers">
 
-A bandeira <kbd>⚑</kbd> dun produto, calendario, quedada, bote, gasto ou persoa abre a **denuncia**: escolles o motivo e chégalles aos administradores, que a revisan en `/admin` → **Denuncias**. Avísante do resultado e a outra persoa non sabe quen foi.
+### Report and block
 
-Dende aí ou en Perfil → Privacidade → **Persoas bloqueadas** podes **bloquear** a alguén: ningún dos dous poderá buscar nin invitar ao outro. O que xa compartides segue igual.
+The <kbd>⚑</kbd> flag on a subscription, calendar, meetup, pot, expense or person opens the **report** form: you choose a reason and it goes to the admins, who review it in `/admin` → **Reports**. You're told the outcome, and the other person isn't told who reported them.
 
-<img src="docs/gifs/denuncias.gif" width="300" alt="carla denuncia un gasto dun bote e bloquea a quen o apuntou">
+From there or in Profile → Privacy → **Blocked people** you can **block** someone: neither of you will be able to search for or invite the other. Whatever you already share stays the same.
 
-### Crear un produto e repartilo
+<img src="docs/gifs/denuncias.gif" width="300" alt="carla reports an expense in a pot and blocks the person who added it">
 
-Botón **+** na lista. Nome, imaxe (opcional), prezo mensual, día de pagamento (1–31) e participantes, cada un cunha parte **fixa** (€) ou en **porcentaxe**. A túa parte é o que sobra.
+### Create a subscription and split it
 
-Ao engadir xente, a parte proponse **a partes iguais** contigo (ata que a cambies a man). **Repartir a partes iguais** volve igualar a todos, útil ao meter alguén nun produto xa creado.
+The **+** button in the list. Name, image (optional), monthly price, payment day (1–31) and participants, each with a **fixed** (€) or **percentage** share. Your share is whatever is left.
 
-Exemplo: *Netflix 17,99 €, día 15; bruno e carla* → ao aceptar, cada un debe 5,99 € ao mes (ou 33,33 %) e a túa parte é 6,01 €.
+When you add people, the suggested share is **equal** between them and you (until you change it by hand). **Split equally** evens everyone out again, which helps when adding someone to an existing subscription.
 
-Cada mes, ao chegar o día de pagamento, xérase o cargo de cada participante. Na lista, cada tarxeta di canto debes ou che deben e desde cando; abaixo, os totais.
+Example: *Netflix €17.99, day 15; bruno and carla* → once they accept, each owes €5.99 a month (or 33.33%) and your share is €6.01.
 
-<img src="docs/gifs/crear-producto.gif" width="300" alt="Crear Netflix e repartilo a partes iguais">
+Every month, on the payment day, each participant's charge is created. In the list, each card says how much you owe or are owed and since when; the totals are below.
 
-### Editar, cambiar o prezo e arquivar
+<img src="docs/gifs/crear-producto.gif" width="300" alt="Creating Netflix and splitting it equally">
 
-No detalle dun produto, os seus administradores teñen:
+### Edit, change the price and archive
 
-- **Editar**: nome, imaxe, prezo, día de pagamento, participantes e partes. Se cambias o prezo, escolles **desde que mes** rexe; os meses pasados non cambian. Para cancelar un cambio programado, garda o prezo anterior desde ese mesmo mes. O *Historial de prezos* está ao final do detalle.
-- **Arquivar**: deixa de xerar cargos; o que xa se debe segue pendente. Sen débedas, desaparece da lista, pero segue en Perfil → *O teu resumo*.
-- **Desarquivar**: volve cobrar desde o próximo día de pagamento, sen os meses arquivados.
-- **Eliminar definitivamente**: só arquivado, sen débedas nin saldo por devolver; hai que escribir o seu nome.
+On a subscription's page, its admins have:
 
-Exemplo: *Netflix sobe a 19,99 €* → Editar, prezo novo e o mes desde o que se aplica; avísase a quen lle cambia a parte.
+- **Edit**: name, image, price, payment day, participants and shares. If you change the price, you choose **the month it applies from**; past months don't change. To cancel a scheduled change, save the previous price from that same month. The *Price history* is at the bottom of the page.
+- **Archive**: no more charges are created; whatever is already owed stays unpaid. With no debts it disappears from the list, but remains in Profile → *Your summary*.
+- **Unarchive**: charges again from the next payment day, skipping the archived months.
+- **Delete permanently**: only when archived, with no debts or credit to refund; you have to type its name.
 
-<img src="docs/gifs/editar-producto.gif" width="300" alt="Subir o prezo de Netflix, arquivalo e desarquivalo">
+Example: *Netflix goes up to €19.99* → Edit, the new price and the month it applies from; anyone whose share changes is notified.
 
-### Pagos (propietario)
+<img src="docs/gifs/editar-producto.gif" width="300" alt="Raising the price of Netflix, archiving it and unarchiving it">
 
-No detalle do produto vese, por persoa, que meses debe e **desde cando non paga** (*«Non paga dende agosto de 2026 · 4 meses · 18,00 €»*). Marca un mes coa caixa ou todo con **Marcar todo**. Pódese desmarcar (con confirmación); un participante, só os pagos que marcou el.
+### Payments (owner)
 
-<img src="docs/gifs/pagos.gif" width="300" alt="Marcar un mes e todo o pendente como pagado">
+The subscription's page shows, for each person, which months they owe and **since when they haven't paid** (for example, since August 2026: 4 months, €18.00). Mark a month with its checkbox or everything with **Mark all**. Payments can be unmarked (with confirmation); a participant can only unmark the ones they marked.
 
-### Participante: débeda e pagos por adiantado
+<img src="docs/gifs/pagos.gif" width="300" alt="Marking one month and then everything unpaid as paid">
 
-Cada participante ve só a súa parte, nunca a dos demais. Pode marcar os seus pagos ou **Pagar por adiantado**: por meses (1, 3, 6, 12 ou *ata…*) ou por importe (cobre a débeda máis antiga, despois meses enteiros, e o resto queda **a favor** e cobre os seguintes cargos). Se deixa a subscrición ou se arquiva, o que sobre aparece **a devolver**, e o propietario pulsa *Marcar como devolto* cando llo devolva.
+### Participant: debt and advance payments
 
-<img src="docs/gifs/participante.gif" width="300" alt="bruno paga 3 meses por adiantado">
+Each participant only sees their own share, never the others'. They can mark their own payments or **Pay in advance**: by months (1, 3, 6, 12 or *up to…*) or by amount (it covers the oldest debt, then whole months, and the rest stays as **credit** and covers the next charges). If they leave the subscription or it's archived, whatever is left shows as **to refund**, and the owner taps *Mark as refunded* once it has been returned.
 
-### Meses anteriores e correccións
+<img src="docs/gifs/participante.gif" width="300" alt="bruno pays 3 months in advance">
 
-Se alguén xa debía de antes de usar a app: **Engadir meses anteriores** (rango de meses e importe). Calquera mes sen pagar pódese corrixir co lapis; **0 = condonar**.
+### Previous months and corrections
 
-<img src="docs/gifs/meses-anteriores.gif" width="300" alt="Engadir xullo–setembro e condonar xullo">
+If someone already owed money from before using the app: **Add previous months** (range of months and amount). Any unpaid month can be corrected with the pencil; **0 = waived**.
 
-### Administradores da subscrición
+<img src="docs/gifs/meses-anteriores.gif" width="300" alt="Adding July–September and waiving July">
 
-Quen a crea é o administrador inicial. No detalle, en **Administradores e VPN**, pode facer admin a outros participantes: editan a subscrición, xestionan os pagos e poñen as VPN coma el. A débeda segue sendo con quen a creou.
+### Subscription admins
 
-<img src="docs/gifs/administradores.gif" width="300" alt="Facer admin a bruno e subirlle a VPN">
+Whoever creates it is the initial admin. On its page, under **Admins and VPN**, they can make other participants admins: they edit the subscription, manage payments and set up the VPNs just like the creator. The debt is still owed to whoever created it.
 
-### VPN WireGuard
+<img src="docs/gifs/administradores.gif" width="300" alt="Making bruno an admin and uploading their VPN">
 
-En cada subscrición, os administradores soben un `.conf` a cada persoa (gárdase cifrado, pero quen aloxa a app ten a clave) con notas e ligazóns opcionais. Cadaquén descarga o seu ou escanea o QR no detalle da subscrición.
+### WireGuard VPN
 
-<img src="docs/gifs/vpn.gif" width="300" alt="QR da VPN no detalle da subscrición">
+In each subscription, the admins upload a `.conf` for each person (stored encrypted, but whoever hosts the app has the key) with optional notes and links. Everyone downloads their own or scans the QR code on the subscription's page.
 
-### Resumo persoal
+<img src="docs/gifs/vpn.gif" width="300" alt="VPN QR code on the subscription's page">
 
-Perfil → **O teu resumo**: por servizo, canto pagaches, canto debes, canto che custou como propietario e que peso ten no teu gasto total.
+### Personal summary
 
-<img src="docs/gifs/resumen.gif" width="300" alt="Resumo persoal">
+Profile → **Your summary**: for each service, how much you've paid, how much you owe, how much it has cost you as the owner and its weight in your total spending.
 
-### Quedadas
+<img src="docs/gifs/resumen.gif" width="300" alt="Personal summary">
 
-O despregable cambia de calendario e o **+** crea un. Quen o crea é admin: invita ou quita persoas, nomea outros admins, renomea e borra. Calquera pode saír.
+### Meetups
 
-- **Marcar os teus días**: *Marcar os meus* para varios seguidos, ou toca un día. Libre, ocupado ou sen marcar (indiferente).
-- **Todos**: verde se ninguén está ocupado (máis forte se todos están libres), laranxa se alguén o está.
-- **Filtrar**: os días dunha persoa, ou os libres para todas as que escollas.
-- **Propoñer unha quedada**: toca un día, ponlle título e avísase a todos; o día queda raiado e cada un vota Si ou Non. Pode borrala quen a propuxo ou un admin.
+The dropdown switches calendars and **+** creates one. Whoever creates it is an admin: they invite or remove people, appoint other admins, rename it and delete it. Anyone can leave.
 
-Exemplo: bruno e carla xa marcaron o mes seguinte; ana marca o 5 e o 18 en *Marcar os meus*, toca o 12, márcao libre, ve que o está para os tres e propón *Cea de Nadal*.
+- **Mark your days**: *Mark mine* for several in a row, or tap a day. Free, busy or unmarked (no preference).
+- **Everyone**: green if no one is busy (stronger if everyone is free), orange if someone is.
+- **Filter**: one person's days, or the days when everyone you choose is free.
+- **Suggest a meetup**: tap a day, give it a title and everyone is notified; the day appears striped and each person votes Yes or No. It can be deleted by whoever suggested it or an admin.
 
-<img src="docs/gifs/quedadas.gif" width="300" alt="Marcar días libres e propoñer unha quedada">
+Example: bruno and carla have already marked next month; ana marks the 5th and the 18th in *Mark mine*, taps the 12th, marks it as free, sees that all three are free and suggests a Christmas dinner.
 
-### Botes
+<img src="docs/gifs/quedadas.gif" width="300" alt="Marking free days and suggesting a meetup">
 
-O **+** crea un bote, **privado** (cada un só ve os seus gastos e o que debe ou lle deben) ou **público** (todos ven todo). Quen o crea é admin: xestiona as persoas e os admins, renomea, cambia a visibilidade e borra.
+### Pots
 
-- **Engadir gasto**: concepto, importe, data, quen pagou e reparto a **partes iguais** (todos ou os que escollas) ou **cada un o seu**. Edítao ou bórrao quen o creou, quen pagou ou un admin.
-- **Engadir ticket**: o mesmo, con PDF, JPEG ou PNG (ata 10 MB; contan no teu [almacenamento](#almacenamento)). Para quitalo, edita o gasto.
-- **Cadrar contas**: arriba, o teu saldo e os pagamentos mínimos. *Marcar pagado* pódeo facer quen paga, quen cobra ou un admin, e avísase. Para desfacelo, borra o pagamento da lista de gastos.
-- **Engadir débedas de subscrición**: trae ao bote os cargos sen pagar dos teus produtos (en Subscricións quedan pagados; se borras o gasto, volven quedar pendentes).
-- **Saír do bote**: só co saldo a cero.
+**+** creates a pot, **private** (each person only sees their own expenses and what they owe or are owed) or **public** (everyone sees everything). Whoever creates it is an admin: they manage people and admins, rename it, change its visibility and delete it.
 
-Exemplo: bruno apuntou a gasolina; ana engade a cea a partes iguais e marca o que lle paga carla.
+- **Add expense**: description, amount, date, who paid and a split in **equal shares** (everyone or the people you choose) or **own amounts**. It can be edited or deleted by whoever created it, whoever paid or an admin.
+- **Add receipt**: the same, with a PDF, JPEG or PNG (up to 10 MB; it counts towards your [storage](#storage)). To remove it, edit the expense.
+- **Settle up**: at the top, your balance and the minimum payments. *Mark as paid* is available to the payer, the recipient or an admin, and sends a notification. To undo it, delete the payment from the expense list.
+- **Add subscription debts**: brings the unpaid charges from your subscriptions into the pot (they become paid in Subscriptions; if you delete the expense, they become unpaid again).
+- **Leave pot**: only with a zero balance.
 
-<img src="docs/gifs/botes.gif" width="300" alt="Engadir un gasto a un bote e marcar un pagamento">
+Example: bruno added the petrol; ana adds the dinner in equal shares and marks what carla pays them.
 
-### Usuarios (admin)
+<img src="docs/gifs/botes.gif" width="300" alt="Adding an expense to a pot and marking a payment">
 
-`/admin` → **Usuarios** → *Crear usuario*, co seu email: chégalle unha invitación e entra con el. Pódense buscar e filtrar (os que deben, os administradores, os desactivados). O botón do sobre, ao lado de cada usuario, envíalle o **correo de benvida**: serve para avisar a quen xa tiña conta e lle acabas de poñer o email. **Aviso a todos** envía un texto libre a toda a xente.
+### Users (admin)
 
-<img src="docs/gifs/crear-usuarios.gif" width="300" alt="O admin crea os usuarios bruno e carla">
+`/admin` → **Users** → *Create user*, with their email: they get an invitation and sign in with it. You can search and filter users (those in debt, admins, disabled). The envelope button next to each user sends them the **welcome email**: useful for people who already had an account and whose email you've just added. **Notify everyone** sends free text to all users.
 
-Ao tocar un usuario ábrese a súa ficha, con todo o seu para velo e corrixilo:
+<img src="docs/gifs/crear-usuarios.gif" width="300" alt="The admin creates the users bruno and carla">
 
-- **Conta**: nome, email, foto, administrador, invitacións, desactivar, enviarlle un aviso e pechar as súas sesións, passkeys e dispositivos con avisos.
-- **Subscricións** e **Cargos**: canto pagou e debe; marcar, desmarcar, corrixir ou condonar calquera mes.
-- **Botes e quedadas**: abre cada un con permisos de administrador; nas quedadas tamén se corrixen os seus días e votos.
-- **Avisos**: invitacións sen responder e historial.
+Tapping a user opens their page, with everything of theirs to view and correct:
 
-O único que non ve é o ficheiro da VPN.
+- **Account**: name, email, photo, admin role, invitations, disabling, sending them a notification and closing their sessions, passkeys and devices with notifications.
+- **Subscriptions** and **Charges**: how much they've paid and owe; mark, unmark, correct or waive any month.
+- **Pots and meetups**: opens each one with admin permissions; in meetups their days and votes can also be corrected.
+- **Notifications**: unanswered invitations and history.
 
-<img src="docs/gifs/ficha-usuario.gif" width="300" alt="O admin corrixe un cargo de carla e abre as súas quedadas">
+The only thing the admin can't see is the VPN file.
 
-### Administración: denuncias, copias e axustes
+<img src="docs/gifs/ficha-usuario.gif" width="300" alt="The admin corrects one of carla's charges and opens their meetups">
 
-- **Denuncias**: *Retirar contido* (borra o texto e a imaxe ou o ticket, non os importes), *Tomei medidas* (se xa avisaches ou desactivaches a conta) ou *Sen medidas*. Avísase a quen denunciou.
-- **Copias**: crear, descargar (`.json.gz`), restaurar (tamén dende un ficheiro) e borrar. Copia automática diaria ás 03:00.
-- **Axustes**: rexistro aberto (se o pechas, só os administradores crean contas) e os [límites](#límites).
+### Administration: reports, backups and settings
 
-<img src="docs/gifs/admin.gif" width="300" alt="Revisar unha denuncia, crear unha copia e pechar o rexistro">
+- **Reports**: *Remove content* (deletes the text and the image or receipt, not the amounts), *I've taken action* (if you've already warned the person or disabled the account) or *No action*. Whoever reported it is notified.
+- **Backups**: create, download (`.json.gz`), restore (also from a file) and delete. Automatic daily backup at 03:00.
+- **Settings**: open sign-up (if you close it, only admins create accounts) and the [limits](#limits).
 
-### Correos aos administradores
+<img src="docs/gifs/admin.gif" width="300" alt="Reviewing a report, creating a backup and closing sign-up">
 
-Cando hai denuncias, contas eliminadas ou rexistros novos, cada administrador recibe un correo no email da súa conta: só cantos hai, sen nomes, e un botón ao panel. O primeiro sae en 5 minutos; os seguintes agrúpanse, como moito un cada 3 horas (6 se hai dous administradores, etc.). Das denuncias chega ademais un aviso na app no momento.
+### Emails to admins
 
-### Límites
+When there are new reports, deleted accounts or sign-ups, each admin gets an email at their account's address: only how many there are, without names, and a button to the panel. The first one goes out within 5 minutes; later ones are grouped, at most one every 3 hours (6 if there are two admins, and so on). Reports also trigger an immediate notification in the app.
 
-`/admin` → **Axustes** mostra cantos usuarios hai e canto espazo ocupan entre todos, e permite cambiar:
+### Limits
 
-- **Máximo de usuarios** (64): ao chegar, ninguén máis pode rexistrarse. As contas que xa existen seguen entrando e os administradores poden crear máis.
-- **Espazo total** (9 GB, por debaixo dos 10 GB gratis de Cloudflare): ao encherse, ninguén pode subir ficheiros.
-- **Espazo por usuario** (128 MB).
+`/admin` → **Settings** shows how many users there are and how much space they take up in total, and lets you change:
 
-Os administradores reciben un aviso cando os usuarios ou o espazo total chegan ao 90 %.
+- **Maximum number of users** (64): once reached, no one else can sign up. Existing accounts can still sign in and admins can create more.
+- **Total space** (9 GB, below Cloudflare's free 10 GB): once full, no one can upload files.
+- **Space per user** (128 MB).
 
-<img src="docs/gifs/limites.gif" width="300" alt="O admin sobe o máximo de usuarios e o espazo por usuario">
+Admins are notified when users or total space reach 90%.
 
-## Despregar en Cloudflare
+<img src="docs/gifs/limites.gif" width="300" alt="The admin raises the maximum number of users and the space per user">
 
-Cabe no plan gratuíto. Fan falta Node 26, unha conta de Cloudflare co teu dominio, [R2 activado](https://dash.cloudflare.com/?to=/:account/r2) (pide tarxeta, non cobra) e unha conta de [Resend](https://resend.com) co dominio verificado ([pasos](docs/cloudflare.md#email-resend-gratis-100-al-día)).
+## Deploy to Cloudflare
 
-**1. Recursos na UE** (a xurisdición só se escolle ao crealos). Os ids que imprimen os dous primeiros van en `apps/api/wrangler.jsonc`:
+It fits in the free plan. You need Node 26, a Cloudflare account with your domain, [R2 enabled](https://dash.cloudflare.com/?to=/:account/r2) (it asks for a card but doesn't charge) and a [Resend](https://resend.com) account with the domain verified ([steps](docs/cloudflare.md#email-resend-gratis-100-al-día), in Spanish).
+
+**1. Resources in the EU** (the jurisdiction can only be chosen on creation). The ids printed by the first two go in `apps/api/wrangler.jsonc`:
 
 ```sh
 git clone https://github.com/xaimepardal/colegas-app.git && cd colegas-app && npm ci
@@ -218,157 +220,157 @@ npx wrangler kv namespace create BACKUPS_EU --jurisdiction=eu   # → kv_namespa
 npx wrangler r2 bucket create colegas-app-files-eu --jurisdiction=eu
 ```
 
-**2. Configuración propia**, tamén en `apps/api/wrangler.jsonc`: `routes` e `APP_ORIGIN` (o teu dominio), `MAIL_FROM` (remitente do dominio verificado en Resend) e `VAPID_PUBLIC_KEY` (a de `npm run vapid`, ou baleira para non ter push).
+**2. Your own configuration**, also in `apps/api/wrangler.jsonc`: `routes` and `APP_ORIGIN` (your domain), `MAIL_FROM` (a sender on the domain verified in Resend) and `VAPID_PUBLIC_KEY` (the one from `npm run vapid`, or empty for no push).
 
-**3. Segredos, responsable da privacidade, táboas e despregue**:
+**3. Secrets, privacy controller, tables and deployment**:
 
 ```sh
-openssl rand -hex 32 > ~/colegas-secret.txt     # gárdao fóra do repo
-npx wrangler secret put COLEGAS_SECRET --config apps/api/wrangler.jsonc < ~/colegas-secret.txt   # crea o Worker se non existe
+openssl rand -hex 32 > ~/colegas-secret.txt     # keep it outside the repo
+npx wrangler secret put COLEGAS_SECRET --config apps/api/wrangler.jsonc < ~/colegas-secret.txt   # creates the Worker if it doesn't exist
 npx wrangler secret put RESEND_API_KEY --config apps/api/wrangler.jsonc
-npm run vapid      # opcional, push: di como gardar VAPID_PRIVATE_KEY e VAPID_SUBJECT
-# saen en /privacidade; sen eles o despregue falla (o ficheiro non vai ao repo)
-printf 'PRIVACY_CONTROLLER="Nome Apelidos"\nPRIVACY_EMAIL=privacy@example.com\n' > apps/web/.env
+npm run vapid      # optional, push: tells you how to store VAPID_PRIVATE_KEY and VAPID_SUBJECT
+# shown in /privacidade; the deployment fails without them (the file isn't committed)
+printf 'PRIVACY_CONTROLLER="Full Name"\nPRIVACY_EMAIL=privacy@example.com\n' > apps/web/.env
 npm run db:migrate:remote
 npm run deploy
 ```
 
-**Entra no teu dominio e rexístrate de seguida**: o primeiro é o admin.
+**Open your domain and sign up straight away**: the first user is the admin.
 
-Redespregar:
+Redeploy:
 
 ```sh
 git pull && npm ci && npm run check
-npm run db:migrate:remote    # sempre antes do deploy (non fai nada se non hai migracións novas)
+npm run db:migrate:remote    # always before deploying (does nothing if there are no new migrations)
 npm run deploy
 ```
 
-Volver á versión anterior do código: `npx wrangler rollback --config apps/api/wrangler.jsonc` (non desfai migracións). Máis detalle en [docs/cloudflare.md](docs/cloudflare.md).
+Go back to the previous version of the code: `npx wrangler rollback --config apps/api/wrangler.jsonc` (it doesn't undo migrations). More detail in [docs/cloudflare.md](docs/cloudflare.md).
 
-## App Android
+## Android app
 
-A app é unha [TWA](https://developer.chrome.com/docs/android/trusted-web-activity): un APK mínimo que abre a web en Chrome a pantalla completa, cos avisos push como de Colegas. Xérase con [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap) (pide JDK 17 e Android SDK e ofrece descargalos). O proxecto vai en `android/`, fóra do repo.
+The app is a [TWA](https://developer.chrome.com/docs/android/trusted-web-activity): a minimal APK that opens the site full screen in Chrome, with push notifications shown as coming from Colegas. It's built with [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap) (it needs JDK 17 and the Android SDK and offers to download them). The project goes in `android/`, outside the repo.
 
 ```sh
 npm i -g @bubblewrap/cli
 mkdir android && cd android
 bubblewrap init --manifest https://colegasapp.com/manifest.webmanifest
-#   Application ID = ANDROID_PACKAGE de apps/api/wrangler.jsonc; notificacións: si.
-#   Crea android.keystore: gárdao (e os contrasinais) fóra do repo; sen el non hai actualizacións.
-bubblewrap build                # app-release-bundle.aab (Play) e app-release-signed.apk (probar)
+#   Application ID = ANDROID_PACKAGE in apps/api/wrangler.jsonc; notifications: yes.
+#   Creates android.keystore: keep it (and its passwords) outside the repo; without it there are no updates.
+bubblewrap build                # app-release-bundle.aab (Play) and app-release-signed.apk (testing)
 keytool -list -v -keystore android.keystore -alias android | grep SHA256
 ```
 
-Para que non saia a barra de URL, o Worker serve `/.well-known/assetlinks.json` coas pegadas do certificado: a da túa clave e a de Google Play (*Play Console → Proba e publicación → Integridade da app → Sinatura de apps*), separadas por comas:
+To hide the URL bar, the Worker serves `/.well-known/assetlinks.json` with the certificate fingerprints: your key's and Google Play's (*Play Console → Test and release → App integrity → App signing*), separated by commas:
 
 ```sh
 npx wrangler secret put ANDROID_CERT_SHA256 --config apps/api/wrangler.jsonc   # AA:BB:…,CC:DD:…
 ```
 
-**Sen Google Play**: sube o APK asinado a unha [release](https://github.com/xaimepardal/colegas-app/releases) e quen a queira descárgao e permite instalar apps desa orixe. Abonda coa pegada da túa clave. O APK non se actualiza só (o contido si, que é a web), e para pasar á versión de Play (outra sinatura) hai que desinstalala antes.
+**Without Google Play**: upload the signed APK to a [release](https://github.com/xaimepardal/colegas-app/releases); anyone who wants it downloads it and allows installing apps from that source. Your key's fingerprint is enough. The APK doesn't update itself (the content does, since it's the website), and moving to the Play version (a different signature) requires uninstalling it first.
 
 ```sh
 gh release create android-v1 app-release-signed.apk --repo xaimepardal/colegas-app --title "Android v1"
 ```
 
-**Con Google Play**: na ficha, política de privacidade en `/privacidade` e eliminación da conta en `/eliminar-conta`.
+**With Google Play**: in the store listing, the privacy policy is at `/privacidade` and account deletion at `/eliminar-conta`.
 
-Novas versións: `bubblewrap update && bubblewrap build` (sobe o `versionCode`). Só fai falta se cambian o manifest ou as iconas; o resto actualízase coa web.
+New versions: `bubblewrap update && bubblewrap build` (bumps the `versionCode`). Only needed if the manifest or the icons change; everything else updates with the website.
 
-## Copias de seguridade
+## Backups
 
-- **Web** (`/admin` → Copias): ver [arriba](#administración-denuncias-copias-e-axustes). Antes de restaurar gárdase unha copia do estado actual; despois todos volven entrar. Non inclúen imaxes (límite de CPU do plan gratuíto); ao restaurar consérvanse as actuais. Ningunha se garda máis de 30 días.
-- **Terminal** (copia completa):
+- **Web** (`/admin` → Backups): see [above](#administration-reports-backups-and-settings). A backup of the current state is saved before restoring; afterwards everyone has to sign in again. They don't include images (CPU limit of the free plan); restoring keeps the current ones. No backup is kept for more than 30 days.
+- **Terminal** (full backup):
   ```sh
   npx wrangler d1 export colegas-app-eu --remote --output colegas-$(date +%F).sql --config apps/api/wrangler.jsonc
   ```
-- **Emerxencia** (D1 Time Travel, ata 7 días):
+- **Emergency** (D1 Time Travel, up to 7 days):
   ```sh
   npx wrangler d1 time-travel restore colegas-app-eu --timestamp=2026-12-09T10:00:00Z --config apps/api/wrangler.jsonc
   ```
 
-Garda `COLEGAS_SECRET` á parte das copias, por exemplo nun xestor de contrasinais: sen el, as VPN dunha copia non se poden ler, e quen teña as dúas cousas pode descifralas.
+Keep `COLEGAS_SECRET` separate from the backups, for example in a password manager: without it the VPNs in a backup can't be read, and anyone who has both can decrypt them.
 
-## Administración por terminal
+## Command-line administration
 
 ```sh
-npm run admin -- set-email <usuario> <email>   # tamén pecha as súas sesións e borra as súas passkeys
-npm run admin -- make-admin <usuario>
-npm run admin -- disable|enable <usuario>
+npm run admin -- set-email <user> <email>   # also closes their sessions and deletes their passkeys
+npm run admin -- make-admin <user>
+npm run admin -- disable|enable <user>
 ```
 
-`--local` actúa sobre a base de datos de desenvolvemento. Todo isto tamén se fai desde `/admin`.
+`--local` acts on the development database. All of this can also be done from `/admin`.
 
-## Desenvolvemento
+## Development
 
-### Arrancar en local
+### Run locally
 
-`wrangler dev` simula Workers, D1, KV e R2 en local (miniflare): non fai falta `wrangler login` nin conta. Require Node 26 (`nvm install` le `.nvmrc`).
+`wrangler dev` simulates Workers, D1, KV and R2 locally (miniflare): no `wrangler login` or account needed. Requires Node 26 (`nvm install` reads `.nvmrc`).
 
 ```sh
 git clone https://github.com/xaimepardal/colegas-app.git && cd colegas-app
 npm ci
 cp apps/api/.dev.vars.example apps/api/.dev.vars
 sed -i "s/^COLEGAS_SECRET=.*/COLEGAS_SECRET=$(openssl rand -hex 32)/" apps/api/.dev.vars   # macOS: sed -i ''
-npm run dev          # migracións locais + API :8787 + web :4321 con recarga en quente
+npm run dev          # local migrations + API :8787 + web :4321 with hot reload
 ```
 
-Abre http://localhost:4321 e rexístrate: es o admin. Para probar como outra persoa, rexístrate con outro email nunha xanela privada. Os emails non se envían: saen na consola de `npm run dev`.
+Open http://localhost:4321 and sign up: you're the admin. To try it as someone else, sign up with another email in a private window. Emails aren't sent: they're printed in the `npm run dev` console.
 
-| Para… | Fai… |
+| To… | Do… |
 |---|---|
-| Ter débedas sen esperar meses | No detalle → *Engadir meses anteriores* |
-| Executar o cron (cargos, avisos, copia) | `curl http://localhost:8787/cdn-cgi/local/scheduled` |
-| Probar os avisos push | `npm run vapid`, pega as claves en `apps/api/.dev.vars` e reinicia; activa os avisos no perfil (push funciona en `localhost`) |
-| Probar como en produción (service worker e `_headers`, un só porto) | `npm run build && npx wrangler dev --infer-origin-from-routes=false --config apps/api/wrangler.jsonc` → :8787 |
-| Empezar de cero | `rm -rf apps/api/.wrangler/state` |
-| Non enviar telemetría de wrangler | `export WRANGLER_SEND_METRICS=false` |
+| Have debts without waiting months | Subscription page → *Add previous months* |
+| Run the cron (charges, notifications, backup) | `curl http://localhost:8787/cdn-cgi/local/scheduled` |
+| Try push notifications | `npm run vapid`, paste the keys into `apps/api/.dev.vars` and restart; turn on notifications in the profile (push works on `localhost`) |
+| Test as in production (service worker and `_headers`, a single port) | `npm run build && npx wrangler dev --infer-origin-from-routes=false --config apps/api/wrangler.jsonc` → :8787 |
+| Start from scratch | `rm -rf apps/api/.wrangler/state` |
+| Not send wrangler telemetry | `export WRANGLER_SEND_METRICS=false` |
 
-Os IDs de `apps/api/wrangler.jsonc` só se usan ao despregar; en local ignóranse.
+The IDs in `apps/api/wrangler.jsonc` are only used when deploying; they're ignored locally.
 
-### Estrutura
+### Structure
 
-- `packages/shared`: tipos da API e regras de dominio puras, comúns á API e á web.
-- `apps/api`: o Worker. `core/` (contas, avisos, copias…) e `modules/` (`subs`, `pots`, `meetups`).
-- `apps/web`: Astro estático, coa mesma división.
-- `scripts/`: desenvolvemento, administración, claves VAPID e GIFs.
+- `packages/shared`: API types and pure domain rules, shared by the API and the web.
+- `apps/api`: the Worker. `core/` (accounts, notifications, backups…) and `modules/` (`subs`, `pots`, `meetups`).
+- `apps/web`: static Astro, divided the same way.
+- `scripts/`: development, administration, VAPID keys and GIFs.
 
-Un módulo só importa do núcleo, dos contratos e de si mesmo; compróbao un test. Máis en [docs/arquitectura.md](docs/arquitectura.md).
+A module only imports from the core, the contracts and itself; a test checks this. More in [docs/arquitectura.md](docs/arquitectura.md).
 
 ### Tests
 
 ```sh
-npm run check                                            # typecheck e todos os tests
-node --test apps/api/src/modules/pots/pots.test.ts       # só un ficheiro
-npm run build                                            # tamén falla se falta ou sobra unha tradución
+npm run check                                            # typecheck and all tests
+node --test apps/api/src/modules/pots/pots.test.ts       # a single file
+npm run build                                            # also fails if a translation is missing or unused
 ```
 
-Os da API chaman a `createApp().fetch()` cun D1 en memoria: non precisan `npm run dev`.
+The API tests call `createApp().fetch()` with an in-memory D1: they don't need `npm run dev`.
 
-### Cambios habituais
+### Common changes
 
-- **Regra de negocio**: actualiza a súa regra numerada en [PLAN.md](PLAN.md).
-- **Texto**: escríbese en galego, con `tr('…')` na web e `msg('…')` na API, e tradúcese no `i18n.ts` do módulo como `'texto': ['español', 'inglés']` ([Idiomas](docs/arquitectura.md#idiomas)).
-- **Base de datos**: nova `apps/api/migrations/00NN_*.sql` (nunca edites unha xa aplicada) e sobe `SCHEMA_MIGRATION` en `apps/api/src/schema.ts`. As táboas e columnas novas decláranse tamén no `index.ts` do módulo (ou en `core/backup.ts`), para que entren nas copias, e `upgradeBackup` adapta as copias anteriores ([Migracións](docs/datos.md#migraciones)).
-- **Módulo novo**: [pasos](docs/arquitectura.md#módulos).
-- **Funcionalidade visible**: actualiza a súa sección deste README e o seu GIF.
+- **Business rule**: update its numbered rule in [PLAN.md](PLAN.md).
+- **Text**: written in Galician, with `tr('…')` on the web and `msg('…')` in the API, and translated in the module's `i18n.ts` as `'text': ['Spanish', 'English']` ([Languages](docs/arquitectura.md#idiomas)).
+- **Database**: a new `apps/api/migrations/00NN_*.sql` (never edit one that's already applied) and bump `SCHEMA_MIGRATION` in `apps/api/src/schema.ts`. New tables and columns are also declared in the module's `index.ts` (or in `core/backup.ts`) so that backups include them, and `upgradeBackup` adapts earlier backups ([Migrations](docs/datos.md#migraciones)).
+- **New module**: [steps](docs/arquitectura.md#módulos).
+- **Visible feature**: update its section in all three READMEs and its GIF.
 
-### Contribuír
+### Contributing
 
-Rama dende `main` e pull request. A CI executa `npm run check`, o build e un despregue en seco. O repo é público: nada de datos persoais nin segredos.
+Branch from `main` and open a pull request. CI runs `npm run check`, the build and a dry-run deployment. The repo is public: no personal data or secrets.
 
-### GIFs do README
+### README GIFs
 
-Grávaos [`scripts/gifs.mjs`](scripts/gifs.mjs) con Playwright contra `npm run dev` coa BD baleira (require `ffmpeg`):
+[`scripts/gifs.mjs`](scripts/gifs.mjs) records them with Playwright against `npm run dev` with an empty database (requires `ffmpeg`). All three READMEs share them:
 
 ```sh
 rm -rf apps/api/.wrangler/state && npm run dev
 npm i --no-save playwright && npx playwright install chromium
-node scripts/gifs.mjs              # todos; ou só algúns: node scripts/gifs.mjs pagos vpn
+node scripts/gifs.mjs              # all of them; or just some: node scripts/gifs.mjs pagos vpn
 ```
 
-## Licenza
+## License
 
-Copyright (C) 2026 Xaime Pardal. [AGPL-3.0](LICENSE): quen distribúa a app ou a ofreza como servizo cos seus cambios ten que publicar o código baixo a mesma licenza.
+Copyright (C) 2026 Xaime Pardal. [AGPL-3.0](LICENSE): anyone who distributes the app or offers it as a service with their own changes must publish the code under the same license.
 
-Icona 🤙: [Twemoji](https://github.com/jdecked/twemoji) ([CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+🤙 icon: [Twemoji](https://github.com/jdecked/twemoji) ([CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)).

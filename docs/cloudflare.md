@@ -6,7 +6,7 @@ Toda orden de `wrangler` se ejecuta desde la raíz del repo con `--config apps/a
 
 ## 1. Primer despliegue
 
-Pasos en el [README](../README.md#despregar-en-cloudflare).
+Pasos en el [README](../README.es.md#desplegar-en-cloudflare).
 
 El dominio de `routes` tiene que ser una zona de la cuenta: `wrangler deploy` crea el DNS y el certificado (falla si ya hay un registro con ese nombre).
 
@@ -109,4 +109,4 @@ Estado de uso: panel de Cloudflare → Workers & Pages → `colegas-app` → Met
 
 ## 6. Desarrollo local
 
-En el [README](../README.md#desenvolvemento).
+En el [README](../README.es.md#desarrollo).
