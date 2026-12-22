@@ -339,6 +339,27 @@ await scene('avisos-perfil', 'ana', async (page) => {
   await page.waitForTimeout(1200);
 });
 
+// 8b. Idioma: ana elige inglés y vuelve al automático.
+await scene('idiomas', 'ana', async (page) => {
+  const choose = async (value) => {
+    await click(page, '#locale');
+    await page.keyboard.press('Escape');
+    await page.selectOption('#locale', value);
+    await page.waitForTimeout(1800);
+  };
+  await page.ready('/perfil');
+  await scroll(page, 350);
+  await choose('en');
+  await click(page, '.top-app-bar__brand');
+  await page.waitForTimeout(1500);
+  await click(page, '.product-grid li:has-text("Spotify") a');
+  await page.waitForTimeout(1500);
+  await page.goto(`${BASE}/perfil`);
+  await page.waitForTimeout(800);
+  await scroll(page, 350);
+  await choose('');
+});
+
 // 9. Administración: copias de seguridad y registro.
 await scene('admin', 'ana', async (page) => {
   await page.ready('/admin');

@@ -37,7 +37,7 @@ colegas-app/
 
 Dinero siempre en **céntimos (INTEGER)**. Porcentajes en **puntos básicos** (100 % = 10000). Periodo = `'YYYY-MM'`.
 
-El esquema vigente está en `apps/api/migrations/*.sql` (0001–0017) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
+El esquema vigente está en `apps/api/migrations/*.sql` (0001–0018) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
 
 23. **Meses anteriores y correcciones** (propietario y admin): dar de alta cargos sin pagar de meses pasados (rango `from`–`to`, ≤ 36 meses, `to` ≤ mes en curso, `from` como mucho 10 años atrás, importe > 0; los meses que ya existen se omiten) y corregir el importe de un cargo no pagado (0 = condonado). Cada acción genera un único aviso al deudor (`charges_added` con nº de meses y total; `charge_changed`). La sincronización perezosa no rellena huecos hacia atrás, así que estos cargos no interfieren con la regla 5. Los cargos dados de alta o corregidos quedan marcados (`adjusted_at`): editar el producto o su precio no los recalcula (regla 6), y los atrasados no generan aviso de día de pago.
     - **Condonado** (importe 0, sin pagar): no es deuda, no sale entre los pendientes (`unpaid`) ni cuenta en "desde cuándo no paga" (regla 28); sale entre los liquidados (`paid`) con `paidAt` null y sin poder desmarcarse. Sigue sin pagar, así que se puede revertir con otro importe. "Pagar todo" no lo marca.
@@ -74,6 +74,8 @@ El esquema vigente está en `apps/api/migrations/*.sql` (0001–0017) y se descr
 37. **Condiciones de uso, denuncias y bloqueos** (migración 0016). Condiciones en `/condicions`: se aceptan al registrarse (`TERMS_VERSION`; subirla obliga a todos a aceptarlas otra vez, igual que en las cuentas creadas por el admin). Sin aceptarlas se puede leer, salir y eliminar la cuenta; el resto de escrituras da 403 `terms_required`.
     - **Denunciar**: personas y contenido ajeno (productos, calendarios, quedadas, botes y gastos) que uno puede ver; lo que no ve da 404. Una denuncia abierta por persona y contenido, 20 al día. Llega a los admins de la app (`/admin#denuncias`), que la descartan, retiran el contenido (cambia el texto por "Contido retirado" y borra imagen o ticket, sin tocar importes ni votos) o la dan por resuelta con otras medidas. Quien denuncia recibe el resultado; a la otra persona nunca se le dice quién fue. Las revisadas se borran a los 180 días.
     - **Bloquear**: ninguno de los dos encuentra ni invita al otro, y se borran las invitaciones pendientes entre ellos. No se avisa. Lo que ya comparten sigue igual, salvo que no llega aviso de las quedadas que proponga la persona bloqueada.
+
+38. **Idiomas** (migración 0018): gallego, español e inglés. Manda el elegido en el perfil (`users.locale`); si es automático, el primero de los tres que tenga el dispositivo, e inglés si no tiene ninguno. Los avisos, el push y los emails van en el idioma de quien los recibe: el elegido o, si no, el último visto en su dispositivo (`users.locale_seen`). Los avisos se guardan ya traducidos: cambiar de idioma no cambia los antiguos. No se traduce lo que escriben las personas, incluidos los avisos del administrador.
 
 ## Reglas de dominio (cálculo puro en `packages/shared`; cargos, permisos y vistas en `apps/api`)
 
@@ -147,7 +149,7 @@ Los tipos de request/response viven en `packages/shared/src/{core,subs,pots,meet
 | POST | `/me/delete` | `{username}`: elimina la cuenta (regla 34) |
 | GET | `/me` | usuario actual + resumen: total que debo / me deben |
 | GET | `/me/summary` | resumen personal (regla 26) |
-| PATCH | `/me` | `{username}` (regla 1, 409 si existe) |
+| PATCH | `/me` | `{username}` (regla 1, 409 si existe), `{hidden}` (regla 35) o `{locale}` (regla 38; `null` = automático) |
 | GET | `/products/:id/vpn` | metadatos del `.conf` propio, notas y enlaces (regla 29; `no-store`) |
 | GET | `/products/:id/vpn/config` | el `.conf` propio: `text/plain; charset=utf-8`, `Content-Disposition: attachment`, `no-store`; 404 si no hay |
 | GET / PUT / PATCH / DELETE | `/products/:id/members/:userId/vpn` | solo administradores de la suscripción: metadatos, notas y enlaces (nunca el contenido) / sube o sustituye `{fileName, config}` / notas y enlaces `{notes?, links?}` / elimina el `.conf` (regla 29) |
@@ -205,13 +207,14 @@ Interfaz deliberadamente simple: tres pantallas principales y el perfil.
 - **Menú de perfil** (avatar en la top app bar → `/perfil`):
   - Foto: elegir imagen, recortarla a un cuadrado de 256 px y convertirla a WebP **en el cliente** con `<canvas>`, sin procesado de imágenes en el servidor. Botón quitar. Sin foto: círculo con la inicial (CSS).
   - Username: campo editable con validación en vivo.
+  - Idioma: automático o uno de los tres (regla 38).
   - Email, passkeys, cerrar sesión (aquí o en los demás dispositivos) y eliminar la cuenta.
 - `/acceso#t=`: enlace del email. `/privacidade` y `/eliminar-conta`: públicas, para Google Play.
 Diseño:
 - `styles/tokens.css`: tokens Material You (`--md-sys-color-*`, `--md-sys-shape-corner-*`, `--md-sys-typescale-*`). Paleta derivada de un color semilla con `oklch()` + `color-mix()`; claro/oscuro con `light-dark()` y `color-scheme`.
 - Componentes en CSS puro: botón filled/tonal/text, card, list item, text field outlined, chip, FAB, snackbar, top app bar. Clases semánticas, sin utilidades tipo Tailwind.
 - Mobile-first, sin JS para layout. Accesible (focus visible, contraste AA, `prefers-reduced-motion`).
-- Formato de moneda con `Intl.NumberFormat('es-ES', {style:'currency', currency:'EUR'})`.
+- Dinero, porcentajes y fechas con el formato del idioma (regla 38): `12,50 €` en gallego y español, `€12.50` en inglés.
 
 ## Fases para agentes
 
@@ -254,7 +257,7 @@ Cada fase termina con `npm run check` (type-check + tests) en verde y un PR pequ
 - No añadir dependencias de runtime sin justificarlo en el PR. Dev deps permitidas: `typescript`, `astro`, `@types/node`, `wrangler`, `@cloudflare/workers-types`. Única excepción en el frontend: un generador de QR a SVG sin dependencias (p. ej. `uqr`).
 - `now` siempre inyectado (nunca `new Date()` dentro del dominio) para poder testear meses.
 - SQL siempre con statements preparados. `db.batch()` en toda escritura que toque más de una tabla. Nuevas tablas o columnas: nueva migración `migrations/000N_*.sql`, nunca editar las aplicadas.
-- La interfaz, los avisos y los mensajes de la API están en gallego.
+- La interfaz, los avisos y los mensajes de la API se escriben en gallego, con su traducción al español y al inglés en el `i18n.ts` del módulo (regla 38).
 - Comentarios solo donde la intención no sea obvia. Sin documentación extra salvo este plan, el README y `docs/`.
 - Commits pequeños, Conventional Commits.
 

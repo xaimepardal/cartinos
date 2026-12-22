@@ -1,6 +1,6 @@
 # Colegas
 
-Gastos recorrentes compartidos (Spotify, Netflix, a luz…): quen paga, canto lle debe cada un e que meses faltan. E **quedadas**: calendarios compartidos para atopar un día libre para todos. E **botes**: gastos dun grupo (viaxes, ceas) e quen lle debe a quen co mínimo de pagamentos. PWA en galego, sen contrasinais: éntrase co email ou cunha passkey.
+Gastos recorrentes compartidos (Spotify, Netflix, a luz…): quen paga, canto lle debe cada un e que meses faltan. E **quedadas**: calendarios compartidos para atopar un día libre para todos. E **botes**: gastos dun grupo (viaxes, ceas) e quen lle debe a quen co mínimo de pagamentos. PWA en galego, español e inglés, sen contrasinais: éntrase co email ou cunha passkey.
 
 Cloudflare Workers + D1 + KV + R2 e web estática con Astro, sen frameworks de UI. Funciona enteira en local, sen conta de Cloudflare. Documentación técnica en [docs/](docs/README.md); regras de dominio en [PLAN.md](PLAN.md).
 
@@ -102,9 +102,15 @@ Perfil → **O teu resumo**: por servizo, canto pagaches, canto debes, canto che
 
 A campá mostra as invitacións pendentes e o historial: invitacións, cambios de prezo, pagos marcados (agrupados), meses engadidos… Con push activado (Perfil → *Avisos neste dispositivo*) chegan tamén ao móbil, incluído o aviso do **día de pagamento**. En iPhone hai que engadir a app á pantalla de inicio.
 
-No perfil: foto, nome de usuario, email, passkeys, pechar a sesión (aquí ou nos demais dispositivos) e **eliminar a conta**: bórranse os teus datos e os pagos compartidos quedan para os demais como «Usuario eliminado».
+No perfil: foto, nome de usuario, email, [idioma](#idiomas), passkeys, pechar a sesión (aquí ou nos demais dispositivos) e **eliminar a conta**: bórranse os teus datos e os pagos compartidos quedan para os demais como «Usuario eliminado».
 
 <img src="docs/gifs/avisos-perfil.gif" width="300" alt="Historial de avisos, perfil e tema escuro">
+
+### Idiomas
+
+Galego, español e inglés. A app sae no idioma do móbil (en inglés se non é ningún dos tres). En Perfil → *Idioma* podes escoller outro, que manda en todos os teus dispositivos e tamén nos avisos e nos emails.
+
+<img src="docs/gifs/idiomas.gif" width="300" alt="ana cambia o idioma a inglés no perfil">
 
 ### Quedadas
 

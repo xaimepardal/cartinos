@@ -81,7 +81,7 @@ function userPanel(page: UserPage): ReturnType<NonNullable<ModuleAdmin['userPane
     const status = paid
       ? line(tr('Pagado '), when(c.paidAt!), c.paidBy ? tr(' · marcouno {user}', { user: c.paidBy.username }) : c.fromCreditCents > 0 ? tr(' · con saldo a favor') : null)
       : waived ? line(tr('Condonado'))
-        : line(tr('Débelle '), h('span', { class: 'amount-owe' }, formatCents(due)), ` a ${c.owner.username}`, c.paidCents > 0 ? ` ${tr('(pagou {paid} de {total})', { paid: formatCents(c.paidCents), total: formatCents(c.amountCents) })}` : null);
+        : line(tr('Débelle '), h('span', { class: 'amount-owe' }, formatCents(due)), tr(' a {user}', { user: c.owner.username }), c.paidCents > 0 ? ` ${tr('(pagou {paid} de {total})', { paid: formatCents(c.paidCents), total: formatCents(c.amountCents) })}` : null);
     const change = async (path: string, done: string) => {
       await page.act(() => api('POST', `/charges/${c.id}/${path}`), done);
       await loadCharges();

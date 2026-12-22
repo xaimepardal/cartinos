@@ -67,6 +67,7 @@ export const texts = {
     'Add unpaid months for {user}: from before joining the subscription or missing ones. Never future months; any that already exist are skipped.',
   ],
   'Débelle ': ['Debe ', 'Owes '],
+  ' a {user}': [' a {user}', ' to {user}'],
   'Débenche': ['Te deben', 'You’re owed'],
   'Débenche ': ['Te deben ', 'You’re owed '],
   'Débenlle': ['Le deben', 'Is owed'],

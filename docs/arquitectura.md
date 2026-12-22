@@ -80,7 +80,7 @@ colegas-app/
 │  ├─ src/core/          components, lib (api(), UI común, iconos), scripts y styles
 │  ├─ src/modules/       subs · pots · meetups
 │  ├─ src/sw/sw.ts       Service Worker (compilado a public/sw.js)
-│  ├─ scripts/build-sw.ts  Compila src/sw/sw.ts → public/sw.js
+│  ├─ scripts/           build-sw.ts (src/sw/sw.ts → public/sw.js) y check-i18n.ts
 │  └─ public/            manifest, iconos, _headers (CSP y cabeceras)
 ├─ scripts/              dev, admin (CLI), vapid
 └─ docs/
@@ -112,7 +112,8 @@ Añadir un módulo:
 1. `packages/shared/src/<id>/` con sus tipos y reglas, y su entrada en `exports`.
 2. Migración con sus tablas; subir `SCHEMA_MIGRATION` en `schema.ts` y marcar las tablas con `since`.
 3. `apps/api/src/modules/<id>/index.ts` y una línea en `modules.ts`. Si otro módulo necesita algo suyo, un puerto en `contracts/`.
-4. `apps/web/src/modules/<id>/module.ts` (y `admin.ts` si sale en la ficha de usuario), una línea en `modules.ts` y sus páginas en `pages/`.
+4. Un `i18n.ts` en cada lado (API y web) con sus textos.
+5. `apps/web/src/modules/<id>/module.ts` (y `admin.ts` si sale en la ficha de usuario), una línea en `modules.ts` y sus páginas en `pages/`.
 
 Principios:
 
@@ -121,6 +122,13 @@ Principios:
 - **Límites del plan gratuito.** Como máximo 50 consultas y 50 subpeticiones por invocación. La API usa unas 8 consultas en el peor caso, y el push tiene un presupuesto de 40 `fetch`. Sin N+1: las listas viajan como JSON a `json_each` y los agregados (saldos, "desde cuándo", resumen) se calculan con `GROUP BY` o subconsultas en el mismo batch.
 - **Atomicidad.** Las decisiones que dependen del estado (límites de email, purgar, desarchivar, corregir un cargo) se repiten como condición en SQL dentro del batch, no solo en la lectura previa.
 - **Reloj inyectable** (`createApp({ now })`) para que los tests simulen meses.
+
+## Idiomas
+
+El texto gallego del código es la clave; cada módulo y el núcleo traducen los suyos en su `i18n.ts` (`{ gl: [es, en] }`), y una clave sin traducir no compila.
+
+- **API:** `msg('… {dato}', { dato })` devuelve un `Text` que se resuelve al final: los errores, con `Accept-Language` (la web manda el idioma de la página); los avisos se generan en los tres idiomas y el `INSERT` elige el del destinatario, sin consultas extra.
+- **Web:** `public/lang.js` fija `<html lang>` antes de pintar. Los scripts usan `tr('…')`; el HTML estático sale en gallego y `dictionary()` lo traduce al cargar. `scripts/check-i18n.ts` hace fallar el build si a una página le falta un texto o a un diccionario le sobra. Las páginas legales llevan los tres textos y el CSS muestra uno.
 
 ## Frontend
 
