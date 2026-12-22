@@ -10,7 +10,7 @@ const root = new URL('..', import.meta.url).pathname;
 const read = (pattern: string) => globSync(pattern, { cwd: root }).map((f) => readFileSync(root + f, 'utf8'));
 const dictionaries: Texts[] = [core, subs, pots, meetups];
 /** Iguales en los tres idiomas o traducidos por un script. */
-const NEUTRAL = new Set(['Colegas', 'Galego', 'Español', 'English', ...Object.values(REPORT_REASONS).map((r) => r('gl'))]);
+const NEUTRAL = new Set(['Colegas', 'Galego', 'Español', 'English', 'support@colegasapp.com', ...Object.values(REPORT_REASONS).map((r) => r('gl'))]);
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", '#38': '&', '#34': '"' };
 const clean = (s: string) => s.replace(/&(#?\w+);/g, (m, e: string) => ENTITIES[e] ?? m).replace(/\s+/g, ' ').trim();
