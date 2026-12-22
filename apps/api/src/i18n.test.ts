@@ -67,6 +67,7 @@ test('el email de acceso va en el idioma de la cuenta o, si es nueva, en el de l
   const fresh = await start('nova@example.com', 'es');
   assert.match(fresh.subject, /es tu código de Colegas$/);
   assert.match(fresh.html, /<html lang="es"/);
+  assert.match(fresh.html, /src="https?:\/\/[^"/]+\/icons\/mail-hand\.png"/);
   const ana = t.client();
   const { email } = await ana.register('ana');
   await ana.patch('/api/me', { locale: 'en' });

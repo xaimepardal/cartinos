@@ -79,7 +79,7 @@ async function sendCode(ctx: Ctx, email: string, userId: number | null): Promise
     gate.known || userId !== null ? DAILY_MAILS : DAILY_MAILS_NEW, MAILS_PER_IP_DAY, MAILS_PER_EMAIL_HOUR);
   if (changes === 0) throw new HttpError(429, 'too_many_emails', msg('Pedíronse demasiados códigos. Téntao máis tarde.'));
   try {
-    await ctx.sendMail(codeMail(gate.locale ?? ctx.lang, email, code, link && `${ctx.url.origin}/acceso#t=${link}`));
+    await ctx.sendMail(codeMail(gate.locale ?? ctx.lang, email, code, ctx.url.origin, link && `${ctx.url.origin}/acceso#t=${link}`));
   } catch (err) {
     await run(db, 'DELETE FROM login_codes WHERE challenge_hash = ?', challengeHash);
     throw err;
