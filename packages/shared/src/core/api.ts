@@ -2,6 +2,7 @@
  * Contrato HTTP entre apps/api y apps/web. Todas las rutas cuelgan de /api.
  * Importes en céntimos; porcentajes en puntos básicos (10000 = 100 %); periodos 'YYYY-MM'.
  */
+import type { Lang } from './i18n.ts';
 import type { Invitation } from './invitations.ts';
 
 export type ApiError = { error: { code: string; message: string; field?: string } };
@@ -61,11 +62,11 @@ export type LoginResponse = { user: UserPublic };
 /** POST /me/delete → 204. 400 name_mismatch; 409 last_admin (regla 34). */
 export type DeleteAccountRequest = { username: string };
 
-/** GET /me → 200 | 401. Cada módulo puede añadir campos suyos (p. ej. SubsMe). */
-export type MeResponse = { user: UserPublic; unreadNotifications: number; isAdmin: boolean; hasEmail: boolean; termsAccepted: boolean; hidden: boolean };
+/** GET /me → 200 | 401. `locale`: idioma elegido en el perfil; null, el del dispositivo (regla 38). Cada módulo puede añadir campos suyos (p. ej. SubsMe). */
+export type MeResponse = { user: UserPublic; unreadNotifications: number; isAdmin: boolean; hasEmail: boolean; termsAccepted: boolean; hidden: boolean; locale: Lang | null };
 
 /** PATCH /me → 200 | 409 username_taken. `hidden`: no sale en las búsquedas ni se le puede invitar (regla 35). */
-export type UpdateMeRequest = { username?: string; hidden?: boolean };
+export type UpdateMeRequest = { username?: string; hidden?: boolean; locale?: Lang | null };
 export type UpdateMeResponse = { user: UserPublic };
 
 /** PUT /me/avatar (body binario image/webp, máx. 100 KB) → UpdateMeResponse. DELETE /me/avatar → UpdateMeResponse. */

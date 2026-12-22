@@ -2,6 +2,7 @@
 import type { Ctx } from './context.ts';
 import { stmt, toBytes, type Db } from './d1.ts';
 import { HttpError, type Reply } from './http.ts';
+import { msg } from './i18n.ts';
 
 /** Subconjunto de R2Bucket que se usa (worker.ts: R2Bucket cúmpreo; tests: MemoryFiles). */
 export interface FileStore {
@@ -13,7 +14,7 @@ export interface FileStore {
 export const avatarKey = (userId: number) => `avatars/${userId}`;
 
 export function requireFiles(ctx: Ctx): FileStore {
-  if (!ctx.files) throw new HttpError(503, 'files_unavailable', 'Non hai almacenamento de ficheiros (binding FILES).');
+  if (!ctx.files) throw new HttpError(503, 'files_unavailable', msg('Non hai almacenamento de ficheiros (binding FILES).'));
   return ctx.files;
 }
 
@@ -35,7 +36,7 @@ export async function versionedReply(
   const headers = { etag, 'cache-control': 'private, max-age=0, must-revalidate', ...extra };
   if (req.headers.get('if-none-match') === etag) return { status: 304, headers };
   const file = await load();
-  if (!file) throw new HttpError(404, 'not_found', 'Sen ficheiro.');
+  if (!file) throw new HttpError(404, 'not_found', msg('Sen ficheiro.'));
   return { body: file.body, headers: { ...headers, 'content-type': file.type } };
 }
 

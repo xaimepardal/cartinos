@@ -1,5 +1,5 @@
 // Cargos de todos los productos, avisos de día de pago (regla 15) desde las 08:00 de Madrid y avisos de pagos agrupados (regla 16).
-import { addMonths, formatCents, localDate } from '@colegas/shared';
+import { type Text, sentences, moneyText, addMonths, localDate } from '@colegas/shared';
 import { lastDuePeriod } from '@colegas/shared/subs';
 import { madridHour } from '../../core/cron.ts';
 import { stmt } from '../../core/d1.ts';
@@ -8,6 +8,7 @@ import { compact, notificationsInsert } from '../../core/notify.ts';
 import { readSync, syncWrites } from './ledger.ts';
 import { digestRead, sendDigests, type EventRow } from './payment-events.ts';
 import { productUrl } from './urls.ts';
+import { msg } from './i18n.ts';
 
 export const BILLING_NOTICE_HOUR = 8;
 
@@ -19,12 +20,14 @@ type DueRow = {
 };
 
 /** `amount_cents` y `previous` son lo que falta por pagar (importe − pagado). */
-export function billingDueText(r: Pick<DueRow, 'product' | 'owner' | 'amount_cents' | 'previous' | 'diff'>): { title: string; body: string } {
-  let body = `Envíalle ${formatCents(r.amount_cents)} a ${r.owner}${r.diff ? ' (diferenza por cambio de prezo)' : ''}.`;
-  if (r.previous > 0) {
-    body += ` Ademais debes ${formatCents(r.previous)} de meses anteriores (total ${formatCents(r.previous + r.amount_cents)}).`;
-  }
-  return { title: `Hoxe págase ${r.product}`, body };
+export function billingDueText(r: Pick<DueRow, 'product' | 'owner' | 'amount_cents' | 'previous' | 'diff'>): { title: Text; body: Text } {
+  const pay = { amount: moneyText(r.amount_cents), owner: r.owner };
+  const body = sentences(
+    r.diff ? msg('Envíalle {amount} a {owner} (diferenza por cambio de prezo).', pay) : msg('Envíalle {amount} a {owner}.', pay),
+    r.previous > 0 && msg('Ademais debes {previous} de meses anteriores (total {total}).',
+      { previous: moneyText(r.previous), total: moneyText(r.previous + r.amount_cents) }),
+  );
+  return { title: msg('Hoxe págase {product}', { product: r.product }), body };
 }
 
 export async function subsCron(env: ModuleEnv): Promise<{ billingDue: number; paymentDigests: number }> {

@@ -5,6 +5,7 @@ import {
   type EmailCheckResponse,
   type EmailStartResponse,
   type EmailVerifyResponse,
+  type Lang,
   type MyAccountResponse,
 } from '@colegas/shared';
 import { clientIp, closedError, disabledError, emailTaken, OPEN_SQL, openSession } from './auth.ts';
@@ -14,6 +15,7 @@ import { first, run } from './d1.ts';
 import { badRequest, HttpError, isUniqueViolation, readJson, type Router } from './http.ts';
 import { codeMail } from './mail.ts';
 import { toUserPublic, USER_COLS, type UserRow } from './model.ts';
+import { msg } from './i18n.ts';
 
 export const CODE_TTL_MS = 10 * 60_000;
 export const TICKET_TTL_MS = 30 * 60_000;
@@ -38,8 +40,8 @@ export function ipBucket(ip: string): string {
 }
 
 const iso = (now: Date, ms: number): string => new Date(now.getTime() + ms).toISOString();
-const expired = () => new HttpError(401, 'code_expired', 'O código caducou ou xa se usou. Pide outro.');
-const linkExpired = () => new HttpError(401, 'link_expired', 'A ligazón caducou ou xa se usou. Pide outra.');
+const expired = () => new HttpError(401, 'code_expired', msg('O código caducou ou xa se usou. Pide outro.'));
+const linkExpired = () => new HttpError(401, 'link_expired', msg('A ligazón caducou ou xa se usou. Pide outra.'));
 
 function readEmail(body: Record<string, unknown>): string {
   const invalid = validateEmail(body.email);
@@ -53,8 +55,8 @@ async function sendCode(ctx: Ctx, email: string, userId: number | null): Promise
   const now = ctx.now();
   const challenge = randomToken();
   const expiresAt = iso(now, CODE_TTL_MS);
-  const gate = (await first<{ known: number; open: number }>(db,
-    `SELECT EXISTS (SELECT 1 FROM users WHERE email = ?) AS known, ${OPEN_SQL} AS open`, email))!;
+  const gate = (await first<{ known: number; open: number; locale: Lang | null }>(db,
+    `SELECT EXISTS (SELECT 1 FROM users WHERE email = ?1) AS known, ${OPEN_SQL} AS open, (SELECT locale FROM users WHERE email = ?1) AS locale`, email))!;
   // Registro cerrado y email sin cuenta: misma respuesta, para no revelar quién tiene cuenta, pero sin enviar nada.
   if (userId === null && !gate.known && !gate.open) return { challenge, expiresAt };
 
@@ -72,9 +74,9 @@ async function sendCode(ctx: Ctx, email: string, userId: number | null): Promise
     challengeHash, email, userId, await codeHash(ctx.keys, challenge, code), link && await sha256(link), ipHash, now.toISOString(), expiresAt,
     iso(now, -CODE_RETENTION_MS), iso(now, -HOUR_MS),
     gate.known || userId !== null ? DAILY_MAILS : DAILY_MAILS_NEW, MAILS_PER_IP_DAY, MAILS_PER_EMAIL_HOUR);
-  if (changes === 0) throw new HttpError(429, 'too_many_emails', 'Pedíronse demasiados códigos. Téntao máis tarde.');
+  if (changes === 0) throw new HttpError(429, 'too_many_emails', msg('Pedíronse demasiados códigos. Téntao máis tarde.'));
   try {
-    await ctx.sendMail(codeMail(email, code, link && `${ctx.url.origin}/acceso#t=${link}`));
+    await ctx.sendMail(codeMail(gate.locale ?? ctx.lang, email, code, link && `${ctx.url.origin}/acceso#t=${link}`));
   } catch (err) {
     await run(db, 'DELETE FROM login_codes WHERE challenge_hash = ?', challengeHash);
     throw err;
@@ -89,7 +91,7 @@ async function checkCode(ctx: Ctx, body: Record<string, unknown>, userId: number
   ctx.limiter.check(`code:${clientIp(ctx.req)}`);
   const { challenge, code } = body;
   if (typeof challenge !== 'string' || challenge.length > 100) throw expired();
-  if (typeof code !== 'string' || !/^\d{6}$/.test(code)) throw new HttpError(400, 'invalid_code_format', 'O código son 6 díxitos.', 'code');
+  if (typeof code !== 'string' || !/^\d{6}$/.test(code)) throw new HttpError(400, 'invalid_code_format', msg('O código son 6 díxitos.'), 'code');
   const row = await first<CodeRow & { code_hash: string; attempts: number }>(ctx.db,
     `UPDATE login_codes SET attempts = attempts + 1
      WHERE challenge_hash = ? AND user_id IS ? AND used_at IS NULL AND expires_at > ? AND attempts < ?
@@ -98,7 +100,7 @@ async function checkCode(ctx: Ctx, body: Record<string, unknown>, userId: number
   if (!row) throw expired();
   if (row.code_hash !== await codeHash(ctx.keys, challenge, code)) {
     if (row.attempts >= MAX_CODE_ATTEMPTS) throw expired();
-    throw new HttpError(401, 'invalid_code', 'Código incorrecto.', 'code');
+    throw new HttpError(401, 'invalid_code', msg('Código incorrecto.'), 'code');
   }
   return row;
 }

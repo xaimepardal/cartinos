@@ -1,4 +1,4 @@
-import { addMonths, comparePeriods, formatCents, monthLabel, normalizeUsername, periodOf, type Period } from '@colegas/shared';
+import { type Text, sentences, monthText, moneyText, addMonths, comparePeriods, normalizeUsername, periodOf, type Period } from '@colegas/shared';
 import {
   firstPeriod,
   lastDuePeriod,
@@ -43,8 +43,9 @@ import { nextVersion, type UserRow } from '../../core/model.ts';
 import { compact, notificationsInsert, type NotificationItem } from '../../core/notify.ts';
 import { productUrl } from './urls.ts';
 import { blockedSql, INVITATIONS_URL, invitationsDelete, notInvitable } from '../../core/invitations.ts';
+import { msg } from './i18n.ts';
 
-const productNotFound = () => notFound('Produto non atopado.');
+const productNotFound = () => notFound(msg('Produto non atopado.'));
 
 /**
  * Valida el cuerpo con las reglas del propietario `ownerId` (también cuando edita un admin: regla 2 intacta).
@@ -76,7 +77,7 @@ async function readProductInput(ctx: Ctx, ownerId: number, productId = 0): Promi
 async function loadOwnedProduct(ctx: Ctx, id: number, userId: number): Promise<LoadedProduct> {
   const p = await findVisibleProduct(ctx.db, id, userId, ctx.isAdmin);
   if (!p) throw productNotFound();
-  if (!ctx.isAdmin && !isProductAdmin(p, userId)) throw forbidden('Só un administrador da subscrición pode modificala.');
+  if (!ctx.isAdmin && !isProductAdmin(p, userId)) throw forbidden(msg('Só un administrador da subscrición pode modificala.'));
   return p;
 }
 
@@ -94,8 +95,8 @@ function inviteStatements(ctx: Ctx, actor: UserRow, idSql: string, name: string,
       SELECT j.value ->> '$.userId', ?1, 'product', ${idSql}, json_object('kind', j.value ->> '$.kind', 'value', j.value ->> '$.value'), ?2 FROM json_each(?3) j`,
       actor.id, ctx.now().toISOString(), JSON.stringify(invites)),
     notificationsInsert(ctx, actor.id, invites.map((i) => ({
-      userId: i.userId, kind: 'invitation', title: `${actor.username} invítate a ${name}`, url: INVITATIONS_URL,
-      body: `A túa parte sería ${formatCents(i.amount)} ao mes, a pagar o día ${billingDay}. Acepta ou rexeita a invitación en Avisos.`,
+      userId: i.userId, kind: 'invitation', title: msg('{user} invítate a {name}', { user: actor.username, name }), url: INVITATIONS_URL,
+      body: msg('A túa parte sería {amount} ao mes, a pagar o día {day}. Acepta ou rexeita a invitación en Avisos.', { amount: moneyText(i.amount), day: billingDay }),
     }))),
   ]);
 }
@@ -118,7 +119,7 @@ export function nextPrices(p: ProductRow & { prices: string }, input: ProductInp
   } else {
     from = input.priceFrom;
     if (comparePeriods(from, current) < 0) {
-      throw new HttpError(400, 'invalid_period', `O prezo só pode cambiar dende ${monthLabel(current)} en diante.`, 'priceFrom');
+      throw new HttpError(400, 'invalid_period', msg('O prezo só pode cambiar dende {month} en diante.', { month: monthText(current) }), 'priceFrom');
     }
   }
   const prices = setPriceFrom(old, from, input.monthlyCostCents);
@@ -167,7 +168,7 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { pric
   const writes: Stmt[] = [...syncWrites(db, synced, now)];
   const repriced: { s: number; p: Period; a: number }[] = [];
   /** Texto del aviso sobre los meses ya pagados por adelantado de una share tras el cambio (regla 31). */
-  const aheadNote = (shareId: number, next: (period: Period) => number): string => {
+  const aheadNote = (shareId: number, next: (period: Period) => number): Text | false => {
     let before = 0;
     let after = 0;
     let favor = 0;
@@ -177,11 +178,12 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { pric
       after += Math.max(0, a - c.paid_cents);
       favor += Math.max(0, c.paid_cents - a);
     }
-    const parts: string[] = [];
-    if (after > before) parts.push(`Nos meses xa pagados por adiantado hai unha diferenza de +${formatCents(after - before)}.`);
-    else if (after < before) parts.push(after === 0 ? 'Xa non hai diferenza nos meses pagados por adiantado.' : `A diferenza nos meses pagados por adiantado queda en ${formatCents(after)}.`);
-    if (favor > 0) parts.push(`Pasan ao teu saldo a favor ${formatCents(favor)}.`);
-    return parts.length > 0 ? ` ${parts.join(' ')}` : '';
+    const parts: Text[] = [];
+    if (after > before) parts.push(msg('Nos meses xa pagados por adiantado hai unha diferenza de +{amount}.', { amount: moneyText(after - before) }));
+    else if (after < before) parts.push(after === 0 ? msg('Xa non hai diferenza nos meses pagados por adiantado.')
+      : msg('A diferenza nos meses pagados por adiantado queda en {amount}.', { amount: moneyText(after) }));
+    if (favor > 0) parts.push(msg('Pasan ao teu saldo a favor {amount}.', { amount: moneyText(favor) }));
+    return parts.length > 0 && sentences(...parts);
   };
   writes.push(stmt(db, 'UPDATE products SET name = ?, monthly_cost_cents = ?, billing_day = ? WHERE id = ?',
     input.name, prices.at(-1)!.monthlyCostCents, input.billingDay, p.id));
@@ -217,8 +219,8 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { pric
     if (settingChanged && before !== after) {
       notices.push({
         userId: s.userId, kind: 'share_changed', url,
-        title: `A túa parte de ${input.name} cambiou`,
-        body: `Agora pagas ${formatCents(after)} ao mes (antes ${formatCents(before)}).${note}`,
+        title: msg('A túa parte de {name} cambiou', { name: input.name }),
+        body: sentences(msg('Agora pagas {after} ao mes (antes {before}).', { after: moneyText(after), before: moneyText(before) }), note),
       });
       noted = true;
     }
@@ -229,16 +231,19 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { pric
       if (partBefore !== partAfter) {
         notices.push({
           userId: s.userId, kind: 'price_changed', url,
-          title: `${input.name} cambia de prezo`,
-          body: `Dende ${monthLabel(priceFrom)} custa ${formatCents(priceAt(prices, priceFrom))} ao mes. ` +
-            `A túa parte: ${formatCents(partAfter)} (antes ${formatCents(partBefore)}).${noted ? '' : note}`,
+          title: msg('{name} cambia de prezo', { name: input.name }),
+          body: sentences(
+            msg('Dende {month} custa {amount} ao mes.', { month: monthText(priceFrom), amount: moneyText(priceAt(prices, priceFrom)) }),
+            msg('A túa parte: {after} (antes {before}).', { after: moneyText(partAfter), before: moneyText(partBefore) }),
+            !noted && note,
+          ),
         });
         noted = true;
       }
     }
     // Cambio que solo afecta a meses ya adelantados (p. ej. cancelar un cambio de precio programado sin cambiar la parte
     // del mes del cambio): aviso propio para que el participante sepa cómo queda su saldo.
-    if (!noted && note) notices.push({ userId: s.userId, kind: 'price_changed', url, title: `${input.name}: meses pagados por adiantado`, body: note.trim() });
+    if (!noted && note) notices.push({ userId: s.userId, kind: 'price_changed', url, title: msg('{name}: meses pagados por adiantado', { name: input.name }), body: note });
   }
   for (const row of existing.values()) {
     if (row.end_period !== null || wanted.has(row.user_id)) continue;
@@ -254,16 +259,18 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { pric
     );
     notices.push({
       userId: row.user_id, kind: 'share_removed', url,
-      title: `${owner.username} quitoute de ${input.name}`,
-      body: `Xa non se che cobrará a partir de ${monthLabel(current)}.` +
-        (refund > 0 ? ` O que pagaches por adiantado (${formatCents(refund)}) queda a devolver.` : ''),
+      title: msg('{user} quitoute de {name}', { user: owner.username, name: input.name }),
+      body: sentences(
+        msg('Xa non se che cobrará a partir de {month}.', { month: monthText(current) }),
+        refund > 0 && msg('O que pagaches por adiantado ({amount}) queda a devolver.', { amount: moneyText(refund) }),
+      ),
     });
   }
   if (owner.id !== p.owner_id) {
     notices.push({
       userId: p.owner_id, kind: 'share_changed', url,
-      title: `${owner.username} modificou ${input.name}`,
-      body: 'Un administrador cambiou o teu produto. Revisa o prezo e as partes.',
+      title: msg('{user} modificou {name}', { user: owner.username, name: input.name }),
+      body: msg('Un administrador cambiou o teu produto. Revisa o prezo e as partes.'),
     });
   }
   // Recalcula, salvo los ajustados a mano (regla 23), el cargo no pagado del mes en curso de las shares que siguen y sus
@@ -319,7 +326,7 @@ export function productRoutes(router: Router<Ctx>): void {
   router.add('PATCH', '/api/products/:id', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const p = await loadOwnedProduct(ctx, id!, user.id);
-    if (p.archived_at !== null) throw new HttpError(409, 'archived', 'O produto está arquivado.');
+    if (p.archived_at !== null) throw new HttpError(409, 'archived', msg('O produto está arquivado.'));
     const input = await readProductInput(ctx, p.owner_id, p.id);
     const now = ctx.now();
     const writes = await updateStatements(ctx, user, p, input, now);
@@ -353,9 +360,11 @@ export function productRoutes(router: Router<Ctx>): void {
         shareIds.length > 0 && creditApply(db, shareIds, now),
         notificationsInsert(ctx, user.id, [...participants.map((s) => s.user_id), p.owner_id].map((userId) => ({
           userId, kind: 'product_archived', url: productUrl(p.id),
-          title: `${user.username} arquivou ${p.name}`,
-          body: `Non se xerarán máis cargos dende ${monthLabel(month)}.` +
-            ((ahead.get(userId) ?? 0) > 0 ? ` O que pagaches por adiantado (${formatCents(ahead.get(userId)!)}) pasa ao teu saldo a favor, a devolver.` : ''),
+          title: msg('{user} arquivou {name}', { user: user.username, name: p.name }),
+          body: sentences(
+            msg('Non se xerarán máis cargos dende {month}.', { month: monthText(month) }),
+            (ahead.get(userId) ?? 0) > 0 && msg('O que pagaches por adiantado ({amount}) pasa ao teu saldo a favor, a devolver.', { amount: moneyText(ahead.get(userId)!) }),
+          ),
         }))),
       ]));
     }
@@ -370,7 +379,7 @@ export function productRoutes(router: Router<Ctx>): void {
   router.add('POST', '/api/products/:id/unarchive', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const p = await loadOwnedProduct(ctx, id!, user.id);
-    if (p.archived_at === null) throw new HttpError(409, 'not_archived', 'O produto non está arquivado.');
+    if (p.archived_at === null) throw new HttpError(409, 'not_archived', msg('O produto non está arquivado.'));
     const { db } = ctx;
     const now = ctx.now();
     const first = firstPeriod(now, p.billing_day);
@@ -390,18 +399,18 @@ export function productRoutes(router: Router<Ctx>): void {
       notificationsInsert(ctx, user.id, [
         ...participants.map((s) => ({
           userId: s.user_id, kind: 'product_unarchived', url: productUrl(p.id),
-          title: `${user.username} reactivou ${p.name}`,
-          body: `Vólvese cobrar dende ${monthLabel(first)}. A túa parte: ${formatCents(shareAmountCents(cost, s.kind, s.value))} ao mes.`,
+          title: msg('{user} reactivou {name}', { user: user.username, name: p.name }),
+          body: msg('Vólvese cobrar dende {month}. A túa parte: {amount} ao mes.', { month: monthText(first), amount: moneyText(shareAmountCents(cost, s.kind, s.value)) }),
         })),
         {
           userId: p.owner_id, kind: 'product_unarchived', url: productUrl(p.id),
-          title: `${user.username} reactivou ${p.name}`,
-          body: `Un administrador reactivou o teu produto. Vólvese cobrar dende ${monthLabel(first)}.`,
+          title: msg('{user} reactivou {name}', { user: user.username, name: p.name }),
+          body: msg('Un administrador reactivou o teu produto. Vólvese cobrar dende {month}.', { month: monthText(first) }),
         },
       ]),
     ]);
     const [done] = await db.batch(writes);
-    if (done!.meta.changes === 0) throw new HttpError(409, 'not_archived', 'O produto non está arquivado.');
+    if (done!.meta.changes === 0) throw new HttpError(409, 'not_archived', msg('O produto non está arquivado.'));
     const sync = await readSync(db, user.id, now, ctx.isAdmin ? { productId: p.id } : {});
     return detailReply(await detailView(db, user.id, p.id, now, syncWrites(db, sync, now), ctx.isAdmin));
   });
@@ -411,8 +420,8 @@ export function productRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const p = await loadOwnedProduct(ctx, id!, user.id);
     const body = (await readJson(ctx.req)) as Partial<PurgeProductRequest>;
-    if (p.archived_at === null) throw new HttpError(409, 'not_archived', 'Só se poden eliminar produtos arquivados.');
-    if (body.name !== p.name) throw new HttpError(400, 'name_mismatch', 'Escribe o nome exacto do produto para confirmalo.', 'name');
+    if (p.archived_at === null) throw new HttpError(409, 'not_archived', msg('Só se poden eliminar produtos arquivados.'));
+    if (body.name !== p.name) throw new HttpError(400, 'name_mismatch', msg('Escribe o nome exacto do produto para confirmalo.'), 'name');
     const debt = `EXISTS (SELECT 1 FROM charges c JOIN shares s ON s.id = c.share_id WHERE s.product_id = ?1 AND c.paid_at IS NULL AND c.amount_cents > c.paid_cents)`;
     // Regla 31: tampoco si queda saldo a favor por devolver a algún participante.
     const refund = `EXISTS (SELECT 1 FROM shares s WHERE s.product_id = ?1 AND ${creditSql('s')} > 0)`;
@@ -427,9 +436,9 @@ export function productRoutes(router: Router<Ctx>): void {
     if (deleted!.meta.changes === 0) {
       const still = await first<{ archived: number; debt: number; refund: number }>(
         db, `SELECT archived_at IS NOT NULL AS archived, ${debt} AS debt, ${refund} AS refund FROM products WHERE id = ?1`, p.id);
-      if (still && !still.archived) throw new HttpError(409, 'not_archived', 'Só se poden eliminar produtos arquivados.');
-      if (still?.debt) throw new HttpError(409, 'has_debt', 'Aínda hai débeda pendente neste produto.');
-      if (still?.refund) throw new HttpError(409, 'has_refund', 'Aínda hai saldo a favor por devolver neste produto.');
+      if (still && !still.archived) throw new HttpError(409, 'not_archived', msg('Só se poden eliminar produtos arquivados.'));
+      if (still?.debt) throw new HttpError(409, 'has_debt', msg('Aínda hai débeda pendente neste produto.'));
+      if (still?.refund) throw new HttpError(409, 'has_refund', msg('Aínda hai saldo a favor por devolver neste produto.'));
     }
     return { status: 204 };
   });
@@ -439,11 +448,11 @@ export function productRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const p = await loadOwnedProduct(ctx, id!, user.id);
     const { isAdmin } = await readJson(ctx.req);
-    if (typeof isAdmin !== 'boolean') throw new HttpError(400, 'invalid_admin', 'isAdmin debe ser true ou false.', 'isAdmin');
-    if (userId === p.owner_id) throw new HttpError(409, 'owner', 'Quen creou a subscrición é sempre administrador.');
+    if (typeof isAdmin !== 'boolean') throw new HttpError(400, 'invalid_admin', msg('isAdmin debe ser true ou false.'), 'isAdmin');
+    if (userId === p.owner_id) throw new HttpError(409, 'owner', msg('Quen creou a subscrición é sempre administrador.'));
     const { db } = ctx;
     const member = await first(db, 'SELECT 1 FROM shares WHERE product_id = ? AND user_id = ? AND end_period IS NULL', p.id, userId!);
-    if (!member) throw notFound('Esa persoa non participa na subscrición.');
+    if (!member) throw notFound(msg('Esa persoa non participa na subscrición.'));
     // Repite la condición: si lo quitan entre medias, no queda de administrador.
     const write = isAdmin
       ? stmt(db, `INSERT OR IGNORE INTO product_admins (product_id, user_id, added_at)

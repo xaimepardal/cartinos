@@ -2,6 +2,7 @@
 import type { AdvanceRequest } from './api.ts';
 import { addMonths, comparePeriods, isPeriod, periodRange, type Period } from '../core/period.ts';
 import type { ValidationError } from '../core/validate.ts';
+import { msg } from './i18n.ts';
 import { MAX_COST_CENTS } from './validate.ts';
 
 /** Meses futuros que se pueden pagar, contados desde el mes en curso (el del último día de pago llegado). */
@@ -84,24 +85,24 @@ export function planAdvance(s: AdvanceState, req: AdvanceRequest): AdvancePlan |
 export function validateAdvance(raw: unknown, current: Period): { ok: true; value: AdvanceRequest } | { ok: false; error: ValidationError } {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
   const keys = ['months', 'to', 'amountCents'].filter((k) => r[k] !== undefined);
-  if (keys.length !== 1) return { ok: false, error: { field: 'months', code: 'invalid_advance', message: 'Indica meses, ata que mes ou un importe.' } };
+  if (keys.length !== 1) return { ok: false, error: { field: 'months', code: 'invalid_advance', message: msg('Indica meses, ata que mes ou un importe.') } };
   if (keys[0] === 'months') {
     const n = r.months;
     if (!Number.isSafeInteger(n) || (n as number) < 1 || (n as number) > MAX_ADVANCE_MONTHS) {
-      return { ok: false, error: { field: 'months', code: 'invalid_advance', message: `Entre 1 e ${MAX_ADVANCE_MONTHS} meses.` } };
+      return { ok: false, error: { field: 'months', code: 'invalid_advance', message: msg('Entre 1 e {n} meses.', { n: MAX_ADVANCE_MONTHS }) } };
     }
     return { ok: true, value: { months: n as number } };
   }
   if (keys[0] === 'to') {
     const to = r.to;
     if (!isPeriod(to) || comparePeriods(to, current) <= 0 || comparePeriods(to, advanceLimit(current)) > 0) {
-      return { ok: false, error: { field: 'to', code: 'invalid_period', message: `Só meses futuros, como moito ${MAX_ADVANCE_MONTHS} despois do mes en curso.` } };
+      return { ok: false, error: { field: 'to', code: 'invalid_period', message: msg('Só meses futuros, como moito {n} despois do mes en curso.', { n: MAX_ADVANCE_MONTHS }) } };
     }
     return { ok: true, value: { to } };
   }
   const a = r.amountCents;
   if (!Number.isSafeInteger(a) || (a as number) <= 0 || (a as number) > MAX_COST_CENTS) {
-    return { ok: false, error: { field: 'amountCents', code: 'invalid_amount', message: 'Importe non válido.' } };
+    return { ok: false, error: { field: 'amountCents', code: 'invalid_amount', message: msg('Importe non válido.') } };
   }
   return { ok: true, value: { amountCents: a as number } };
 }

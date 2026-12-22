@@ -5,6 +5,7 @@ import { invitationsDelete } from '../../core/invitations.ts';
 import type { AccountHooks } from '../../core/module.ts';
 import { creditApply, readSync, refundAheadStatements, syncWrites } from './ledger.ts';
 import { productUrl } from './urls.ts';
+import { msg } from './i18n.ts';
 
 type ActiveShare = { id: number; user_id: number; product_id: number; owner_id: number; name: string; billing_day: number };
 
@@ -38,10 +39,10 @@ export const subsAccount: AccountHooks = {
         invitationsDelete(db, 'product', '(SELECT id FROM products WHERE owner_id IN (SELECT value FROM json_each(?)))', ids),
       ],
       notices: !actor ? [] : shares.map((s) => (s.owner_id === actor.id
-        ? { userId: s.user_id, kind: 'product_archived', url: productUrl(s.product_id), title: `${s.name} queda arquivado`,
-            body: `${actor.username} eliminou a súa conta. Non se xerarán máis cargos.` }
-        : { userId: s.owner_id, kind: 'share_removed', url: productUrl(s.product_id), title: `${actor.username} xa non está en ${s.name}`,
-            body: 'Eliminou a súa conta: non se lle cobrará máis. Revisa as partes.' })),
+        ? { userId: s.user_id, kind: 'product_archived', url: productUrl(s.product_id), title: msg('{name} queda arquivado', { name: s.name }),
+            body: msg('{user} eliminou a súa conta. Non se xerarán máis cargos.', { user: actor.username }) }
+        : { userId: s.owner_id, kind: 'share_removed', url: productUrl(s.product_id), title: msg('{user} xa non está en {name}', { user: actor.username, name: s.name }),
+            body: msg('Eliminou a súa conta: non se lle cobrará máis. Revisa as partes.') })),
     };
   },
   erase: ({ db }, ids) => [

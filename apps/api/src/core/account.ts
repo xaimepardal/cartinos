@@ -11,6 +11,7 @@ import { HttpError, readJson, type Router } from './http.ts';
 import type { ModuleEnv } from './module.ts';
 import type { UserRow } from './model.ts';
 import { compact, notificationsInsert, type NotificationItem } from './notify.ts';
+import { msg } from './i18n.ts';
 
 const accountFiles = async (env: ModuleEnv, userId: number): Promise<string[]> =>
   (await Promise.all(env.modules.list.map((m) => m.account?.files?.(env, userId) ?? []))).flat();
@@ -77,11 +78,11 @@ export function accountRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const body = (await readJson(ctx.req)) as Partial<DeleteAccountRequest>;
     if (typeof body.username !== 'string' || normalizeUsername(body.username) !== normalizeUsername(user.username)) {
-      throw new HttpError(400, 'name_mismatch', 'Escribe o teu nome de usuario para confirmalo.', 'username');
+      throw new HttpError(400, 'name_mismatch', msg('Escribe o teu nome de usuario para confirmalo.'), 'username');
     }
     const { db } = ctx;
     if (ctx.isAdmin && !await first(db, 'SELECT 1 FROM users WHERE id != ? AND is_admin = 1 AND disabled_at IS NULL', user.id)) {
-      throw new HttpError(409, 'last_admin', 'Es o único administrador: nomea outro antes de eliminar a túa conta.');
+      throw new HttpError(409, 'last_admin', msg('Es o único administrador: nomea outro antes de eliminar a túa conta.'));
     }
     const files = [avatarKey(user.id), ...await accountFiles(ctx, user.id)];
     const { writes, notices } = await closeAccounts(ctx, [user.id], user);

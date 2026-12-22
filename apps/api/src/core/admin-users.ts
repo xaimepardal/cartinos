@@ -8,6 +8,7 @@ import { toPasskey, type PasskeyRow } from './passkeys.ts';
 import { adminUser, userNotFound } from './admin.ts';
 import { adminInvitationsOf } from './invitations.ts';
 import { notificationPage } from './notifications.ts';
+import { msg } from './i18n.ts';
 
 /** Lo que el admin borra de un usuario por su id. Las sesiones no tienen id propio: se usa el rowid. */
 const ITEMS = {
@@ -65,7 +66,7 @@ export function adminUserRoutes(router: Router<Ctx>): void {
     router.add('DELETE', `/api/admin/users/:id/${path}/:itemId`, async (ctx, { id, itemId }) => {
       requireAdmin(ctx);
       const { changes } = await run(ctx.db, `DELETE FROM ${table} WHERE ${key} = ? AND user_id = ?`, itemId!, id!);
-      if (changes === 0) throw notFound('Xa non existe.');
+      if (changes === 0) throw notFound(msg('Xa non existe.'));
       return { status: 204 };
     });
   }

@@ -7,6 +7,7 @@ import { base64url, fromBase64, randomToken, sha256 } from './crypto.ts';
 import { all, first, run, toBytes } from './d1.ts';
 import { HttpError, isUniqueViolation, notFound, readJson, type Router } from './http.ts';
 import { toUserPublic, type UserRow } from './model.ts';
+import { msg } from './i18n.ts';
 
 export const CHALLENGE_TTL_MS = 5 * 60_000;
 
@@ -16,8 +17,8 @@ const RS256 = -257;
 const EC = { name: 'ECDSA', namedCurve: 'P-256' };
 const RSA = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
 
-const invalid = () => new HttpError(400, 'invalid_passkey', 'Passkey non válida.');
-const rejected = () => new HttpError(401, 'passkey_rejected', 'Non se puido entrar con esa passkey.');
+const invalid = () => new HttpError(400, 'invalid_passkey', msg('Passkey non válida.'));
+const rejected = () => new HttpError(401, 'passkey_rejected', msg('Non se puido entrar con esa passkey.'));
 
 const importKey = (alg: number, spki: Bytes): Promise<CryptoKey> =>
   crypto.subtle.importKey('spki', spki, alg === ES256 ? EC : RSA, false, ['verify']);
@@ -116,17 +117,17 @@ export function passkeyRoutes(router: Router<Ctx>): void {
          SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE (SELECT count(*) FROM passkeys WHERE user_id = ?1) < ?7 RETURNING ${COLS}`,
         user.id, credentialId, publicKey, alg, name, ctx.now().toISOString(), MAX_PASSKEYS);
     } catch (err) {
-      if (isUniqueViolation(err)) throw new HttpError(409, 'passkey_exists', 'Esa passkey xa está gardada.');
+      if (isUniqueViolation(err)) throw new HttpError(409, 'passkey_exists', msg('Esa passkey xa está gardada.'));
       throw err;
     }
-    if (!row) throw new HttpError(409, 'too_many_passkeys', `Podes ter como moito ${MAX_PASSKEYS} passkeys.`);
+    if (!row) throw new HttpError(409, 'too_many_passkeys', msg('Podes ter como moito {n} passkeys.', { n: MAX_PASSKEYS }));
     return { status: 201, json: toPasskey(row) };
   });
 
   router.add('DELETE', '/api/me/passkeys/:id', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const { changes } = await run(ctx.db, 'DELETE FROM passkeys WHERE id = ? AND user_id = ?', id!, user.id);
-    if (changes === 0) throw notFound('Passkey non atopada.');
+    if (changes === 0) throw notFound(msg('Passkey non atopada.'));
     return { status: 204 };
   });
 
@@ -148,7 +149,7 @@ export function passkeyRoutes(router: Router<Ctx>): void {
     const row = await first<UserRow & { passkey_id: number; public_key: unknown; alg: number; disabled_at: string | null }>(ctx.db,
       `SELECT u.id, u.username, u.avatar_updated_at, u.disabled_at, p.id AS passkey_id, p.public_key, p.alg
        FROM passkeys p JOIN users u ON u.id = p.user_id WHERE p.credential_id = ?`, body.credentialId);
-    if (!row) throw new HttpError(401, 'unknown_passkey', 'Esa passkey xa non está na túa conta. Entra co email.');
+    if (!row) throw new HttpError(401, 'unknown_passkey', msg('Esa passkey xa non está na túa conta. Entra co email.'));
     const signed = new Uint8Array(authData.length + 32);
     signed.set(authData);
     signed.set(new Uint8Array(await crypto.subtle.digest('SHA-256', clientData)), authData.length);

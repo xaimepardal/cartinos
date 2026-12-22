@@ -2,8 +2,7 @@
 // El propietario ve lo que le debe cada uno (es su cobro) y el admin lo ve todo (regla 19).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatCents } from '@colegas/shared';
-import { startTestApp, type Client } from './test-helpers.ts';
+import { eur, startTestApp, type Client } from './test-helpers.ts';
 
 /** Busca en una respuesta cualquier objeto con importes ligado a `username`. */
 function debtsOf(body: unknown, username: string): string[] {
@@ -74,7 +73,7 @@ test('los avisos de cargos atrasados, correcciones y precios solo llegan al prop
   assert.ok(!juan.some((n) => n.kind === 'charges_added' || n.kind === 'charge_changed'));
   assert.ok(!JSON.stringify(juan).includes('andrea'));
   // Su aviso de precio solo habla de su parte.
-  assert.deepEqual(juan.filter((n) => n.kind === 'price_changed').map((n) => n.body), [`Dende xaneiro de 2027 custa ${formatCents(1600)} ao mes. A túa parte: ${formatCents(400)} (antes ${formatCents(300)}).`]);
+  assert.deepEqual(juan.filter((n) => n.kind === 'price_changed').map((n) => n.body), [`Dende xaneiro de 2027 custa ${eur(1600)} ao mes. A túa parte: ${eur(400)} (antes ${eur(300)}).`]);
   assert.deepEqual((await a.get('/api/notifications')).json.notifications.map((n: { kind: string }) => n.kind).slice(0, 3),
     ['price_changed', 'charge_changed', 'charges_added']);
   assert.equal((await j.get(`/api/shares/${share.id}/charges`)).status, 405);

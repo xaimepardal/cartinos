@@ -18,6 +18,8 @@ import { deliverPending, PUSH_TIMEOUT_MS, vapidLoader } from './core/push.ts';
 import type { FetchFn } from './core/webpush.ts';
 import type { AppEnv, Ctx } from './core/context.ts';
 import type { AppModule, ModuleEnv } from './core/module.ts';
+import { langOfHeader } from '@colegas/shared';
+import { msg } from './core/i18n.ts';
 import { createRegistry, MODULES } from './modules.ts';
 
 export type AppOptions = {
@@ -65,19 +67,19 @@ function assetLinks(env: AppEnv): Response {
 function checkCsrf(req: Request, url: URL, accept: readonly string[]): void {
   if (!MUTATING.has(req.method)) return;
   // I1: los navegadores modernos marcan las peticiones entre sitios aunque no manden Origin.
-  if (req.headers.get('sec-fetch-site') === 'cross-site') throw new HttpError(403, 'bad_origin', 'Orixe non permitida.');
+  if (req.headers.get('sec-fetch-site') === 'cross-site') throw new HttpError(403, 'bad_origin', msg('Orixe non permitida.'));
   const origin = req.headers.get('origin');
-  if (origin !== null && origin !== url.origin) throw new HttpError(403, 'bad_origin', 'Orixe non permitida.');
+  if (origin !== null && origin !== url.origin) throw new HttpError(403, 'bad_origin', msg('Orixe non permitida.'));
   // DELETE no lleva cuerpo y un DELETE entre orígenes siempre requiere preflight CORS.
   if (req.method === 'DELETE') return;
-  if (!accept.includes(mediaType(req))) throw new HttpError(415, 'unsupported_media_type', `Agardábase Content-Type ${accept.join(', ')}.`);
+  if (!accept.includes(mediaType(req))) throw new HttpError(415, 'unsupported_media_type', msg('Agardábase Content-Type {types}.', { types: accept.join(', ') }));
 }
 
 /** Regla 37: sen aceptar as condicións vixentes só se pode ler, saír e eliminar a conta. */
 function checkTerms(ctx: Ctx): void {
   if (!ctx.user || ctx.termsAccepted || !MUTATING.has(ctx.req.method)) return;
   if (/^\/api\/(auth|push)\/|^\/api\/me\/(terms|delete)$/.test(ctx.url.pathname)) return;
-  throw new HttpError(403, 'terms_required', 'Antes tes que aceptar as condicións de uso.');
+  throw new HttpError(403, 'terms_required', msg('Antes tes que aceptar as condicións de uso.'));
 }
 
 export function createApp(opts: AppOptions = {}) {
@@ -103,7 +105,7 @@ export function createApp(opts: AppOptions = {}) {
       } catch (err) {
         // I4: el detalle va al log, no a la respuesta.
         console.error('configuración:', (err as Error).message);
-        throw new HttpError(500, 'misconfigured', 'Erro de configuración do servidor.');
+        throw new HttpError(500, 'misconfigured', msg('Erro de configuración do servidor.'));
       }
       cachedKeys = { secret: secret!, keys: deriveKeys(raw) };
     }
@@ -118,17 +120,18 @@ export function createApp(opts: AppOptions = {}) {
       if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
       let reply: Reply;
       let renewCookie: string | null = null;
+      let lang = langOfHeader(request.headers.get('accept-language'));
       try {
         const match = router.match(request.method, url.pathname);
-        if (!match) throw new HttpError(404, 'not_found', 'Ruta non atopada.');
+        if (!match) throw new HttpError(404, 'not_found', msg('Ruta non atopada.'));
         checkCsrf(request, url, match.accept);
         const ctx: Ctx = {
-          db: env.DB, modules, keys: await keysFor(env.COLEGAS_SECRET), now, limiter, req: request, url, user: null, isAdmin: false, hasEmail: false, termsAccepted: false, sessionHash: null, renewCookie: null,
+          db: env.DB, modules, keys: await keysFor(env.COLEGAS_SECRET), now, limiter, req: request, url, user: null, isAdmin: false, hasEmail: false, termsAccepted: false, sessionHash: null, renewCookie: null, lang,
           pushPending: false, vapid: () => loadVapid(env), backups: env.BACKUPS ?? null, files: env.FILES ?? null,
           sendMail: mailer(env, mailFetch),
         };
         Object.assign(ctx, await loadSession(env.DB, now(), request));
-        renewCookie = ctx.renewCookie;
+        ({ renewCookie, lang } = ctx);
         checkTerms(ctx);
         reply = await match.handler(ctx, match.params);
         // Los avisos ya están en el historial; el push sale después de responder (y si falla, lo reintenta el cron).
@@ -141,7 +144,7 @@ export function createApp(opts: AppOptions = {}) {
           })().catch((err) => console.error('push:', err)));
         }
       } catch (err) {
-        reply = errorReply(err);
+        reply = errorReply(err, lang);
       }
       reply.headers = { 'cache-control': 'no-store', ...(renewCookie ? { 'set-cookie': renewCookie } : {}), ...reply.headers, ...API_SECURITY_HEADERS };
       return toResponse(request.method, reply);

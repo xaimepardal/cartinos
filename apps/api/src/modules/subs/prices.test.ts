@@ -1,9 +1,9 @@
 // Regla 25: historial de precios por tramos.
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatCents as eur, type AppNotification } from '@colegas/shared';
+import { type AppNotification } from '@colegas/shared';
 import { type ProductDetail, type ShareDetail } from '@colegas/shared/subs';
-import { startTestApp, type Client, type TestEnv } from '../../test-helpers.ts';
+import { eur, startTestApp, type Client, type TestEnv } from '../../test-helpers.ts';
 
 let env: TestEnv;
 let xaime: Client, andrea: Client, juan: Client;

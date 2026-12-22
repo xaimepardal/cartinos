@@ -8,12 +8,13 @@ import { HttpError, notFound, type Router } from './http.ts';
 import type { InvitationRow, InvitationTarget, Registry } from './module.ts';
 import { toUserPublic, USER_COLS, type UserRow } from './model.ts';
 import { compact, notificationsInsert } from './notify.ts';
+import { msg } from './i18n.ts';
 
 export const INVITATIONS_URL = '/notificaciones';
 
 /** O mesmo erro se non existe, está desactivado ou non quere invitacións: non se revela cal. */
 export const notInvitable = (field: string) =>
-  new HttpError(400, 'unknown_user', 'Non hai ninguén con ese nome ou non admite invitacións.', field);
+  new HttpError(400, 'unknown_user', msg('Non hai ninguén con ese nome ou non admite invitacións.'), field);
 
 /** `users.id` e `me` están bloqueados, en calquera dos dous sentidos (regla 37). */
 export const blockedSql = (me: string) =>
@@ -70,7 +71,7 @@ export async function adminInvitationsOf(ctx: Ctx, userId: number): Promise<Admi
   return list.map((l) => ({ ...toInvitation(l, ctx.now()), to: toUserPublic(l.to), createdAt: l.row.created_at }));
 }
 
-const invitationNotFound = () => notFound('Esta invitación xa non está dispoñible.');
+const invitationNotFound = () => notFound(msg('Esta invitación xa non está dispoñible.'));
 
 /** Aviso a quen invitou, só se a invitación segue aí ao executarse o batch. */
 function answerNotice(ctx: Ctx, { inv, target, info }: Loaded, accepted: boolean): Stmt | null {
@@ -78,7 +79,9 @@ function answerNotice(ctx: Ctx, { inv, target, info }: Loaded, accepted: boolean
   const user = ctx.user!;
   return notificationsInsert(ctx, user.id, [{
     userId: inv.invitedBy, kind: accepted ? 'invitation_accepted' : 'invitation_rejected', url: target.url(inv.targetId),
-    title: `${user.username} ${accepted ? 'aceptou' : 'rexeitou'} a invitación a ${info.name}`, body: target.answer(accepted),
+    title: accepted ? msg('{user} aceptou a invitación a {name}', { user: user.username, name: info.name })
+      : msg('{user} rexeitou a invitación a {name}', { user: user.username, name: info.name }),
+    body: target.answer(accepted),
   }], { where: 'EXISTS (SELECT 1 FROM invitations WHERE id = ?3)', params: [inv.id] });
 }
 

@@ -5,10 +5,11 @@ import type { AppModule } from '../../core/module.ts';
 import { ticketKey } from './files.ts';
 import { POT, potUrl } from './group.ts';
 import { HOLDER, potRoutes, potsOf, releaseCharges, ticketKeys } from './routes.ts';
+import { msg } from './i18n.ts';
 
 export const pots: AppModule = {
   id: HOLDER,
-  name: 'Botes',
+  name: msg('Botes'),
   routes: potRoutes,
   // Os tickets están en R2 e non van na copia.
   tables: [
@@ -21,7 +22,7 @@ export const pots: AppModule = {
     },
     { name: 'pot_splits', cols: ['expense_id', 'user_id', 'amount_cents'], order: 'expense_id, user_id', since: '0012' },
   ],
-  invitations: { pot: groupInvitation(POT, (accepted) => (accepted ? 'Xa participa.' : 'Non se engadiu.')) },
+  invitations: { pot: groupInvitation(POT, (accepted) => (accepted ? msg('Xa participa.') : msg('Non se engadiu.'))) },
   related: (a, b) => sharedGroupSql(POT, a, b),
   reports: {
     pot: {

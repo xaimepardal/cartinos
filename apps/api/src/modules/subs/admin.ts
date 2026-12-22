@@ -6,6 +6,7 @@ import { stmt } from '../../core/d1.ts';
 import { HttpError, type Router } from '../../core/http.ts';
 import { toUserPublic } from '../../core/model.ts';
 import { readSync, syncWrites, toCharge, type ChargeViewRow } from './ledger.ts';
+import { msg } from './i18n.ts';
 
 const CHARGES_PAGE = 50;
 
@@ -20,7 +21,7 @@ export function adminChargeRoutes(router: Router<Ctx>): void {
     const { db } = ctx;
     const params = ctx.url.searchParams;
     const offset = params.get('offset') ?? '0';
-    if (!/^\d{1,6}$/.test(offset)) throw new HttpError(400, 'invalid_offset', 'Parámetro offset non válido.', 'offset');
+    if (!/^\d{1,6}$/.test(offset)) throw new HttpError(400, 'invalid_offset', msg('Parámetro offset non válido.'), 'offset');
     await requireTarget(ctx, id!);
     const now = ctx.now();
     const results = await db.batch([

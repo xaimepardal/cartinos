@@ -1,7 +1,7 @@
 // Regla 32: quedadas. Só os membros (e o admin da app, que pode todo) ven un calendario; 404 para o resto. Os admins do
 // calendario xestionan membros, nome e propostas alleas. As marcas e os votos son do propio usuario; só o admin da app
 // corrixe os doutro. Só se avisa ao propoñer unha quedada.
-import { addDays, isDay, isPeriod, periodOf, todayOf } from '@colegas/shared';
+import { type Text, dayText, addDays, isDay, isPeriod, periodOf, todayOf } from '@colegas/shared';
 import {
   MAX_DAYS_AHEAD,
   MAX_MARK_DAYS,
@@ -20,9 +20,10 @@ import { toUserPublic, type UserRow } from '../../core/model.ts';
 import { compact, notificationsInsert } from '../../core/notify.ts';
 import { deleteGroup, inviteToGroup, parseName, pendingStatement, toPending } from '../../core/groups.ts';
 import { CALENDAR, calendarUrl } from './group.ts';
+import { msg } from './i18n.ts';
 
-const calendarNotFound = () => notFound('Calendario non atopado.');
-const bad = (code: string, message: string, field: string) => new HttpError(400, code, message, field);
+const calendarNotFound = () => notFound(msg('Calendario non atopado.'));
+const bad = (code: string, message: Text, field: string) => new HttpError(400, code, message, field);
 
 type Membership = { name: string; is_admin: number };
 type MeetupRow = { id: number; day: string; title: string; proposed_by: number; yes: string; no: string };
@@ -56,15 +57,15 @@ async function access(ctx: Ctx, calendarId: number, userId: number): Promise<Mem
 async function subject(ctx: Ctx, calendarId: number, userId: unknown): Promise<number> {
   const me = ctx.user!.id;
   const id = userId === undefined ? me : userId;
-  if (!Number.isSafeInteger(id)) throw bad('invalid_user', 'Usuario non válido.', 'userId');
-  if (id !== me && !ctx.isAdmin) throw forbidden('Só podes cambiar os teus días e votos.');
+  if (!Number.isSafeInteger(id)) throw bad('invalid_user', msg('Usuario non válido.'), 'userId');
+  if (id !== me && !ctx.isAdmin) throw forbidden(msg('Só podes cambiar os teus días e votos.'));
   await membership(ctx, calendarId, id as number);
   return id as number;
 }
 
 async function requireCalendarAdmin(ctx: Ctx, calendarId: number, userId: number): Promise<Membership> {
   const m = await access(ctx, calendarId, userId);
-  if (!m.is_admin) throw forbidden('Só os administradores do calendario poden facelo.');
+  if (!m.is_admin) throw forbidden(msg('Só os administradores do calendario poden facelo.'));
   return m;
 }
 
@@ -72,7 +73,7 @@ async function requireCalendarAdmin(ctx: Ctx, calendarId: number, userId: number
 function parseFutureDay(ctx: Ctx, v: unknown, field: string): string {
   const today = todayOf(ctx.now());
   if (!isDay(v) || v < today || v > addDays(today, MAX_DAYS_AHEAD)) {
-    throw bad('invalid_day', 'Día non válido: dende hoxe e ata dous anos.', field);
+    throw bad('invalid_day', msg('Día non válido: dende hoxe e ata dous anos.'), field);
   }
   return v;
 }
@@ -106,7 +107,7 @@ async function detail(ctx: Ctx, id: number, userId: number, month = periodOf(ctx
 
 async function loadMeetup(ctx: Ctx, calendarId: number, meetupId: number): Promise<Meetup> {
   const row = await first<MeetupRow>(ctx.db, `${MEETUP_SQL} WHERE m.id = ? AND m.calendar_id = ?`, meetupId, calendarId);
-  if (!row) throw notFound('Quedada non atopada.');
+  if (!row) throw notFound(msg('Quedada non atopada.'));
   return toMeetup(row);
 }
 
@@ -145,7 +146,7 @@ export function calendarRoutes(router: Router<Ctx>): void {
   router.add('GET', '/api/calendars/:id', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const month = ctx.url.searchParams.get('month');
-    if (month !== null && (!isPeriod(month) || month < '2000-01' || month > '2100-12')) throw bad('invalid_month', 'Mes non válido.', 'month');
+    if (month !== null && (!isPeriod(month) || month < '2000-01' || month > '2100-12')) throw bad('invalid_month', msg('Mes non válido.'), 'month');
     return { json: await detail(ctx, id!, user.id, month ?? undefined) };
   });
 
@@ -175,7 +176,7 @@ export function calendarRoutes(router: Router<Ctx>): void {
   router.add('PATCH', '/api/calendars/:id/members/:userId', async (ctx, { id, userId }) => {
     const user = requireUser(ctx);
     const body = await readJson(ctx.req);
-    if (typeof body.isAdmin !== 'boolean') throw bad('invalid_admin', 'isAdmin debe ser true ou false.', 'isAdmin');
+    if (typeof body.isAdmin !== 'boolean') throw bad('invalid_admin', msg('isAdmin debe ser true ou false.'), 'isAdmin');
     await requireCalendarAdmin(ctx, id!, user.id);
     // Sempre queda polo menos un admin (a condición vai na mesma sentenza).
     const r = await stmt(ctx.db,
@@ -184,8 +185,8 @@ export function calendarRoutes(router: Router<Ctx>): void {
       id!, userId!, Number(body.isAdmin)).run();
     if (r.meta.changes === 0) {
       const exists = await first(ctx.db, 'SELECT 1 FROM calendar_members WHERE calendar_id = ? AND user_id = ?', id!, userId!);
-      if (!exists) throw notFound('Non é membro do calendario.');
-      throw new HttpError(409, 'last_admin', 'Ten que quedar polo menos un administrador.');
+      if (!exists) throw notFound(msg('Non é membro do calendario.'));
+      throw new HttpError(409, 'last_admin', msg('Ten que quedar polo menos un administrador.'));
     }
     return { json: await detail(ctx, id!, user.id) };
   });
@@ -196,7 +197,7 @@ export function calendarRoutes(router: Router<Ctx>): void {
     if (self) await membership(ctx, id!, user.id);
     else await requireCalendarAdmin(ctx, id!, user.id);
     const target = await first<{ is_admin: number }>(ctx.db, 'SELECT is_admin FROM calendar_members WHERE calendar_id = ? AND user_id = ?', id!, userId!);
-    if (!target) throw notFound('Non é membro do calendario.');
+    if (!target) throw notFound(msg('Non é membro do calendario.'));
     const counts = (await adminCount(ctx, id!))!;
     const { db } = ctx;
     // Se sae o último membro, o calendario desaparece.
@@ -204,7 +205,7 @@ export function calendarRoutes(router: Router<Ctx>): void {
       await db.batch(deleteGroup(db, CALENDAR, id!));
       return { status: 204 };
     }
-    if (target.is_admin && counts.n === 1) throw new HttpError(409, 'last_admin', 'Ten que quedar polo menos un administrador: nomea outro antes.');
+    if (target.is_admin && counts.n === 1) throw new HttpError(409, 'last_admin', msg('Ten que quedar polo menos un administrador: nomea outro antes.'));
     await db.batch([
       stmt(db, 'DELETE FROM meetup_votes WHERE user_id = ? AND meetup_id IN (SELECT id FROM meetups WHERE calendar_id = ?)', userId!, id!),
       stmt(db, 'DELETE FROM calendar_members WHERE calendar_id = ? AND user_id = ?', id!, userId!),
@@ -216,9 +217,9 @@ export function calendarRoutes(router: Router<Ctx>): void {
     requireUser(ctx);
     const body = await readJson(ctx.req);
     const status = body.status;
-    if (status !== null && status !== 'free' && status !== 'busy') throw bad('invalid_status', 'Estado non válido.', 'status');
+    if (status !== null && status !== 'free' && status !== 'busy') throw bad('invalid_status', msg('Estado non válido.'), 'status');
     if (!Array.isArray(body.days) || body.days.length < 1 || body.days.length > MAX_MARK_DAYS) {
-      throw bad('invalid_days', `De 1 a ${MAX_MARK_DAYS} días.`, 'days');
+      throw bad('invalid_days', msg('De 1 a {n} días.', { n: MAX_MARK_DAYS }), 'days');
     }
     const days = [...new Set(body.days.map((d, i) => parseFutureDay(ctx, d, `days[${i}]`)))];
     const target = await subject(ctx, id!, body.userId);
@@ -237,20 +238,20 @@ export function calendarRoutes(router: Router<Ctx>): void {
     const body = await readJson(ctx.req);
     const day = parseFutureDay(ctx, body.day, 'day');
     const title = body.title === undefined || body.title === null ? '' : typeof body.title === 'string' ? body.title.trim() : null;
-    if (title === null || title.length > MAX_MEETUP_TITLE) throw bad('invalid_title', `Título de como moito ${MAX_MEETUP_TITLE} caracteres.`, 'title');
+    if (title === null || title.length > MAX_MEETUP_TITLE) throw bad('invalid_title', msg('Título de como moito {n} caracteres.', { n: MAX_MEETUP_TITLE }), 'title');
     const cal = await membership(ctx, id!, user.id);
     // Regla 37: a quen bloqueou a quen propón non se lle avisa.
     const members = await all<{ user_id: number }>(ctx.db, 'SELECT user_id FROM calendar_members WHERE calendar_id = ? AND user_id NOT IN (SELECT blocker_id FROM blocks WHERE blocked_id = ?)', id!, user.id);
     const { db } = ctx;
-    const finalTitle = title || 'Quedada';
+    const finalTitle = title || msg('Quedada')(ctx.lang);
     const [ins] = await db.batch(compact([
       stmt(db, `INSERT INTO meetups (calendar_id, day, title, proposed_by, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id`,
         id!, day, finalTitle, user.id, ctx.now().toISOString()),
       // Quen propón vai a Si.
       stmt(db, "INSERT INTO meetup_votes (meetup_id, user_id, answer) VALUES ((SELECT max(id) FROM meetups), ?, 'yes')", user.id),
       notificationsInsert(ctx, user.id, members.map((m) => ({
-        userId: m.user_id, kind: 'meetup_proposed', title: `Quedada proposta en «${cal.name}»`,
-        body: `${user.username} propón «${finalTitle}» o ${day.split('-').reverse().join('/')}. Vas?`, url: calendarUrl(id!),
+        userId: m.user_id, kind: 'meetup_proposed', title: msg('Quedada proposta en «{name}»', { name: cal.name }),
+        body: msg('{user} propón «{title}» o {day}. Vas?', { user: user.username, title: finalTitle, day: dayText(day) }), url: calendarUrl(id!),
       }))),
     ]));
     return { status: 201, json: await loadMeetup(ctx, id!, (ins!.results[0] as { id: number }).id) };
@@ -260,7 +261,7 @@ export function calendarRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const m = await access(ctx, id!, user.id);
     const meetup = await loadMeetup(ctx, id!, meetupId!);
-    if (!m.is_admin && meetup.proposedBy !== user.id) throw forbidden('Só quen a propuxo ou un administrador pode borrala.');
+    if (!m.is_admin && meetup.proposedBy !== user.id) throw forbidden(msg('Só quen a propuxo ou un administrador pode borrala.'));
     await stmt(ctx.db, 'DELETE FROM meetups WHERE id = ?', meetupId!).run();
     return { status: 204 };
   });
@@ -268,7 +269,7 @@ export function calendarRoutes(router: Router<Ctx>): void {
   router.add('PUT', '/api/calendars/:id/meetups/:meetupId/vote', async (ctx, { id, meetupId }) => {
     requireUser(ctx);
     const { answer, userId } = await readJson(ctx.req);
-    if (answer !== null && answer !== 'yes' && answer !== 'no') throw bad('invalid_answer', 'Resposta non válida.', 'answer');
+    if (answer !== null && answer !== 'yes' && answer !== 'no') throw bad('invalid_answer', msg('Resposta non válida.'), 'answer');
     const target = await subject(ctx, id!, userId);
     await loadMeetup(ctx, id!, meetupId!);
     await (answer === null

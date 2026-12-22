@@ -1,6 +1,7 @@
 // VPN WireGuard (regla 29): por persona y suscripción, un .conf de cliente y notas y enlaces, todo cifrado en reposo.
 // Los escriben los administradores de la suscripción (regla 36; el admin de la app, si no lo es, no). El .conf solo lo
 // lee su usuario: no hay ruta para que un administrador lea el de otro. Nunca se registra el contenido en logs.
+import { sentences } from '@colegas/shared';
 import { safeHttpsUrl, sanitizeVpnFileName, validateVpnConfig, validateVpnExtras, type MyVpnResponse, type VpnLink } from '@colegas/shared/subs';
 import { requireUser, type Ctx } from '../../core/context.ts';
 import { first, stmt, toBytes, type Stmt } from '../../core/d1.ts';
@@ -10,6 +11,7 @@ import { findVisibleProduct, isProductAdmin, type LoadedProduct } from './ledger
 import type { UserRow } from '../../core/model.ts';
 import { compact, notificationsInsert } from '../../core/notify.ts';
 import { vpnUrl } from './urls.ts';
+import { msg } from './i18n.ts';
 
 type VpnRow = { file_name: string | null; size_bytes: number | null; config_updated_at: string | null; extras_enc: unknown };
 type Extras = { notes: string; links: VpnLink[] };
@@ -54,7 +56,7 @@ const isMember = async (ctx: Ctx, productId: number, userId: number): Promise<bo
 /** Suscripción de la que quien llama es miembro; 404 si no. */
 async function requireMember(ctx: Ctx, productId: number): Promise<UserRow> {
   const user = requireUser(ctx);
-  if (!(await isMember(ctx, productId, user.id))) throw notFound('Produto non atopado.');
+  if (!(await isMember(ctx, productId, user.id))) throw notFound(msg('Produto non atopado.'));
   return user;
 }
 
@@ -64,10 +66,10 @@ type Target = { actor: UserRow; product: LoadedProduct; row: VpnRow | null };
 async function requireTarget(ctx: Ctx, productId: number, userId: number, write: boolean): Promise<Target> {
   const actor = requireUser(ctx);
   const product = await findVisibleProduct(ctx.db, productId, actor.id, ctx.isAdmin);
-  if (!product) throw notFound('Produto non atopado.');
-  if (!isProductAdmin(product, actor.id)) throw forbidden('Só os administradores da subscrición xestionan a VPN.');
-  if (write && product.archived_at !== null) throw new HttpError(409, 'archived', 'O produto está arquivado.');
-  if (!(await isMember(ctx, productId, userId))) throw notFound('Esa persoa non participa na subscrición.');
+  if (!product) throw notFound(msg('Produto non atopado.'));
+  if (!isProductAdmin(product, actor.id)) throw forbidden(msg('Só os administradores da subscrición xestionan a VPN.'));
+  if (write && product.archived_at !== null) throw new HttpError(409, 'archived', msg('O produto está arquivado.'));
+  if (!(await isMember(ctx, productId, userId))) throw notFound(msg('Esa persoa non participa na subscrición.'));
   return { actor, product, row: await selectVpn(ctx, productId, userId).first<VpnRow>() };
 }
 
@@ -88,7 +90,7 @@ export function vpnRoutes(router: Router<Ctx>): void {
     const row = await first<{ file_name: string; config_enc: unknown }>(
       ctx.db, 'SELECT file_name, config_enc FROM product_vpns WHERE product_id = ? AND user_id = ? AND config_enc IS NOT NULL', id!, user.id,
     );
-    if (!row) throw notFound('Aínda non tes VPN configurada.');
+    if (!row) throw notFound(msg('Aínda non tes VPN configurada.'));
     const config = await decryptText(ctx.keys.vpn, toBytes(row.config_enc));
     return {
       body: te.encode(config),
@@ -119,8 +121,12 @@ export function vpnRoutes(router: Router<Ctx>): void {
     const notice = notificationsInsert(ctx, actor.id, [{
       userId: userId!,
       kind: 'vpn_updated',
-      title: `Actualizouse a túa VPN de ${product.name}`,
-      body: `${actor.username} ${had ? 'substituíu' : 'subiu'} a túa configuración WireGuard (${fileName}). Descárgaa ou escanea o QR na subscrición.`,
+      title: msg('Actualizouse a túa VPN de {name}', { name: product.name }),
+      body: sentences(
+        had ? msg('{user} substituíu a túa configuración WireGuard ({fileName}).', { user: actor.username, fileName })
+          : msg('{user} subiu a túa configuración WireGuard ({fileName}).', { user: actor.username, fileName }),
+        msg('Descárgaa ou escanea o QR na subscrición.'),
+      ),
       url: vpnUrl(id!),
     }], { where: MEMBER_NOTICE, params: [id!, userId!] });
     const results = await ctx.db.batch(compact([
@@ -145,8 +151,8 @@ export function vpnRoutes(router: Router<Ctx>): void {
     const notice = notificationsInsert(ctx, actor.id, [{
       userId: userId!,
       kind: 'vpn_removed',
-      title: `Eliminouse a túa VPN de ${product.name}`,
-      body: `${actor.username} eliminou a túa configuración WireGuard.`,
+      title: msg('Eliminouse a túa VPN de {name}', { name: product.name }),
+      body: msg('{user} eliminou a túa configuración WireGuard.', { user: actor.username }),
       url: vpnUrl(id!),
     }], { where: 'EXISTS (SELECT 1 FROM product_vpns WHERE product_id = ?3 AND user_id = ?4 AND config_enc IS NOT NULL)', params: [id!, userId!] });
     const results = await ctx.db.batch(compact([
@@ -156,7 +162,7 @@ export function vpnRoutes(router: Router<Ctx>): void {
       stmt(ctx.db, `UPDATE product_vpns SET file_name = NULL, config_enc = NULL, size_bytes = NULL, config_updated_at = NULL, updated_at = ?3, updated_by = ?4
                     WHERE product_id = ?1 AND user_id = ?2 AND config_enc IS NOT NULL`, id!, userId!, now, actor.id),
     ]));
-    if (results.at(-1)!.meta.changes + results.at(-2)!.meta.changes === 0) throw notFound('Esta persoa non ten VPN.');
+    if (results.at(-1)!.meta.changes + results.at(-2)!.meta.changes === 0) throw notFound(msg('Esta persoa non ten VPN.'));
     return { status: 204 };
   });
 
@@ -172,12 +178,12 @@ export function vpnRoutes(router: Router<Ctx>): void {
     const now = ctx.now().toISOString();
     const notesChanged = old.notes !== next.notes;
     const linksChanged = JSON.stringify(old.links) !== JSON.stringify(next.links);
-    const what = notesChanged && linksChanged ? 'as notas e ligazóns' : notesChanged ? 'as notas' : 'as ligazóns';
+    const what = notesChanged && linksChanged ? msg('as notas e ligazóns') : notesChanged ? msg('as notas') : msg('as ligazóns');
     const notice = notificationsInsert(ctx, actor.id, [{
       userId: userId!,
       kind: 'vpn_updated',
-      title: `Cambiaron ${what} da túa VPN de ${product.name}`,
-      body: `${actor.username} cambiou ${what}. Consúltaas na subscrición.`,
+      title: msg('Cambiaron {what} da túa VPN de {name}', { what, name: product.name }),
+      body: msg('{user} cambiou {what}. Consúltaas na subscrición.', { user: actor.username, what }),
       url: vpnUrl(id!),
     }], { where: MEMBER_NOTICE, params: [id!, userId!] });
     const writes: Stmt[] = sameExtras(next, EMPTY)

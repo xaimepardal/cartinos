@@ -1,4 +1,4 @@
-import { TERMS_VERSION } from '@colegas/shared';
+import { TERMS_VERSION, formatCents } from '@colegas/shared';
 import { createApp } from './app.ts';
 import { toHex } from './core/crypto.ts';
 import type { AppEnv } from './core/context.ts';
@@ -25,6 +25,9 @@ export type TestEnv = {
   /** Emails enviados, del más antiguo al más reciente. */
   mails: TestMail[];
 };
+
+/** Importe tal como sale en los avisos en gallego, el idioma por defecto de los tests. */
+export const eur = (cents: number): string => formatCents(cents, 'gl');
 
 export type TestMail = { to: string[]; subject: string; text: string; html: string };
 export const codeOf = (m: TestMail): string => /\d{6}/.exec(m.text)![0];

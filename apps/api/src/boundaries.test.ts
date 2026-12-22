@@ -96,7 +96,7 @@ for (const modules of [[], ...MODULES.map((m) => [m])] as AppModule[][]) {
 
 test('el cron de un módulo que falla no impide el de los demás', async () => {
   const ran: string[] = [];
-  const module = (id: string, cron: AppModule['cron']): AppModule => ({ id, name: id, routes() {}, tables: [], cron: cron! });
+  const module = (id: string, cron: AppModule['cron']): AppModule => ({ id, name: () => id, routes() {}, tables: [], cron: cron! });
   const env = startTestApp(undefined, undefined, {
     modules: [module('a', async () => { throw new Error('falla'); }), module('b', async () => { ran.push('b'); return {}; })],
   });

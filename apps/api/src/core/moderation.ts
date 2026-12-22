@@ -2,7 +2,7 @@
 // votos: non descadra as contas de ninguén.
 import {
   isReportReason, MAX_REPORT_DETAILS, MAX_REPORTS_PER_DAY, normalizeUsername, REPORT_REASONS, TERMS_VERSION,
-  type AdminReport, type AdminReportListResponse, type BlockListResponse, type ReportOutcome, type ReportReason, type ReportType,
+  type AdminReport, type AdminReportListResponse, type BlockListResponse, type ReportOutcome, type ReportReason, type ReportType, type Text,
 } from '@colegas/shared';
 import { requireAdmin, requireUser, type Ctx } from './context.ts';
 import { all, first, run, stmt, type Db, type Stmt } from './d1.ts';
@@ -12,8 +12,9 @@ import { toUserPublic, USER_COLS, type UserRow } from './model.ts';
 import type { Registry } from './module.ts';
 import { compact, notificationsInsert } from './notify.ts';
 import { INVITATIONS_URL } from './invitations.ts';
+import { msg } from './i18n.ts';
 
-const REMOVED = 'Contido retirado';
+const reasonText = (reason: ReportReason): Text => (lang) => REPORT_REASONS[reason](lang).toLowerCase();
 
 /** a e b vense nalgún módulo ou hai unha invitación entre eles. */
 const related = (modules: Registry, a: string, b: string) => `(${[
@@ -46,10 +47,10 @@ const toReport = (modules: Registry, r: ReportRow): AdminReport => ({
   url: r.url_id === null ? null : modules.reports[r.type]?.url(r.url_id) ?? null,
 });
 
-const RESULT: Record<ReportOutcome, string> = {
-  dismissed: 'Non atopamos que incumpra as condicións de uso.',
-  removed: 'Retiramos o contido.',
-  actioned: 'Tomamos medidas.',
+const RESULT: Record<ReportOutcome, Text> = {
+  dismissed: msg('Non atopamos que incumpra as condicións de uso.'),
+  removed: msg('Retiramos o contido.'),
+  actioned: msg('Tomamos medidas.'),
 };
 
 export const acceptTerms = (db: Db, userId: number, now: Date): Stmt =>
@@ -59,7 +60,7 @@ export function moderationRoutes(router: Router<Ctx>): void {
   router.add('POST', '/api/me/terms', async (ctx) => {
     const user = requireUser(ctx);
     if ((await readJson(ctx.req)).version !== TERMS_VERSION) {
-      throw new HttpError(409, 'terms_outdated', 'As condicións cambiaron. Recarga a páxina para ver as novas.');
+      throw new HttpError(409, 'terms_outdated', msg('As condicións cambiaron. Recarga a páxina para ver as novas.'));
     }
     await acceptTerms(ctx.db, user.id, ctx.now()).run();
     return { status: 204 };
@@ -82,8 +83,8 @@ export function moderationRoutes(router: Router<Ctx>): void {
     const target = typeof username !== 'string' ? null : await first<UserRow>(db,
       `SELECT ${USER_COLS} FROM users u WHERE username = ?2 AND deleted_at IS NULL AND (hidden = 0 OR ${related(ctx.modules, '?1', 'u.id')})`,
       user.id, normalizeUsername(username));
-    if (!target) throw new HttpError(400, 'unknown_user', 'Non hai ninguén con ese nome.', 'username');
-    if (target.id === user.id) throw new HttpError(400, 'self', 'Non podes bloquearte a ti.', 'username');
+    if (!target) throw new HttpError(400, 'unknown_user', msg('Non hai ninguén con ese nome.'), 'username');
+    if (target.id === user.id) throw new HttpError(400, 'self', msg('Non podes bloquearte a ti.'), 'username');
     await db.batch([
       stmt(db, 'INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING', user.id, target.id, ctx.now().toISOString()),
       stmt(db, 'DELETE FROM invitations WHERE (user_id, invited_by) IN (VALUES (?1, ?2), (?2, ?1))', user.id, target.id),
@@ -104,14 +105,14 @@ export function moderationRoutes(router: Router<Ctx>): void {
     const body = await readJson(ctx.req);
     const type = body.type as ReportType;
     const find = typeof type === 'string' ? findSql(ctx.modules, type) : undefined;
-    if (!find || !Number.isSafeInteger(body.id)) throw new HttpError(400, 'invalid_target', 'Denuncia non válida.');
-    if (!isReportReason(body.reason)) throw new HttpError(400, 'invalid_reason', 'Escolle un motivo.', 'reason');
+    if (!find || !Number.isSafeInteger(body.id)) throw new HttpError(400, 'invalid_target', msg('Denuncia non válida.'));
+    if (!isReportReason(body.reason)) throw new HttpError(400, 'invalid_reason', msg('Escolle un motivo.'), 'reason');
     const details = typeof body.details === 'string' ? body.details.trim() : '';
-    if (details.length > MAX_REPORT_DETAILS) throw new HttpError(400, 'invalid_details', `Como moito ${MAX_REPORT_DETAILS} caracteres.`, 'details');
+    if (details.length > MAX_REPORT_DETAILS) throw new HttpError(400, 'invalid_details', msg('Como moito {n} caracteres.', { n: MAX_REPORT_DETAILS }), 'details');
     const { db } = ctx;
     const target = await first<{ author: number; label: string }>(db, find, user.id, body.id);
     if (!target) throw notFound();
-    if (target.author === user.id) throw new HttpError(400, 'own_content', 'Isto é teu: podes cambialo ou borralo ti.');
+    if (target.author === user.id) throw new HttpError(400, 'own_content', msg('Isto é teu: podes cambialo ou borralo ti.'));
     const now = ctx.now();
     const admins = await all<{ id: number }>(db, 'SELECT id FROM users WHERE is_admin = 1 AND disabled_at IS NULL');
     let inserted;
@@ -122,15 +123,15 @@ export function moderationRoutes(router: Router<Ctx>): void {
           user.id, type, body.id, target.author, target.label, body.reason, details, now.toISOString(),
           new Date(now.getTime() - 24 * 3600_000).toISOString(), MAX_REPORTS_PER_DAY),
         notificationsInsert(ctx, user.id, admins.map((a) => ({
-          userId: a.id, kind: 'report_received', url: '/admin#denuncias', title: 'Nova denuncia',
-          body: `${user.username} denunciou «${target.label}»: ${REPORT_REASONS[body.reason as ReportReason].toLowerCase()}.`,
+          userId: a.id, kind: 'report_received', url: '/admin#denuncias', title: msg('Nova denuncia'),
+          body: msg('{user} denunciou «{label}»: {reason}.', { user: user.username, label: target.label, reason: reasonText(body.reason as ReportReason) }),
         })), { where: 'EXISTS (SELECT 1 FROM reports WHERE reporter_id = ?3 AND created_at = ?4)', params: [user.id, now.toISOString()] }),
       ]));
     } catch (err) {
-      if (isUniqueViolation(err)) throw new HttpError(409, 'already_reported', 'Xa o denunciaches. Avisarémoste cando o revisemos.');
+      if (isUniqueViolation(err)) throw new HttpError(409, 'already_reported', msg('Xa o denunciaches. Avisarémoste cando o revisemos.'));
       throw err;
     }
-    if (inserted!.meta.changes === 0) throw new HttpError(429, 'too_many_reports', 'Enviaches moitas denuncias hoxe. Téntao mañá.');
+    if (inserted!.meta.changes === 0) throw new HttpError(429, 'too_many_reports', msg('Enviaches moitas denuncias hoxe. Téntao mañá.'));
     return { status: 201, json: {} };
   });
 
@@ -143,29 +144,29 @@ export function moderationRoutes(router: Router<Ctx>): void {
   router.add('POST', '/api/admin/reports/:id/resolve', async (ctx, { id }) => {
     const admin = requireAdmin(ctx);
     const { outcome } = await readJson(ctx.req);
-    if (outcome !== 'dismissed' && outcome !== 'removed' && outcome !== 'actioned') throw new HttpError(400, 'invalid_outcome', 'Resultado non válido.', 'outcome');
+    if (outcome !== 'dismissed' && outcome !== 'removed' && outcome !== 'actioned') throw new HttpError(400, 'invalid_outcome', msg('Resultado non válido.'), 'outcome');
     const { db } = ctx;
     const r = await first<ReportRow>(db, `${reportSql(ctx.modules)} WHERE r.id = ?`, id!);
-    if (!r) throw notFound('Denuncia non atopada.');
-    if (r.resolved_at !== null) throw new HttpError(409, 'already_resolved', 'Esta denuncia xa está revisada.');
+    if (!r) throw notFound(msg('Denuncia non atopada.'));
+    if (r.resolved_at !== null) throw new HttpError(409, 'already_resolved', msg('Esta denuncia xa está revisada.'));
     const remove = outcome === 'removed';
     const target = ctx.modules.reports[r.type];
-    if (remove && !target) throw new HttpError(400, 'invalid_outcome', 'Cambia o nome, a foto ou desactiva a conta en Usuarios.', 'outcome');
+    if (remove && !target) throw new HttpError(400, 'invalid_outcome', msg('Cambia o nome, a foto ou desactiva a conta en Usuarios.'), 'outcome');
     // Retirar o contido resolve tamén as demais denuncias sobre el.
     const same = remove
       ? await all<{ id: number; reporter_id: number }>(db, 'SELECT id, reporter_id FROM reports WHERE type = ? AND target_id = ? AND resolved_at IS NULL', r.type, r.target_id)
       : [r];
     await db.batch(compact([
-      remove && stmt(db, target!.remove, REMOVED, r.target_id),
+      remove && stmt(db, target!.remove, msg('Contido retirado')(ctx.lang), r.target_id),
       stmt(db, 'UPDATE reports SET resolved_at = ?, resolved_by = ?, outcome = ? WHERE resolved_at IS NULL AND id IN (SELECT value FROM json_each(?))',
         ctx.now().toISOString(), admin.id, outcome, JSON.stringify(same.map((s) => s.id))),
       notificationsInsert(ctx, admin.id, [
         ...same.map((s) => ({
-          userId: s.reporter_id, kind: 'report_resolved', url: INVITATIONS_URL, title: 'Revisamos a túa denuncia', body: `«${r.label}»: ${RESULT[outcome]}`,
+          userId: s.reporter_id, kind: 'report_resolved', url: INVITATIONS_URL, title: msg('Revisamos a túa denuncia'), body: msg('«{label}»: {result}', { label: r.label, result: RESULT[outcome] }),
         })),
         ...(remove ? [{
-          userId: r.author_id, kind: 'content_removed', url: '/condicions', title: 'Retiramos contido teu',
-          body: `«${r.label}» incumpre as condicións de uso (${REPORT_REASONS[r.reason].toLowerCase()}). Se non estás de acordo, escríbenos: o contacto está nas condicións.`,
+          userId: r.author_id, kind: 'content_removed', url: '/condicions', title: msg('Retiramos contido teu'),
+          body: msg('«{label}» incumpre as condicións de uso ({reason}). Se non estás de acordo, escríbenos: o contacto está nas condicións.', { label: r.label, reason: reasonText(r.reason) }),
         }] : []),
       ]),
     ]));

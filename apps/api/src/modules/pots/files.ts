@@ -1,6 +1,7 @@
 // Tickets dos gastos en R2 (tickets/<expenseId>).
 import { MAX_TICKET_BYTES, type TicketType } from '@colegas/shared/pots';
 import { HttpError, readBody } from '../../core/http.ts';
+import { msg } from './i18n.ts';
 
 export const ticketKey = (expenseId: number) => `tickets/${expenseId}`;
 
@@ -15,8 +16,8 @@ export function sniffTicket(b: Uint8Array): TicketType | null {
 }
 
 export async function readTicket(req: Request): Promise<{ data: Uint8Array; type: TicketType }> {
-  const data = await readBody(req, MAX_TICKET_BYTES, new HttpError(413, 'ticket_too_large', 'O ticket supera os 10 MB.'));
+  const data = await readBody(req, MAX_TICKET_BYTES, new HttpError(413, 'ticket_too_large', msg('O ticket supera os 10 MB.')));
   const type = sniffTicket(data);
-  if (!type) throw new HttpError(400, 'invalid_ticket', 'O ticket debe ser PDF, JPEG ou PNG.');
+  if (!type) throw new HttpError(400, 'invalid_ticket', msg('O ticket debe ser PDF, JPEG ou PNG.'));
   return { data, type };
 }

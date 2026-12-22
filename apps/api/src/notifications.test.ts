@@ -1,8 +1,8 @@
 import { afterEach, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatCents, type AppNotification, type NotificationListResponse, type PushPayload } from '@colegas/shared';
+import { type AppNotification, type NotificationListResponse, type PushPayload } from '@colegas/shared';
 import { type ProductDetail } from '@colegas/shared/subs';
-import { startTestApp, type Client, type TestEnv } from './test-helpers.ts';
+import { eur, startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 import { decryptAsUa, RFC8291 } from './test-push.ts';
 import { generateVapidKeys } from './core/webpush.ts';
 
@@ -49,7 +49,6 @@ async function list(c: Client, query = ''): Promise<NotificationListResponse> {
 }
 const kinds = async (c: Client) => (await list(c)).notifications.map((n) => n.kind);
 const latest = async (c: Client): Promise<AppNotification> => (await list(c)).notifications[0]!;
-const eur = formatCents;
 
 async function payload(req: Request): Promise<PushPayload> {
   return JSON.parse(await decryptAsUa(new Uint8Array(await req.arrayBuffer()), RFC8291.uaPublic, RFC8291.uaPrivate, RFC8291.auth));

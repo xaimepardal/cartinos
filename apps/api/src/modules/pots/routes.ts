@@ -1,6 +1,6 @@
 // Regla 33: botes. Só os membros (e o admin da app, que pode todo) ven un bote; 404 para o resto. Nun bote privado cada
 // un só ve os gastos nos que paga ou participa, o seu saldo e as súas transferencias. Os saldos calcúlanse ao ler.
-import { addDays, formatCents, isDay, monthLabel, todayOf } from '@colegas/shared';
+import { type Text, sentences, moneyText, addDays, isDay, monthLabel, todayOf } from '@colegas/shared';
 import {
   MAX_EXPENSE_CENTS,
   MAX_EXPENSE_TITLE,
@@ -28,12 +28,13 @@ import { toUserPublic, type UserRow } from '../../core/model.ts';
 import { compact, notificationsInsert, type NotificationItem } from '../../core/notify.ts';
 import { readTicket, ticketKey } from './files.ts';
 import { POT, potUrl } from './group.ts';
+import { msg } from './i18n.ts';
 
 /** Quen ten os cargos traídos (ChargesPort). */
 export const HOLDER = 'pots';
 
-const potNotFound = () => notFound('Bote non atopado.');
-const bad = (code: string, message: string, field: string) => new HttpError(400, code, message, field);
+const potNotFound = () => notFound(msg('Bote non atopado.'));
+const bad = (code: string, message: Text, field: string) => new HttpError(400, code, message, field);
 
 type Access = { id: number; name: string; visibility: PotVisibility; member: boolean; isAdmin: boolean; seesAll: boolean };
 
@@ -51,7 +52,7 @@ async function access(ctx: Ctx, potId: number, userId: number): Promise<Access> 
 
 async function requirePotAdmin(ctx: Ctx, potId: number, userId: number): Promise<Access> {
   const a = await access(ctx, potId, userId);
-  if (!a.isAdmin) throw forbidden('Só os administradores do bote poden facelo.');
+  if (!a.isAdmin) throw forbidden(msg('Só os administradores do bote poden facelo.'));
   return a;
 }
 
@@ -115,7 +116,7 @@ async function detail(ctx: Ctx, id: number, userId: number): Promise<PotDetail> 
 async function loadExpense(ctx: Ctx, a: Access, expenseId: number, userId: number): Promise<{ row: ExpenseRow; splits: Split[] }> {
   const row = await first<ExpenseRow>(ctx.db, `${EXPENSE_SQL} WHERE e.id = ? AND e.pot_id = ?`, expenseId, a.id);
   const splits = row ? parseSplits(row) : [];
-  if (!row || !(a.seesAll || involves(row, splits, userId))) throw notFound('Gasto non atopado.');
+  if (!row || !(a.seesAll || involves(row, splits, userId))) throw notFound(msg('Gasto non atopado.'));
   return { row, splits };
 }
 
@@ -131,35 +132,35 @@ type ParsedExpense = { title: string; day: string; amountCents: number; paidBy: 
 /** Valida o corpo dun gasto contra os membros actuais. */
 function parseExpense(ctx: Ctx, body: Record<string, unknown>, members: Set<number>): ParsedExpense {
   const title = typeof body.title === 'string' ? body.title.trim() : '';
-  if (title.length < 1 || title.length > MAX_EXPENSE_TITLE) throw bad('invalid_title', `Concepto de 1 a ${MAX_EXPENSE_TITLE} caracteres.`, 'title');
+  if (title.length < 1 || title.length > MAX_EXPENSE_TITLE) throw bad('invalid_title', msg('Concepto de 1 a {n} caracteres.', { n: MAX_EXPENSE_TITLE }), 'title');
   const today = todayOf(ctx.now());
-  if (!isDay(body.day) || body.day < addDays(today, -3650) || body.day > addDays(today, 365)) throw bad('invalid_day', 'Data non válida.', 'day');
-  if (!isCents(body.amountCents)) throw bad('invalid_amount', 'Importe non válido.', 'amountCents');
+  if (!isDay(body.day) || body.day < addDays(today, -3650) || body.day > addDays(today, 365)) throw bad('invalid_day', msg('Data non válida.'), 'day');
+  if (!isCents(body.amountCents)) throw bad('invalid_amount', msg('Importe non válido.'), 'amountCents');
   const amountCents = body.amountCents;
-  if (!isId(body.paidBy) || !members.has(body.paidBy)) throw bad('invalid_payer', 'Quen paga ten que ser do bote.', 'paidBy');
+  if (!isId(body.paidBy) || !members.has(body.paidBy)) throw bad('invalid_payer', msg('Quen paga ten que ser do bote.'), 'paidBy');
   const split = body.split as Record<string, unknown> | undefined;
   let splits: Split[];
   if (split?.mode === 'equal') {
     const ids = split.userIds;
     if (!Array.isArray(ids) || ids.length === 0 || !ids.every((u) => isId(u) && members.has(u))) {
-      throw bad('invalid_split', 'Escolle quen participa (membros do bote).', 'split');
+      throw bad('invalid_split', msg('Escolle quen participa (membros do bote).'), 'split');
     }
     splits = splitEqual(amountCents, ids as number[]);
   } else if (split?.mode === 'amounts') {
     const raw = split.splits;
-    if (!Array.isArray(raw) || raw.length === 0) throw bad('invalid_split', 'Indica o importe de cada un.', 'split');
+    if (!Array.isArray(raw) || raw.length === 0) throw bad('invalid_split', msg('Indica o importe de cada un.'), 'split');
     const seen = new Set<number>();
     splits = raw.map((s: { userId?: unknown; amountCents?: unknown }) => {
-      if (!isId(s?.userId) || !members.has(s.userId) || seen.has(s.userId)) throw bad('invalid_split', 'Cada parte ten que ser dun membro distinto.', 'split');
-      if (!Number.isSafeInteger(s.amountCents) || (s.amountCents as number) < 0) throw bad('invalid_split', 'Importe non válido.', 'split');
+      if (!isId(s?.userId) || !members.has(s.userId) || seen.has(s.userId)) throw bad('invalid_split', msg('Cada parte ten que ser dun membro distinto.'), 'split');
+      if (!Number.isSafeInteger(s.amountCents) || (s.amountCents as number) < 0) throw bad('invalid_split', msg('Importe non válido.'), 'split');
       seen.add(s.userId);
       return { userId: s.userId, amountCents: s.amountCents as number };
     }).filter((s) => s.amountCents > 0);
     if (splits.reduce((t, s) => t + s.amountCents, 0) !== amountCents) {
-      throw bad('split_mismatch', `As partes teñen que sumar ${formatCents(amountCents)}.`, 'split');
+      throw bad('split_mismatch', msg('As partes teñen que sumar {amount}.', { amount: moneyText(amountCents) }), 'split');
     }
   } else {
-    throw bad('invalid_split', 'Reparto non válido.', 'split');
+    throw bad('invalid_split', msg('Reparto non válido.'), 'split');
   }
   return { title, day: body.day, amountCents, paidBy: body.paidBy, splits };
 }
@@ -201,7 +202,7 @@ export function potRoutes(router: Router<Ctx>): void {
     const body = await readJson(ctx.req);
     const name = parseName(body.name);
     const visibility = body.visibility;
-    if (visibility !== 'private' && visibility !== 'public') throw bad('invalid_visibility', 'Escolle privado ou público.', 'visibility');
+    if (visibility !== 'private' && visibility !== 'public') throw bad('invalid_visibility', msg('Escolle privado ou público.'), 'visibility');
     const { db } = ctx;
     const now = ctx.now().toISOString();
     const results = await db.batch([
@@ -222,7 +223,7 @@ export function potRoutes(router: Router<Ctx>): void {
     const body = await readJson(ctx.req);
     const name = body.name === undefined ? undefined : parseName(body.name);
     const visibility = body.visibility;
-    if (visibility !== undefined && visibility !== 'private' && visibility !== 'public') throw bad('invalid_visibility', 'Escolle privado ou público.', 'visibility');
+    if (visibility !== undefined && visibility !== 'private' && visibility !== 'public') throw bad('invalid_visibility', msg('Escolle privado ou público.'), 'visibility');
     const a = await requirePotAdmin(ctx, id!, user.id);
     const { db } = ctx;
     const changed = visibility !== undefined && visibility !== a.visibility;
@@ -230,8 +231,9 @@ export function potRoutes(router: Router<Ctx>): void {
     await db.batch(compact([
       stmt(db, 'UPDATE pots SET name = coalesce(?, name), visibility = coalesce(?, visibility) WHERE id = ?', name ?? null, visibility ?? null, id!),
       changed && notificationsInsert(ctx, user.id, members.map((u) => ({
-        userId: u, kind: 'pot_visibility', title: `O bote «${name ?? a.name}» agora é ${visibility === 'public' ? 'público' : 'privado'}`,
-        body: visibility === 'public' ? 'Todos os do bote ven todos os gastos e saldos.' : 'Cada un só ve os seus gastos e saldos.', url: potUrl(id!),
+        userId: u, kind: 'pot_visibility', 
+        title: visibility === 'public' ? msg('O bote «{name}» agora é público', { name: name ?? a.name }) : msg('O bote «{name}» agora é privado', { name: name ?? a.name }),
+        body: visibility === 'public' ? msg('Todos os do bote ven todos os gastos e saldos.') : msg('Cada un só ve os seus gastos e saldos.'), url: potUrl(id!),
       }))),
     ]));
     return { json: await detail(ctx, id!, user.id) };
@@ -262,15 +264,15 @@ export function potRoutes(router: Router<Ctx>): void {
   router.add('PATCH', '/api/pots/:id/members/:userId', async (ctx, { id, userId }) => {
     const user = requireUser(ctx);
     const body = await readJson(ctx.req);
-    if (typeof body.isAdmin !== 'boolean') throw bad('invalid_admin', 'isAdmin debe ser true ou false.', 'isAdmin');
+    if (typeof body.isAdmin !== 'boolean') throw bad('invalid_admin', msg('isAdmin debe ser true ou false.'), 'isAdmin');
     await requirePotAdmin(ctx, id!, user.id);
     const r = await stmt(ctx.db,
       `UPDATE pot_members SET is_admin = ?3 WHERE pot_id = ?1 AND user_id = ?2
          AND (?3 = 1 OR EXISTS (SELECT 1 FROM pot_members o WHERE o.pot_id = ?1 AND o.user_id != ?2 AND o.is_admin = 1))`,
       id!, userId!, Number(body.isAdmin)).run();
     if (r.meta.changes === 0) {
-      if (!(await memberIds(ctx, id!)).has(userId!)) throw notFound('Non é membro do bote.');
-      throw new HttpError(409, 'last_admin', 'Ten que quedar polo menos un administrador.');
+      if (!(await memberIds(ctx, id!)).has(userId!)) throw notFound(msg('Non é membro do bote.'));
+      throw new HttpError(409, 'last_admin', msg('Ten que quedar polo menos un administrador.'));
     }
     return { json: await detail(ctx, id!, user.id) };
   });
@@ -288,10 +290,10 @@ export function potRoutes(router: Router<Ctx>): void {
         id!, userId!),
     ]);
     const t = target!.results[0] as { is_admin: number } | undefined;
-    if (!t) throw notFound('Non é membro do bote.');
+    if (!t) throw notFound(msg('Non é membro do bote.'));
     const c = counts!.results[0] as { n: number; total: number };
     if ((balance!.results[0] as { net: number }).net !== 0) {
-      throw new HttpError(409, 'has_balance', 'Ten saldo pendente no bote: hai que liquidalo antes de saír.');
+      throw new HttpError(409, 'has_balance', msg('Ten saldo pendente no bote: hai que liquidalo antes de saír.'));
     }
     if (c.total === 1) {
       const keys = await ticketKeys(ctx, 'pot_id = ?', id!);
@@ -302,7 +304,7 @@ export function potRoutes(router: Router<Ctx>): void {
       await removeFiles(ctx, keys);
       return { status: 204 };
     }
-    if (t.is_admin && c.n === 1) throw new HttpError(409, 'last_admin', 'Ten que quedar polo menos un administrador: nomea outro antes.');
+    if (t.is_admin && c.n === 1) throw new HttpError(409, 'last_admin', msg('Ten que quedar polo menos un administrador: nomea outro antes.'));
     await stmt(db, 'DELETE FROM pot_members WHERE pot_id = ? AND user_id = ?', id!, userId!).run();
     return { status: 204 };
   });
@@ -318,8 +320,11 @@ export function potRoutes(router: Router<Ctx>): void {
     const notices: NotificationItem[] = [...new Set([e.paidBy, ...e.splits.map((s) => s.userId)])].map((u) => {
       const mine = e.splits.find((s) => s.userId === u)?.amountCents ?? 0;
       return {
-        userId: u, kind: 'pot_expense', title: `Novo gasto en «${a.name}»`,
-        body: `${user.username} apuntou «${e.title}» (${formatCents(e.amountCents)}).${mine > 0 ? ` A túa parte: ${formatCents(mine)}.` : ''}`,
+        userId: u, kind: 'pot_expense', title: msg('Novo gasto en «{name}»', { name: a.name }),
+        body: sentences(
+          msg('{user} apuntou «{title}» ({amount}).', { user: user.username, title: e.title, amount: moneyText(e.amountCents) }),
+          mine > 0 && msg('A túa parte: {amount}.', { amount: moneyText(mine) }),
+        ),
         url: potUrl(id!),
       };
     });
@@ -338,8 +343,8 @@ export function potRoutes(router: Router<Ctx>): void {
     const body = await readJson(ctx.req);
     const a = await access(ctx, id!, user.id);
     const { row, splits } = await loadExpense(ctx, a, expenseId!, user.id);
-    if (!canEdit(a, row, splits, user.id)) throw forbidden('Só quen o creou, quen pagou ou un administrador pode editalo.');
-    if (row.kind !== 'expense' || row.charge_id !== null) throw new HttpError(409, 'not_editable', 'Este movemento non se pode editar: bórrao.');
+    if (!canEdit(a, row, splits, user.id)) throw forbidden(msg('Só quen o creou, quen pagou ou un administrador pode editalo.'));
+    if (row.kind !== 'expense' || row.charge_id !== null) throw new HttpError(409, 'not_editable', msg('Este movemento non se pode editar: bórrao.'));
     const e = parseExpense(ctx, body, await memberIds(ctx, id!));
     const { db } = ctx;
     await db.batch([
@@ -354,14 +359,14 @@ export function potRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const a = await access(ctx, id!, user.id);
     const { row, splits } = await loadExpense(ctx, a, expenseId!, user.id);
-    if (!canEdit(a, row, splits, user.id)) throw forbidden('Só quen o creou, quen pagou ou un administrador pode borralo.');
+    if (!canEdit(a, row, splits, user.id)) throw forbidden(msg('Só quen o creou, quen pagou ou un administrador pode borralo.'));
     const { db } = ctx;
     const to = splits[0]?.userId;
     await db.batch(compact([
       ...releaseCharges(ctx, 'id = ?', expenseId!),
       row.kind === 'transfer' && to !== undefined && notificationsInsert(ctx, user.id, [row.paid_by, to].map((u) => ({
-        userId: u, kind: 'pot_unsettled', title: `Pagamento desmarcado en «${a.name}»`,
-        body: `${user.username} desmarcou o pagamento de ${formatCents(row.amount_cents)}.`, url: potUrl(id!),
+        userId: u, kind: 'pot_unsettled', title: msg('Pagamento desmarcado en «{name}»', { name: a.name }),
+        body: msg('{user} desmarcou o pagamento de {amount}.', { user: user.username, amount: moneyText(row.amount_cents) }), url: potUrl(id!),
       }))),
       stmt(db, 'DELETE FROM pot_expenses WHERE id = ?', expenseId!),
     ]));
@@ -375,7 +380,7 @@ export function potRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const a = await access(ctx, id!, user.id);
     const { row, splits } = await loadExpense(ctx, a, expenseId!, user.id);
-    if (!canEdit(a, row, splits, user.id) || row.kind !== 'expense') throw forbidden('Non podes cambiar o ticket deste gasto.');
+    if (!canEdit(a, row, splits, user.id) || row.kind !== 'expense') throw forbidden(msg('Non podes cambiar o ticket deste gasto.'));
     const files = requireFiles(ctx);
     const { data, type } = await readTicket(ctx.req);
     await files.put(ticketKey(expenseId!), data, { httpMetadata: { contentType: type } });
@@ -387,7 +392,7 @@ export function potRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const a = await access(ctx, id!, user.id);
     const { row } = await loadExpense(ctx, a, expenseId!, user.id);
-    if (!row.ticket_type) throw notFound('Sen ticket.');
+    if (!row.ticket_type) throw notFound(msg('Sen ticket.'));
     const files = requireFiles(ctx);
     // Os PDF descárganse: a CSP da API (default-src 'none') non deixa abrilos no visor do navegador.
     const ext = row.ticket_type.split('/')[1]!.replace('jpeg', 'jpg');
@@ -400,7 +405,7 @@ export function potRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const a = await access(ctx, id!, user.id);
     const { row, splits } = await loadExpense(ctx, a, expenseId!, user.id);
-    if (!canEdit(a, row, splits, user.id)) throw forbidden('Non podes cambiar o ticket deste gasto.');
+    if (!canEdit(a, row, splits, user.id)) throw forbidden(msg('Non podes cambiar o ticket deste gasto.'));
     await stmt(ctx.db, 'UPDATE pot_expenses SET ticket_type = NULL WHERE id = ?', expenseId!).run();
     await removeFiles(ctx, [ticketKey(expenseId!)]);
     return { status: 204 };
@@ -414,20 +419,20 @@ export function potRoutes(router: Router<Ctx>): void {
     const a = await access(ctx, id!, user.id);
     const { from, to, amountCents } = body;
     const members = await memberIds(ctx, id!);
-    if (!isId(from) || !isId(to) || from === to || !members.has(from) || !members.has(to)) throw bad('invalid_transfer', 'Transferencia non válida.', 'from');
-    if (!isCents(amountCents)) throw bad('invalid_amount', 'Importe non válido.', 'amountCents');
+    if (!isId(from) || !isId(to) || from === to || !members.has(from) || !members.has(to)) throw bad('invalid_transfer', msg('Transferencia non válida.'), 'from');
+    if (!isCents(amountCents)) throw bad('invalid_amount', msg('Importe non válido.'), 'amountCents');
     // Márcao quen paga ou quen cobra (ou un admin); avísase sempre ao outro.
-    if (user.id !== from && user.id !== to && !a.isAdmin) throw forbidden('Só quen paga ou quen cobra pode marcalo.');
+    if (user.id !== from && user.id !== to && !a.isAdmin) throw forbidden(msg('Só quen paga ou quen cobra pode marcalo.'));
     const { db } = ctx;
     const names = await all<{ id: number; username: string }>(db, 'SELECT id, username FROM users WHERE id IN (?, ?)', from, to);
     const nameOf = (u: number) => names.find((n) => n.id === u)?.username ?? '?';
     const [ins] = await db.batch(compact([
       stmt(db, `INSERT INTO pot_expenses (pot_id, kind, title, day, amount_cents, paid_by, created_by, created_at)
-                VALUES (?, 'transfer', 'Pagamento', ?, ?, ?, ?, ?) RETURNING id`, id!, todayOf(ctx.now()), amountCents, from, user.id, ctx.now().toISOString()),
+                VALUES (?, 'transfer', ?, ?, ?, ?, ?, ?) RETURNING id`, id!, msg('Pagamento')(ctx.lang), todayOf(ctx.now()), amountCents, from, user.id, ctx.now().toISOString()),
       splitsInsert(ctx, '(SELECT max(id) FROM pot_expenses)', [{ userId: to, amountCents }]),
       notificationsInsert(ctx, user.id, [from, to].map((u) => ({
-        userId: u, kind: 'pot_settled', title: `Pagamento en «${a.name}»`,
-        body: `${user.username} marcou que ${nameOf(from)} lle pagou ${formatCents(amountCents)} a ${nameOf(to)}.`, url: potUrl(id!),
+        userId: u, kind: 'pot_settled', title: msg('Pagamento en «{name}»', { name: a.name }),
+        body: msg('{user} marcou que {from} lle pagou {amount} a {to}.', { user: user.username, from: nameOf(from), amount: moneyText(amountCents), to: nameOf(to) }), url: potUrl(id!),
       }))),
     ]));
     const expenseId = (ins!.results[0] as { id: number }).id;
@@ -451,14 +456,14 @@ export function potRoutes(router: Router<Ctx>): void {
     return { json: { charges: await importable(ctx, id!, user.id) } };
   });
 
-  const unavailable = () => new HttpError(409, 'charge_unavailable', 'Algún cargo xa non está pendente ou non é teu.', 'chargeIds');
+  const unavailable = () => new HttpError(409, 'charge_unavailable', msg('Algún cargo xa non está pendente ou non é teu.'), 'chargeIds');
 
   router.add('POST', '/api/pots/:id/import', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const raw = (await readJson(ctx.req)).chargeIds;
-    if (!Array.isArray(raw) || raw.length < 1 || raw.length > 100 || !raw.every(isId)) throw bad('invalid_charges', 'Escolle de 1 a 100 cargos.', 'chargeIds');
+    if (!Array.isArray(raw) || raw.length < 1 || raw.length > 100 || !raw.every(isId)) throw bad('invalid_charges', msg('Escolle de 1 a 100 cargos.'), 'chargeIds');
     const a = await access(ctx, id!, user.id);
-    if (!a.member) throw forbidden('Só os membros do bote poden traer débedas.');
+    if (!a.member) throw forbidden(msg('Só os membros do bote poden traer débedas.'));
     const available = new Map((await importable(ctx, id!, user.id)).map((c) => [c.chargeId, c]));
     const picked = [...new Set(raw as number[])].map((cid) => {
       const c = available.get(cid);
@@ -472,7 +477,7 @@ export function potRoutes(router: Router<Ctx>): void {
     for (const c of picked) {
       writes.push(
         stmt(db, `INSERT INTO pot_expenses (pot_id, kind, title, day, amount_cents, paid_by, created_by, created_at, charge_id)
-                  VALUES (?, 'expense', ?, ?, ?, ?, ?, ?, ?)`, id!, `${c.product} · ${monthLabel(c.period)}`, today, c.amountCents, user.id, user.id, now.toISOString(), c.chargeId),
+                  VALUES (?, 'expense', ?, ?, ?, ?, ?, ?, ?)`, id!, `${c.product} · ${monthLabel(c.period, ctx.lang)}`, today, c.amountCents, user.id, user.id, now.toISOString(), c.chargeId),
         splitsInsert(ctx, '(SELECT max(id) FROM pot_expenses)', [{ userId: c.debtor, amountCents: c.amountCents }]),
       );
     }
@@ -483,8 +488,10 @@ export function potRoutes(router: Router<Ctx>): void {
       byDebtor.set(c.debtor, { n: d.n + 1, total: d.total + c.amountCents });
     }
     const notices = notificationsInsert(ctx, user.id, [...byDebtor].map(([u, d]) => ({
-      userId: u, kind: 'pot_expense', title: `Débedas de subscrición en «${a.name}»`,
-      body: `${user.username} pasou ${d.n === 1 ? '1 cargo' : `${d.n} cargos`} (${formatCents(d.total)}) ao bote. En Subscricións quedan pagados.`, url: potUrl(id!),
+      userId: u, kind: 'pot_expense', title: msg('Débedas de subscrición en «{name}»', { name: a.name }),
+      
+      body: d.n === 1 ? msg('{user} pasou 1 cargo ({amount}) ao bote. En Subscricións queda pagado.', { user: user.username, amount: moneyText(d.total) })
+        : msg('{user} pasou {n} cargos ({amount}) ao bote. En Subscricións quedan pagados.', { user: user.username, n: d.n, amount: moneyText(d.total) }), url: potUrl(id!),
     })));
     if (notices) writes.push(notices);
     try {

@@ -1,3 +1,5 @@
+import type { Lang, Text } from './i18n.ts';
+
 /** Mes de facturación en formato 'YYYY-MM'. */
 export type Period = string;
 
@@ -53,14 +55,22 @@ export function periodRange(from: Period, to: Period): Period[] {
   return out;
 }
 
-// Nombres de mes en gallego (tabla propia: no depende de que el ICU del navegador traiga datos de gl).
-const MONTHS = ['xaneiro', 'febreiro', 'marzo', 'abril', 'maio', 'xuño', 'xullo', 'agosto', 'setembro', 'outubro', 'novembro', 'decembro'];
+// Tabla propia: no depende de que el ICU del navegador traiga datos de gl.
+const MONTHS: Record<Lang, readonly string[]> = {
+  gl: ['xaneiro', 'febreiro', 'marzo', 'abril', 'maio', 'xuño', 'xullo', 'agosto', 'setembro', 'outubro', 'novembro', 'decembro'],
+  es: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+};
 
 /** Nombre del mes `m` (1–12): 12 → 'decembro'. */
-export const monthNameOf = (m: number): string => MONTHS[m - 1] ?? '';
+export const monthNameOf = (m: number, lang: Lang): string => MONTHS[lang][m - 1] ?? '';
 
 /** '2026-03' → 'marzo' */
-export const monthName = (p: Period): string => monthNameOf(Number(p.slice(5, 7)));
+export const monthName = (p: Period, lang: Lang): string => monthNameOf(Number(p.slice(5, 7)), lang);
+
+/** ('decembro', 2026) → 'decembro de 2026' (en inglés, 'December 2026') */
+export const withYear = (month: string, year: string | number, lang: Lang): string => `${month}${lang === 'en' ? ' ' : ' de '}${year}`;
 
 /** '2026-12' → 'decembro de 2026' */
-export const monthLabel = (p: Period): string => `${monthName(p)} de ${p.slice(0, 4)}`;
+export const monthLabel = (p: Period, lang: Lang): string => withYear(monthName(p, lang), p.slice(0, 4), lang);
+export const monthText = (p: Period): Text => (lang) => monthLabel(p, lang);

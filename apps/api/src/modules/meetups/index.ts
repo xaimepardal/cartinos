@@ -5,10 +5,11 @@ import { invitedSql } from '../../core/invitations.ts';
 import type { AppModule } from '../../core/module.ts';
 import { CALENDAR, calendarUrl } from './group.ts';
 import { calendarRoutes, calendarsOf } from './routes.ts';
+import { msg } from './i18n.ts';
 
 export const meetups: AppModule = {
   id: 'meetups',
-  name: 'Quedadas',
+  name: msg('Quedadas'),
   routes: calendarRoutes,
   tables: [
     { name: 'calendars', cols: ['id', 'name', 'created_by', 'created_at'], since: '0011' },

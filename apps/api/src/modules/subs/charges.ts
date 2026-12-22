@@ -1,4 +1,4 @@
-import { comparePeriods, formatCents, monthLabel, periodOf, periodRange } from '@colegas/shared';
+import { type Text, monthText, moneyText, comparePeriods, periodOf, periodRange } from '@colegas/shared';
 import {
   lastDuePeriod,
   planAdvance,
@@ -22,10 +22,11 @@ import { adminsSql, creditApply, creditSql, isProductAdmin, parsePrices, pricesS
 import { paymentEventsInsert, paymentRecipients } from './payment-events.ts';
 import { compact, notificationsInsert } from '../../core/notify.ts';
 import { productUrl } from './urls.ts';
+import { msg } from './i18n.ts';
 
-/** "noviembre 2026" o "de noviembre 2026 a enero 2027". */
-const rangeLabel = (periods: string[]) =>
-  periods.length === 1 ? monthLabel(periods[0]!) : `de ${monthLabel(periods[0]!)} a ${monthLabel(periods.at(-1)!)}`;
+/** "novembro de 2026" ou "de novembro de 2026 a xaneiro de 2027". */
+const rangeText = (periods: string[]): Text =>
+  (periods.length === 1 ? monthText(periods[0]!) : msg('de {from} a {to}', { from: monthText(periods[0]!), to: monthText(periods.at(-1)!) }));
 
 type ChargeInfo = ChargeViewRow & {
   debtor_id: number; owner_id: number; product_id: number; product: string; archived: number; billing_day: number; share_id: number;
@@ -33,10 +34,10 @@ type ChargeInfo = ChargeViewRow & {
 };
 
 const held = (ctx: Ctx, by: string) =>
-  new HttpError(409, 'held', `Este cargo está en ${ctx.modules.nameOf(by)}: desmárcase borrándoo de alí.`);
+  new HttpError(409, 'held', msg('Este cargo está en {module}: desmárcase borrándoo de alí.', { module: ctx.modules.nameOf(by) }));
 
 /** Regla 24: en un archivado no se añaden meses ni se corrigen importes (pagar y desmarcar sí). */
-const archivedError = () => new HttpError(409, 'archived', 'O produto está arquivado.');
+const archivedError = () => new HttpError(409, 'archived', msg('O produto está arquivado.'));
 
 /** Cargo con quién lo marcó; lo mismo dentro de un batch tras el UPDATE (estado final). */
 const CHARGE_SQL = `SELECT c.id, c.period, c.amount_cents, c.paid_cents, c.from_credit_cents, c.paid_at, c.paid_marked_by,
@@ -52,7 +53,7 @@ const manages = (ctx: Ctx, p: { owner_id: number; admins: string }, userId: numb
 /** Cargo visible para el deudor, el propietario o un admin; 404 para cualquier otro. */
 async function loadCharge(ctx: Ctx, id: number, userId: number): Promise<ChargeInfo> {
   const c = await first<ChargeInfo>(ctx.db, CHARGE_SQL, id);
-  if (!c || (c.debtor_id !== userId && !manages(ctx, c, userId))) throw notFound('Cargo non atopado.');
+  if (!c || (c.debtor_id !== userId && !manages(ctx, c, userId))) throw notFound(msg('Cargo non atopado.'));
   return c;
 }
 
@@ -71,7 +72,7 @@ async function loadShare(ctx: Ctx, id: number, userId: number): Promise<ShareInf
      FROM shares s JOIN products p ON p.id = s.product_id WHERE s.id = ?`,
     id,
   );
-  if (!s || (s.user_id !== userId && !manages(ctx, s, userId))) throw notFound('Participación non atopada.');
+  if (!s || (s.user_id !== userId && !manages(ctx, s, userId))) throw notFound(msg('Participación non atopada.'));
   return s;
 }
 
@@ -97,8 +98,8 @@ export function chargeRoutes(router: Router<Ctx>): void {
     // Regla 8: quien administra desmarca siempre; el deudor, solo lo que marcó él.
     const any = manages(ctx, c, user.id);
     if (c.paid_at === null) return { json: { charge: reply(ctx, c, user.id) } satisfies ChargeResponse };
-    if (!any && c.paid_marked_by !== user.id) throw forbidden('Só podes desmarcar os pagamentos que marcaches ti.');
-    if (c.paid_marked_by === null && c.from_credit_cents > 0) throw new HttpError(409, 'paid_by_credit', 'Pagouse co saldo a favor: non se pode desmarcar.');
+    if (!any && c.paid_marked_by !== user.id) throw forbidden(msg('Só podes desmarcar os pagamentos que marcaches ti.'));
+    if (c.paid_marked_by === null && c.from_credit_cents > 0) throw new HttpError(409, 'paid_by_credit', msg('Pagouse co saldo a favor: non se pode desmarcar.'));
     // Otro módulo asumió la deuda (p. ej. un bote, regla 33): se desmarca desde él.
     if (c.held_by !== null) throw held(ctx, c.held_by);
     const { db } = ctx;
@@ -157,7 +158,7 @@ export function chargeRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const { db } = ctx;
     const s = await loadShare(ctx, id!, user.id);
-    if (!manages(ctx, s, user.id)) throw forbidden('Só un administrador da subscrición pode dar de alta cargos.');
+    if (!manages(ctx, s, user.id)) throw forbidden(msg('Só un administrador da subscrición pode dar de alta cargos.'));
     if (s.archived) throw archivedError();
     const now = ctx.now();
     const result = validateAddCharges(await readJson(ctx.req), periodOf(now));
@@ -183,14 +184,15 @@ export function chargeRoutes(router: Router<Ctx>): void {
                   SELECT ?1, value, ?2, ?3, ?3 FROM json_each(?4)`, id!, amountCents, ts, JSON.stringify(fresh)),
         notificationsInsert(ctx, user.id, [{
           userId: s.user_id, kind: 'charges_added', url: productUrl(s.product_id),
-          title: `${user.username} engadiu ${fresh.length === 1 ? 'un mes pendente' : `${fresh.length} meses pendentes`} en ${s.product}`,
-          body: `${formatCents(amountCents)} ao mes, ${rangeLabel(fresh)}. Total ${formatCents(amountCents * fresh.length)}.`,
+          title: fresh.length === 1 ? msg('{user} engadiu un mes pendente en {product}', { user: user.username, product: s.product })
+            : msg('{user} engadiu {n} meses pendentes en {product}', { user: user.username, n: fresh.length, product: s.product }),
+          body: msg('{amount} ao mes, {months}. Total {total}.', { amount: moneyText(amountCents), months: rangeText(fresh), total: moneyText(amountCents * fresh.length) }),
         }]),
         stmt(db, `SELECT c.id, c.period, c.amount_cents, c.paid_cents, c.from_credit_cents, c.paid_at, c.paid_marked_by, NULL AS marker, NULL AS marker_avatar
                   FROM charges c WHERE c.share_id = ? AND c.period IN (SELECT value FROM json_each(?)) ORDER BY c.period`, id!, JSON.stringify(fresh)),
       ]));
     } catch (err) {
-      if (isUniqueViolation(err)) throw new HttpError(409, 'conflict', 'Os cargos cambiaron mentres tanto. Téntao de novo.');
+      if (isUniqueViolation(err)) throw new HttpError(409, 'conflict', msg('Os cargos cambiaron mentres tanto. Téntao de novo.'));
       throw err;
     }
     const created = (results.at(-1)!.results as ChargeViewRow[]).map((c) => toCharge(c, true, user.id));
@@ -201,25 +203,26 @@ export function chargeRoutes(router: Router<Ctx>): void {
   router.add('PATCH', '/api/charges/:id', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const c = await loadCharge(ctx, id!, user.id);
-    if (!manages(ctx, c, user.id)) throw forbidden('Só un administrador da subscrición pode corrixir cargos.');
+    if (!manages(ctx, c, user.id)) throw forbidden(msg('Só un administrador da subscrición pode corrixir cargos.'));
     if (c.archived) throw archivedError();
     const body = await readJson(ctx.req);
     const invalid = validateChargeAmount(body);
     if (invalid) throw badRequest(invalid);
     const amount = body.amountCents as number;
-    if (c.paid_at !== null) throw new HttpError(409, 'already_paid', 'O cargo xa está pagado: desmárcao antes de corrixilo.');
+    if (c.paid_at !== null) throw new HttpError(409, 'already_paid', msg('O cargo xa está pagado: desmárcao antes de corrixilo.'));
     if (amount === c.amount_cents) return { json: { charge: reply(ctx, c, user.id) } satisfies ChargeResponse };
     const { db } = ctx;
-    const month = monthLabel(c.period);
+    const month = monthText(c.period);
     const unpaid = 'EXISTS (SELECT 1 FROM charges WHERE id = ?3 AND paid_at IS NULL)';
     const results = await db.batch(compact([
       // El aviso va antes y con la misma condición que el UPDATE: si alguien lo ha pagado entre medias, ni aviso ni cambio.
       notificationsInsert(ctx, user.id, [{
         userId: c.debtor_id, kind: 'charge_changed', url: productUrl(c.product_id),
-        title: amount === 0 ? `${user.username} condonouche ${c.product} (${month})` : `${user.username} corrixiu o teu cargo de ${c.product}`,
+        title: amount === 0 ? msg('{user} condonouche {product} ({month})', { user: user.username, product: c.product, month })
+          : msg('{user} corrixiu o teu cargo de {product}', { user: user.username, product: c.product }),
         body: amount === 0
-          ? `Xa non debes os ${formatCents(c.amount_cents)} de ${month}.`
-          : `${month}: agora ${formatCents(amount)} (antes ${formatCents(c.amount_cents)}).`,
+          ? msg('Xa non debes os {amount} de {month}.', { amount: moneyText(c.amount_cents), month })
+          : msg('{month}: agora {after} (antes {before}).', { month, after: moneyText(amount), before: moneyText(c.amount_cents) }),
       }], { where: unpaid, params: [id!] }),
       // Regla 31: si ya estaba cubierto en parte (saldo a favor o diferencia de un mes adelantado) y el importe nuevo es
       // menor que lo pagado, el exceso pagado a mano pasa al saldo a favor y el cargo queda pagado.
@@ -233,7 +236,7 @@ export function chargeRoutes(router: Router<Ctx>): void {
       stmt(db, CHARGE_SQL, id!),
     ]));
     const updated = results.at(-1)!.results[0] as ChargeInfo;
-    if (updated.paid_at !== null && updated.amount_cents !== amount) throw new HttpError(409, 'already_paid', 'O cargo xa está pagado: desmárcao antes de corrixilo.');
+    if (updated.paid_at !== null && updated.amount_cents !== amount) throw new HttpError(409, 'already_paid', msg('O cargo xa está pagado: desmárcao antes de corrixilo.'));
     return { json: { charge: reply(ctx, updated, user.id) } satisfies ChargeResponse };
   });
 
@@ -248,7 +251,7 @@ export function chargeRoutes(router: Router<Ctx>): void {
     const { db } = ctx;
     const s = await loadShare(ctx, id!, user.id);
     if (s.archived) throw archivedError();
-    if (s.end_period !== null) throw new HttpError(409, 'share_ended', 'Esta persoa xa non participa no produto.');
+    if (s.end_period !== null) throw new HttpError(409, 'share_ended', msg('Esta persoa xa non participa no produto.'));
     const now = ctx.now();
     const current = lastDuePeriod(now, s.billing_day);
     const v = validateAdvance(await readJson(ctx.req), current);
@@ -265,7 +268,7 @@ export function chargeRoutes(router: Router<Ctx>): void {
       current, start: s.start_period, debts, taken: taken.map((r) => r.period),
       monthly: (p) => shareAmountCents(priceAt(prices, p), s.kind, s.value),
     }, v.value);
-    if (!plan) throw new HttpError(409, 'nothing_to_pay', 'Non queda ningún mes por pagar ata ese mes.');
+    if (!plan) throw new HttpError(409, 'nothing_to_pay', msg('Non queda ningún mes por pagar ata ese mes.'));
 
     const ts = now.toISOString();
     const parties = { debtorId: s.user_id, ownerId: s.owner_id };
@@ -300,7 +303,7 @@ export function chargeRoutes(router: Router<Ctx>): void {
         byAmount && creditApply(db, [id!], now),
       ]));
     } catch (err) {
-      if (isUniqueViolation(err)) throw new HttpError(409, 'conflict', 'Os pagamentos cambiaron mentres tanto. Téntao de novo.');
+      if (isUniqueViolation(err)) throw new HttpError(409, 'conflict', msg('Os pagamentos cambiaron mentres tanto. Téntao de novo.'));
       throw err;
     }
     const creditCents = (results[0]!.results[0] as { credit: number }).credit;
@@ -316,7 +319,7 @@ export function chargeRoutes(router: Router<Ctx>): void {
   router.add('POST', '/api/shares/:id/refund', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const s = await loadShare(ctx, id!, user.id);
-    if (!manages(ctx, s, user.id)) throw forbidden('Só un administrador da subscrición pode devolver o saldo.');
+    if (!manages(ctx, s, user.id)) throw forbidden(msg('Só un administrador da subscrición pode devolver o saldo.'));
     const { db } = ctx;
     const avail = (await first<{ credit: number }>(db, `SELECT ${creditSql('s')} AS credit FROM shares s WHERE s.id = ?`, id!))!.credit;
     if (avail <= 0) return { json: { refundedCents: 0 } satisfies RefundResponse };
@@ -325,12 +328,12 @@ export function chargeRoutes(router: Router<Ctx>): void {
     const [, done] = await db.batch(compact([
       notificationsInsert(ctx, user.id, [{
         userId: s.user_id, kind: 'credit_refunded', url: productUrl(s.product_id),
-        title: `${user.username} devolveuche ${formatCents(avail)} de ${s.product}`,
-        body: `O teu saldo a favor en ${s.product} queda a 0.`,
+        title: msg('{user} devolveuche {amount} de {product}', { user: user.username, amount: moneyText(avail), product: s.product }),
+        body: msg('O teu saldo a favor en {product} queda a 0.', { product: s.product }),
       }], { where: same, params: [id!, avail] }) ?? stmt(db, 'SELECT 1'),
       stmt(db, `UPDATE shares SET credit_cents = credit_cents - ?1 WHERE id = ?2 AND ${creditSql('shares')} = ?1`, avail, id!),
     ]));
-    if (done!.meta.changes === 0) throw new HttpError(409, 'conflict', 'O saldo cambiou mentres tanto. Téntao de novo.');
+    if (done!.meta.changes === 0) throw new HttpError(409, 'conflict', msg('O saldo cambiou mentres tanto. Téntao de novo.'));
     return { json: { refundedCents: avail } satisfies RefundResponse };
   });
 }

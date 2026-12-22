@@ -1,12 +1,13 @@
 // Avisos de pagos agrupados (regla 16). Marcar/desmarcar inserta eventos en `payment_events` dentro del mismo batch
 // del cambio (uno por destinatario: deudor y propietario, salvo el actor). El cron agrupa por (destinatario, actor)
 // y, cuando el último evento del grupo tiene ≥ 5 min, crea los avisos y borra los eventos en un único batch.
-import { formatCents, monthLabel, monthName, type Period } from '@colegas/shared';
+import { type Lang, type Text, capitalize, withYear, listJoin, literal, sentences, monthText, moneyText, monthName, type Period } from '@colegas/shared';
 import { type NotificationKind } from '@colegas/shared/subs';
 import { stmt, type Db, type Stmt } from '../../core/d1.ts';
 import type { ModuleEnv } from '../../core/module.ts';
 import { compact, notificationsInsert, type NotificationItem } from '../../core/notify.ts';
 import { productUrl } from './urls.ts';
+import { msg } from './i18n.ts';
 
 /** Ventana de agrupación: sin cambios del mismo actor hacia el mismo destinatario durante este tiempo, se avisa. */
 export const DIGEST_DELAY_MS = 5 * 60 * 1000;
@@ -76,45 +77,53 @@ export function digestRead(db: Db, now: Date): Stmt {
   );
 }
 
-type Note = { k: NotificationKind; t: string; b: string; l: string };
+type Note = { k: NotificationKind; t: Text; b: Text; l: string };
 export type Digest = { u: number; a: number; ids: number[]; n: Note[] };
 
-/** Lista "a, b e c". */
-const listJoin = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs.at(-1)}`);
-
 /** ['2026-11', '2026-12', '2027-01'] → "novembro e decembro de 2026, xaneiro de 2027" */
-export function monthsLabel(periods: Period[]): string {
+export function monthsLabel(periods: Period[], lang: Lang): string {
   const byYear = Map.groupBy([...new Set(periods)].sort(), (p) => p.slice(0, 4));
-  return [...byYear].map(([year, ps]) => `${listJoin(ps.map(monthName))} de ${year}`).join(', ');
+  return [...byYear].map(([year, ps]) => withYear(listJoin(ps.map((p) => monthName(p, lang)), lang), year, lang)).join(', ');
 }
-
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 type Net = EventRow & { sign: 1 | -1 };
 type Credit = Pick<EventRow, 'product_id' | 'product' | 'amount_cents'>;
+
+/** "Netflix (novembro e decembro de 2026), Spotify de bob (decembro de 2026) e 2 máis". */
+const detailText = (groups: { label: Text; periods: Period[] }[], max = Infinity): Text => (lang) => {
+  const items = groups.map((g) => ({ label: g.label(lang), months: monthsLabel(g.periods, lang) }))
+    .sort((a, b) => a.label.localeCompare(b.label, lang))
+    .map((i) => `${i.label} (${i.months})`);
+  return listJoin(items.length > max ? [...items.slice(0, max - 1), msg('{n} máis', { n: items.length - max + 1 })(lang)] : items, lang);
+};
 
 /** Regla 31: pagos por adelantado (y resto a favor) o adelantos desmarcados, en un aviso propio. */
 function advanceNote(list: Net[], credits: Credit[], recipientIsOwner: boolean, actor: string): Note {
   const pay = credits.length > 0 || list[0]!.sign === 1;
   const credit = credits.reduce((n, e) => n + e.amount_cents, 0);
-  const total = list.reduce((n, e) => n + e.amount_cents, 0) + credit;
+  const total = moneyText(list.reduce((n, e) => n + e.amount_cents, 0) + credit);
   const products = new Map([...list, ...credits].map((e) => [e.product_id, e.product]));
   const url = products.size === 1 ? productUrl([...products.keys()][0]!) : '/';
-  const where = products.size === 1 ? ` de ${[...products.values()][0]}` : '';
-  const groups = Map.groupBy(list, (e) => e.product);
-  const detail = listJoin([...groups].sort(([a], [b]) => a.localeCompare(b, 'gl'))
-    .map(([product, g]) => `${product} (${monthsLabel(g.map((e) => e.period))})`));
-  const favor = credit > 0 ? ` A favor: ${formatCents(credit)}.` : '';
+  const only = products.size === 1 ? [...products.values()][0]! : null;
+  const detail = detailText([...Map.groupBy(list, (e) => e.product)].map(([product, g]) => ({ label: literal(product), periods: g.map((e) => e.period) })));
   const n = list.length;
-  const months = n === 1 ? 'un mes' : `${n} meses`;
   if (!pay) {
     return {
-      k: 'payment_unmarked', l: url, t: `${actor} desmarcou ${n === 1 ? 'un mes pagado' : `${n} meses pagados`} por adiantado${where}`,
-      b: `Xa non contan como pagados ${formatCents(total)}: ${detail}.`,
+      k: 'payment_unmarked', l: url,
+      t: only === null ? msg('{actor} desmarcou {n} meses pagados por adiantado', { actor, n })
+        : n === 1 ? msg('{actor} desmarcou un mes pagado por adiantado de {product}', { actor, product: only })
+          : msg('{actor} desmarcou {n} meses pagados por adiantado de {product}', { actor, n, product: only }),
+      b: msg('Xa non contan como pagados {total}: {detail}.', { total, detail }),
     };
   }
-  const t = recipientIsOwner ? `${actor} pagou por adiantado${where}` : `${actor} rexistrou o teu pagamento por adiantado${where}`;
-  const b = n > 0 ? `Total ${formatCents(total)} (${months}): ${detail}.${favor}` : `Total ${formatCents(total)}, que queda a favor.`;
+  const t = recipientIsOwner
+    ? only === null ? msg('{actor} pagou por adiantado', { actor }) : msg('{actor} pagou por adiantado de {product}', { actor, product: only })
+    : only === null ? msg('{actor} rexistrou o teu pagamento por adiantado', { actor })
+      : msg('{actor} rexistrou o teu pagamento por adiantado de {product}', { actor, product: only });
+  const b = n === 0 ? msg('Total {total}, que queda a favor.', { total }) : sentences(
+    n === 1 ? msg('Total {total} (un mes): {detail}.', { total, detail }) : msg('Total {total} ({n} meses): {detail}.', { total, n, detail }),
+    credit > 0 && msg('A favor: {amount}.', { amount: moneyText(credit) }),
+  );
   return { k: 'payment_marked', l: url, t, b };
 }
 
@@ -124,36 +133,41 @@ function note(list: Net[], recipientIsOwner: boolean): Note {
   const actor = list[0]!.actor;
   // Al propietario se le dice de quién es el pago si el actor no es el deudor (admin, regla 19).
   const third = (e: Net) => recipientIsOwner && e.debtor !== null && e.debtor_id !== e.actor_id;
-  const total = list.reduce((n, e) => n + e.amount_cents, 0);
+  const total = moneyText(list.reduce((n, e) => n + e.amount_cents, 0));
   const products = new Set(list.map((e) => e.product_id));
-  const url = products.size === 1 ? productUrl(list[0]!.product_id) : '/';
-  const kind: NotificationKind = pay ? 'payment_marked' : 'payment_unmarked';
+  const l = products.size === 1 ? productUrl(list[0]!.product_id) : '/';
+  const k: NotificationKind = pay ? 'payment_marked' : 'payment_unmarked';
 
   if (list.length === 1) {
     const e = list[0]!;
-    const what = `${formatCents(e.amount_cents)} de ${monthLabel(e.period)}`;
+    const { product } = e;
+    const debtor = third(e) ? e.debtor! : null;
+    const what = { amount: total, month: monthText(e.period) };
     if (pay) {
-      if (third(e)) return { k: kind, l: url, t: `${actor} marcou o pagamento de ${e.debtor} en ${e.product}`, b: `Marcado como pagado: ${what}.` };
-      if (recipientIsOwner) return { k: kind, l: url, t: `${actor} pagou ${e.product}`, b: `Marcou como pagado ${what}.` };
-      return { k: kind, l: url, t: `${actor} confirmou o teu pagamento de ${e.product}`, b: `Marcado como pagado: ${what}.` };
+      if (debtor !== null) return { k, l, t: msg('{actor} marcou o pagamento de {debtor} en {product}', { actor, debtor, product }), b: msg('Marcado como pagado: {amount} de {month}.', what) };
+      if (recipientIsOwner) return { k, l, t: msg('{actor} pagou {product}', { actor, product }), b: msg('Marcou como pagado {amount} de {month}.', what) };
+      return { k, l, t: msg('{actor} confirmou o teu pagamento de {product}', { actor, product }), b: msg('Marcado como pagado: {amount} de {month}.', what) };
     }
-    const title = third(e) ? `${actor} desmarcou o pagamento de ${e.debtor} en ${e.product}` : `${actor} desmarcou un pagamento de ${e.product}`;
-    return { k: kind, l: url, t: title, b: `${capitalize(monthLabel(e.period))} (${formatCents(e.amount_cents)}) volve estar pendente.` };
+    return {
+      k, l,
+      t: debtor !== null ? msg('{actor} desmarcou o pagamento de {debtor} en {product}', { actor, debtor, product })
+        : msg('{actor} desmarcou un pagamento de {product}', { actor, product }),
+      b: (lang) => capitalize(msg('{month} ({amount}) volve estar pendente.', what)(lang)),
+    };
   }
 
-  // Varios: "Netflix (novembro e decembro de 2026), Spotify de bob (decembro de 2026)".
-  const groups = Map.groupBy(list, (e) => `${e.product_id}:${third(e) ? e.debtor_id : ''}`);
-  const items = [...groups.values()]
-    .map((g) => ({ label: third(g[0]!) ? `${g[0]!.product} de ${g[0]!.debtor}` : g[0]!.product, periods: g.map((e) => e.period) }))
-    .sort((a, b) => a.label.localeCompare(b.label, 'gl'))
-    .map((i) => `${i.label} (${monthsLabel(i.periods)})`);
-  const shown = items.length > MAX_ITEMS ? [...items.slice(0, MAX_ITEMS - 1), `${items.length - MAX_ITEMS + 1} máis`] : items;
-  const detail = listJoin(shown);
+  const detail = detailText([...Map.groupBy(list, (e) => `${e.product_id}:${third(e) ? e.debtor_id : ''}`).values()].map((g) => ({
+    label: third(g[0]!) ? msg('{product} de {debtor}', { product: g[0]!.product, debtor: g[0]!.debtor! }) : literal(g[0]!.product),
+    periods: g.map((e) => e.period),
+  })), MAX_ITEMS);
   const n = list.length;
   if (pay) {
-    return { k: kind, l: url, t: `${actor} ${recipientIsOwner ? 'marcou' : 'confirmou'} ${n} pagamentos`, b: `Total ${formatCents(total)}: ${detail}.` };
+    return {
+      k, l, t: recipientIsOwner ? msg('{actor} marcou {n} pagamentos', { actor, n }) : msg('{actor} confirmou {n} pagamentos', { actor, n }),
+      b: msg('Total {total}: {detail}.', { total, detail }),
+    };
   }
-  return { k: kind, l: url, t: `${actor} desmarcou ${n} pagamentos`, b: `Volven estar pendentes ${formatCents(total)}: ${detail}.` };
+  return { k, l, t: msg('{actor} desmarcou {n} pagamentos', { actor, n }), b: msg('Volven estar pendentes {total}: {detail}.', { total, detail }) };
 }
 
 /**

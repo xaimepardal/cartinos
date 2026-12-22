@@ -1,11 +1,11 @@
 // Regla 16: avisos de pagos agrupados (cola payment_events + cron cada 5 min) y regla 8: lista de pagados y desmarcar.
 import { afterEach, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatCents, type AppNotification, type PushPayload } from '@colegas/shared';
+import { type AppNotification, type PushPayload } from '@colegas/shared';
 import { type ProductDetail } from '@colegas/shared/subs';
 import { createRegistry } from '../../modules.ts';
 import { digestRead, monthsLabel, sendDigests, type EventRow } from './payment-events.ts';
-import { startTestApp, type Client, type TestEnv } from '../../test-helpers.ts';
+import { eur, startTestApp, type Client, type TestEnv } from '../../test-helpers.ts';
 import { decryptAsUa, RFC8291 } from '../../test-push.ts';
 import { generateVapidKeys } from '../../core/webpush.ts';
 
@@ -14,7 +14,6 @@ let env: TestEnv;
 let root: Client, xaime: Client, andrea: Client, juan: Client;
 let ids: { root: number; xaime: number; andrea: number; juan: number };
 let sent: Request[];
-const eur = formatCents;
 
 before(async () => {
   vapid = await generateVapidKeys();
@@ -59,9 +58,9 @@ const detail = async (c: Client, id: number): Promise<ProductDetail> => (await c
 const shareOf = (d: ProductDetail, userId: number) => d.shares.find((s) => s.user.id === userId)!;
 
 test('monthsLabel', () => {
-  assert.equal(monthsLabel(['2026-12']), 'decembro de 2026');
-  assert.equal(monthsLabel(['2026-12', '2026-11']), 'novembro e decembro de 2026');
-  assert.equal(monthsLabel(['2026-10', '2026-11', '2026-12', '2027-01', '2026-11']), 'outubro, novembro e decembro de 2026, xaneiro de 2027');
+  assert.equal(monthsLabel(['2026-12'], 'gl'), 'decembro de 2026');
+  assert.equal(monthsLabel(['2026-12', '2026-11'], 'gl'), 'novembro e decembro de 2026');
+  assert.equal(monthsLabel(['2026-10', '2026-11', '2026-12', '2027-01', '2026-11'], 'gl'), 'outubro, novembro e decembro de 2026, xaneiro de 2027');
 });
 
 test('10 pagos en un único aviso con nº y total; ventana de 5 min desde el último cambio; push desde el cron', async () => {

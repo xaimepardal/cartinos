@@ -1,5 +1,6 @@
 // Regra 37: condicións de uso, denuncias e bloqueos.
 import type { UserPublic } from './api.ts';
+import { msg } from './texts.ts';
 
 /** Data das condicións vixentes (/condicions). Ao cambiala, todos teñen que volver aceptalas. */
 export const TERMS_VERSION = '2026-12-22';
@@ -10,15 +11,15 @@ export type AcceptTermsRequest = { version: string };
 export type ReportType = string;
 
 export const REPORT_REASONS = {
-  harassment: 'Acoso ou ameazas',
-  hate: 'Odio ou discriminación',
-  sexual: 'Contido sexual ou violento',
-  minors: 'Risco para menores',
-  privacy: 'Datos persoais doutra persoa',
-  fraud: 'Engano ou suplantación',
-  illegal: 'Outro contido ilegal',
-  other: 'Outro motivo',
-} as const;
+  harassment: msg('Acoso ou ameazas'),
+  hate: msg('Odio ou discriminación'),
+  sexual: msg('Contido sexual ou violento'),
+  minors: msg('Risco para menores'),
+  privacy: msg('Datos persoais doutra persoa'),
+  fraud: msg('Engano ou suplantación'),
+  illegal: msg('Outro contido ilegal'),
+  other: msg('Outro motivo'),
+};
 export type ReportReason = keyof typeof REPORT_REASONS;
 export const isReportReason = (v: unknown): v is ReportReason => typeof v === 'string' && Object.hasOwn(REPORT_REASONS, v);
 

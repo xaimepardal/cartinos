@@ -134,7 +134,7 @@ test('H3: límite de participantes; textos recortados; un error local de cifrado
 
   // notificationsInsert recorta al guardar.
   const stmt = notificationsInsert({ db: t.db, now: () => new Date(START), pushPending: false }, 1,
-    [{ userId: 2, kind: 'share_changed', title: 'x'.repeat(500), body: 'y'.repeat(500), url: '/' }]);
+    [{ userId: 2, kind: 'share_changed', title: () => 'x'.repeat(500), body: () => 'y'.repeat(500), url: '/' }]);
   await stmt!.run();
   const [row] = await q(t, 'SELECT title, body FROM notifications ORDER BY id DESC LIMIT 1');
   assert.deepEqual([row.title.length, row.body.length], [MAX_NOTICE_TITLE, MAX_NOTICE_BODY]);
@@ -239,7 +239,7 @@ test('H7: url de aviso solo rutas internas: la copia con "/\\evil" se rechaza y 
   const raw = new Uint8Array(await (await admin.raw('GET', `/api/admin/backups/${created.json.id}/download`)).arrayBuffer());
   const file = JSON.parse(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
   for (const url of ['/\\evil.example/phish', '//evil.example', 'https://evil.example', 'javascript:alert(1)', '/a b', '/#//evil', '/a#b#c']) {
-    const bad = { ...file, tables: { ...file.tables, notifications: [{ id: 9, user_id: 1, kind: 'billing_due', title: 't', body: 'b', url, created_at: 'x', read_at: null, pushed_at: null }] } };
+    const bad = { ...file, tables: { ...file.tables, notifications: [{ id: 9, user_id: 1, kind: 'billing_due', title: () => 't', body: () => 'b', url, created_at: 'x', read_at: null, pushed_at: null }] } };
     const r = await admin.req('POST', '/api/admin/backups/restore-upload', await gzip(JSON.stringify(bad)), { 'content-type': 'application/gzip' });
     assert.equal(r.status, 400, url);
     assert.equal(r.json.error.code, 'invalid_backup', url);
@@ -247,7 +247,7 @@ test('H7: url de aviso solo rutas internas: la copia con "/\\evil" se rechaza y 
   assert.equal((await admin.get('/api/me')).status, 200, 'no se ha restaurado nada');
   for (const ok of ['/', '/product?id=1', '/resumen', '/notificaciones', '/perfil#vpn']) assert.ok(isAppPath(ok), ok);
   assert.throws(() => notificationsInsert({ db: t.db, now: () => new Date(), pushPending: false }, 1,
-    [{ userId: 2, kind: 'share_changed', title: 't', body: 'b', url: '/\\evil.example' }]));
+    [{ userId: 2, kind: 'share_changed', title: () => 't', body: () => 'b', url: '/\\evil.example' }]));
   t.close();
 });
 

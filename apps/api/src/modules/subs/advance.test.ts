@@ -1,9 +1,9 @@
 // Regla 31: pagos por adelantado, diferencias por cambio de precio y saldo a favor.
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatCents as eur, type AppNotification } from '@colegas/shared';
+import { type AppNotification } from '@colegas/shared';
 import { type ProductDetail, type ProductListResponse, type ShareDetail, type SummaryResponse } from '@colegas/shared/subs';
-import { startTestApp, type Client, type TestEnv } from '../../test-helpers.ts';
+import { eur, startTestApp, type Client, type TestEnv } from '../../test-helpers.ts';
 
 let env: TestEnv;
 let root: Client, xaime: Client, andrea: Client, juan: Client, nadie: Client;

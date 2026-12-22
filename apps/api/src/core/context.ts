@@ -1,3 +1,4 @@
+import type { Lang } from '@colegas/shared';
 import type { Db } from './d1.ts';
 import type { Keys } from './crypto.ts';
 import type { RateLimiter } from './auth.ts';
@@ -8,6 +9,7 @@ import type { Kv } from './backup.ts';
 import type { FileStore } from './files.ts';
 import type { SendMail } from './mail.ts';
 import type { Registry } from './module.ts';
+import { msg } from './i18n.ts';
 
 /** Bindings que necesita la app (worker.ts los tipa con D1Database/Fetcher). */
 export type AppEnv = {
@@ -42,6 +44,8 @@ export type Ctx = {
   req: Request;
   url: URL;
   user: UserRow | null;
+  /** El elegido en el perfil o, si no, el de Accept-Language (regla 38). */
+  lang: Lang;
   /** Reglas 19, 32 y 33: el admin de la app pasa las comprobaciones de permisos de los módulos. */
   isAdmin: boolean;
   /** Aceptó las condiciones vigentes (regla 37). */
@@ -62,12 +66,12 @@ export type Ctx = {
 };
 
 export function requireUser(ctx: Ctx): UserRow {
-  if (!ctx.user) throw new HttpError(401, 'unauthorized', 'Inicia sesión.');
+  if (!ctx.user) throw new HttpError(401, 'unauthorized', msg('Inicia sesión.'));
   return ctx.user;
 }
 
 export function requireAdmin(ctx: Ctx): UserRow {
   const user = requireUser(ctx);
-  if (!ctx.isAdmin) throw new HttpError(403, 'not_admin', 'Só para administradores.');
+  if (!ctx.isAdmin) throw new HttpError(403, 'not_admin', msg('Só para administradores.'));
   return user;
 }

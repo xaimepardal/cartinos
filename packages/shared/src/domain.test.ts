@@ -64,7 +64,7 @@ test('parseEuros y formatCents', () => {
   assert.equal(parseEuros('10'), 1000);
   assert.equal(parseEuros('1.234'), null);
   assert.equal(parseEuros('-1'), null);
-  assert.match(formatCents(1250), /12,50\s€/);
+  assert.match(formatCents(1250, 'gl'), /12,50\s€/);
 });
 
 test('validateUsername', () => {
@@ -180,15 +180,15 @@ test('validación de reglas 23, 25 y 27', () => {
 });
 
 test('formato gl-ES propio (sin depender del ICU)', () => {
-  assert.equal(formatCents(1250), '12,50 €');
-  assert.equal(formatCents(123456789), '1.234.567,89 €');
-  assert.equal(formatCents(-5), '-0,05 €');
-  assert.equal(formatPercent(1250), '12,5 %');
-  assert.equal(formatPercent(10000), '100 %');
-  assert.equal(formatDecimal(1234.5, 1), '1.234,5');
-  assert.equal(formatDecimal(1234.5, 2, false), '1234,5');
-  assert.equal(monthLabel('2026-12'), 'decembro de 2026');
-  assert.equal(monthLabel('2027-06'), 'xuño de 2027');
+  assert.equal(formatCents(1250, 'gl'), '12,50 €');
+  assert.equal(formatCents(123456789, 'gl'), '1.234.567,89 €');
+  assert.equal(formatCents(-5, 'gl'), '-0,05 €');
+  assert.equal(formatPercent(1250, 'gl'), '12,5 %');
+  assert.equal(formatPercent(10000, 'gl'), '100 %');
+  assert.equal(formatDecimal(1234.5, 'gl', 1), '1.234,5');
+  assert.equal(formatDecimal(1234.5, 'gl', 2, false), '1234,5');
+  assert.equal(monthLabel('2026-12', 'gl'), 'decembro de 2026');
+  assert.equal(monthLabel('2027-06', 'gl'), 'xuño de 2027');
 });
 
 test('regla 31: planAdvance por meses, ata un mes e por importe (débeda, meses enteiros e resto a favor)', () => {

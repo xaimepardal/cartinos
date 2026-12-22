@@ -1,5 +1,6 @@
 // Días 'YYYY-MM-DD', en hora de Madrid; semana de lunes a domingo.
-import { localDate } from './period.ts';
+import type { Text } from './i18n.ts';
+import { localDate, monthLabel } from './period.ts';
 
 export type Day = string;
 
@@ -25,3 +26,7 @@ export function todayOf(now: Date): Day {
   const { period, day } = localDate(now);
   return `${period}-${String(day).padStart(2, '0')}`;
 }
+
+/** '2027-01-05' → "05/01/2027" (en inglés, "5 January 2027": el orden de día y mes depende del país) */
+export const dayText = (d: Day): Text => (lang) =>
+  (lang === 'en' ? `${Number(d.slice(8))} ${monthLabel(d.slice(0, 7), lang)}` : d.split('-').reverse().join('/'));

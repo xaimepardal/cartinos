@@ -15,6 +15,7 @@ import { productRoutes } from './products.ts';
 import { summaryOf, summaryRoutes } from './summary.ts';
 import { productUrl } from './urls.ts';
 import { vpnRoutes } from './vpn.ts';
+import { msg } from './i18n.ts';
 
 type InvitationInfo = { name: string; owner: number; day: number; start: Period; prices: [string, number][]; admins: string };
 
@@ -39,7 +40,7 @@ const productInvitation: InvitationTarget<InvitationInfo, { kind: ShareKind; val
      ON CONFLICT (product_id, user_id) DO UPDATE SET kind = excluded.kind, value = excluded.value, start_period = excluded.start_period, end_period = NULL`,
     inv.id, startOf(p, env.now())),
   manages: (_env, _inv, p, userId) => isProductAdmin({ owner_id: p.owner, admins: p.admins }, userId),
-  answer: (accepted) => (accepted ? 'Xa participa.' : 'A súa parte segue sendo túa.'),
+  answer: (accepted) => (accepted ? msg('Xa participa.') : msg('A súa parte segue sendo túa.')),
 };
 
 type Stats = { owned_products: number; participations: number; owes: number; owed: number };
@@ -47,7 +48,7 @@ const totals = (r: Stats) => ({ owesCents: r.owes, owedCents: r.owed });
 
 export const subs: AppModule = {
   id: 'subs',
-  name: 'Subscricións',
+  name: msg('Subscricións'),
   routes(router: Router<Ctx>) {
     for (const add of [productRoutes, chargeRoutes, vpnRoutes, summaryRoutes, adminChargeRoutes]) add(router);
   },

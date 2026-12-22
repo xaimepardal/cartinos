@@ -1,4 +1,5 @@
-import type { ApiError, ValidationError } from '@colegas/shared';
+import type { ApiError, Lang, Text, ValidationError } from '@colegas/shared';
+import { msg } from './i18n.ts';
 
 export class HttpError extends Error {
   status: number;
@@ -6,8 +7,10 @@ export class HttpError extends Error {
   field: string | undefined;
   /** Campos adicionales del objeto `error` (p. ej. remainingAttempts, lockedUntil). */
   extra: Record<string, unknown> | undefined;
-  constructor(status: number, code: string, message: string, field?: string, extra?: Record<string, unknown>) {
-    super(message);
+  text: Text;
+  constructor(status: number, code: string, text: Text, field?: string, extra?: Record<string, unknown>) {
+    super(text('gl'));
+    this.text = text;
     this.status = status;
     this.code = code;
     this.field = field;
@@ -16,8 +19,8 @@ export class HttpError extends Error {
 }
 
 export const badRequest = (e: ValidationError): HttpError => new HttpError(400, e.code, e.message, e.field);
-export const notFound = (message = 'Non atopado.'): HttpError => new HttpError(404, 'not_found', message);
-export const forbidden = (message = 'Non tes permiso.'): HttpError => new HttpError(403, 'forbidden', message);
+export const notFound = (message = msg('Non atopado.')): HttpError => new HttpError(404, 'not_found', message);
+export const forbidden = (message = msg('Non tes permiso.')): HttpError => new HttpError(403, 'forbidden', message);
 
 export type Reply = { status?: number; json?: unknown; body?: Uint8Array | ReadableStream; headers?: Record<string, string> };
 
@@ -55,7 +58,7 @@ export class Router<C> {
       pathMatched = true;
       if (route.method === method || (method === 'HEAD' && route.method === 'GET')) return { handler: route.handler, accept: route.accept, params };
     }
-    if (pathMatched) throw new HttpError(405, 'method_not_allowed', 'Método non permitido.');
+    if (pathMatched) throw new HttpError(405, 'method_not_allowed', msg('Método non permitido.'));
     return null;
   }
 }
@@ -88,13 +91,13 @@ export async function readBody(req: Request, limit: number, tooLarge: HttpError)
 }
 
 export async function readJson(req: Request): Promise<Record<string, unknown>> {
-  const buf = await readBody(req, MAX_JSON_BYTES, new HttpError(413, 'body_too_large', 'Corpo demasiado grande.'));
+  const buf = await readBody(req, MAX_JSON_BYTES, new HttpError(413, 'body_too_large', msg('Corpo demasiado grande.')));
   if (buf.length === 0) return {};
   try {
     const value: unknown = JSON.parse(new TextDecoder().decode(buf));
     if (typeof value === 'object' && value !== null && !Array.isArray(value)) return value as Record<string, unknown>;
   } catch {}
-  throw new HttpError(400, 'invalid_json', 'JSON non válido.');
+  throw new HttpError(400, 'invalid_json', msg('JSON non válido.'));
 }
 
 export const mediaType = (req: Request): string => (req.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
@@ -111,14 +114,14 @@ export function toResponse(method: string, reply: Reply): Response {
   return new Response(empty ? null : body, { status, headers });
 }
 
-export function errorReply(err: unknown): Reply {
+export function errorReply(err: unknown, lang: Lang): Reply {
   if (err instanceof HttpError) {
-    const error: ApiError['error'] = { ...err.extra, code: err.code, message: err.message };
+    const error: ApiError['error'] = { ...err.extra, code: err.code, message: err.text(lang) };
     if (err.field !== undefined) error.field = err.field;
     return { status: err.status, json: { error } satisfies ApiError };
   }
   console.error(err);
-  return { status: 500, json: { error: { code: 'internal', message: 'Erro interno.' } } satisfies ApiError };
+  return { status: 500, json: { error: { code: 'internal', message: msg('Erro interno.')(lang) } } satisfies ApiError };
 }
 
 export function parseCookies(header: string | null): Record<string, string> {

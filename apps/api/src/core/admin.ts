@@ -37,6 +37,7 @@ import {
   restore,
   type Kv,
 } from './backup.ts';
+import { msg } from './i18n.ts';
 
 type AdminUserRow = {
   id: number; username: string; email: string | null; avatar_updated_at: string | null; is_admin: number; disabled_at: string | null; created_at: string;
@@ -62,7 +63,7 @@ const toAdminUser = (modules: Registry, r: AdminUserRow): AdminUser => ({
   ...Object.assign({}, ...modules.list.map((m) => m.userStats?.admin(r))),
 });
 
-export const userNotFound = () => notFound('Usuario non atopado.');
+export const userNotFound = () => notFound(msg('Usuario non atopado.'));
 
 /** `writes` y la lectura del usuario `id` en un único batch; 404 si no existe. */
 export async function adminUser(ctx: Ctx, id: number, writes: Stmt[] = []): Promise<AdminUser> {
@@ -74,7 +75,7 @@ export async function adminUser(ctx: Ctx, id: number, writes: Stmt[] = []): Prom
 const optionalBool = (body: Record<string, unknown>, field: string): boolean | undefined => {
   const v = body[field];
   if (v === undefined) return undefined;
-  if (typeof v !== 'boolean') throw new HttpError(400, 'invalid_value', 'Agardábase true ou false.', field);
+  if (typeof v !== 'boolean') throw new HttpError(400, 'invalid_value', msg('Agardábase true ou false.'), field);
   return v;
 };
 
@@ -142,7 +143,7 @@ export function adminRoutes(router: Router<Ctx>): void {
       throw err;
     }
     // La cuenta ya vale aunque falle la invitación: basta con entrar con ese email.
-    const invited = await ctx.sendMail(inviteMail(email, username, ctx.url.origin)).then(() => true, () => false);
+    const invited = await ctx.sendMail(inviteMail(ctx.lang, email, username, ctx.url.origin)).then(() => true, () => false);
     return { status: 201, json: { user, invited } satisfies AdminCreateUserResponse };
   });
 
@@ -170,9 +171,9 @@ export function adminRoutes(router: Router<Ctx>): void {
     if (!target) throw userNotFound();
     const activeAdmin = target.is_admin === 1 && target.disabled_at === null;
     const losesAdmin = activeAdmin && (isAdmin === false || disabled === true);
-    if (losesAdmin && target.others === 0) throw new HttpError(409, 'last_admin', 'Debe quedar polo menos un administrador activo.');
+    if (losesAdmin && target.others === 0) throw new HttpError(409, 'last_admin', msg('Debe quedar polo menos un administrador activo.'));
     if (admin.id === id && (isAdmin === false || disabled === true)) {
-      throw new HttpError(409, 'self', 'Non podes quitarte o rol de administrador nin desactivarte a ti mesmo.');
+      throw new HttpError(409, 'self', msg('Non podes quitarte o rol de administrador nin desactivarte a ti mesmo.'));
     }
 
     const now = ctx.now().toISOString();
@@ -209,7 +210,7 @@ export function adminRoutes(router: Router<Ctx>): void {
       if (isUniqueViolation(err)) throw userConflict(err);
       throw err;
     }
-    if (results[0]!.meta.changes === 0) throw new HttpError(409, 'last_admin', 'Debe quedar polo menos un administrador activo.');
+    if (results[0]!.meta.changes === 0) throw new HttpError(409, 'last_admin', msg('Debe quedar polo menos un administrador activo.'));
     return { json: { user: toAdminUser(ctx.modules, results.at(-1)!.results[0] as AdminUserRow) } };
   });
 
@@ -276,7 +277,7 @@ export function adminRoutes(router: Router<Ctx>): void {
   router.add('POST', '/api/admin/backups/restore-upload', async (ctx) => {
     requireAdmin(ctx);
     const kv = backups(ctx);
-    const data = await readBody(ctx.req, MAX_UPLOAD_BYTES, new HttpError(413, 'body_too_large', 'A copia supera os 20 MB.'));
+    const data = await readBody(ctx.req, MAX_UPLOAD_BYTES, new HttpError(413, 'body_too_large', msg('A copia supera os 20 MB.')));
     const file = await parseBackup(data, ctx.modules);
     await restore(ctx, kv, file);
     return restoredReply(ctx);

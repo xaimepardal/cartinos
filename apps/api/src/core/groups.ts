@@ -1,5 +1,5 @@
 // Grupos con miembros y administradores (calendarios, botes): invitar, borrar y sacar cuentas eliminadas.
-import { MAX_NAME_LENGTH, type PendingInvite } from '@colegas/shared';
+import { MAX_NAME_LENGTH, type PendingInvite, type Text } from '@colegas/shared';
 import type { Ctx } from './context.ts';
 import { first, stmt, type Db, type Stmt } from './d1.ts';
 import { HttpError, isUniqueViolation } from './http.ts';
@@ -7,6 +7,7 @@ import { findInvitable, INVITATIONS_URL, invitationsDelete, notInvitable } from 
 import type { InvitationTarget } from './module.ts';
 import { toUserPublic, type UserRow } from './model.ts';
 import { compact, notificationsInsert } from './notify.ts';
+import { msg } from './i18n.ts';
 
 export type Group = {
   /** `invitations.kind`. */
@@ -17,13 +18,13 @@ export type Group = {
   key: string;
   max: number;
   url: (id: number) => string;
-  /** "invítate … «nome»" */
-  what: string;
+  /** Título del aviso de invitación. */
+  invite: (user: string, name: string) => Text;
 };
 
 export function parseName(v: unknown): string {
   const name = typeof v === 'string' ? v.trim() : '';
-  if (name.length < 1 || name.length > MAX_NAME_LENGTH) throw new HttpError(400, 'invalid_name', `Nome de 1 a ${MAX_NAME_LENGTH} caracteres.`, 'name');
+  if (name.length < 1 || name.length > MAX_NAME_LENGTH) throw new HttpError(400, 'invalid_name', msg('Nome de 1 a {n} caracteres.', { n: MAX_NAME_LENGTH }), 'name');
   return name;
 }
 
@@ -48,19 +49,19 @@ export async function inviteToGroup(ctx: Ctx, g: Group, id: number, name: string
     `SELECT EXISTS (SELECT 1 FROM ${g.members} WHERE ${g.key} = ?1 AND user_id = ?2) AS member,
             (SELECT count(*) FROM ${g.members} WHERE ${g.key} = ?1) + (SELECT count(*) FROM invitations WHERE kind = ?3 AND target_id = ?1) AS total`,
     id, invitee.id, g.kind))!;
-  if (state.member) throw new HttpError(409, 'already_member', 'Xa está dentro.', 'username');
-  if (state.total >= g.max) throw new HttpError(409, 'too_many_members', `Como moito ${g.max} membros.`);
+  if (state.member) throw new HttpError(409, 'already_member', msg('Xa está dentro.'), 'username');
+  if (state.total >= g.max) throw new HttpError(409, 'too_many_members', msg('Como moito {max} membros.', { max: g.max }));
   try {
     await db.batch(compact([
       stmt(db, `INSERT INTO invitations (user_id, invited_by, kind, target_id, created_at) VALUES (?, ?, ?, ?, ?)`,
         invitee.id, actor.id, g.kind, id, ctx.now().toISOString()),
       notificationsInsert(ctx, actor.id, [{
-        userId: invitee.id, kind: 'invitation', title: `${actor.username} invítate ${g.what} «${name}»`,
-        body: 'Acepta ou rexeita a invitación en Avisos.', url: INVITATIONS_URL,
+        userId: invitee.id, kind: 'invitation', title: g.invite(actor.username, name),
+        body: msg('Acepta ou rexeita a invitación en Avisos.'), url: INVITATIONS_URL,
       }]),
     ]));
   } catch (err) {
-    if (isUniqueViolation(err)) throw new HttpError(409, 'already_invited', 'Xa ten unha invitación pendente.', 'username');
+    if (isUniqueViolation(err)) throw new HttpError(409, 'already_invited', msg('Xa ten unha invitación pendente.'), 'username');
     throw err;
   }
 }

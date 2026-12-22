@@ -26,7 +26,7 @@ const message = (raw: unknown) => {
   if (r.ok) throw new Error('unreachable');
   assert.equal(r.error.code, 'invalid_vpn_config');
   assert.equal(r.error.field, 'config');
-  return r.error.message;
+  return r.error.message('gl');
 };
 
 test('VPN: claves WireGuard (base64 de 32 bytes)', () => {
@@ -111,11 +111,11 @@ test('VPN: notas y enlaces', () => {
   assert.equal(err({ notes: 3 })!.code, 'invalid_vpn_notes');
   assert.equal(err({ notes: 'a\0' })!.code, 'invalid_vpn_notes');
   assert.equal(err({ links: 'x' })!.code, 'invalid_vpn_links');
-  assert.match(err({ links: Array(MAX_VPN_LINKS + 1).fill({ label: 'a', url: 'https://a.b' }) })!.message, /Como moito 10/);
+  assert.match(err({ links: Array(MAX_VPN_LINKS + 1).fill({ label: 'a', url: 'https://a.b' }) })!.message('gl'), /Como moito 10/);
   assert.equal(err({ links: [{ label: '', url: 'https://a.b' }] })!.field, 'links[0].label');
   assert.equal(err({ links: [{ label: 'x'.repeat(61), url: 'https://a.b' }] })!.field, 'links[0].label');
   assert.equal(err({ links: [{ label: 'a', url: 'https://a.b' }, { label: 'b', url: 'javascript:alert(1)' }] })!.field, 'links[1].url');
-  assert.match(err({ links: [{ label: 'a', url: 'http://a.b' }] })!.message, /https:\/\//);
+  assert.match(err({ links: [{ label: 'a', url: 'http://a.b' }] })!.message('gl'), /https:\/\//);
 });
 
 test('avisos del admin: validación', () => {

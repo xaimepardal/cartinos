@@ -1,5 +1,6 @@
 // Contrato de un módulo con el núcleo. Un módulo solo importa de core/ y contracts/, y su SQL solo nombra sus tablas y las del núcleo
 // (boundaries.test.ts).
+import type { Text } from '@colegas/shared';
 import type { Ports } from '../contracts/index.ts';
 import type { Ctx } from './context.ts';
 import type { Db, Stmt } from './d1.ts';
@@ -41,7 +42,7 @@ export type InvitationTarget<I extends { name: string } = any, D = any> = {
   /** ¿Puede `userId` cancelarla? (el admin de la app, siempre). */
   manages: (env: ModuleEnv, inv: InvitationRow<D>, info: I, userId: number) => boolean | Promise<boolean>;
   /** Cuerpo del aviso a quien invitó; sin él no se le avisa. */
-  answer?: (accepted: boolean) => string;
+  answer?: (accepted: boolean) => Text;
 };
 
 export type ReportTarget = {
@@ -81,7 +82,7 @@ export type UserStats = {
 export interface AppModule {
   id: string;
   /** Nombre visible. */
-  name: string;
+  name: Text;
   routes(router: Router<Ctx>): void;
   /** Tablas en orden de inserción (padres antes que hijas): van en las copias. */
   tables: TableSpec[];
@@ -130,7 +131,7 @@ export class Registry {
   readonly tables: readonly TableSpec[];
   readonly invitations: Record<string, InvitationTarget>;
   readonly reports: Record<string, ReportTarget>;
-  readonly #names: Record<string, string>;
+  readonly #names: Record<string, Text>;
 
   constructor(list: readonly AppModule[], schema: Schema) {
     this.list = list;
@@ -142,7 +143,7 @@ export class Registry {
     this.reports = merge('denuncia', list.map((m) => m.reports ?? {}));
   }
 
-  nameOf(id: string): string {
-    return this.#names[id] ?? id;
+  nameOf(id: string): Text {
+    return this.#names[id] ?? (() => id);
   }
 }
