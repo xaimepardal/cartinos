@@ -15,12 +15,12 @@
       "binding": "DB",
       "database_name": "colegas-app-eu",
       // `npx wrangler d1 create colegas-app-eu --jurisdiction=eu` y pega aquí el id.
-      "database_id": "PENDENTE",
+      "database_id": "9ad2fae7-c5a8-4e29-ad7a-2a7552587cb0",
       "migrations_dir": "migrations"
     }
   ],
   // Copias de seguridad (regla 22). `npx wrangler kv namespace create BACKUPS_EU --jurisdiction=eu` y pega aquí el id (en local no hace falta).
-  "kv_namespaces": [{ "binding": "BACKUPS", "id": "PENDENTE" }],
+  "kv_namespaces": [{ "binding": "BACKUPS", "id": "ae3df6dca40c46d3bf38501a22e764dd" }],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "colegas-app-files-eu", "jurisdiction": "eu" }],
   "assets": {
     "directory": "../web/dist",
