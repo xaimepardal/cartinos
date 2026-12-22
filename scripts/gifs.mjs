@@ -285,6 +285,35 @@ await scene('pagos', 'ana', async (page) => {
   await scroll(page, 500);
 });
 
+// 4b. Editar: ana sube o prezo de Netflix, mira o historial, arquívao e desarquívao.
+await scene('editar-producto', 'ana', async (page) => {
+  await page.ready('/');
+  await click(page, '.product-grid li:has-text("Netflix") a');
+  await page.waitForTimeout(800);
+  await click(page, '#edit-link');
+  await page.waitForTimeout(800);
+  await page.locator('#price').fill('');
+  await type(page, '#price', '19,99');
+  await page.locator('#price-from-field').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1200);
+  await click(page, '#save');
+  await page.waitForTimeout(1200);
+  await page.locator('#prices-section').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1500);
+  await click(page, '#archive-btn');
+  await page.waitForTimeout(600);
+  await click(page, '#archive-dialog button[value=confirm]');
+  await page.waitForTimeout(1500);
+  // Arquivado e sen débedas xa non está na lista: ábrese dende o resumo.
+  await click(page, '#appbar-avatar');
+  await click(page, 'a[href="/resumen"]');
+  await click(page, '#summary-list a:has-text("Netflix")');
+  await click(page, '#unarchive-btn');
+  await page.waitForTimeout(800);
+  await click(page, '#unarchive-dialog button[value=confirm]');
+  await page.waitForTimeout(1000);
+});
+
 // 5. Participante: paga por adelantado.
 await scene('participante', 'bruno', async (page) => {
   await page.ready('/');
@@ -358,18 +387,6 @@ await scene('idiomas', 'ana', async (page) => {
   await page.waitForTimeout(800);
   await scroll(page, 350);
   await choose('');
-});
-
-// 9. Administración: copias de seguridad y registro.
-await scene('admin', 'ana', async (page) => {
-  await page.ready('/admin');
-  await click(page, '#tab-copias');
-  await click(page, '#backup-create');
-  await page.waitForTimeout(2500);
-  await click(page, '#tab-axustes');
-  await page.waitForTimeout(800);
-  await click(page, '#open-registration');
-  await page.waitForTimeout(1500);
 });
 
 // 10. Administradores y VPN: ana nombra a bruno y le sube un .conf, que él ve como QR en la suscripción.
@@ -472,6 +489,13 @@ await scene('botes', 'ana', async (page) => {
 });
 
 // 13. Ficha de usuario: ana, admin da app, ve todo o de carla e corrixe un cargo e un día das quedadas.
+{
+  const ana = await browser.newContext({ storageState: sessions.ana });
+  const { shares } = await api(ana, 'GET', `/api/products/${vpnProduct.split('=')[1]}`);
+  // A escena `pagos` deixa a carla sen débeda en Spotify.
+  await api(ana, 'POST', `/api/shares/${shares.find((x) => x.user.id === ids.carla).id}/charges`, { from: '2026-11', to: '2026-11', amountCents: 300 });
+  await ana.close();
+}
 await scene('ficha-usuario', 'ana', async (page) => {
   await page.ready('/admin');
   await click(page, `a[href="/usuario?id=${ids.carla}"]`);
@@ -505,6 +529,36 @@ await scene('denuncias', 'carla', async (page) => {
   await page.waitForTimeout(800);
   await page.locator('#block-list').scrollIntoViewIfNeeded();
   await page.waitForTimeout(1000);
+});
+
+// 15. Administración: revisar a denuncia, copias de seguridade e rexistro.
+{
+  const ana = await browser.newContext({ storageState: sessions.ana });
+  const pending = (await api(ana, 'GET', '/api/admin/reports')).reports.some((r) => r.outcome === null);
+  if (!pending) {
+    const carla = await browser.newContext({ storageState: sessions.carla });
+    const { pots } = await api(carla, 'GET', '/api/pots');
+    const { expenses } = await api(carla, 'GET', `/api/pots/${pots[0].id}`);
+    await api(carla, 'POST', '/api/reports', { type: 'expense', id: expenses.find((e) => e.title === 'Gasolina').id, reason: 'other', details: '' });
+    await carla.close();
+  }
+  await ana.close();
+}
+await scene('admin', 'ana', async (page) => {
+  await page.ready('/admin');
+  await click(page, '#tab-denuncias');
+  await page.waitForTimeout(1200);
+  await click(page, '#report-list button:has-text("Sen medidas")');
+  await page.waitForTimeout(800);
+  await click(page, '#confirm-ok');
+  await page.waitForTimeout(1200);
+  await click(page, '#tab-copias');
+  await click(page, '#backup-create');
+  await page.waitForTimeout(2500);
+  await click(page, '#tab-axustes');
+  await page.waitForTimeout(800);
+  await click(page, '#open-registration');
+  await page.waitForTimeout(1500);
 });
 
 await browser.close();

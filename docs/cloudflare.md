@@ -6,19 +6,7 @@ Toda orden de `wrangler` se ejecuta desde la raíz del repo con `--config apps/a
 
 ## 1. Primer despliegue
 
-```sh
-npm ci
-npx wrangler login                                   # abre el navegador; cuenta gratuita
-npx wrangler d1 create colegas-app-eu --jurisdiction=eu   # copia el database_id en apps/api/wrangler.jsonc
-npx wrangler kv namespace create BACKUPS_EU --jurisdiction=eu   # copia el id en kv_namespaces de apps/api/wrangler.jsonc
-npx wrangler r2 bucket create colegas-app-files-eu --jurisdiction=eu   # avatares y tickets (antes, activa R2 en el panel: pide tarjeta)
-npm run db:migrate:remote                            # crea las tablas en D1
-openssl rand -hex 32 > ~/colegas-secret.txt         # GUÁRDALO fuera del repo
-npx wrangler secret put COLEGAS_SECRET --config apps/api/wrangler.jsonc < ~/colegas-secret.txt
-npx wrangler secret put RESEND_API_KEY --config apps/api/wrangler.jsonc   # ver "Email"
-npm run vapid                                        # opcional (push): sigue las instrucciones que imprime
-npm run deploy                                       # build de la web + wrangler deploy
-```
+Pasos en el [README](../README.md#despregar-en-cloudflare).
 
 El dominio de `routes` tiene que ser una zona de la cuenta: `wrangler deploy` crea el DNS y el certificado (falla si ya hay un registro con ese nombre).
 
@@ -41,6 +29,7 @@ El dominio de `routes` tiene que ser una zona de la cuenta: `wrangler deploy` cr
 | `COLEGAS_SECRET` | `wrangler secret put` | 32 bytes (hex o base64). Cifra las VPN y firma los códigos de acceso. Si se pierde, hay que volver a subir las VPN. |
 | `RESEND_API_KEY` | `wrangler secret put` | Envío de los emails de acceso. Sin ella solo se entra con passkey o con la sesión ya abierta (503 `email_unavailable`). |
 | `MAIL_FROM` | `vars` en `apps/api/wrangler.jsonc` | Remitente, de un dominio verificado en Resend. |
+| `PRIVACY_CONTROLLER`, `PRIVACY_EMAIL` | `apps/web/.env` | Responsable y contacto de `/privacidade`, `/condicions` y `/eliminar-conta`. Se leen al compilar; sin ellas `npm run deploy` falla. |
 | `VAPID_PUBLIC_KEY` | `vars` en `apps/api/wrangler.jsonc` | Clave pública VAPID (de `npm run vapid`). Vacía = sin push: los avisos solo quedan en el historial y `GET /api/push/public-key` responde 503. |
 | `VAPID_SUBJECT` | `wrangler secret put VAPID_SUBJECT` | Contacto `mailto:` del JWT VAPID. Secret para que el email no quede en el repo; sin él, `mailto:admin@example.com`. |
 | `VAPID_PRIVATE_KEY` | `wrangler secret put VAPID_PRIVATE_KEY` | Escalar privado del par VAPID. Si se cambia el par, cada dispositivo debe volver a activar los avisos. |
@@ -78,7 +67,7 @@ Volver a una versión anterior: `npx wrangler rollback --config apps/api/wrangle
 ## 4. Mantenimiento
 
 **Copias de seguridad**
-- Desde `/admin` → Copias: crear, descargar (`.json.gz`), restaurar, subir un `.json.gz` y borrar. Se guardan en KV (`BACKUPS`). Automática cada día a las 03:00 de Madrid; se conservan 14 automáticas, 30 manuales y 5 `pre-restore` (la que se crea sola antes de cada restauración), ninguna de más de 30 días. Solo se restauran copias de un esquema compatible (hoy, hechas con 0003 a 0017; las anteriores a 0015, sin VPN, y las anteriores a 0009, sin los grupos retirados) y de como mucho 20 MB comprimidas y 8 M caracteres descomprimidas. Restaurar reemplaza todas las tablas (salvo las imágenes actuales, que se conservan), vacía `sessions` y `payment_events` y cierra todas las sesiones. El email y las passkeys actuales se conservan.
+- Desde `/admin` → Copias: crear, descargar (`.json.gz`), restaurar, subir un `.json.gz` y borrar. Se guardan en KV (`BACKUPS`). Automática cada día a las 03:00 de Madrid; se conservan 14 automáticas, 30 manuales y 5 `pre-restore` (la que se crea sola antes de cada restauración), ninguna de más de 30 días. Solo se restauran copias de un esquema compatible (hoy, hechas con 0003 a 0018; las anteriores a 0015, sin VPN, y las anteriores a 0009, sin los grupos retirados) y de como mucho 20 MB comprimidas y 8 M caracteres descomprimidas. Restaurar reemplaza todas las tablas (salvo las imágenes actuales, que se conservan), vacía `sessions` y `payment_events` y cierra todas las sesiones. El email y las passkeys actuales se conservan.
 - D1 Time Travel guarda 7 días en el plan gratuito. Restaurar a un momento: `npx wrangler d1 time-travel restore colegas-app-eu --timestamp=<ISO8601> --config apps/api/wrangler.jsonc`.
 - Copia fuera de Cloudflare (recomendado, p. ej. semanal desde tu homelab con cron):
   ```sh

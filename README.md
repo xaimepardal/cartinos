@@ -4,55 +4,47 @@ Gastos recorrentes compartidos (Spotify, Netflix, a luz…): quen paga, canto ll
 
 Cloudflare Workers + D1 + KV + R2 e web estática con Astro, sen frameworks de UI. Funciona enteira en local, sen conta de Cloudflare. Documentación técnica en [docs/](docs/README.md); regras de dominio en [PLAN.md](PLAN.md).
 
-- [Funcionalidades](#funcionalidades)
+- [Instrucións de uso](#instrucións-de-uso)
 - [Probala en local](#probala-en-local-sen-conta-de-cloudflare)
-- [Despregar en Cloudflare](#despregar-en-cloudflare-gratis-sen-dominio) · [App Android](#app-android-google-play)
+- [Despregar en Cloudflare](#despregar-en-cloudflare) · [App Android](#app-android-google-play)
 - [Copias de seguridade](#copias-de-seguridade) · [Administración por terminal](#administración-por-terminal)
 
-## Funcionalidades
+## Instrucións de uso
+
+A app ten tres seccións no menú ☰ (arriba, en pantallas anchas): **Subscricións** (o inicio), **Quedadas** e **Botes**. Na barra están o tema claro ou escuro, os avisos e o teu perfil.
+
+- **Conta**: [entrar](#entrar-e-crear-a-conta) · [invitacións](#invitacións-e-privacidade) · [avisos e perfil](#avisos-e-perfil) · [idiomas](#idiomas) · [denunciar e bloquear](#denunciar-e-bloquear)
+- **Subscricións**: [crear](#crear-un-produto-e-repartilo) · [editar, prezo e arquivar](#editar-cambiar-o-prezo-e-arquivar) · [pagos](#pagos-propietario) · [participante](#participante-débeda-e-pagos-por-adiantado) · [meses anteriores](#meses-anteriores-e-correccións) · [administradores](#administradores-da-subscrición) · [VPN](#vpn-wireguard) · [resumo](#resumo-persoal)
+- **Grupos**: [quedadas](#quedadas) · [botes](#botes)
+- **Administrador da app**: [usuarios](#usuarios-admin) · [denuncias, copias e axustes](#administración-denuncias-copias-e-axustes)
 
 ### Entrar e crear a conta
 
-Escribes o teu email e chega un **código de 6 cifras** e unha **ligazón** (en Android abre a app). Se é a primeira vez, escolles o nome de usuario e aceptas as [condicións de uso](https://colegasapp.com/condicions). Despois podes crear unha **passkey** para entrar coa pegada, a cara ou o PIN. A sesión queda aberta ata que a peches. Calquera pode rexistrarse e só xestiona o seu; **o primeiro usuario é o administrador**.
+Escribes o teu email e chega un **código de 6 cifras** e unha **ligazón** (en Android abre a app). Se é a primeira vez, escolles o nome de usuario e aceptas as [condicións de uso](https://colegasapp.com/condicions). Despois podes crear unha **passkey** para entrar coa pegada, a cara ou o PIN. A sesión queda aberta ata que a peches. O código vale 10 minutos. Calquera pode rexistrarse e só xestiona o seu; **o primeiro usuario é o administrador**.
 
 <img src="docs/gifs/primer-acceso.gif" width="300" alt="Rexistro co código recibido por email">
 
-### Usuarios (admin)
-
-`/admin` → **Usuarios** → *Crear usuario*, co seu email: chégalle unha invitación e entra con el. Pódense filtrar os que deben, os administradores e os desactivados.
-
-<img src="docs/gifs/crear-usuarios.gif" width="300" alt="O admin crea os usuarios bruno e carla">
-
-Ao tocar un usuario ábrese a súa ficha, con todo o seu para velo e corrixilo:
-
-- **Conta**: nome, email, foto, administrador, invitacións, desactivar, enviarlle un aviso e pechar as súas sesións, passkeys e dispositivos con avisos.
-- **Subscricións** e **Cargos**: canto pagou e debe; marcar, desmarcar, corrixir ou condonar calquera mes.
-- **Botes e quedadas**: abre cada un con permisos de administrador; nas quedadas tamén se corrixen os seus días e votos.
-- **Avisos**: invitacións sen responder e historial.
-
-O único que non ve é o ficheiro da VPN.
-
-<img src="docs/gifs/ficha-usuario.gif" width="300" alt="O admin corrixe un cargo de carla e abre as súas quedadas">
-
-### Crear un produto e repartilo
-
-Botón **+** na lista. Nome, prezo mensual, día de pagamento (1–31) e participantes, cada un cunha parte **fixa** (€) ou en **porcentaxe**. A túa parte é o que sobra.
-
-Ao engadir xente, a parte proponse **a partes iguais** contigo (ata que a cambies a man). **Repartir a partes iguais** volve igualar a todos, útil ao meter alguén nun produto xa creado.
-
-Exemplo: *Netflix 17,99 €, día 15; bruno e carla* → ao aceptar, cada un debe 5,99 € ao mes (ou 33,33 %) e a túa parte é 6,01 €.
-
-Cada mes, ao chegar o día de pagamento, xérase o cargo de cada participante. Se cambias o prezo, pregúntase **desde que mes** rexe; os meses pasados non cambian.
-
-<img src="docs/gifs/crear-producto.gif" width="300" alt="Crear Netflix e repartilo a partes iguais">
-
 ### Invitacións e privacidade
 
-Para engadir a alguén a un produto, calendario ou bote hai que escribir o seu **nome de usuario completo**, e non entra ata que **acepta** a invitación en Avisos. Mentres, quen invita veo como *Pendente de aceptar* e pode cancelala; nun produto non se lle cobra nada, e se cambia a súa parte recibe unha invitación nova.
+Para engadir a alguén a un produto, calendario ou bote hai que escribir o seu **nome de usuario completo**, e non entra ata que **acepta** a invitación en Avisos (tamén pode rexeitala). Mentres, quen invita veo como *Pendente de aceptar* e pode cancelala; nun produto non se lle cobra nada, e se cambia a súa parte recibe unha invitación nova.
 
 Perfil → Privacidade → **Non recibir invitacións**: non apareces nas buscas e ninguén pode invitarte. Segues no que xa participas.
 
 <img src="docs/gifs/invitaciones.gif" width="300" alt="bruno acepta a invitación a Netflix e desactiva as invitacións no perfil">
+
+### Avisos e perfil
+
+A campá mostra as invitacións pendentes e o historial: invitacións, cambios de prezo, pagos marcados (agrupados), meses engadidos… Con push activado (Perfil → *Avisos neste dispositivo*) chegan tamén ao móbil, incluído o aviso do **día de pagamento**. En iPhone hai que engadir antes a app á pantalla de inicio (Safari → Compartir).
+
+No perfil: foto, nome de usuario, email, [idioma](#idiomas), passkeys, pechar a sesión (aquí ou nos demais dispositivos) e **eliminar a conta**: bórranse os teus datos, arquívanse as túas subscricións e os pagos compartidos quedan para os demais como «Usuario eliminado».
+
+<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Historial de avisos, perfil e tema escuro">
+
+### Idiomas
+
+Galego, español e inglés. A app sae no idioma do móbil (en inglés se non é ningún dos tres). En Perfil → *Idioma* podes escoller outro, que manda en todos os teus dispositivos e tamén nos avisos e nos emails.
+
+<img src="docs/gifs/idiomas.gif" width="300" alt="ana cambia o idioma a inglés no perfil">
 
 ### Denunciar e bloquear
 
@@ -62,15 +54,40 @@ Dende aí ou en Perfil → Privacidade → **Persoas bloqueadas** podes **bloque
 
 <img src="docs/gifs/denuncias.gif" width="300" alt="carla denuncia un gasto dun bote e bloquea a quen o apuntou">
 
+### Crear un produto e repartilo
+
+Botón **+** na lista. Nome, imaxe (opcional), prezo mensual, día de pagamento (1–31) e participantes, cada un cunha parte **fixa** (€) ou en **porcentaxe**. A túa parte é o que sobra.
+
+Ao engadir xente, a parte proponse **a partes iguais** contigo (ata que a cambies a man). **Repartir a partes iguais** volve igualar a todos, útil ao meter alguén nun produto xa creado.
+
+Exemplo: *Netflix 17,99 €, día 15; bruno e carla* → ao aceptar, cada un debe 5,99 € ao mes (ou 33,33 %) e a túa parte é 6,01 €.
+
+Cada mes, ao chegar o día de pagamento, xérase o cargo de cada participante. Na lista, cada tarxeta di canto debes ou che deben e desde cando; abaixo, os totais.
+
+<img src="docs/gifs/crear-producto.gif" width="300" alt="Crear Netflix e repartilo a partes iguais">
+
+### Editar, cambiar o prezo e arquivar
+
+No detalle dun produto, os seus administradores teñen:
+
+- **Editar**: nome, imaxe, prezo, día de pagamento, participantes e partes. Se cambias o prezo, escolles **desde que mes** rexe; os meses pasados non cambian. Para cancelar un cambio programado, garda o prezo anterior desde ese mesmo mes. O *Historial de prezos* está ao final do detalle.
+- **Arquivar**: deixa de xerar cargos; o que xa se debe segue pendente. Sen débedas, desaparece da lista, pero segue en Perfil → *O teu resumo*.
+- **Desarquivar**: volve cobrar desde o próximo día de pagamento, sen os meses arquivados.
+- **Eliminar definitivamente**: só arquivado, sen débedas nin saldo por devolver; hai que escribir o seu nome.
+
+Exemplo: *Netflix sobe a 19,99 €* → Editar, prezo novo e o mes desde o que se aplica; avísase a quen lle cambia a parte.
+
+<img src="docs/gifs/editar-producto.gif" width="300" alt="Subir o prezo de Netflix, arquivalo e desarquivalo">
+
 ### Pagos (propietario)
 
-No detalle do produto vese, por persoa, que meses debe e **desde cando non paga** (*«Non paga dende agosto de 2026 · 4 meses · 18,00 €»*). Marca un mes coa caixa ou todo con **Marcar todo**. Pódese desmarcar (con confirmación).
+No detalle do produto vese, por persoa, que meses debe e **desde cando non paga** (*«Non paga dende agosto de 2026 · 4 meses · 18,00 €»*). Marca un mes coa caixa ou todo con **Marcar todo**. Pódese desmarcar (con confirmación); un participante, só os pagos que marcou el.
 
 <img src="docs/gifs/pagos.gif" width="300" alt="Marcar un mes e todo o pendente como pagado">
 
 ### Participante: débeda e pagos por adiantado
 
-Cada participante ve só a súa parte, nunca a dos demais. Pode marcar os seus pagos ou **Pagar por adiantado**: por meses (1, 3, 6, 12 ou *ata…*) ou por importe (cobre a débeda máis antiga, despois meses enteiros, e o resto queda **a favor**).
+Cada participante ve só a súa parte, nunca a dos demais. Pode marcar os seus pagos ou **Pagar por adiantado**: por meses (1, 3, 6, 12 ou *ata…*) ou por importe (cobre a débeda máis antiga, despois meses enteiros, e o resto queda **a favor** e cobre os seguintes cargos). Se deixa a subscrición ou se arquiva, o que sobre aparece **a devolver**, e o propietario pulsa *Marcar como devolto* cando llo devolva.
 
 <img src="docs/gifs/participante.gif" width="300" alt="bruno paga 3 meses por adiantado">
 
@@ -82,7 +99,7 @@ Se alguén xa debía de antes de usar a app: **Engadir meses anteriores** (rango
 
 ### Administradores da subscrición
 
-Quen a crea é o administrador inicial. No detalle, en **Administradores e VPN**, pode facer admin a outros participantes: editan a subscrición, xestionan os pagos e poñen as VPN coma el.
+Quen a crea é o administrador inicial. No detalle, en **Administradores e VPN**, pode facer admin a outros participantes: editan a subscrición, xestionan os pagos e poñen as VPN coma el. A débeda segue sendo con quen a creou.
 
 <img src="docs/gifs/administradores.gif" width="300" alt="Facer admin a bruno e subirlle a VPN">
 
@@ -98,23 +115,14 @@ Perfil → **O teu resumo**: por servizo, canto pagaches, canto debes, canto che
 
 <img src="docs/gifs/resumen.gif" width="300" alt="Resumo persoal">
 
-### Avisos e perfil
-
-A campá mostra as invitacións pendentes e o historial: invitacións, cambios de prezo, pagos marcados (agrupados), meses engadidos… Con push activado (Perfil → *Avisos neste dispositivo*) chegan tamén ao móbil, incluído o aviso do **día de pagamento**. En iPhone hai que engadir a app á pantalla de inicio.
-
-No perfil: foto, nome de usuario, email, [idioma](#idiomas), passkeys, pechar a sesión (aquí ou nos demais dispositivos) e **eliminar a conta**: bórranse os teus datos e os pagos compartidos quedan para os demais como «Usuario eliminado».
-
-<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Historial de avisos, perfil e tema escuro">
-
-### Idiomas
-
-Galego, español e inglés. A app sae no idioma do móbil (en inglés se non é ningún dos tres). En Perfil → *Idioma* podes escoller outro, que manda en todos os teus dispositivos e tamén nos avisos e nos emails.
-
-<img src="docs/gifs/idiomas.gif" width="300" alt="ana cambia o idioma a inglés no perfil">
-
 ### Quedadas
 
-Menú → **Quedadas** (`/quedadas`). Ábrese o primeiro calendario; o despregable cambia a outro e o **+** crea un novo. Cada persoa marca os seus días como **libre** ou **ocupado**: tocando un día (*O teu día*) ou de seguido en *Marcar os meus*. En *Todos* o verde indica que ninguén está ocupado (máis forte se todos están libres) e o laranxa que alguén o está. *Filtrar* mostra os días dunha persoa ou os libres para todas as que escollas. Ao tocar un día ves quen pode e podes **propoñer unha quedada** (o día queda raiado): avísase a todos e cada un vota Si ou Non.
+O despregable cambia de calendario e o **+** crea un. Quen o crea é admin: invita ou quita persoas, nomea outros admins, renomea e borra. Calquera pode saír.
+
+- **Marcar os teus días**: *Marcar os meus* para varios seguidos, ou toca un día. Libre, ocupado ou sen marcar (indiferente).
+- **Todos**: verde se ninguén está ocupado (máis forte se todos están libres), laranxa se alguén o está.
+- **Filtrar**: os días dunha persoa, ou os libres para todas as que escollas.
+- **Propoñer unha quedada**: toca un día, ponlle título e avísase a todos; o día queda raiado e cada un vota Si ou Non. Pode borrala quen a propuxo ou un admin.
 
 Exemplo: bruno e carla xa marcaron o mes seguinte; ana marca o 5 e o 18 en *Marcar os meus*, toca o 12, márcao libre, ve que o está para os tres e propón *Cea de Nadal*.
 
@@ -122,18 +130,42 @@ Exemplo: bruno e carla xa marcaron o mes seguinte; ana marca o 5 e o 18 en *Marc
 
 ### Botes
 
-Menú → **Botes** (`/botes`). Ao crear un escolles se é **privado** (cada un só ve os seus gastos e o que debe ou lle deben) ou **público** (todos ven todo). *Engadir gasto* ou *Engadir ticket* (PDF, JPEG ou PNG): importe total, quen pagou e reparto a **partes iguais** (todos ou os que escollas) ou **cada un o seu**. Arriba, o teu saldo e os pagamentos mínimos para cuadrar; *Marcar pagado* pódeo facer quen paga ou quen cobra e avísase ao outro. *Engadir débedas de subscrición* trae ao bote os cargos sen pagar dos teus produtos (en Subscricións quedan pagados).
+O **+** crea un bote, **privado** (cada un só ve os seus gastos e o que debe ou lle deben) ou **público** (todos ven todo). Quen o crea é admin: xestiona as persoas e os admins, renomea, cambia a visibilidade e borra.
+
+- **Engadir gasto**: concepto, importe, data, quen pagou e reparto a **partes iguais** (todos ou os que escollas) ou **cada un o seu**. Edítao ou bórrao quen o creou, quen pagou ou un admin.
+- **Engadir ticket**: o mesmo, con PDF, JPEG ou PNG (ata 10 MB).
+- **Cadrar contas**: arriba, o teu saldo e os pagamentos mínimos. *Marcar pagado* pódeo facer quen paga, quen cobra ou un admin, e avísase. Para desfacelo, borra o pagamento da lista de gastos.
+- **Engadir débedas de subscrición**: trae ao bote os cargos sen pagar dos teus produtos (en Subscricións quedan pagados; se borras o gasto, volven quedar pendentes).
+- **Saír do bote**: só co saldo a cero.
 
 Exemplo: bruno apuntou a gasolina; ana engade a cea a partes iguais e marca o que lle paga carla.
 
 <img src="docs/gifs/botes.gif" width="300" alt="Engadir un gasto a un bote e marcar un pagamento">
 
-### Administración: copias e rexistro
+### Usuarios (admin)
 
-- **Copias**: crear, descargar (`.json.gz`), restaurar, subir e borrar. Copia automática diaria ás 03:00.
+`/admin` → **Usuarios** → *Crear usuario*, co seu email: chégalle unha invitación e entra con el. Pódense buscar e filtrar (os que deben, os administradores, os desactivados). **Aviso a todos** envía un texto libre a toda a xente.
+
+<img src="docs/gifs/crear-usuarios.gif" width="300" alt="O admin crea os usuarios bruno e carla">
+
+Ao tocar un usuario ábrese a súa ficha, con todo o seu para velo e corrixilo:
+
+- **Conta**: nome, email, foto, administrador, invitacións, desactivar, enviarlle un aviso e pechar as súas sesións, passkeys e dispositivos con avisos.
+- **Subscricións** e **Cargos**: canto pagou e debe; marcar, desmarcar, corrixir ou condonar calquera mes.
+- **Botes e quedadas**: abre cada un con permisos de administrador; nas quedadas tamén se corrixen os seus días e votos.
+- **Avisos**: invitacións sen responder e historial.
+
+O único que non ve é o ficheiro da VPN.
+
+<img src="docs/gifs/ficha-usuario.gif" width="300" alt="O admin corrixe un cargo de carla e abre as súas quedadas">
+
+### Administración: denuncias, copias e axustes
+
+- **Denuncias**: *Retirar contido* (borra o texto e a imaxe ou o ticket, non os importes), *Tomei medidas* (se xa avisaches ou desactivaches a conta) ou *Sen medidas*. Avísase a quen denunciou.
+- **Copias**: crear, descargar (`.json.gz`), restaurar (tamén dende un ficheiro) e borrar. Copia automática diaria ás 03:00.
 - **Axustes**: rexistro aberto. Se o pechas, só os administradores crean contas.
 
-<img src="docs/gifs/admin.gif" width="300" alt="Crear unha copia e pechar o rexistro">
+<img src="docs/gifs/admin.gif" width="300" alt="Revisar unha denuncia, crear unha copia e pechar o rexistro">
 
 ## Probala en local (sen conta de Cloudflare)
 
@@ -161,26 +193,36 @@ Abre http://localhost:4321 e rexístrate: es o admin. Para probar como outra per
 
 Os IDs de `apps/api/wrangler.jsonc` só se usan ao despregar; en local ignóranse.
 
-## Despregar en Cloudflare (gratis, sen dominio)
+## Despregar en Cloudflare
 
-Unha soa vez:
+Cabe no plan gratuíto. Fan falta Node 26, unha conta de Cloudflare co teu dominio, [R2 activado](https://dash.cloudflare.com/?to=/:account/r2) (pide tarxeta, non cobra) e unha conta de [Resend](https://resend.com) co dominio verificado ([pasos](docs/cloudflare.md#email-resend-gratis-100-al-día)).
+
+**1. Recursos na UE** (a xurisdición só se escolle ao crealos). Os ids que imprimen os dous primeiros van en `apps/api/wrangler.jsonc`:
 
 ```sh
+git clone https://github.com/xaimepardal/colegas-app.git && cd colegas-app && npm ci
 npx wrangler login
-npx wrangler d1 create colegas-app-eu --jurisdiction=eu   # id → database_id en apps/api/wrangler.jsonc
-npx wrangler kv namespace create BACKUPS_EU --jurisdiction=eu   # id → kv_namespaces en apps/api/wrangler.jsonc
-npx wrangler r2 bucket create colegas-app-files-eu --jurisdiction=eu   # avatares e tickets; antes activa R2 no panel (pide tarxeta, non cobra)
-openssl rand -hex 32 > ~/colegas-secret.txt    # gárdao fóra do repo
-npx wrangler secret put COLEGAS_SECRET --config apps/api/wrangler.jsonc < ~/colegas-secret.txt
-npx wrangler secret put RESEND_API_KEY --config apps/api/wrangler.jsonc   # emails de acceso: docs/cloudflare.md#email-resend-gratis-100-al-día
-npm run vapid                                   # opcional, push: indica onde vai cada clave e o VAPID_SUBJECT
-npm run db:migrate:remote
-# responsable e email que saen en /privacidade (o ficheiro non vai ao repo)
+npx wrangler d1 create colegas-app-eu --jurisdiction=eu         # → database_id
+npx wrangler kv namespace create BACKUPS_EU --jurisdiction=eu   # → kv_namespaces.id
+npx wrangler r2 bucket create colegas-app-files-eu --jurisdiction=eu
+```
+
+**2. Configuración propia**, tamén en `apps/api/wrangler.jsonc`: `routes` (o teu dominio), `MAIL_FROM` (remitente do dominio verificado en Resend) e `VAPID_PUBLIC_KEY` (a de `npm run vapid`, ou baleira para non ter push).
+
+**3. Segredos, responsable da privacidade, táboas e despregue**:
+
+```sh
+openssl rand -hex 32 > ~/colegas-secret.txt     # gárdao fóra do repo
+npx wrangler secret put COLEGAS_SECRET --config apps/api/wrangler.jsonc < ~/colegas-secret.txt   # crea o Worker se non existe
+npx wrangler secret put RESEND_API_KEY --config apps/api/wrangler.jsonc
+npm run vapid      # opcional, push: di como gardar VAPID_PRIVATE_KEY e VAPID_SUBJECT
+# saen en /privacidade; sen eles o despregue falla (o ficheiro non vai ao repo)
 printf 'PRIVACY_CONTROLLER="Nome Apelidos"\nPRIVACY_EMAIL=privacy@example.com\n' > apps/web/.env
+npm run db:migrate:remote
 npm run deploy
 ```
 
-Queda en **https://colegasapp.com** (o dominio de `routes` en `apps/api/wrangler.jsonc`, que ten que ser unha zona da túa conta de Cloudflare). **Entra e rexístrate de seguida**: o primeiro é o admin.
+**Entra no teu dominio e rexístrate de seguida**: o primeiro é o admin.
 
 Redespregar:
 
@@ -189,14 +231,6 @@ git pull && npm ci && npm run check
 npm run db:migrate:remote    # sempre antes do deploy (non fai nada se non hai migracións novas)
 npm run deploy
 ```
-
-**Ao actualizar a botes (migración 0012)**, unha vez antes do deploy: activa R2 no panel de Cloudflare (*R2 Object Storage*; pide tarxeta pero o plan gratuíto non cobra) e crea o bucket:
-
-```sh
-npx wrangler r2 bucket create colegas-app-files-eu --jurisdiction=eu
-```
-
-As fotos de perfil que xa hai en D1 seguen víndose e o cron pásaas a R2 soas (10 cada 5 min).
 
 Volver á versión anterior do código: `npx wrangler rollback --config apps/api/wrangler.jsonc` (non desfai migracións). Máis detalle en [docs/cloudflare.md](docs/cloudflare.md).
 
@@ -226,7 +260,7 @@ Novas versións: `bubblewrap update && bubblewrap build` (sobe o `versionCode`).
 
 ## Copias de seguridade
 
-- **Web** (`/admin` → Copias): ver [arriba](#administración-copias-e-rexistro). Antes de restaurar gárdase unha copia do estado actual; despois todos volven entrar. Non inclúen imaxes (límite de CPU do plan gratuíto); ao restaurar consérvanse as actuais. Ningunha se garda máis de 30 días.
+- **Web** (`/admin` → Copias): ver [arriba](#administración-denuncias-copias-e-axustes). Antes de restaurar gárdase unha copia do estado actual; despois todos volven entrar. Non inclúen imaxes (límite de CPU do plan gratuíto); ao restaurar consérvanse as actuais. Ningunha se garda máis de 30 días.
 - **Terminal** (copia completa):
   ```sh
   npx wrangler d1 export colegas-app-eu --remote --output colegas-$(date +%F).sql --config apps/api/wrangler.jsonc
