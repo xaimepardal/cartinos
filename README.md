@@ -156,7 +156,7 @@ Exemplo: bruno apuntou a gasolina; ana engade a cea a partes iguais e marca o qu
 
 ### Usuarios (admin)
 
-`/admin` → **Usuarios** → *Crear usuario*, co seu email: chégalle unha invitación e entra con el. Pódense buscar e filtrar (os que deben, os administradores, os desactivados). **Aviso a todos** envía un texto libre a toda a xente.
+`/admin` → **Usuarios** → *Crear usuario*, co seu email: chégalle unha invitación e entra con el. Pódense buscar e filtrar (os que deben, os administradores, os desactivados). O botón do sobre, ao lado de cada usuario, envíalle o **correo de benvida**: serve para avisar a quen xa tiña conta e lle acabas de poñer o email. **Aviso a todos** envía un texto libre a toda a xente.
 
 <img src="docs/gifs/crear-usuarios.gif" width="300" alt="O admin crea os usuarios bruno e carla">
 

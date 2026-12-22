@@ -170,6 +170,10 @@ await scene('crear-usuarios', 'ana', async (page) => {
     await page.waitForTimeout(1500);
     await click(page, '#create-close');
   }
+  await click(page, '#user-list [aria-label$="bruno"]');
+  await page.waitForTimeout(1000);
+  await click(page, '#confirm-ok');
+  await page.waitForTimeout(1500);
   await page.waitForTimeout(800);
 });
 {

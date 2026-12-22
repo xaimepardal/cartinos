@@ -9,11 +9,11 @@ import {
   type AdminUserListResponse,
 } from '@colegas/shared';
 import { openMessage } from '../lib/admin-message.ts';
-import { lastSeen, userChips } from '../lib/admin-user.ts';
-import { adminApi } from '../lib/admin.ts';
+import { iconButton, lastSeen, userChips } from '../lib/admin-user.ts';
+import { adminApi, ask } from '../lib/admin.ts';
 import { iconSvg } from '../lib/icons.ts';
 import type { ModuleAdmin } from '../lib/module.ts';
-import { $, debounce, h, handleError, HttpError, setFieldError, svg, userAvatar } from '../lib/ui.ts';
+import { $, debounce, h, handleError, HttpError, setFieldError, svg, toast, userAvatar } from '../lib/ui.ts';
 import { tr } from '../i18n.ts';
 
 type Filter = { label: string; test: (u: AdminUser) => boolean };
@@ -79,7 +79,7 @@ function render(): void {
 }
 
 function userItem(u: AdminUser): HTMLLIElement {
-  return h('li', null, h(
+  return h('li', { class: 'admin-user' }, h(
     'a',
     { class: `list-item${u.disabled ? ' list-item--settled' : ''}`, href: `/usuario?id=${u.id}` },
     userAvatar(u),
@@ -92,7 +92,24 @@ function userItem(u: AdminUser): HTMLLIElement {
       h('span', { class: 'list-item__supporting' }, lastSeen(u)),
     ),
     svg(iconSvg('chevronRight')),
-  ));
+  ), u.email && !u.disabled ? welcomeButton(u.username, u.email, u.id) : null);
+}
+
+function welcomeButton(user: string, email: string, id: number): HTMLButtonElement {
+  const b = iconButton('mail', tr('Enviar correo de benvida a {user}', { user }), async () => {
+    if (!await ask(tr('Enviar correo de benvida?'), tr('{user} recibirá en {email} un correo para entrar en Colegas.', { user, email }), tr('Enviar'), false)) return;
+    b.disabled = true;
+    try {
+      await adminApi('POST', `/users/${id}/welcome`);
+      toast(tr('Correo enviado a {email}', { email }));
+    } catch (err) {
+      handleError(err);
+    } finally {
+      b.disabled = false;
+    }
+  });
+  b.title = tr('Enviar correo de benvida');
+  return b;
 }
 
 $('#message-all').addEventListener('click', () => openMessage('all', 'todos'));
