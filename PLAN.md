@@ -120,7 +120,7 @@ Web Push estándar (VAPID + cifrado `aes128gcm`, RFC 8291/8292) implementado con
 
 Frontend:
 - **PWA**: `manifest.webmanifest` (`display: standalone`, iconos 192/512 y maskable, `theme_color`), `apple-touch-icon` y metas de iOS. En iOS, push solo funciona con la app añadida a la pantalla de inicio: `/perfil` lo detecta (`navigator.standalone`) y muestra cómo hacerlo.
-- **Service Worker** (`/sw.js`, compilado desde TS): recibe `push`, muestra la notificación y al pulsarla abre su `url`. Sin caché offline.
+- **Service Worker** (`/sw.js`, compilado desde TS): recibe `push`, muestra la notificación y al pulsarla abre su `url`. Sin caché offline: al abrir una página sin conexión muestra «Necesitas internet» con un botón de reintentar.
 - `/perfil`: interruptor "Avisos en este dispositivo" (pide permiso, suscribe/desuscribe).
 - **Oferta de avisos al entrar** (home): si el dispositivo admite push, no tiene suscripción y no los bloqueó, un modal explica qué se avisa (pagos pendentes, pagos marcados, cambios de prezo; 1–2 ao mes). «Activar avisos» pide el permiso en ese mismo clic y suscribe; «Agora non» no vuelve a preguntar en ese dispositivo en 30 días (`localStorage`). En iOS solo en la app instalada.
 - Campana en la top app bar con contador de no leídas → `/notificaciones`: historial, de más reciente a más antiguo; al abrirlo se marcan como leídas.

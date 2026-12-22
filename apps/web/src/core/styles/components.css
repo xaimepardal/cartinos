@@ -117,6 +117,21 @@ svg {
   transition: background-color var(--md-sys-motion-duration-short) linear;
 }
 
+.offline-bar {
+  position: sticky;
+  top: 64px;
+  z-index: 9;
+}
+
+.offline-bar p {
+  margin: 0;
+  padding: 8px 16px;
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  font: var(--md-sys-typescale-body-medium);
+  text-align: center;
+}
+
 .top-app-bar__title {
   flex: 1;
   min-width: 0;

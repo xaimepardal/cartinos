@@ -104,6 +104,7 @@ Para POST, PUT, PATCH y DELETE:
   - CSP solo `'self'`: sin scripts ni hojas de estilo inline (Astro está configurado para no generarlos). Se permiten los atributos `style=` sueltos, y en imágenes `data:`/`blob:` para la vista previa del recorte.
   - `frame-ancestors 'none'` y `X-Frame-Options: DENY`: ninguna web puede incrustar la app.
   - Además: `nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` restrictiva y `COOP same-origin`. `/sw.js` va con `Cache-Control: no-cache`.
+  - La página sin conexión la genera el Service Worker con su propia CSP: `default-src 'none'` y un nonce por respuesta para su estilo y su script.
 - **API** (`app.ts`): `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `nosniff`, `no-referrer` y `Cache-Control: no-store`. Excepciones de caché:
   - imágenes: `private, max-age=0, must-revalidate` con `ETag`;
   - `/push/public-key`: `public, max-age=3600`.

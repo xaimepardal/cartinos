@@ -152,6 +152,11 @@ export const texts = {
     'No se ha podido conectar. Inténtalo de nuevo con el mismo enlace.',
     'Couldn’t connect. Try again with the same link.',
   ],
+  'Sen conexión a internet': ['Sin conexión a internet', 'No internet connection'],
+  'Sen conexión a internet. Téntao de novo cando volva.': [
+    'Sin conexión a internet. Inténtalo de nuevo cuando vuelva.',
+    'No internet connection. Try again when it’s back.',
+  ],
   'Non se puido conectar. Téntao de novo.': ['No se ha podido conectar. Inténtalo de nuevo.', 'Couldn’t connect. Try again.'],
   'Non se puido enviar a invitación. Dille a {user} que entre con {email}.': [
     'No se ha podido enviar la invitación. Dile a {user} que entre con {email}.',

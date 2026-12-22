@@ -389,6 +389,20 @@ await scene('idiomas', 'ana', async (page) => {
   await choose('');
 });
 
+// 8c. Sin conexión: barra y aviso con la app abierta, y pantalla propia al abrir otra página.
+await scene('sen-conexion', 'ana', async (page) => {
+  await page.ready('/perfil');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.context().setOffline(true);
+  await page.waitForTimeout(1200);
+  await click(page, '#hidden-toggle');
+  await page.waitForTimeout(1800);
+  await click(page, '.top-app-bar__brand');
+  await page.waitForTimeout(1800);
+  await page.context().setOffline(false);
+  await page.waitForTimeout(1500);
+});
+
 // 10. Administradores y VPN: ana nombra a bruno y le sube un .conf, que él ve como QR en la suscripción.
 let vpnProduct;
 {

@@ -155,7 +155,7 @@ flowchart TB
 - **Páginas estáticas.** Los datos se cargan con `fetch` al abrir cada página. Si la API responde 401, se redirige a `/`.
 - **Diseño Material You con CSS propio** (`core/styles/`), con claro/oscuro mediante `light-dark()`.
 - **Imágenes** (avatar y producto): el navegador las recorta y convierte a WebP de 256 px antes de subirlas.
-- **PWA instalable:** manifest, iconos y metas de iOS. El Service Worker solo gestiona los avisos push; no cachea ni funciona offline.
+- **PWA instalable:** manifest, iconos y metas de iOS. La app no funciona offline ni guarda datos en caché. El Service Worker gestiona los avisos push y, si falla la navegación, responde con una página propia «Necesitas internet» incluida en `sw.ts`. Con la página ya abierta avisan una barra (`offline.ts`) y `NetworkError` (`api.ts`).
 
 ## Tareas programadas
 

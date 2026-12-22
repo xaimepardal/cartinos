@@ -13,7 +13,7 @@ Cloudflare Workers + D1 + KV + R2 e web estática con Astro, sen frameworks de U
 
 A app ten tres seccións no menú ☰ (arriba, en pantallas anchas): **Subscricións** (o inicio), **Quedadas** e **Botes**. Na barra están o tema claro ou escuro, os avisos e o teu perfil.
 
-- **Conta**: [entrar](#entrar-e-crear-a-conta) · [invitacións](#invitacións-e-privacidade) · [avisos e perfil](#avisos-e-perfil) · [idiomas](#idiomas) · [denunciar e bloquear](#denunciar-e-bloquear)
+- **Conta**: [entrar](#entrar-e-crear-a-conta) · [invitacións](#invitacións-e-privacidade) · [avisos e perfil](#avisos-e-perfil) · [idiomas](#idiomas) · [sen conexión](#sen-conexión) · [denunciar e bloquear](#denunciar-e-bloquear)
 - **Subscricións**: [crear](#crear-un-produto-e-repartilo) · [editar, prezo e arquivar](#editar-cambiar-o-prezo-e-arquivar) · [pagos](#pagos-propietario) · [participante](#participante-débeda-e-pagos-por-adiantado) · [meses anteriores](#meses-anteriores-e-correccións) · [administradores](#administradores-da-subscrición) · [VPN](#vpn-wireguard) · [resumo](#resumo-persoal)
 - **Grupos**: [quedadas](#quedadas) · [botes](#botes)
 - **Administrador da app**: [usuarios](#usuarios-admin) · [denuncias, copias e axustes](#administración-denuncias-copias-e-axustes)
@@ -45,6 +45,12 @@ No perfil: foto, nome de usuario, email, [idioma](#idiomas), passkeys, pechar a 
 Galego, español e inglés. A app sae no idioma do móbil (en inglés se non é ningún dos tres). En Perfil → *Idioma* podes escoller outro, que manda en todos os teus dispositivos e tamén nos avisos e nos emails.
 
 <img src="docs/gifs/idiomas.gif" width="300" alt="ana cambia o idioma a inglés no perfil">
+
+### Sen conexión
+
+Colegas necesita internet. Se a abres sen conexión, sae unha pantalla cun botón para tentalo de novo, e volve soa cando hai rede. Se se corta mentres a usas, avísate unha barra arriba.
+
+<img src="docs/gifs/sen-conexion.gif" width="300" alt="Córtase a rede, sae o aviso e a pantalla Necesitas internet, e a app volve ao recuperala">
 
 ### Denunciar e bloquear
 

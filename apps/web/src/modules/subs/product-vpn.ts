@@ -3,6 +3,7 @@
 import { safeHttpsUrl, type MyVpnResponse, type VpnLink } from '@colegas/shared/subs';
 import { renderSVG } from 'uqr';
 import { formatBytes } from '../../core/lib/admin.ts';
+import { request } from '../../core/lib/api.ts';
 import { iconSvg } from '../../core/lib/icons.ts';
 import { lang } from '../../core/lib/lang.ts';
 import { $, api, formatDateTime, h, handleError, HttpError, parseServerDate, svg, toast } from '../../core/lib/ui.ts';
@@ -74,9 +75,9 @@ async function showQr(): Promise<void> {
   const mine = ++showSeq;
   showBtn.disabled = true;
   try {
-    const res = await fetch(`/api${path}/config`, { credentials: 'same-origin', cache: 'no-store', headers: { 'accept-language': lang } });
+    const res = await request(`${path}/config`, { credentials: 'same-origin', cache: 'no-store', headers: { 'accept-language': lang } });
     if (!res.ok) {
-      const body = res.headers.get('content-type')?.includes('application/json') ? await res.json() : null;
+      const body = res.headers.get('content-type')?.includes('application/json') ? await res.json().catch(() => null) : null;
       throw new HttpError(res.status, body);
     }
     const config = await res.text();
