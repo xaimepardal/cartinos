@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { DEFAULT_LIMITS, TERMS_VERSION } from '@colegas/shared';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { AdminProductListResponse, AdminUser, AdminUserListResponse, ProductDetail } from '@colegas/shared';
+import type { AdminUser, AdminUserListResponse } from '@colegas/shared';
+import type { ProductDetail, SubsAdminUser } from '@colegas/shared/subs';
 import { fakeWebp, startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 
 let env: TestEnv;
@@ -22,14 +24,12 @@ beforeEach(async () => {
 });
 afterEach(() => env.close());
 
-const keyOf = (link: string) => new URL(link).hash.slice(3);
-
 async function notices(c: Client): Promise<{ kind: string; title: string }[]> {
   return (await c.get('/api/notifications')).json.notifications;
 }
 
 async function anaProduct(): Promise<ProductDetail> {
-  const r = await ana.post('/api/products', {
+  const r = await ana.saveProduct('POST', '/api/products', {
     name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [{ userId: ids.bob, kind: 'fixed', value: 400 }],
   });
   assert.equal(r.status, 201, JSON.stringify(r.json));
@@ -40,9 +40,9 @@ test('el primer usuario es admin y el segundo no; /admin/* exige admin', async (
   assert.equal((await admin.get('/api/me')).json.isAdmin, true);
   assert.equal((await ana.get('/api/me')).json.isAdmin, false);
   for (const [method, path] of [
-    ['GET', '/api/admin/users'], ['POST', '/api/admin/users'], ['GET', `/api/admin/users/${ids.bob}/access-link`],
-    ['POST', `/api/admin/users/${ids.bob}/rotate-key`], ['PATCH', `/api/admin/users/${ids.bob}`], ['DELETE', `/api/admin/users/${ids.bob}/avatar`],
-    ['GET', '/api/admin/products'], ['GET', '/api/admin/settings'], ['PATCH', '/api/admin/settings'],
+    ['GET', '/api/admin/users'], ['POST', '/api/admin/users'],
+    ['PATCH', `/api/admin/users/${ids.bob}`], ['DELETE', `/api/admin/users/${ids.bob}/avatar`],
+    ['GET', '/api/admin/settings'], ['PATCH', '/api/admin/settings'],
     ['GET', '/api/admin/backups'], ['POST', '/api/admin/backups'],
   ] as const) {
     const r = await ana.req(method, path, method === 'GET' || method === 'DELETE' ? undefined : {});
@@ -54,63 +54,136 @@ test('el primer usuario es admin y el segundo no; /admin/* exige admin', async (
 
 test('registro cerrado: 403 registration_closed; el admin sigue creando cuentas', async () => {
   const anon = env.client();
-  const closed = { openRegistration: false, registrationPinSet: true, registrationLockedUntil: null, failedPinAttempts: 0 };
-  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: true, registrationLockedUntil: null });
-  assert.deepEqual((await admin.patch('/api/admin/settings', { openRegistration: false })).json, closed);
-  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: false, registrationLockedUntil: null });
-  assert.deepEqual((await admin.get('/api/admin/settings')).json, closed);
-  const r = await anon.post('/api/auth/register', { username: 'nuevo' });
-  assert.equal(r.status, 403);
-  assert.equal(r.json.error.code, 'registration_closed');
-  // Cerrado no permite colarse en una cuenta existente.
-  assert.equal((await anon.post('/api/auth/register', { username: 'ana' })).status, 403);
+  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: true, usersFull: false });
+  assert.deepEqual((await admin.patch('/api/admin/settings', { openRegistration: false })).json.openRegistration, false);
+  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: false, usersFull: false });
+  assert.equal((await admin.get('/api/admin/settings')).json.openRegistration, false);
+  const sent = env.mails.length;
+  const r = await anon.post('/api/auth/email/start', { email: 'nadie@example.com' });
+  assert.equal(r.status, 200, 'no revela que no hay cuenta');
+  assert.equal(env.mails.length, sent, 'pero no envía nada');
+  assert.equal((await anon.post('/api/auth/register', { username: 'nuevo', ticket: 'x', terms: TERMS_VERSION })).json.error.code, 'registration_closed');
   assert.equal((await anon.get('/api/me')).status, 401);
 
-  const created = await admin.post('/api/admin/users', { username: 'Nuevo', isAdmin: true });
+  const created = await admin.post('/api/admin/users', { username: 'Nuevo', email: 'nuevo@example.com', isAdmin: true });
   assert.equal(created.status, 201);
   assert.equal(created.json.user.username, 'nuevo');
   assert.equal(created.json.user.isAdmin, true);
   assert.equal(created.json.user.disabled, false);
-  assert.equal((await admin.post('/api/admin/users', { username: 'ANA' })).json.error.code, 'username_taken');
+  assert.equal((await admin.post('/api/admin/users', { username: 'ANA', email: 'x@example.com' })).json.error.code, 'username_taken');
   assert.equal((await admin.post('/api/admin/users', { username: 'x' })).json.error.code, 'invalid_username');
-  const login = await anon.post('/api/auth/key', { key: keyOf(created.json.accessLink) });
+  const login = await anon.verifyEmail('nuevo@example.com');
   assert.equal(login.status, 200);
   assert.equal((await anon.get('/api/me')).json.isAdmin, true);
-  const link = await admin.get(`/api/admin/users/${created.json.user.id}/access-link`);
-  assert.equal(link.json.accessLink, created.json.accessLink);
-  assert.equal(link.res.headers.get('cache-control'), 'no-store');
+  assert.equal((await admin.post('/api/admin/users', { username: 'sinemail' })).json.error.code, 'invalid_email');
 });
 
-test('desactivar: clave 403, sesión vieja 401, fuera del buscador y de nuevas shares; sus shares se mantienen', async () => {
+test('máximo de usuarios: 403 users_full, las cuentas que hay siguen entrando y al liberar un sitio se reabre', async () => {
+  const anon = env.client();
+  const defaults = (await admin.get('/api/admin/settings')).json;
+  assert.deepEqual(defaults, { openRegistration: true, ...DEFAULT_LIMITS, usage: { users: 3, storageBytes: 0 } });
+  const { ticket } = (await anon.verifyEmail('nuevo@example.com')).json;
+  assert.equal((await admin.patch('/api/admin/settings', { maxUsers: 3 })).json.maxUsers, 3);
+  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: false, usersFull: true });
+
+  // Quien ya había verificado su email tampoco entra, y a emails nuevos no se les envía código.
+  const register = () => anon.post('/api/auth/register', { username: 'nuevo', ticket, terms: TERMS_VERSION });
+  const full = await register();
+  assert.equal(full.status, 403);
+  assert.equal(full.json.error.code, 'users_full');
+  const sent = env.mails.length;
+  assert.equal((await anon.post('/api/auth/email/start', { email: 'otro@example.com' })).status, 200);
+  assert.equal(env.mails.length, sent);
+  assert.equal((await env.client().verifyEmail('ana@example.com')).status, 200);
+
+  // El admin puede pasarse; las desactivadas cuentan y las eliminadas no.
+  const extra = (await admin.post('/api/admin/users', { username: 'extra', email: 'extra@example.com' })).json.user;
+  await admin.patch(`/api/admin/users/${extra.id}`, { disabled: true });
+  assert.equal((await admin.get('/api/admin/settings')).json.usage.users, 4);
+  assert.equal((await bob.post('/api/me/delete', { username: 'bob' })).status, 204);
+  assert.equal((await register()).json.error.code, 'users_full');
+  await ana.post('/api/me/delete', { username: 'ana' });
+  assert.equal((await register()).status, 201);
+  assert.equal((await env.client().get('/api/settings/public')).json.usersFull, true);
+});
+
+test('dos registros a la vez no pasan del máximo de usuarios', async () => {
+  const people = [env.client(), env.client()];
+  const tickets: string[] = [];
+  for (const [i, c] of people.entries()) tickets.push((await c.verifyEmail(`p${i}@example.com`)).json.ticket);
+  await admin.patch('/api/admin/settings', { maxUsers: 4 });
+  const codes = await Promise.all(people.map((c, i) => c.post('/api/auth/register', { username: `persoa${i}`, ticket: tickets[i], terms: TERMS_VERSION })));
+  assert.deepEqual(codes.map((r) => r.status).sort(), [201, 403]);
+});
+
+test('al 90 % de un límite se avisa a los administradores, una vez por límite', async () => {
+  await admin.patch(`/api/admin/users/${ids.bob}`, { isAdmin: true });
+  const near = async (c: Client) => (await notices(c)).filter((n) => n.kind === 'limit_near').length;
+  const setUsers = (maxUsers: number) => admin.patch('/api/admin/settings', { maxUsers });
+  await setUsers(4);
+  await env.cron();
+  assert.equal(await near(admin), 0);
+  await setUsers(3);
+  await Promise.all([env.cron(), env.cron()]);
+  await env.cron();
+  assert.deepEqual([await near(admin), await near(bob), await near(ana)], [1, 1, 0]);
+
+  // Al bajar del 80 % se vuelve a avisar la próxima vez.
+  await setUsers(10);
+  await env.cron();
+  await setUsers(3);
+  await env.cron();
+  assert.equal(await near(admin), 2);
+
+  await ana.put('/api/me/avatar', fakeWebp(900));
+  await admin.patch('/api/admin/settings', { totalStorageBytes: 1000 });
+  await env.cron();
+  assert.equal(await near(admin), 3);
+  assert.equal((await notices(admin))[0]!.title, 'Colegas está quedando sen espazo');
+  await admin.patch('/api/admin/settings', { totalStorageBytes: 950 });
+  await env.cron();
+  assert.equal(await near(admin), 4);
+});
+
+test('límites: enteros positivos; uno mal no cambia ninguno', async () => {
+  for (const bad of [0, -1, 1.5, '64', null, 1e300]) {
+    const r = await admin.patch('/api/admin/settings', { openRegistration: false, userStorageBytes: 5, maxUsers: bad });
+    assert.equal(r.status, 400, String(bad));
+    assert.deepEqual([r.json.error.code, r.json.error.field], ['invalid_limit', 'maxUsers']);
+  }
+  const { openRegistration, userStorageBytes } = (await admin.get('/api/admin/settings')).json;
+  assert.deepEqual([openRegistration, userStorageBytes], [true, DEFAULT_LIMITS.userStorageBytes]);
+});
+
+test('desactivar: entrar 403, sesión vieja 401, fuera del buscador y de nuevas shares; sus shares se mantienen', async () => {
   const p = await anaProduct();
-  const bobKey = keyOf((await bob.get('/api/me/access-link')).json.accessLink);
   const r = await admin.patch(`/api/admin/users/${ids.bob}`, { disabled: true });
   assert.equal(r.status, 200);
   assert.equal(r.json.user.disabled, true);
   assert.equal((await bob.get('/api/me')).status, 401);
   assert.equal((await env.db.prepare('SELECT count(*) AS n FROM sessions WHERE user_id = ?').bind(ids.bob).first<{ n: number }>())!.n, 0);
-  const login = await env.client().post('/api/auth/key', { key: bobKey });
+  const login = await env.client().verifyEmail('bob@example.com');
   assert.equal(login.status, 403);
   assert.equal(login.json.error.code, 'account_disabled');
-  assert.deepEqual((await ana.get('/api/users?q=b')).json.users, []);
+  assert.deepEqual((await ana.get('/api/users?q=bob')).json.users, []);
   const listed: AdminUserListResponse = (await admin.get('/api/admin/users?q=bo')).json;
   assert.deepEqual(listed.users.map((u) => [u.username, u.disabled]), [['bob', true]]);
 
   // Sigue en el producto de Ana (y su deuda), puede seguir en él al editarlo, pero no entra en uno nuevo.
-  const edit = await ana.patch(`/api/products/${p.id}`, {
+  const edit = await ana.saveProduct('PATCH', `/api/products/${p.id}`, {
     name: 'Netflix', monthlyCostCents: 1500, billingDay: 15, shares: [{ userId: ids.bob, kind: 'fixed', value: 400 }],
   });
   assert.equal(edit.status, 200, JSON.stringify(edit.json));
   assert.equal(edit.json.shares[0].unpaidCents, 400);
-  const add = await ana.post('/api/products', {
+  const add = await ana.saveProduct('POST', '/api/products', {
     name: 'HBO', monthlyCostCents: 900, billingDay: 15, shares: [{ userId: ids.bob, kind: 'fixed', value: 300 }],
   });
   assert.equal(add.status, 400);
-  assert.equal(add.json.error.code, 'user_disabled');
+  assert.equal(add.json.error.code, 'unknown_user');
 
   // Reactivar.
   assert.equal((await admin.patch(`/api/admin/users/${ids.bob}`, { disabled: false })).json.user.disabled, false);
-  assert.equal((await env.client().post('/api/auth/key', { key: bobKey })).status, 200);
+  assert.equal((await env.client().verifyEmail('bob@example.com')).status, 200);
 });
 
 test('last_admin y self', async () => {
@@ -137,24 +210,6 @@ test('last_admin y self', async () => {
   assert.equal((await ana.patch(`/api/admin/users/${ids.ana}`, { isAdmin: false })).json.error.code, 'last_admin');
 });
 
-test('rotate-key de otro usuario invalida su clave y sus sesiones; la propia conserva la sesión actual', async () => {
-  const oldKey = keyOf((await bob.get('/api/me/access-link')).json.accessLink);
-  const r = await admin.post(`/api/admin/users/${ids.bob}/rotate-key`);
-  assert.equal(r.status, 200);
-  assert.equal(r.json.user.id, ids.bob);
-  assert.equal((await bob.get('/api/me')).status, 401);
-  assert.equal((await env.client().post('/api/auth/key', { key: oldKey })).status, 401);
-  const fresh = env.client();
-  assert.equal((await fresh.post('/api/auth/key', { key: keyOf(r.json.accessLink) })).status, 200);
-
-  const other = env.client();
-  await other.post('/api/auth/key', { key: keyOf((await admin.get('/api/me/access-link')).json.accessLink) });
-  const self = await admin.post(`/api/admin/users/${ids.admin}/rotate-key`);
-  assert.equal((await admin.get('/api/me')).status, 200, 'conserva la sesión actual');
-  assert.equal((await other.get('/api/me')).status, 401);
-  assert.equal((await admin.get('/api/me/access-link')).json.accessLink, self.json.accessLink);
-});
-
 test('bypass: el admin edita un producto ajeno y marca pagos; avisan al propietario y al deudor', async () => {
   const p = await anaProduct();
   assert.equal((await admin.get('/api/products')).json.products.length, 0, 'la home del admin no cambia');
@@ -168,9 +223,9 @@ test('bypass: el admin edita un producto ajeno y marca pagos; avisan al propieta
   const body = (shares: { userId: number; kind: string; value: number }[]) =>
     ({ name: 'Netflix 4K', monthlyCostCents: 1800, priceFrom: '2026-12', billingDay: 15, shares });
   // Reglas del propietario intactas: Ana no puede tener share en su producto.
-  assert.equal((await admin.patch(`/api/products/${p.id}`, body([{ userId: ids.ana, kind: 'fixed', value: 100 }]))).status, 400);
+  assert.equal((await admin.saveProduct('PATCH', `/api/products/${p.id}`, body([{ userId: ids.ana, kind: 'fixed', value: 100 }]))).status, 400);
 
-  const edited = await admin.patch(`/api/products/${p.id}`, body([{ userId: ids.bob, kind: 'fixed', value: 600 }]));
+  const edited = await admin.saveProduct('PATCH', `/api/products/${p.id}`, body([{ userId: ids.bob, kind: 'fixed', value: 600 }]));
   assert.equal(edited.status, 200, JSON.stringify(edited.json));
   assert.equal(edited.json.isOwner, true);
   assert.equal(edited.json.monthlyCostCents, 1800);
@@ -223,14 +278,14 @@ test('bypass: el admin edita un producto ajeno y marca pagos; avisan al propieta
   assert.equal((await outsider.get(`/api/products/${p.id}`)).status, 404);
 });
 
-test('listados de admin: usuarios con contadores y todos los productos; quitar foto', async () => {
-  const p = await anaProduct();
-  await ana.post('/api/products', { name: 'Viejo', monthlyCostCents: 500, billingDay: 15, shares: [] });
+test('listados de admin: usuarios con contadores; quitar foto', async () => {
+  await anaProduct();
+  await ana.saveProduct('POST', '/api/products', { name: 'Viejo', monthlyCostCents: 500, billingDay: 15, shares: [] });
   const old = (await ana.get('/api/products')).json.products.find((x: { name: string }) => x.name === 'Viejo');
   await ana.del(`/api/products/${old.id}`);
   await bob.put('/api/me/avatar', fakeWebp());
 
-  const users: AdminUser[] = (await admin.get('/api/admin/users')).json.users;
+  const users: (AdminUser & SubsAdminUser)[] = (await admin.get('/api/admin/users')).json.users;
   assert.deepEqual(users.map((u) => u.username), ['ana', 'bob', 'root']);
   const a = users.find((u) => u.username === 'ana')!;
   assert.deepEqual([a.ownedProducts, a.participations, a.totals, a.isAdmin], [1, 0, { owesCents: 0, owedCents: 400 }, false]);
@@ -239,10 +294,6 @@ test('listados de admin: usuarios con contadores y todos los productos; quitar f
   assert.equal(b.lastSeenAt, '2026-12-15T12:00:00.000Z');
   assert.ok(b.avatarVersion);
 
-  const products: AdminProductListResponse = (await admin.get('/api/admin/products')).json;
-  assert.deepEqual(products.products.map((x) => [x.name, x.archived, x.participants, x.debtCents, x.isOwner]),
-    [['Netflix', false, 1, 400, true], ['Viejo', true, 0, 0, true]]);
-  assert.equal(products.products[0]!.id, p.id);
   assert.equal((await admin.get('/api/admin/groups')).status, 404, 'ya no hay listado de grupos');
 
   const r = await admin.del(`/api/admin/users/${ids.bob}/avatar`);

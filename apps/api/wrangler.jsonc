@@ -9,18 +9,19 @@
   "routes": [{ "pattern": "colegasapp.com", "custom_domain": true }],
   "preview_urls": false,
   "observability": { "enabled": true },
+  // D1, KV e R2 con xurisdición UE (o di /privacidade): só se pode elixir ao crealos.
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "colegas-app",
-      // `npx wrangler d1 create colegas-app` y pega aquí el id.
-      "database_id": "c597dde9-c522-4e49-ae35-b89473131a5a",
+      "database_name": "colegas-app-eu",
+      // `npx wrangler d1 create colegas-app-eu --jurisdiction=eu` y pega aquí el id.
+      "database_id": "9ad2fae7-c5a8-4e29-ad7a-2a7552587cb0",
       "migrations_dir": "migrations"
     }
   ],
-  // Copias de seguridad (regla 22). `npx wrangler kv namespace create BACKUPS` y pega aquí el id (en local no hace falta).
-  "kv_namespaces": [{ "binding": "BACKUPS", "id": "f07787e40eec4ee68e39cbb3712d1a60" }],
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "colegas-app-files" }],
+  // Copias de seguridad (regla 22). `npx wrangler kv namespace create BACKUPS_EU --jurisdiction=eu` y pega aquí el id (en local no hace falta).
+  "kv_namespaces": [{ "binding": "BACKUPS", "id": "ae3df6dca40c46d3bf38501a22e764dd" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "colegas-app-files-eu", "jurisdiction": "eu" }],
   "assets": {
     "directory": "../web/dist",
     "binding": "ASSETS",
@@ -35,10 +36,13 @@
     // `npm run vapid` genera el par. Vacía = sin push (solo historial en la web).
     "VAPID_PUBLIC_KEY": "BKro4vdQjaeeZLD5mkjisG9Oo7th92zE5EqCG-VMwpk9wFp2dCIvVg3LuU3HyhJqAxRtrD-KpMB0FpFnjg73JRg",
     // applicationId da app Android (TWA). Non se pode cambiar despois de publicala en Google Play.
-    "ANDROID_PACKAGE": "com.colegasapp.app"
+    "ANDROID_PACKAGE": "com.colegasapp.app",
+    // Remitente de los emails de acceso: el dominio tiene que estar verificado en Resend.
+    "MAIL_FROM": "Colegas <acceso@colegasapp.com>"
   }
   // Secrets (local: apps/api/.dev.vars):
   //   COLEGAS_SECRET:   `npx wrangler secret put COLEGAS_SECRET --config apps/api/wrangler.jsonc`
+  //   RESEND_API_KEY:   `npx wrangler secret put RESEND_API_KEY --config apps/api/wrangler.jsonc` (sin ella nadie puede entrar con email)
   //   VAPID_PRIVATE_KEY: `npx wrangler secret put VAPID_PRIVATE_KEY --config apps/api/wrangler.jsonc`
   //   VAPID_SUBJECT:     `npx wrangler secret put VAPID_SUBJECT --config apps/api/wrangler.jsonc` (mailto:<email>; secret para no publicar el email)
   //   ANDROID_CERT_SHA256: huellas SHA-256 separadas por comas (clave de subida + firma de Google Play). Sin ella, assetlinks.json da 404.

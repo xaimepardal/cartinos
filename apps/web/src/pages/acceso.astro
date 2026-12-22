@@ -6,11 +6,11 @@ import App from '../layouts/App.astro';
   <p id="status" class="loading" aria-live="polite">Entrando…</p>
   <div id="failed" class="empty-state" hidden>
     <p class="headline">Ligazón non válida</p>
-    <p class="body-medium">Pode que a rexenerases ou que estea incompleta.</p>
+    <p class="body-medium">Pide outra dende o inicio.</p>
     <a class="btn btn--tonal" href="/">Ir ao inicio</a>
   </div>
   <div id="confirm" class="empty-state" hidden>
-    <p class="headline">Cambiar de conta?</p>
+    <p class="headline" id="confirm-title"></p>
     <p class="body-medium" id="confirm-text"></p>
     <div class="row">
       <a class="btn btn--text" href="/">Cancelar</a>
@@ -20,5 +20,5 @@ import App from '../layouts/App.astro';
 </App>
 
 <script>
-  import '../scripts/acceso.ts';
+  import '../core/scripts/acceso.ts';
 </script>

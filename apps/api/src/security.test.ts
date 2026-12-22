@@ -3,14 +3,15 @@
 //   node --test apps/api/src/security.test.ts
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_SHARES } from '@colegas/shared';
+import { TERMS_VERSION } from '@colegas/shared';
+import { MAX_SHARES } from '@colegas/shared/subs';
 import { fakeWebp, startTestApp, type TestEnv, type TestOptions } from './test-helpers.ts';
 import { decryptAsUa, RFC8291 } from './test-push.ts';
-import { base64url } from './crypto.ts';
-import { generateVapidKeys, isAllowedPushEndpoint, MAX_PLAINTEXT, sendPush } from './webpush.ts';
-import { gzip, MAX_JSON_CHARS } from './backup.ts';
-import { clampText, isAppPath, MAX_NOTICE_BODY, MAX_NOTICE_TITLE, notificationsInsert } from './notify.ts';
-import { MAX_NOTIFICATIONS_PER_USER } from './cron.ts';
+import { base64url } from './core/crypto.ts';
+import { generateVapidKeys, isAllowedPushEndpoint, MAX_PLAINTEXT, sendPush } from './core/webpush.ts';
+import { gzip, MAX_JSON_CHARS } from './core/backup.ts';
+import { clampText, isAppPath, MAX_NOTICE_BODY, MAX_NOTICE_TITLE, notificationsInsert } from './core/notify.ts';
+import { MAX_NOTIFICATIONS_PER_USER } from './core/cron.ts';
 
 let vapid: { publicKey: string; privateKey: string };
 before(async () => {
@@ -49,18 +50,21 @@ async function otherKeys(): Promise<{ p256dh: string; auth: string }> {
 
 // ---- H1 ----
 
-test('H1: registro cerrado por defecto; solo el primero (admin) puede registrarse sin invitación', async () => {
-  const t = startTestApp(START, 1000, { openRegistration: false });
-  const anon = t.client();
-  // Con la BD vacía el registro está abierto solo para el primero (será el admin); después, cerrado.
-  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: true, registrationLockedUntil: null });
-  const first = await anon.post('/api/auth/register', { username: 'owner' });
-  assert.equal(first.status, 201);
-  assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: false, registrationLockedUntil: null });
-  assert.equal((await anon.get('/api/me')).json.isAdmin, true);
-  const stranger = await t.client().post('/api/auth/register', { username: 'stranger' });
-  assert.equal(stranger.status, 403);
-  assert.equal(stranger.json.error.code, 'registration_closed');
+test('H1: el primero en registrarse es el admin; con el registro cerrado no entra nadie más', async () => {
+  const t = startTestApp(START);
+  const owner = t.client();
+  assert.equal((await owner.signUp('owner', 'owner@example.com')).status, 201);
+  assert.equal((await owner.get('/api/me')).json.isAdmin, true);
+  assert.equal((await t.client().signUp('second')).status, 201, 'abierto por defecto');
+
+  // Un ticket conseguido antes de cerrar tampoco vale.
+  const late = t.client();
+  const { ticket } = (await late.verifyEmail('late@example.com')).json;
+  await owner.patch('/api/admin/settings', { openRegistration: false });
+  const r = await late.post('/api/auth/register', { username: 'late', ticket, terms: TERMS_VERSION });
+  assert.equal(r.status, 403);
+  assert.equal(r.json.error.code, 'registration_closed');
+  assert.equal((await t.client().verifyEmail('owner@example.com')).json.user.username, 'owner', 'quien ya tiene cuenta sí entra');
   t.close();
 });
 
@@ -96,7 +100,7 @@ test('H2: antes de cada envío se revisa el host (una fila antigua o restaurada 
   await t.db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, created_at) VALUES (1, 'https://127.0.0.1/x', ?, ?, 'x')")
     .bind(RFC8291.uaPublic, RFC8291.auth).run();
   assert.equal((await a.post('/api/push/subscriptions', sub(`${FCM}redirect`))).status, 204);
-  await b.post('/api/products', { name: 'x', monthlyCostCents: 100, shares: [{ userId: 1, kind: 'fixed', value: 10 }] });
+  await b.saveProduct('POST', '/api/products', { name: 'x', monthlyCostCents: 100, shares: [{ userId: 1, kind: 'fixed', value: 10 }] });
   await t.flush();
   assert.deepEqual(sent.map((r) => r.url), [`${FCM}redirect`], 'ningún fetch a 127.0.0.1');
   assert.equal(sent[0]!.redirect, 'manual');
@@ -113,7 +117,7 @@ test('H3: límite de participantes; textos recortados; un error local de cifrado
   const a = t.client(); const v = t.client();
   await a.register('alice'); await v.register('victim');
   const tooMany = Array.from({ length: MAX_SHARES + 1 }, (_, i) => ({ userId: i + 100, kind: 'fixed', value: 1 }));
-  assert.equal((await a.post('/api/products', { name: 'x', monthlyCostCents: 1000, shares: tooMany })).json.error.code, 'too_many_shares');
+  assert.equal((await a.saveProduct('POST', '/api/products', { name: 'x', monthlyCostCents: 1000, shares: tooMany })).json.error.code, 'too_many_shares');
 
   // Un aviso enorme (p. ej. de una copia antigua) se recorta al cifrar: llega y la suscripción sigue.
   assert.equal((await v.post('/api/push/subscriptions', sub(`${FCM}victim`))).status, 204);
@@ -130,7 +134,7 @@ test('H3: límite de participantes; textos recortados; un error local de cifrado
 
   // notificationsInsert recorta al guardar.
   const stmt = notificationsInsert({ db: t.db, now: () => new Date(START), pushPending: false }, 1,
-    [{ userId: 2, kind: 'share_changed', title: 'x'.repeat(500), body: 'y'.repeat(500), url: '/' }]);
+    [{ userId: 2, kind: 'share_changed', title: () => 'x'.repeat(500), body: () => 'y'.repeat(500), url: '/' }]);
   await stmt!.run();
   const [row] = await q(t, 'SELECT title, body FROM notifications ORDER BY id DESC LIMIT 1');
   assert.deepEqual([row.title.length, row.body.length], [MAX_NOTICE_TITLE, MAX_NOTICE_BODY]);
@@ -157,13 +161,13 @@ test('H4: un endpoint que no responde se corta por tiempo y el aviso se libera p
   const a = t.client(); const v = t.client();
   await a.register('alice'); await v.register('victim');
   await v.post('/api/push/subscriptions', sub(`${FCM}tarpit`));
-  await a.post('/api/products', { name: 'x', monthlyCostCents: 100, shares: [{ userId: 2, kind: 'fixed', value: 10 }] });
+  await a.saveProduct('POST', '/api/products', { name: 'x', monthlyCostCents: 100, shares: [{ userId: 2, kind: 'fixed', value: 10 }] });
   // En Node el temporizador de AbortSignal.timeout no mantiene vivo el bucle de eventos (en Workers sí): se sostiene aquí.
   const keepAlive = setInterval(() => {}, 10);
   await t.flush(); // antes: no terminaba nunca
   clearInterval(keepAlive);
   assert.equal(sent.length, 1);
-  assert.deepEqual(await q(t, 'SELECT pushed_at FROM notifications'), [{ pushed_at: null }], 'retry: queda pendiente para el cron');
+  assert.deepEqual(await q(t, 'SELECT pushed_at FROM notifications WHERE user_id = 2'), [{ pushed_at: null }], 'retry: queda pendiente para el cron');
   t.close();
 });
 
@@ -190,17 +194,16 @@ test('H4: las reclamaciones de más de 15 min se liberan; la copia diaria no dep
 
 // ---- H5 ----
 
-test('H5: la sesión caduca a los 180 días sin uso y el cron purga las caducadas', async () => {
+test('H5: el cron purga las sesiones cuya cookie ya no existe (400 días sin uso)', async () => {
   const t = startTestApp(START);
   const a = t.client(); const b = t.client();
   await a.register('alice'); await b.register('bob');
-  t.clock.now = new Date('2027-06-10T12:00:00Z'); // 177 días
-  assert.equal((await a.get('/api/me')).status, 200, 'dentro del plazo (y se renueva last_seen_at)');
-  t.clock.now = new Date('2027-12-01T12:00:00Z'); // 174 días después del último uso de alice, 351 de bob
+  t.clock.now = new Date('2027-12-01T12:00:00Z'); // 351 días
   assert.equal((await a.get('/api/me')).status, 200);
-  assert.equal((await b.get('/api/me')).status, 401, 'antes: 200 años después');
+  t.clock.now = new Date('2028-02-01T12:00:00Z'); // 413 días para bob
+  assert.equal((await b.get('/api/me')).status, 401);
   await t.cron();
-  assert.deepEqual((await q(t, 'SELECT user_id FROM sessions')).map((r) => r.user_id), [1], 'la de bob se ha purgado');
+  assert.deepEqual((await q(t, 'SELECT user_id FROM sessions')).map((r) => r.user_id), [1]);
   t.close();
 });
 
@@ -211,7 +214,7 @@ test('H6: desactivar borra las suscripciones push; un desactivado no recibe push
   const admin = t.client(); const ex = t.client();
   await admin.register('admin'); await ex.register('expareja');
   await ex.post('/api/push/subscriptions', sub(`${FCM}ex-device`));
-  const p = await admin.post('/api/products', { name: 'Alquiler', monthlyCostCents: 90000, shares: [{ userId: 2, kind: 'fixed', value: 45000 }] });
+  const p = await admin.saveProduct('POST', '/api/products', { name: 'Alquiler', monthlyCostCents: 90000, shares: [{ userId: 2, kind: 'fixed', value: 45000 }] });
   await t.flush();
   sent.length = 0;
   assert.equal((await admin.patch('/api/admin/users/2', { disabled: true })).status, 200);
@@ -219,7 +222,7 @@ test('H6: desactivar borra las suscripciones push; un desactivado no recibe push
   // Fila que quedara (p. ej. restaurada de una copia): tampoco se usa.
   await t.db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, created_at) VALUES (2, ?, ?, ?, 'x')")
     .bind(`${FCM}ex-device`, RFC8291.uaPublic, RFC8291.auth).run();
-  await admin.patch(`/api/products/${p.json.id}`, { name: 'Alquiler piso nuevo', monthlyCostCents: 120000, shares: [{ userId: 2, kind: 'fixed', value: 45000 }] });
+  await admin.saveProduct('PATCH', `/api/products/${p.json.id}`, { name: 'Alquiler piso nuevo', monthlyCostCents: 120000, shares: [{ userId: 2, kind: 'fixed', value: 45000 }] });
   await t.flush();
   assert.deepEqual(sent, [], 'antes: se enviaba al dispositivo del desactivado');
   assert.equal((await q(t, 'SELECT count(*) AS n FROM notifications WHERE pushed_at IS NULL'))[0].n, 0, 'el aviso se da por entregado');
@@ -236,7 +239,7 @@ test('H7: url de aviso solo rutas internas: la copia con "/\\evil" se rechaza y 
   const raw = new Uint8Array(await (await admin.raw('GET', `/api/admin/backups/${created.json.id}/download`)).arrayBuffer());
   const file = JSON.parse(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
   for (const url of ['/\\evil.example/phish', '//evil.example', 'https://evil.example', 'javascript:alert(1)', '/a b', '/#//evil', '/a#b#c']) {
-    const bad = { ...file, tables: { ...file.tables, notifications: [{ id: 9, user_id: 1, kind: 'billing_due', title: 't', body: 'b', url, created_at: 'x', read_at: null, pushed_at: null }] } };
+    const bad = { ...file, tables: { ...file.tables, notifications: [{ id: 9, user_id: 1, kind: 'billing_due', title: () => 't', body: () => 'b', url, created_at: 'x', read_at: null, pushed_at: null }] } };
     const r = await admin.req('POST', '/api/admin/backups/restore-upload', await gzip(JSON.stringify(bad)), { 'content-type': 'application/gzip' });
     assert.equal(r.status, 400, url);
     assert.equal(r.json.error.code, 'invalid_backup', url);
@@ -244,7 +247,7 @@ test('H7: url de aviso solo rutas internas: la copia con "/\\evil" se rechaza y 
   assert.equal((await admin.get('/api/me')).status, 200, 'no se ha restaurado nada');
   for (const ok of ['/', '/product?id=1', '/resumen', '/notificaciones', '/perfil#vpn']) assert.ok(isAppPath(ok), ok);
   assert.throws(() => notificationsInsert({ db: t.db, now: () => new Date(), pushPending: false }, 1,
-    [{ userId: 2, kind: 'share_changed', title: 't', body: 'b', url: '/\\evil.example' }]));
+    [{ userId: 2, kind: 'share_changed', title: () => 't', body: () => 'b', url: '/\\evil.example' }]));
   t.close();
 });
 
@@ -265,19 +268,13 @@ test('H8: una copia que descomprime a más de MAX_JSON_CHARS se corta (413) sin 
 
 // ---- H9 ----
 
-test('H9: canjear un enlace cierra la sesión anterior de la cookie; /auth/key/check no abre sesión', async () => {
+test('H9: entrar con otra cuenta cierra la sesión anterior de la cookie', async () => {
   const t = startTestApp();
-  const victim = t.client();
-  await victim.register('victim');
-  const attacker = t.client();
-  const { key } = await attacker.register('attacker');
-  const check = await victim.post('/api/auth/key/check', { key });
-  assert.equal(check.json.user.username, 'attacker');
-  assert.equal(check.res.headers.get('set-cookie'), null);
-  assert.equal((await victim.get('/api/me')).json.user.username, 'victim', 'check no cambia de cuenta');
-  assert.equal((await victim.post('/api/auth/key/check', { key: 'x' })).status, 401);
-  assert.equal((await victim.post('/api/auth/key', { key })).status, 200);
-  assert.deepEqual((await q(t, 'SELECT user_id FROM sessions ORDER BY user_id')).map((r) => r.user_id), [2, 2], 'ya no queda la sesión de la víctima');
+  const c = t.client();
+  await c.register('victim');
+  await t.client().register('attacker');
+  assert.equal((await c.verifyEmail('attacker@example.com')).status, 200);
+  assert.deepEqual((await q(t, 'SELECT user_id FROM sessions ORDER BY user_id')).map((r) => r.user_id), [2, 2]);
   t.close();
 });
 
@@ -287,7 +284,7 @@ test('H10: alternar pagar/desmarcar no retiene la cola más de 30 min', async ()
   const t = startTestApp('2026-12-01T12:00:00Z');
   const owner = t.client(); const debtor = t.client();
   await owner.register('owner'); await debtor.register('debtor');
-  const p = await owner.post('/api/products', { name: 'n', monthlyCostCents: 1000, billingDay: 1, shares: [{ userId: 2, kind: 'fixed', value: 500 }] });
+  const p = await owner.saveProduct('POST', '/api/products', { name: 'n', monthlyCostCents: 1000, billingDay: 1, shares: [{ userId: 2, kind: 'fixed', value: 500 }] });
   const chargeId = (await debtor.get(`/api/products/${p.json.id}`)).json.shares[0].unpaid[0].id;
   for (let m = 0; m <= 40; m += 4) {
     t.clock.now = new Date(Date.parse('2026-12-01T12:00:00Z') + m * 60_000);
@@ -384,7 +381,7 @@ test('P13: barrido IDOR: un tercero recibe 404 en todo; el participante 403 dond
   const t = startTestApp('2026-12-01T12:00:00Z');
   const A = t.client(); const B = t.client(); const C = t.client();
   await A.register('owner'); await B.register('debtor'); await C.register('stranger');
-  const p = await A.post('/api/products', { name: 'n', monthlyCostCents: 1000, billingDay: 1, shares: [{ userId: 2, kind: 'fixed', value: 500 }] });
+  const p = await A.saveProduct('POST', '/api/products', { name: 'n', monthlyCostCents: 1000, billingDay: 1, shares: [{ userId: 2, kind: 'fixed', value: 500 }] });
   const pid = p.json.id;
   const share = (await A.get(`/api/products/${pid}`)).json.shares[0];
   const cid = share.unpaid[0].id;

@@ -1,11 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  freeMonths,
-  planAdvance,
-  validateAdvance,
   addMonths,
-  billablePeriods,
   formatCents,
   formatDecimal,
   formatPercent,
@@ -13,22 +9,28 @@ import {
   parseEuros,
   periodOf,
   periodRange,
+  validateUsername,
+  validateEmail,
+} from './core/index.ts';
+import {
+  freeMonths,
+  planAdvance,
+  validateAdvance,
+  billablePeriods,
   shareAmountCents,
   validateProductInput,
-  validateUsername,
   MAX_SHARES,
   MAX_BACKFILL_MONTHS,
-  isPinMissing,
   normalizePrices,
   priceAt,
   pricesFrom,
   samePrices,
+  scheduledPrices,
   setPriceFrom,
   validateAddCharges,
   validateChargeAmount,
-  validatePin,
   validateSharesWithinPrices,
-} from './index.ts';
+} from './subs/index.ts';
 
 test('periodOf usa la zona horaria de Madrid', () => {
   // 31/12/2026 23:30 UTC = 01/01/2027 00:30 en Madrid
@@ -63,7 +65,7 @@ test('parseEuros y formatCents', () => {
   assert.equal(parseEuros('10'), 1000);
   assert.equal(parseEuros('1.234'), null);
   assert.equal(parseEuros('-1'), null);
-  assert.match(formatCents(1250), /12,50\s€/);
+  assert.match(formatCents(1250, 'gl'), /12,50\s€/);
 });
 
 test('validateUsername', () => {
@@ -105,7 +107,7 @@ test('validateProductInput: reglas', () => {
 });
 
 test('día de pago', async () => {
-  const { lastDuePeriod, firstPeriod, isDueToday, dueDay } = await import('./index.ts');
+  const { lastDuePeriod, firstPeriod, isDueToday, dueDay } = await import('./subs/index.ts');
   const d = (iso: string) => new Date(iso);
   assert.equal(dueDay('2027-02', 31), 28);
   assert.equal(dueDay('2028-02', 31), 29);
@@ -148,6 +150,14 @@ test('historial de precios: priceAt, setPriceFrom (sustituye posteriores y fusio
   assert.ok(samePrices(base, [{ from: '2026-12', monthlyCostCents: 1000 }]));
 });
 
+test('scheduledPrices: el precio inicial de un producto que aún no empezó no es un cambio programado', () => {
+  const initial = [{ from: '2027-01', monthlyCostCents: 1000 }];
+  assert.deepEqual(scheduledPrices(initial, '2026-12'), []);
+  const change = { from: '2027-03', monthlyCostCents: 1500 };
+  assert.deepEqual(scheduledPrices([...initial, change], '2026-12'), [change]);
+  assert.deepEqual(scheduledPrices([...initial, change], '2027-03'), []);
+});
+
 test('validación de reglas 23, 25 y 27', () => {
   assert.equal(validateSharesWithinPrices([{ kind: 'fixed', value: 300 }, { kind: 'percent', value: 5000 }], [1000, 600]), null);
   assert.equal(validateSharesWithinPrices([{ kind: 'fixed', value: 300 }, { kind: 'percent', value: 5000 }], [1000, 500])?.code, 'over_assigned');
@@ -167,10 +177,10 @@ test('validación de reglas 23, 25 y 27', () => {
   assert.equal(validateChargeAmount({ amountCents: -1 })?.code, 'invalid_amount');
   assert.equal(validateChargeAmount({ amountCents: '5' })?.code, 'invalid_amount');
 
-  assert.equal(validatePin('0123'), null);
-  assert.equal(validatePin(undefined)?.code, 'pin_required');
-  assert.ok(isPinMissing(''));
-  for (const bad of ['123', '12345', '12a4', 1234, ' 123']) assert.equal(validatePin(bad)?.code, 'invalid_pin_format', String(bad));
+  for (const ok of ['a@b.gal', ' Ana.B+x@sub.example.com ']) assert.equal(validateEmail(ok), null, ok);
+  for (const bad of ['', 'a', 'a@b', 'a@b.', '@b.gal', 'a b@c.gal', 'a@b.gal\nBcc: c@d.gal', 'a@b.gal,c@d.gal', '<a@b.gal>', 5, `${'a'.repeat(250)}@b.gal`]) {
+    assert.equal(validateEmail(bad)?.code, 'invalid_email', String(bad));
+  }
 
   const withFrom = validateProductInput({ name: 'X', monthlyCostCents: 100, shares: [], priceFrom: '2027-01' }, 1);
   assert.ok(withFrom.ok && withFrom.value.priceFrom === '2027-01');
@@ -179,15 +189,15 @@ test('validación de reglas 23, 25 y 27', () => {
 });
 
 test('formato gl-ES propio (sin depender del ICU)', () => {
-  assert.equal(formatCents(1250), '12,50 €');
-  assert.equal(formatCents(123456789), '1.234.567,89 €');
-  assert.equal(formatCents(-5), '-0,05 €');
-  assert.equal(formatPercent(1250), '12,5 %');
-  assert.equal(formatPercent(10000), '100 %');
-  assert.equal(formatDecimal(1234.5, 1), '1.234,5');
-  assert.equal(formatDecimal(1234.5, 2, false), '1234,5');
-  assert.equal(monthLabel('2026-12'), 'decembro de 2026');
-  assert.equal(monthLabel('2027-06'), 'xuño de 2027');
+  assert.equal(formatCents(1250, 'gl'), '12,50 €');
+  assert.equal(formatCents(123456789, 'gl'), '1.234.567,89 €');
+  assert.equal(formatCents(-5, 'gl'), '-0,05 €');
+  assert.equal(formatPercent(1250, 'gl'), '12,5 %');
+  assert.equal(formatPercent(10000, 'gl'), '100 %');
+  assert.equal(formatDecimal(1234.5, 'gl', 1), '1.234,5');
+  assert.equal(formatDecimal(1234.5, 'gl', 2, false), '1234,5');
+  assert.equal(monthLabel('2026-12', 'gl'), 'decembro de 2026');
+  assert.equal(monthLabel('2027-06', 'gl'), 'xuño de 2027');
 });
 
 test('regla 31: planAdvance por meses, ata un mes e por importe (débeda, meses enteiros e resto a favor)', () => {

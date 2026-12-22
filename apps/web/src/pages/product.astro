@@ -1,7 +1,8 @@
 ---
 import App from '../layouts/App.astro';
-import Icon from '../components/Icon.astro';
-import ArchivedDialogs from '../components/ArchivedDialogs.astro';
+import Icon from '../core/components/Icon.astro';
+import ReportDialog from '../core/components/ReportDialog.astro';
+import ArchivedDialogs from '../modules/subs/ArchivedDialogs.astro';
 ---
 
 <App title="Produto" back="/">
@@ -22,6 +23,7 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
           <p id="p-billing" class="body-medium"></p>
           <p id="p-owner" class="body-medium"></p>
         </div>
+        <span id="p-report" style="margin-left: auto"></span>
       </div>
       <div id="owner-actions" class="row" hidden>
         <a id="edit-link" class="btn btn--tonal" href="#"><Icon name="edit" />Editar</a>
@@ -33,7 +35,64 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
 
     <h3 id="shares-title" class="section-title">Meses pendentes</h3>
     <div id="shares" class="stack"></div>
+    <div id="invited-block" class="stack" hidden>
+      <h3 class="section-title">Invitacións pendentes</h3>
+      <ul id="invited-list" class="list" aria-label="Invitacións pendentes"></ul>
+    </div>
     <p id="no-shares" class="body-medium" hidden>Aínda non hai ninguén máis neste produto. Edítao para engadir participantes.</p>
+
+    <!-- Regla 29: a miña VPN -->
+    <div id="vpn" class="stack" hidden>
+      <section id="vpn-info" class="card stack" aria-labelledby="vpn-title" hidden>
+        <h3 id="vpn-title" class="section-title">A túa VPN</h3>
+        <div class="vpn-file">
+          <Icon name="vpnKey" />
+          <span class="list-item__content">
+            <span id="vpn-name" class="list-item__headline"></span>
+            <span id="vpn-date" class="list-item__supporting"></span>
+          </span>
+        </div>
+        <p class="notice" role="note">Gárdase cifrada no servidor, pero non é 100% privada: o administrador da app ten a clave e podería descifrala.</p>
+        <div class="row">
+          <a id="vpn-download" class="btn btn--filled" href="#" download><Icon name="download" />Descargar .conf</a>
+          <button id="vpn-qr-show" class="btn btn--tonal" type="button" aria-expanded="false" aria-controls="vpn-qr-box">
+            <Icon name="qrCode" />Mostrar QR
+          </button>
+        </div>
+        <div id="vpn-qr-box" class="stack" hidden>
+          <p class="notice" role="note">Este QR contén a túa clave privada: non o compartas nin fagas capturas.</p>
+          <div id="vpn-qr" class="qr qr--vpn"></div>
+          <div class="row vpn-qr__actions">
+            <button id="vpn-qr-hide" class="btn btn--text" type="button"><Icon name="visibilityOff" />Ocultar</button>
+          </div>
+        </div>
+        <details class="paid-history">
+          <summary><Icon name="chevronRight" />Como usala</summary>
+          <ol class="steps">
+            <li>Instala a app <strong>WireGuard</strong> (Android, iPhone, Windows, macOS ou Linux).</li>
+            <li>Na app, preme <strong>+</strong>.</li>
+            <li>Escolle <strong>Escanear código QR</strong> (co QR mostrado noutra pantalla) ou <strong>Importar dende ficheiro</strong> (co <strong>.conf</strong> descargado).</li>
+            <li>Activa o túnel. Se cambia a túa configuración, avisarémoste.</li>
+          </ol>
+        </details>
+      </section>
+
+      <section id="vpn-notes-card" class="card stack" aria-labelledby="vpn-notes-title" hidden>
+        <h3 id="vpn-notes-title" class="section-title">Notas</h3>
+        <p id="vpn-notes" class="body-medium vpn-notes"></p>
+      </section>
+
+      <section id="vpn-links-card" class="card stack" aria-labelledby="vpn-links-title" hidden>
+        <h3 id="vpn-links-title" class="section-title">Ligazóns</h3>
+        <ul id="vpn-links" class="list"></ul>
+      </section>
+    </div>
+
+    <section id="members-section" class="stack" aria-labelledby="members-title" hidden>
+      <h3 id="members-title" class="section-title">Administradores e VPN</h3>
+      <p class="body-medium">Os administradores editan a subscrición, xestionan os pagos e poñen a VPN de cada persoa.</p>
+      <ul id="members" class="list" aria-labelledby="members-title"></ul>
+    </section>
 
     <section id="prices-section" class="stack" aria-labelledby="prices-title" hidden>
       <h3 id="prices-title" class="section-title">Historial de prezos</h3>
@@ -42,6 +101,61 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
   </section>
 
   <ArchivedDialogs />
+  <ReportDialog />
+
+  <!-- Regla 36: VPN dunha persoa, para os administradores -->
+  <dialog id="mv-dialog" class="dialog dialog--wide" aria-labelledby="mv-title">
+    <div class="stack">
+      <h2 id="mv-title" class="dialog__title"></h2>
+      <div class="vpn-file">
+        <Icon name="vpnKey" />
+        <span class="list-item__content">
+          <span id="mv-name" class="list-item__headline">Cargando…</span>
+          <span id="mv-date" class="list-item__supporting"></span>
+        </span>
+      </div>
+      <p class="notice" role="note">Gárdase cifrada no servidor, pero non é 100% privada: o administrador da app ten a clave e podería descifrala.</p>
+      <p id="mv-error" class="error-text vpn-admin__error" role="alert"></p>
+      <div class="row">
+        <button id="mv-upload" class="btn btn--outlined" type="button" disabled><Icon name="upload" /><span>Subir .conf</span></button>
+        <button id="mv-delete" class="btn btn--text btn--danger" type="button" hidden><Icon name="delete" />Eliminar</button>
+        <input id="mv-file" type="file" accept=".conf,text/plain" hidden />
+      </div>
+      <p class="body-medium">Configuración de cliente WireGuard. Só a pode descargar esa persoa, dende esta subscrición.</p>
+
+      <form id="mv-extras" class="stack" novalidate>
+        <div class="text-field">
+          <textarea id="mv-notes" class="text-field__input" placeholder=" " rows="4" aria-describedby="mv-notes-count"></textarea>
+          <label class="text-field__label" for="mv-notes">Notas</label>
+          <span id="mv-notes-count" class="text-field__supporting char-count"></span>
+        </div>
+        <span class="section-title">Ligazóns</span>
+        <div id="mv-links" class="stack"></div>
+        <div class="row">
+          <button id="mv-link-add" class="btn btn--text" type="button"><Icon name="add" />Engadir ligazón</button>
+        </div>
+        <p id="mv-extras-error" class="error-text vpn-admin__error" role="alert"></p>
+        <div class="row row--end">
+          <button id="mv-extras-save" class="btn btn--tonal" type="submit" disabled>Gardar notas e ligazóns</button>
+        </div>
+      </form>
+    </div>
+    <div class="dialog__actions">
+      <button id="mv-close" class="btn btn--text" type="button">Pechar</button>
+    </div>
+  </dialog>
+
+  <!-- Confirmación genérica -->
+  <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 id="confirm-title" class="dialog__title"></h2>
+      <p id="confirm-body" class="dialog__body"></p>
+      <div class="dialog__actions">
+        <button class="btn btn--text" value="cancel">Cancelar</button>
+        <button id="confirm-ok" class="btn btn--text btn--danger" value="confirm"></button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- Regla 23: meses anteriores -->
   <dialog id="add-charges-dialog" class="dialog dialog--wide" aria-labelledby="add-charges-title">
@@ -183,5 +297,5 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
 </App>
 
 <script>
-  import '../scripts/product.ts';
+  import '../modules/subs/product.ts';
 </script>

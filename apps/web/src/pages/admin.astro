@@ -1,7 +1,8 @@
 ---
 import App from '../layouts/App.astro';
-import Icon from '../components/Icon.astro';
-import ArchivedDialogs from '../components/ArchivedDialogs.astro';
+import Meter from '../core/components/Meter.astro';
+import Icon from '../core/components/Icon.astro';
+import AdminDialogs from '../core/components/AdminDialogs.astro';
 ---
 
 <App title="Administración" back="/perfil">
@@ -12,7 +13,7 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
 
     <div class="tabs" role="tablist" aria-label="Seccións de administración">
       <button id="tab-usuarios" class="tab" type="button" role="tab" aria-controls="panel-usuarios" data-tab="usuarios">Usuarios</button>
-      <button id="tab-produtos" class="tab" type="button" role="tab" aria-controls="panel-produtos" data-tab="produtos">Produtos</button>
+      <button id="tab-denuncias" class="tab" type="button" role="tab" aria-controls="panel-denuncias" data-tab="denuncias">Denuncias</button>
       <button id="tab-copias" class="tab" type="button" role="tab" aria-controls="panel-copias" data-tab="copias">Copias</button>
       <button id="tab-axustes" class="tab" type="button" role="tab" aria-controls="panel-axustes" data-tab="axustes">Axustes</button>
     </div>
@@ -35,17 +36,18 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
         <button id="create-open" class="btn btn--filled" type="button"><Icon name="personAdd" />Crear usuario</button>
         <button id="message-all" class="btn btn--tonal" type="button"><Icon name="campaign" />Aviso a todos</button>
       </div>
+      <div id="user-filters" class="chips" role="group" aria-label="Filtrar usuarios" hidden></div>
       <p id="users-loading" class="loading">Cargando…</p>
       <ul id="user-list" class="list" aria-label="Usuarios" hidden></ul>
-      <p id="users-empty" class="body-medium" hidden>Ninguén con ese nome.</p>
+      <p id="users-empty" class="body-medium" hidden>Ninguén coincide.</p>
     </div>
 
-    <!-- Productos -->
-    <div id="panel-produtos" class="stack" role="tabpanel" aria-labelledby="tab-produtos" hidden>
-      <p id="products-loading" class="loading">Cargando…</p>
-      <p id="products-count" class="section-title" hidden></p>
-      <ul id="product-list" class="list" aria-label="Todos os produtos" hidden></ul>
-      <p id="products-empty" class="body-medium" hidden>Aínda non hai produtos.</p>
+    <!-- Denuncias (regla 37) -->
+    <div id="panel-denuncias" class="stack" role="tabpanel" aria-labelledby="tab-denuncias" hidden>
+      <p id="reports-loading" class="loading">Cargando…</p>
+      <ul id="report-list" class="list" aria-label="Denuncias" hidden></ul>
+      <p id="reports-empty" class="body-medium" hidden>Non hai denuncias.</p>
+      <p class="body-medium">As revisadas bórranse aos 180 días.</p>
     </div>
 
     <!-- Copias -->
@@ -68,36 +70,42 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
           <span class="list-item__content">
             <span class="list-item__headline">Rexistro aberto</span>
             <span class="list-item__supporting">
-              Se está activado, calquera co PIN pode crear unha conta dende a pantalla de inicio. Se non, só os
-              administradores crean contas e a pantalla de inicio indica que se lle pida a ligazón ao administrador.
-            </span>
-            <span id="open-registration-hint" class="list-item__supporting settings-hint" hidden>
-              Fixa un PIN de rexistro para poder abrilo.
+              Calquera pode crear unha conta co seu email. Se o pechas, só os administradores crean contas.
             </span>
           </span>
-          <input id="open-registration" class="switch" type="checkbox" role="switch" disabled aria-describedby="open-registration-hint" />
+          <input id="open-registration" class="switch" type="checkbox" role="switch" disabled />
         </label>
       </section>
 
-      <section class="card stack" aria-labelledby="pin-settings-title">
-        <h3 id="pin-settings-title" class="list-item__headline">PIN de rexistro</h3>
-        <p class="body-medium">
-          Quen se rexistre dende a pantalla de inicio terá que escribilo. Tras 3 fallos seguidos, o rexistro bloquéase 72 h
-          e avísase aos administradores. Crear usuarios dende aquí non o pide.
-        </p>
-        <p id="pin-status" class="pin-status" aria-live="polite"></p>
-        <div id="pin-locked" class="notice stack" role="status" hidden>
-          <p id="pin-locked-text"></p>
-          <div class="row">
-            <button id="pin-unlock" class="btn btn--filled" type="button"><Icon name="lockOpen" />Desbloquear o rexistro</button>
+      <section class="card stack" aria-labelledby="limit-users-title">
+        <h3 id="limit-users-title" class="section-title">Usuarios</h3>
+        <Meter id="users-bar" label="Usuarios" />
+        <form class="limits-form stack" novalidate>
+          <div class="text-field">
+            <input id="max-users" name="maxUsers" class="text-field__input" type="number" inputmode="numeric" min="1" step="1" placeholder=" " autocomplete="off" />
+            <label class="text-field__label" for="max-users">Máximo de usuarios</label>
+            <span class="text-field__supporting">Ao chegar, ninguén máis pode rexistrarse. Os administradores poden seguir creando contas.</span>
           </div>
-        </div>
-        <form id="pin-settings-form" class="stack" novalidate>
-          <span id="pin-new-label" class="section-title">Novo PIN</span>
-          <div id="pin-new" role="group" aria-labelledby="pin-new-label"></div>
-          <div class="row pin-settings__actions">
-            <button id="pin-save" class="btn btn--tonal" type="submit" disabled>Gardar PIN</button>
+          <div class="row row--end"><button class="btn btn--filled" type="submit" disabled>Gardar</button></div>
+        </form>
+      </section>
+
+      <!-- Regla 39 -->
+      <section class="card stack" aria-labelledby="limit-storage-title">
+        <h3 id="limit-storage-title" class="section-title">Almacenamento</h3>
+        <Meter id="total-storage-bar" label="Almacenamento" />
+        <form class="limits-form stack" novalidate>
+          <div class="text-field">
+            <input id="total-storage" name="totalStorageBytes" class="text-field__input" type="number" inputmode="numeric" min="1" step="1" placeholder=" " autocomplete="off" />
+            <label class="text-field__label" for="total-storage">Espazo total (GB)</label>
+            <span class="text-field__supporting">Ao encherse, ninguén pode subir ficheiros. Cloudflare dá 10 GB gratis e cobra o que pase.</span>
           </div>
+          <div class="text-field">
+            <input id="user-storage" name="userStorageBytes" class="text-field__input" type="number" inputmode="numeric" min="1" step="1" placeholder=" " autocomplete="off" />
+            <label class="text-field__label" for="user-storage">Espazo por usuario (MB)</label>
+            <span class="text-field__supporting">Se o baixas, quen xa o supere conserva o seu pero non pode subir máis.</span>
+          </div>
+          <div class="row row--end"><button class="btn btn--filled" type="submit" disabled>Gardar</button></div>
         </form>
       </section>
     </div>
@@ -122,6 +130,20 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
           <label class="text-field__label" for="create-username">Nome de usuario</label>
           <span class="text-field__supporting">Letras minúsculas, números, «_», «.» ou «-».</span>
         </div>
+        <div class="text-field">
+          <input
+            id="create-email"
+            class="text-field__input"
+            type="email"
+            placeholder=" "
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            maxlength="254"
+          />
+          <label class="text-field__label" for="create-email">Email</label>
+          <span class="text-field__supporting">Entrará con el. Enviarémoslle unha invitación.</span>
+        </div>
         <label class="checkbox-row">
           <input id="create-admin" class="checkbox" type="checkbox" />
           <span>Administrador</span>
@@ -135,143 +157,13 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
     <div id="create-done" class="stack" hidden>
       <h2 class="dialog__title">Usuario creado</h2>
       <p id="create-done-text" class="dialog__body"></p>
-      <div id="create-link"></div>
       <div class="dialog__actions">
         <button id="create-close" class="btn btn--text" type="button">Listo</button>
       </div>
     </div>
   </dialog>
 
-  <!-- Detalle de usuario -->
-  <dialog id="user-dialog" class="dialog dialog--wide" aria-labelledby="ud-name">
-    <div class="stack">
-      <div class="user-sheet__header">
-        <span id="ud-avatar"></span>
-        <div class="stack" style="gap: 4px; min-width: 0">
-          <h2 id="ud-name" class="dialog__title" style="margin: 0"></h2>
-          <span id="ud-chips" class="chips" style="margin: 0"></span>
-          <p id="ud-meta" class="body-medium"></p>
-        </div>
-      </div>
-      <p id="ud-error" class="notice" role="alert" hidden></p>
-
-      <h3 class="section-title">Ligazón de acceso</h3>
-      <div id="ud-link"><p class="body-medium">Cargando…</p></div>
-      <button id="ud-rotate" class="btn btn--outlined" type="button"><Icon name="refresh" />Rexenerar a ligazón</button>
-
-      <h3 class="section-title">VPN</h3>
-      <div class="vpn-file">
-        <Icon name="vpnKey" />
-        <span class="list-item__content">
-          <span id="ud-vpn-name" class="list-item__headline">Cargando…</span>
-          <span id="ud-vpn-date" class="list-item__supporting"></span>
-        </span>
-      </div>
-      <p id="ud-vpn-error" class="error-text vpn-admin__error" role="alert"></p>
-      <div class="row">
-        <button id="ud-vpn-upload" class="btn btn--outlined" type="button" disabled><Icon name="upload" /><span>Subir .conf</span></button>
-        <button id="ud-vpn-delete" class="btn btn--text btn--danger" type="button" hidden><Icon name="delete" />Eliminar</button>
-        <input id="ud-vpn-file" type="file" accept=".conf,text/plain" hidden />
-      </div>
-      <p class="body-medium">Configuración de cliente WireGuard. Só a pode descargar o propio usuario, dende o seu perfil.</p>
-
-      <form id="ud-vpn-extras" class="stack" novalidate>
-        <div class="text-field">
-          <textarea id="ud-vpn-notes" class="text-field__input" placeholder=" " rows="4" aria-describedby="ud-vpn-notes-count"></textarea>
-          <label class="text-field__label" for="ud-vpn-notes">Notas para o usuario</label>
-          <span id="ud-vpn-notes-count" class="text-field__supporting char-count"></span>
-        </div>
-        <span class="section-title">Ligazóns</span>
-        <div id="ud-vpn-links" class="stack"></div>
-        <div class="row">
-          <button id="ud-vpn-link-add" class="btn btn--text" type="button"><Icon name="add" />Engadir ligazón</button>
-        </div>
-        <p id="ud-vpn-extras-error" class="error-text vpn-admin__error" role="alert"></p>
-        <div class="row pin-settings__actions">
-          <button id="ud-vpn-extras-save" class="btn btn--tonal" type="submit" disabled>Gardar notas e ligazóns</button>
-        </div>
-      </form>
-
-      <h3 class="section-title">Avisos</h3>
-      <div class="row">
-        <button id="ud-message" class="btn btn--outlined" type="button"><Icon name="campaign" />Enviar aviso</button>
-      </div>
-
-      <h3 class="section-title">Nome de usuario</h3>
-      <form id="ud-rename" class="row" style="flex-wrap: nowrap; align-items: flex-start" novalidate>
-        <div class="text-field" style="flex: 1; min-width: 0">
-          <input
-            id="ud-username"
-            class="text-field__input"
-            placeholder=" "
-            autocomplete="off"
-            autocapitalize="none"
-            spellcheck="false"
-            maxlength="24"
-            required
-          />
-          <label class="text-field__label" for="ud-username">Usuario</label>
-          <span class="text-field__supporting">Non cambia a súa ligazón de acceso.</span>
-        </div>
-        <button id="ud-rename-save" class="btn btn--tonal" type="submit" style="margin-top: 8px" disabled>Gardar</button>
-      </form>
-
-      <label class="switch-row">
-        <span class="list-item__content">
-          <span class="list-item__headline">Administrador</span>
-          <span id="ud-admin-hint" class="list-item__supporting">Controla usuarios, produtos, copias e axustes.</span>
-        </span>
-        <input id="ud-admin" class="switch" type="checkbox" role="switch" />
-      </label>
-
-      <div class="row">
-        <button id="ud-remove-photo" class="btn btn--text" type="button"><Icon name="delete" />Quitar a foto</button>
-        <button id="ud-disable" class="btn btn--text btn--danger" type="button"><Icon name="personRemove" />Desactivar</button>
-      </div>
-    </div>
-    <div class="dialog__actions">
-      <button id="ud-close" class="btn btn--text" type="button">Pechar</button>
-    </div>
-  </dialog>
-
-  <!-- Aviso del admin (regla 30) -->
-  <dialog id="message-dialog" class="dialog dialog--wide" aria-labelledby="message-title">
-    <form id="message-form" novalidate>
-      <h2 id="message-title" class="dialog__title">Enviar aviso</h2>
-      <div class="stack">
-        <p id="message-to" class="dialog__body"></p>
-        <div class="text-field">
-          <input id="message-subject" class="text-field__input" placeholder=" " autocomplete="off" aria-describedby="message-subject-count" required />
-          <label class="text-field__label" for="message-subject">Título</label>
-          <span id="message-subject-count" class="text-field__supporting char-count"></span>
-        </div>
-        <div class="text-field">
-          <textarea id="message-body" class="text-field__input" placeholder=" " rows="5" aria-describedby="message-body-count" required></textarea>
-          <label class="text-field__label" for="message-body">Texto</label>
-          <span id="message-body-count" class="text-field__supporting char-count"></span>
-        </div>
-        <p id="message-error" class="error-text vpn-admin__error" role="alert"></p>
-      </div>
-      <div class="dialog__actions">
-        <button id="message-cancel" class="btn btn--text" type="button">Cancelar</button>
-        <button id="message-send" class="btn btn--text" type="submit" disabled>Enviar</button>
-      </div>
-    </form>
-  </dialog>
-
-  <!-- Confirmación genérica -->
-  <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">
-    <form method="dialog">
-      <h2 id="confirm-title" class="dialog__title"></h2>
-      <p id="confirm-body" class="dialog__body"></p>
-      <div class="dialog__actions">
-        <button class="btn btn--text" value="cancel">Cancelar</button>
-        <button id="confirm-ok" class="btn btn--text btn--danger" value="confirm"></button>
-      </div>
-    </form>
-  </dialog>
-
-  <ArchivedDialogs />
+  <AdminDialogs />
 
   <!-- Restaurar copia -->
   <dialog id="restore-dialog" class="dialog dialog--wide" aria-labelledby="restore-title">
@@ -282,7 +174,7 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
         <ul class="steps">
           <li><strong>Substitúense todos os datos</strong> actuais polos da copia.</li>
           <li>Antes gárdase automaticamente unha copia do estado actual.</li>
-          <li>Péchanse todas as sesións: todos, ti tamén, teredes que volver entrar coa vosa ligazón.</li>
+          <li>Péchanse todas as sesións: todos, ti tamén, teredes que volver entrar.</li>
         </ul>
         <div class="text-field">
           <input id="restore-confirm-input" class="text-field__input" placeholder=" " autocomplete="off" autocapitalize="characters" spellcheck="false" />
@@ -298,5 +190,9 @@ import ArchivedDialogs from '../components/ArchivedDialogs.astro';
 </App>
 
 <script>
-  import '../scripts/admin.ts';
+  import { initAdmin } from '../core/scripts/admin.ts';
+  import { ADMIN } from '../modules-admin.ts';
+  import { MODULES } from '../modules.ts';
+
+  void initAdmin(MODULES, ADMIN);
 </script>

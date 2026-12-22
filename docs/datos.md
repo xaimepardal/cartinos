@@ -18,16 +18,25 @@ erDiagram
   products ||--|{ product_prices : "precio por tramos"
   products ||--o{ product_pauses : "meses archivados"
   shares ||--o{ charges : "genera (1 por mes)"
-  users ||--o| vpn_configs : "VPN (regla 29)"
+  products ||--o{ product_admins : "nombrados (regla 36)"
+  users ||--o{ product_admins : ""
+  products ||--o{ product_vpns : "VPN por persona (regla 29)"
+  users ||--o{ product_vpns : ""
+  users ||--o{ passkeys : "regla 27"
+  users ||--o{ blocks : "bloquea / bloqueado (regla 37)"
+  users ||--o{ reports : "denuncia / autor (regla 37)"
 
   users {
     int id PK
     text username UK "minúsculas, 3–24"
-    text access_key_lookup UK "HMAC de la clave"
-    blob access_key_enc "AES-GCM de la clave"
+    text email UK "null: cuenta sin email o eliminada"
+    text handle UK "id opaco para WebAuthn"
     blob avatar "WebP ≤100 KB"
     int is_admin
     text disabled_at
+    text deleted_at "regla 34"
+    text locale "gl | es | en; null = automático (regla 38)"
+    text locale_seen "último idioma del dispositivo"
   }
   sessions {
     text token_hash PK "SHA-256 del token de la cookie"
@@ -65,6 +74,7 @@ erDiagram
     int paid_marked_by FK
     text notified_at
     text adjusted_at "alta o corrección a mano"
+    text held_by "módulo que asumió la deuda (solo pagados)"
   }
   product_prices {
     int product_id PK, FK
@@ -104,7 +114,13 @@ erDiagram
     text period
     text created_at
   }
-  vpn_configs {
+  product_admins {
+    int product_id PK, FK
+    int user_id PK, FK
+    text added_at
+  }
+  product_vpns {
+    int product_id PK, FK
     int user_id PK, FK
     text file_name "nullable, *.conf saneado"
     blob config_enc "AES-GCM del .conf (nullable)"
@@ -126,9 +142,9 @@ El diagrama está simplificado: se omiten las columnas de auditoría y de imagen
 
 Regla 31 (migración 0010): `charges.paid_cents` es lo pagado y `amount_cents` lo debido; la deuda de un cargo pendiente es la diferencia. `from_credit_cents` ≤ `paid_cents` ≤ `amount_cents`. Los cargos de meses futuros existen solo pagados (adelantos); uno cuyo precio subió conserva `paid_at` hasta su día de pago y entonces pasa a pendiente. El saldo a favor de una share es `shares.credit_cents` − Σ `from_credit_cents` de sus cargos, así que borrar o reducir un cargo cubierto con saldo lo devuelve solo.
 
-`settings` guarda, además de `open_registration`, el HMAC del PIN de registro (`registration_pin`), los fallos seguidos (`pin_failures`) y el fin del bloqueo (`registration_locked_until`). Los dos últimos no van en las copias.
+`login_codes` guarda los hashes de los códigos y enlaces del email durante 24 h (también cuentan para los límites de envío) y `passkey_challenges` los retos pendientes. Ninguna va en las copias.
 
-`vpn_configs` (regla 29, migración 0008) guarda por usuario el `.conf` de WireGuard y las notas y enlaces del admin, todo cifrado con la subclave HKDF `colegas/vpn/enc` (formato `iv | tag | ct`, como las claves de acceso). Las cuatro columnas del `.conf` son todas nulas o ninguna, y la fila existe solo si hay `.conf` o extras (CHECK). Va en las copias (cifrada). Los avisos del admin (regla 30) son filas de `notifications` con `kind = 'admin_message'`.
+`product_vpns` (regla 29, migración 0015) guarda por persona y suscripción el `.conf` de WireGuard y las notas y enlaces de sus administradores, todo cifrado con la subclave HKDF `colegas/vpn/enc` (formato `iv | tag | ct`). Las cuatro columnas del `.conf` son todas nulas o ninguna, y la fila existe solo si hay `.conf` o extras (CHECK). Va en las copias (cifrada). `product_admins` (regla 36) no incluye al propietario, que es administrador siempre. `reports.target_id` apunta a la tabla que diga `type`, sin FK, y `label` guarda el texto denunciado: la denuncia sobrevive a su borrado. Los avisos del admin (regla 30) son filas de `notifications` con `kind = 'admin_message'`.
 
 `payment_events` es la cola de avisos de pagos agrupados (regla 16): cada marca/desmarca inserta una fila por cargo y destinatario en el mismo batch, y el cron las convierte en avisos y las borra. `charge_id` no tiene FK para que el aviso no se pierda si un cargo pendiente se borra al editar el producto; el evento ya guarda importe y mes. No va en las copias de seguridad (como `sessions`) y se vacía al restaurar.
 
@@ -136,10 +152,10 @@ Fuera de D1:
 
 | Almacén | Contenido |
 |---|---|
-| KV `BACKUPS` | Contenido de las copias `.json.gz` (sin imágenes). El listado sale de la tabla `backups` de D1 (migración 0007), porque `kv.list` es eventualmente consistente. Los metadatos (tipo, fecha, tamaño, filas) permiten listarlas sin leerlas. |
+| KV `BACKUPS` | Contenido de las copias `.json.gz` (sin imágenes). El listado sale de la tabla `backups` de D1 (migración 0007), porque `kv.list` es eventualmente consistente. Los metadatos (tipo, fecha, tamaño, filas) permiten listarlas sin leerlas. También `deleted:<id>:<created_at>`, sin contenido y con caducidad de 30 días, por cada cuenta eliminada (regla 34). |
 | R2 `FILES` | `avatars/<userId>` (WebP; `users.avatar_updated_at` es la versión) y `tickets/<expenseId>` (regla 33). No va en las copias. |
-| Secrets del Worker | `COLEGAS_SECRET`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `ANDROID_CERT_SHA256` |
-| Vars del Worker | `VAPID_PUBLIC_KEY`, `ANDROID_PACKAGE` |
+| Secrets del Worker | `COLEGAS_SECRET`, `RESEND_API_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `ANDROID_CERT_SHA256` |
+| Vars del Worker | `VAPID_PUBLIC_KEY`, `ANDROID_PACKAGE`, `MAIL_FROM` |
 
 ## Migraciones
 
@@ -157,8 +173,15 @@ Fuera de D1:
 | `0010_advance_payments.sql` | `charges.paid_cents` (los pagados, = `amount_cents`) y `from_credit_cents`, `shares.credit_cents` (0); reconstruye `payment_events` para admitir `advance`, `unadvance` y `credit` (regla 31) |
 | `0011_meetups.sql` | Quedadas: calendarios, miembros, marcas, propuestas y votos (regla 32) |
 | `0012_pots.sql` | Botes: `pots`, `pot_members`, `pot_expenses` (gastos y transferencias, `charge_id` de subscrición, `ticket_type`), `pot_splits` (regla 33) |
+| `0013_accounts.sql` | `users.email`, `handle` (reutiliza la columna de la clave de acceso) y `deleted_at`; `login_codes`, `passkeys` y `passkey_challenges`. Los enlaces de acceso dejan de valer y se retira el PIN (reglas 27 y 34) |
+| `0014_invitations.sql` | `users.hidden` e `invitations`: una fila por invitación sin responder a un producto (con su parte), calendario o bote (regla 35) |
+| `0015_product_admins.sql` | `product_admins` y `product_vpns` (reglas 36 y 29); borra `vpn_configs` |
+| `0016_moderation.sql` | `users.terms_version` y `terms_accepted_at`, `blocks` y `reports` (regla 37) |
+| `0017_modules.sql` | `charges.held_by` (módulo que asumió la deuda); `invitations` y `reports` admiten destinos de cualquier módulo |
+| `0018_locale.sql` | `users.locale` y `users.locale_seen` (regla 38) |
+| `0019_storage.sql` | `users.avatar_bytes`, `pot_expenses.ticket_bytes` y `ticket_by` (regla 39); los tickets anteriores cuentan 0 |
 
-Las copias de 0003–0005 se restauran sin pérdida: a cada producto se le crea su tramo inicial, como hace la migración. Las de 0003–0007 se restauran sin VPN (`vpn_configs` vacía). En las de 0003–0008 se ignoran las tablas `groups` y `group_members`, la columna `products.group_id` y los avisos de grupo (lo mismo que borra 0009). En las de 0003–0009 los cargos pagados quedan con `paid_cents = amount_cents` y el saldo a 0 (como 0010).
+Las copias de 0003–0005 se restauran sin pérdida: a cada producto se le crea su tramo inicial, como hace la migración. Las de 0003–0014 se restauran sin administradores nombrados ni VPN (la VPN por usuario se descarta). Las de 0003–0015, sin bloqueos ni denuncias, y hay que volver a aceptar las condiciones. En las de 0003–0008 se ignoran las tablas `groups` y `group_members`, la columna `products.group_id` y los avisos de grupo (lo mismo que borra 0009). En las de 0003–0009 los cargos pagados quedan con `paid_cents = amount_cents` y el saldo a 0 (como 0010). En las de 0003–0012 se ignoran las claves de acceso y se conservan el email y las passkeys actuales.
 
 **0009 y las FK.** SQLite no permite `DROP COLUMN` de una columna con `FOREIGN KEY`, así que 0009 reconstruye `products`. D1 no deja apagar las FK y el `DELETE` implícito de `DROP TABLE products` dispara los `ON DELETE CASCADE` de las hijas (`shares` → `charges`, `product_prices`, `product_pauses`, `payment_events`), aunque estén diferidas con `PRAGMA defer_foreign_keys`. Por eso la migración copia antes `products` y sus hijas a tablas auxiliares, borra y recrea `products` (mismas columnas, `CHECK`, `DEFAULT` e índice, sin `group_id`) y vuelve a insertar todas las filas con sus mismos id, padres antes que hijos; las hijas referencian `products` por nombre y siguen apuntando a la tabla nueva. Va entera en la transacción de la migración y con las FK diferidas: si quedara alguna referencia rota, falla sin cambiar nada. `migrations.test.ts` lo comprueba con datos en todas las tablas (`PRAGMA foreign_key_check` vacío e `integrity_check` ok).
 

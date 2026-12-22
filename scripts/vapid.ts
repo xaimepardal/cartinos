@@ -1,6 +1,6 @@
 // Genera un par de claves VAPID (P-256) para Web Push e imprime cómo configurarlo.
 //   npm run vapid
-import { generateVapidKeys } from '../apps/api/src/webpush.ts';
+import { generateVapidKeys } from '../apps/api/src/core/webpush.ts';
 
 const { publicKey, privateKey } = await generateVapidKeys();
 const config = '--config apps/api/wrangler.jsonc';

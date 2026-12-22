@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { base64url } from './crypto.ts';
+import { base64url } from './core/crypto.ts';
 import { decryptAsUa, RFC8291 as RFC } from './test-push.ts';
-import { b64uDecode, encryptPayload, generateVapidKeys, importVapid, RECORD_SIZE, sendPush, vapidAuthorization } from './webpush.ts';
+import { b64uDecode, encryptPayload, generateVapidKeys, importVapid, RECORD_SIZE, sendPush, vapidAuthorization } from './core/webpush.ts';
 
 test('aes128gcm: vector de prueba del apéndice A de RFC 8291', async () => {
   const out = await encryptPayload(new TextEncoder().encode(RFC.plaintext), RFC.uaPublic, RFC.auth, {

@@ -110,3 +110,39 @@ test('0010 conserva todo: pagados con paid_cents = amount_cents, saldo 0 y payme
   assert.equal((db.prepare('SELECT count(*) AS n FROM payment_events').get() as { n: number }).n, 0);
   db.close();
 });
+
+test('0017: invitacións xenéricas, denuncias iguais e cargos dos botes con held_by', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON');
+  for (const f of FILES.filter((f) => f < '0017')) db.exec(sql(f));
+  db.exec(`
+    INSERT INTO users (id, username, handle, created_at) VALUES (1, 'xaime', 'h1', 'x'), (2, 'andrea', 'h2', 'x');
+    INSERT INTO products (id, owner_id, name, monthly_cost_cents, start_period, created_at) VALUES (7, 1, 'Netflix', 1200, '2026-10', 'x');
+    INSERT INTO shares (id, product_id, user_id, kind, value, start_period) VALUES (1, 7, 2, 'fixed', 400, '2026-10');
+    INSERT INTO charges (id, share_id, period, amount_cents, paid_cents, paid_at) VALUES (1, 1, '2026-10', 400, 400, 'x'), (2, 1, '2026-11', 400, 400, 'x'), (3, 1, '2026-12', 400, 0, NULL);
+    INSERT INTO pots (id, name, visibility, created_by, created_at) VALUES (8, 'Piso', 'public', 1, 'x');
+    INSERT INTO pot_expenses (id, pot_id, kind, title, day, amount_cents, paid_by, created_by, created_at, charge_id) VALUES (1, 8, 'expense', 'Netflix', '2026-12-01', 400, 1, 1, 'x', 2);
+    INSERT INTO calendars (id, name, created_by, created_at) VALUES (9, 'Nadal', 1, 'x');
+    INSERT INTO invitations (id, user_id, invited_by, product_id, share_kind, share_value, created_at) VALUES (1, 2, 1, 7, 'percent', 2500, 'a');
+    INSERT INTO invitations (id, user_id, invited_by, calendar_id, created_at) VALUES (2, 2, 1, 9, 'b');
+    INSERT INTO invitations (id, user_id, invited_by, pot_id, created_at) VALUES (3, 2, 1, 8, 'c');
+    INSERT INTO reports (id, reporter_id, type, target_id, author_id, label, reason, details, created_at) VALUES (1, 2, 'pot', 8, 1, 'Piso', 'other', '', 'x');
+  `);
+  const rows = (q: string) => db.prepare(q).all().map((r) => ({ ...r }));
+  const reports = rows('SELECT * FROM reports');
+  db.exec('BEGIN');
+  db.exec(sql('0017_modules.sql'));
+  db.exec('COMMIT');
+  assert.deepEqual(rows('SELECT id, held_by FROM charges ORDER BY id'), [{ id: 1, held_by: null }, { id: 2, held_by: 'pots' }, { id: 3, held_by: null }]);
+  const base = { user_id: 2, invited_by: 1 };
+  assert.deepEqual(rows('SELECT * FROM invitations ORDER BY id'), [
+    { id: 1, ...base, kind: 'product', target_id: 7, data: '{"kind":"percent","value":2500}', created_at: 'a' },
+    { id: 2, ...base, kind: 'calendar', target_id: 9, data: '{}', created_at: 'b' },
+    { id: 3, ...base, kind: 'pot', target_id: 8, data: '{}', created_at: 'c' },
+  ]);
+  assert.deepEqual(rows('SELECT * FROM reports'), reports);
+  assert.throws(() => db.exec("UPDATE charges SET held_by = 'pots' WHERE id = 3"), /CHECK/);
+  assert.throws(() => db.exec("INSERT INTO invitations (user_id, invited_by, kind, target_id, created_at) VALUES (2, 1, 'pot', 8, 'x')"), /UNIQUE/);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+  db.close();
+});

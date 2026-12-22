@@ -25,7 +25,7 @@ colegas-app/
 ├─ apps/api/               # Worker: /api/*; el resto lo sirve Static Assets desde apps/web/dist
 │  ├─ wrangler.jsonc
 │  ├─ migrations/          # migraciones D1 (0001_init.sql, ...)
-│  └─ src/routes/
+│  └─ src/                 # core/, contracts/ y modules/{subs,pots,meetups} (docs/arquitectura.md)
 └─ apps/web/               # Astro (output: static) + <script> TS + CSS
 ```
 
@@ -37,7 +37,7 @@ colegas-app/
 
 Dinero siempre en **céntimos (INTEGER)**. Porcentajes en **puntos básicos** (100 % = 10000). Periodo = `'YYYY-MM'`.
 
-El esquema vigente está en `apps/api/migrations/*.sql` (0001–0012) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
+El esquema vigente está en `apps/api/migrations/*.sql` (0001–0018) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
 
 23. **Meses anteriores y correcciones** (propietario y admin): dar de alta cargos sin pagar de meses pasados (rango `from`–`to`, ≤ 36 meses, `to` ≤ mes en curso, `from` como mucho 10 años atrás, importe > 0; los meses que ya existen se omiten) y corregir el importe de un cargo no pagado (0 = condonado). Cada acción genera un único aviso al deudor (`charges_added` con nº de meses y total; `charge_changed`). La sincronización perezosa no rellena huecos hacia atrás, así que estos cargos no interfieren con la regla 5. Los cargos dados de alta o corregidos quedan marcados (`adjusted_at`): editar el producto o su precio no los recalcula (regla 6), y los atrasados no generan aviso de día de pago.
     - **Condonado** (importe 0, sin pagar): no es deuda, no sale entre los pendientes (`unpaid`) ni cuenta en "desde cuándo no paga" (regla 28); sale entre los liquidados (`paid`) con `paidAt` null y sin poder desmarcarse. Sigue sin pagar, así que se puede revertir con otro importe. "Pagar todo" no lo marca.
@@ -53,13 +53,13 @@ El esquema vigente está en `apps/api/migrations/*.sql` (0001–0012) y se descr
     - Participante: pagado = Σ cargos pagados; meses y "desde" = sus cargos con importe > 0. El % actual es 0 si ya no participa o el producto está archivado.
     - Peso = pagado del servicio / Σ pagado del usuario (0 si el total es 0).
 
-27. **PIN de registro**: con el registro abierto, darse de alta exige un **PIN de 4 dígitos** que fija el admin en Ajustes (se guarda como HMAC con una subclave HKDF propia de `COLEGAS_SECRET`; sin PIN no se puede abrir el registro: 409 `pin_required`). Sin PIN en la petición: 403 `pin_required`; con formato no válido: 400; ninguno cuenta como fallo. PIN incorrecto: 403 `invalid_pin` con `remainingAttempts`; el 3.er fallo y los intentos durante el bloqueo: 423 `registration_locked` con `lockedUntil`. Todo el intento (bloqueo, comparación, alta, contador, bloqueo nuevo y avisos) va en un único batch, así que dos intentos simultáneos no dan un 4.º. El estado del bloqueo no va en las copias. Se mantiene el rate limit por IP. Tras **3 fallos seguidos** (globales, no por IP), el registro queda **bloqueado 72 h** y se avisa a todos los admins (`registration_locked`, push + historial). Un acierto pone los fallos a 0. El admin ve el estado y puede desbloquear antes. Crear usuarios desde `/admin` no pide PIN. El primer usuario (BD vacía) tampoco. Interfaz: modal con **4 casillas cuadradas** con el dígito centrado, teclado numérico (`inputmode="numeric"`, `autocomplete="one-time-code"`), avance automático, retroceso, pegar los 4 dígitos de una vez, sacudida en error con los intentos restantes, y mensaje con la hora de fin si está bloqueado.
+27. **Cuentas** (migración 0013): registro abierto a cualquiera que verifique un email; cada usuario solo gestiona lo suyo. Se entra con un email que lleva **código de 6 cifras y enlace** (10 min, un solo uso, 5 intentos; el enlace abre `/acceso` y siempre pide confirmar) o con **passkey**. Sin contraseñas ni PIN. Envío con Resend (gratis, 100 al día): como mucho 90 códigos al día (60 para emails sin cuenta), 20 por IP y 5 por email y hora. Si alguien pierde su email, se lo cambia un admin o `npm run admin -- set-email`.
 
 28. **Desde cuándo no paga**: para cada participante con deuda se muestra el mes del cargo pendiente más antiguo y el nº de meses (p. ej. *"No paga desde marzo 2026 · 9 meses · 36,00 €"*), en la home (chips de `owedBy` y "Debes" propio) y en el detalle, donde la deuda se desglosa mes a mes, agrupada por año. Los condonados (importe 0) no cuentan. API: `ProductSummary.myDebtSince`/`myDebtMonths`, `owedBy[].since`/`months` y `ShareDetail.unpaidSince`, en la misma agregación que el saldo (`min(period)` y `count`).
 
-29. **VPN WireGuard**: cada usuario puede tener **una** configuración de cliente WireGuard (`.conf`) que solo suben, sustituyen o eliminan los admins (desde la ficha del usuario en `/admin`). Se valida (texto UTF-8 ≤ 8 KB sin bytes nulos, CRLF → LF; una sección `[Interface]` con `PrivateKey` —base64 de 32 bytes— y `Address`, y al menos un `[Peer]`, cada uno con `PublicKey` —base64 de 32 bytes— y `Endpoint` `host:puerto`; nombre de archivo `[A-Za-z0-9._-]`, `*.conf`, ≤ 64, si no `colegas.conf`; 400 `invalid_vpn_config` diciendo qué falta) y se guarda **cifrada** (AES-256-GCM con subclave HKDF propia `colegas/vpn/enc`; migración 0008, tabla `vpn_configs`). El usuario la ve en **Perfil → pestaña VPN** (`/perfil#vpn`): nombre y fecha, botón de descarga del `.conf` y un **QR generado en el navegador** a partir del contenido (nivel L, ≥ 3 px por módulo a 360 px), oculto hasta pulsar "Mostrar QR", con aviso de que contiene su clave privada; se borra del DOM al ocultarlo, al cambiar de pestaña o al salir. Respuestas con `Cache-Control: no-store`. Va en las copias de seguridad, cifrada (solo sirve con el mismo `COLEGAS_SECRET`); las copias anteriores a 0008 se restauran sin VPN. El admin no puede descargar el contenido de otro usuario (no hay ruta), solo sustituirlo o eliminarlo; la lista de usuarios marca con un chip "VPN" a quien tiene `.conf` (`AdminUser.hasVpn`).
-    - **Notas y enlaces**: el admin edita además, para cada usuario, unas **notas** (texto plano ≤ 2000 caracteres; se muestran como texto, nunca como HTML) y hasta **10 enlaces** `{label 1–60, url}` (solo `https://` válida con `URL`, sin credenciales; se abren con `target="_blank" rel="noopener noreferrer"`). Pueden existir sin `.conf`, van cifrados igual (mismo blob JSON en `vpn_configs.extras_enc`) y se editan con `PATCH`, independiente del `.conf`. Eliminar el `.conf` no borra notas ni enlaces.
-    - **Avisos** (push + historial, url `/perfil#vpn`, nunca al actor), uno por guardado y con texto concreto: subir o sustituir el `.conf` → `vpn_updated` "Actualizouse a túa configuración VPN"; cambiar notas o enlaces → `vpn_updated` "O administrador cambiou as notas e ligazóns da túa VPN" (o solo "as notas"/"as ligazóns"; un guardado sin cambios no avisa); eliminar el `.conf` → `vpn_removed` "Eliminouse a túa VPN".
+29. **VPN WireGuard**: en cada suscripción, cada persona (el propietario y los participantes activos) puede tener **una** configuración de cliente WireGuard (`.conf`) que solo suben, sustituyen o eliminan los administradores de esa suscripción (regla 36), desde su detalle; en una archivada, 409. Se valida (texto UTF-8 ≤ 8 KB sin bytes nulos, CRLF → LF; una sección `[Interface]` con `PrivateKey` —base64 de 32 bytes— y `Address`, y al menos un `[Peer]`, cada uno con `PublicKey` —base64 de 32 bytes— y `Endpoint` `host:puerto`; nombre de archivo `[A-Za-z0-9._-]`, `*.conf`, ≤ 64, si no `colegas.conf`; 400 `invalid_vpn_config` diciendo qué falta) y se guarda **cifrada** (AES-256-GCM con subclave HKDF propia `colegas/vpn/enc`; migración 0015, tabla `product_vpns`); al subirla y en el detalle se avisa de que el administrador de la app tiene la clave y podría descifrarla. Cada uno ve la suya en el detalle (`/product?id=…#vpn`): nombre y fecha, botón de descarga del `.conf` y un **QR generado en el navegador** a partir del contenido (nivel L, ≥ 3 px por módulo a 360 px), oculto hasta pulsar "Mostrar QR", con aviso de que contiene su clave privada; se borra del DOM al ocultarlo o al salir. Respuestas con `Cache-Control: no-store`. Va en las copias de seguridad, cifrada (solo sirve con el mismo `COLEGAS_SECRET`); las anteriores a 0015 se restauran sin ella. Nadie puede descargar la de otro (no hay ruta). Quien deja de participar la pierde.
+    - **Notas y enlaces**: los administradores editan además, para cada persona, unas **notas** (texto plano ≤ 2000 caracteres; se muestran como texto, nunca como HTML) y hasta **10 enlaces** `{label 1–60, url}` (solo `https://` válida con `URL`, sin credenciales; se abren con `target="_blank" rel="noopener noreferrer"`). Pueden existir sin `.conf`, van cifrados igual (mismo blob JSON en `product_vpns.extras_enc`) y se editan con `PATCH`, independiente del `.conf`. Eliminar el `.conf` no borra notas ni enlaces.
+    - **Avisos** (push + historial, url `/product?id=…#vpn`, nunca al actor), uno por guardado y con texto concreto: subir o sustituir el `.conf` → `vpn_updated` "Actualizouse a túa VPN de Netflix"; cambiar notas o enlaces → `vpn_updated` "Cambiaron as notas e ligazóns da túa VPN de Netflix" (o solo "as notas"/"as ligazóns"; un guardado sin cambios no avisa); eliminar el `.conf` → `vpn_removed` "Eliminouse a túa VPN de Netflix".
 
 30. **Avisos del admin**: un admin puede enviar un aviso de texto libre (título 1–120 y texto 1–400 caracteres, texto plano, con el recorte habitual) a un usuario (botón "Enviar aviso" en su ficha) o a todos ("Aviso a todos" en `/admin` → Usuarios, con confirmación). Kind `admin_message`, url `/notificaciones`; en el historial se ve con icono propio y "De: administración". No se envía a usuarios desactivados. Con `'all'` tampoco al admin que lo envía; en una lista explícita, sí si se elige a sí mismo (sirve para probar cómo llega). Un único `INSERT … SELECT` (lista vía `json_each`); el push sale con el mecanismo normal (presupuesto de 40 envíos por invocación tras responder; el resto lo reparte el cron).
 
@@ -68,6 +68,16 @@ El esquema vigente está en `apps/api/migrations/*.sql` (0001–0012) y se descr
     - **Saldo a favor**: la sincronización lo aplica siempre a lo pendiente más antiguo (cargos nuevos y diferencias), aunque sea en parte; un cargo así cubierto queda pagado sin marcador y no se desmarca. Se ve como "A favor" en la home, el detalle y el resumen (el propietario, el de cada participante; regla 9 intacta). Son las únicas cantidades parciales de la app.
     - **Archivar o quitar a un participante**: sus meses adelantados se borran y lo pagado pasa a su saldo, que cubre primero su deuda; el resto queda **"a devolver"** (visible al propietario y al deudor, que sigue viendo el producto). El propietario o el admin lo marcan como devuelto (`POST /shares/:id/refund`, aviso `credit_refunded`); purge exige que no quede nada a devolver (409 `has_refund`). Al desarchivar o reactivar, el saldo vuelve a ser "a favor" y paga los cargos nuevos; los meses archivados siguen sin cobrarse.
     - Cada operación es un único `db.batch()` (los 24 meses en un `INSERT … SELECT FROM json_each`); el resto a favor se calcula dentro de la transacción y los meses se insertan sin `OR IGNORE` (409 `conflict` si otro los pagó entre medias). Los adelantos entran en los avisos agrupados de la regla 16 con meses, total y resto a favor.
+
+36. **Administradores de la suscripción** (migración 0015): quien la crea lo es siempre; cualquier administrador nombra o quita a otros entre los participantes activos. Tienen los permisos del propietario (editar, archivar, borrar, cargos, ver lo que debe cada uno; donde otra regla dice "propietario" en permisos, incluye a estos), pero la deuda sigue siendo con el propietario y en su lista ven solo lo suyo. Quien deja de participar deja de serlo. El admin de la app conserva la regla 19 y puede nombrar, pero no pone la VPN.
+
+37. **Condiciones de uso, denuncias y bloqueos** (migración 0016). Condiciones en `/condicions`: se aceptan al registrarse (`TERMS_VERSION`; subirla obliga a todos a aceptarlas otra vez, igual que en las cuentas creadas por el admin). Sin aceptarlas se puede leer, salir y eliminar la cuenta; el resto de escrituras da 403 `terms_required`.
+    - **Denunciar**: personas y contenido ajeno (productos, calendarios, quedadas, botes y gastos) que uno puede ver; lo que no ve da 404. Una denuncia abierta por persona y contenido, 20 al día. Llega a los admins de la app (`/admin#denuncias`), que la descartan, retiran el contenido (cambia el texto por "Contido retirado" y borra imagen o ticket, sin tocar importes ni votos) o la dan por resuelta con otras medidas. Quien denuncia recibe el resultado; a la otra persona nunca se le dice quién fue. Las revisadas se borran a los 180 días.
+    - **Bloquear**: ninguno de los dos encuentra ni invita al otro, y se borran las invitaciones pendientes entre ellos. No se avisa. Lo que ya comparten sigue igual, salvo que no llega aviso de las quedadas que proponga la persona bloqueada.
+
+38. **Idiomas** (migración 0018): gallego, español e inglés. Manda el elegido en el perfil (`users.locale`); si es automático, el primero de los tres que tenga el dispositivo, e inglés si no tiene ninguno. Los avisos, el push y los emails van en el idioma de quien los recibe: el elegido o, si no, el último visto en su dispositivo (`users.locale_seen`). Los avisos se guardan ya traducidos: cambiar de idioma no cambia los antiguos. No se traduce lo que escriben las personas, incluidos los avisos del administrador.
+
+39. **Almacenamiento** (migración 0019): cada usuario puede ocupar **128 MB** entre su foto, las imágenes de los productos que creó y los tickets que subió, aunque el gasto sea de otro o ya no esté en el bote. Lo que no cabe da 413 `storage_full`. Entre todos, como mucho **9 GB** (margen sobre los 10 GB gratis de R2): 413 `app_storage_full`. Al llegar al 90 % del total, o del máximo de usuarios (regla 21), el cron avisa a los administradores (`limit_near`), una vez hasta que baje del 80 % o cambie el límite. El admin cambia ambos (`DEFAULT_LIMITS` en `packages/shared` son los valores por defecto). El uso se ve en `/perfil` y en la ficha del admin.
 
 ## Reglas de dominio (cálculo puro en `packages/shared`; cargos, permisos y vistas en `apps/api`)
 
@@ -81,20 +91,20 @@ El esquema vigente está en `apps/api/migrations/*.sql` (0001–0012) y se descr
 6. El importe se congela en el `charge`. Editar coste o share solo recalcula cargos **no pagados del mes en curso**; los meses anteriores no se tocan.
 7. Deuda = Σ (importe − pagado) de los `charges` no pagados (regla 31). Se acumula mes a mes (Andrea no paga → debe 2, 4, 6…).
 8. Marcar pagado: lo puede hacer el deudor o el propietario (se guarda `paid_marked_by`). Opción "pagar todo lo pendiente" por share. **Desmarcar** (con confirmación en la web): el propietario y el admin siempre; el deudor solo los pagos que marcó él mismo. El detalle muestra los últimos 12 pagos de cada share con quién los marcó.
-9. Visibilidad: un producto lo ven su propietario y sus participantes. Cada participante ve solo su share; el propietario ve todas. **Un participante solo ve sus propias deudas; nunca las de otros participantes. El propietario ve lo que le debe cada uno; el admin, todo.** Lo mismo en avisos y en `/me/summary`.
+9. Visibilidad: un producto lo ven su propietario y sus participantes. Cada participante ve solo su share; el propietario ve todas. **Un participante solo ve sus propias deudas; nunca las de otros participantes. El propietario y los administradores de la suscripción (regla 36) ven lo que debe cada uno; el admin, todo.** Lo mismo en avisos y en `/me/summary`.
 
 10–14. (Eliminadas: grupos, retirados el 2026-12-10)
 
 ## Administración
 
 18. Usuarios con `is_admin`. El **primer usuario registrado** es admin; más admins desde el panel o con `npm run admin -- make-admin <username>`. Siempre debe quedar al menos un admin activo, y un admin no puede desactivarse ni quitarse el rol a sí mismo.
-19. El admin **controla todo**: pasa los permisos de productos y cargos como si fuera propietario. Los avisos de esos cambios llegan a los afectados como siempre (el actor es el admin).
-20. Usuarios: crear (devuelve enlace y QR), ver el enlace y QR de cualquiera, regenerarlo (cierra sus sesiones), renombrar, quitar foto, dar o quitar admin y **desactivar/reactivar**. No se borran usuarios: desactivar impide entrar, cierra sesiones, **borra sus suscripciones push** y los quita del buscador; su historial de cargos se conserva.
-21. Ajuste **registro abierto**, **cerrado por defecto** (migración 0005; también cierra despliegues existentes). Cerrado: solo el admin crea cuentas y la pantalla de inicio sin sesión dice "Pide tu enlace al administrador". Excepción: con la BD vacía el primer registro se permite siempre (sin PIN) y ese usuario es el admin; `/settings/public` dice entonces `openRegistration: true`. Abrirlo exige PIN (regla 27).
+19. El admin **controla todo**: pasa los permisos de productos, cargos, botes y calendarios como si fuera propietario o administrador (salvo la VPN, regla 36). En las quedadas corrige también las marcas y votos de otro miembro (`userId` en la petición). Los avisos de esos cambios llegan a los afectados como siempre (el actor es el admin).
+20. Usuarios: crear (con su email, que recibe una invitación), corregir el email (cierra sus sesiones y borra sus passkeys), renombrar, quitar foto, dar o quitar admin y **desactivar/reactivar**: desactivar impide entrar, cierra sesiones, **borra sus suscripciones push** y los quita del buscador; su historial de cargos se conserva. **Ficha** (`/usuario?id=`, `GET /admin/users/:id`): reúne lo de una persona y permite además cambiar `hidden` (regla 35), cerrar sesiones, borrar passkeys, dispositivos push y avisos, cancelar invitaciones y pagar, desmarcar o corregir sus cargos. No puede aceptar invitaciones en su nombre.
+21. Ajustes **registro abierto** (abierto por defecto) y **máximo de usuarios** (64 por defecto; cuentan las cuentas no eliminadas, también las desactivadas). Cerrado (403 `registration_closed`) o completo (403 `users_full`): solo el admin crea cuentas. Con la BD vacía siempre está abierto y el primero en registrarse es el admin.
 
-22. **Copias de seguridad** gestionadas desde `/admin`: crear ahora, listar, descargar (`.json.gz`), restaurar (con confirmación escribiendo RESTAURAR), subir un `.json.gz` y restaurarlo, y borrar. Se guardan en **Workers KV** (binding `BACKUPS`, gratis y sin tarjeta). Automática diaria a las 03:00 de Madrid desde el cron; se conservan 14 automáticas, 5 `pre-restore` y hasta 30 manuales. Restaurar crea antes una copia `pre-restore`, reemplaza todas las tablas en un único `batch` (salvo `sessions` y `payment_events`, que se vacían, y el estado del bloqueo del PIN, que se conserva) y cierra todas las sesiones. Solo se restauran copias de migraciones compatibles sin pérdida (`COMPATIBLE_MIGRATIONS` en `backup.ts`: hoy 0003–0010; a las anteriores a 0006 se les crea el tramo de precio inicial de cada producto, las anteriores a 0008 se restauran sin VPN, en las anteriores a 0009 se ignoran las tablas, la columna y los avisos de los grupos retirados y en las anteriores a 0010 los pagados quedan con pagado = importe y saldo 0) y de como mucho **8 M caracteres** descomprimidas (20 MB comprimidas). Las copias **no incluyen imágenes** (avatar y producto) por el límite de CPU; al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo. D1 Time Travel (7 días) queda como red de seguridad por CLI.
+22. **Copias de seguridad** gestionadas desde `/admin`: crear ahora, listar, descargar (`.json.gz`), restaurar (con confirmación escribiendo RESTAURAR), subir un `.json.gz` y restaurarlo, y borrar. Se guardan en **Workers KV** (binding `BACKUPS`, gratis y sin tarjeta). Automática diaria a las 03:00 de Madrid desde el cron; se conservan 14 automáticas, 5 `pre-restore` y hasta 30 manuales, ninguna de más de 30 días. Restaurar crea antes una copia `pre-restore`, reemplaza todas las tablas en un único `batch` (salvo `sessions` y las colas y códigos efímeros, que se vacían) y cierra todas las sesiones. El **email y las passkeys actuales mandan sobre los de la copia**. Solo se restauran copias de migraciones compatibles sin pérdida (`COMPATIBLE_MIGRATIONS` en `backup.ts`: hoy 0003–0013; a las anteriores a 0006 se les crea el tramo de precio inicial de cada producto, las anteriores a 0008 se restauran sin VPN, en las anteriores a 0009 se ignoran las tablas, la columna y los avisos de los grupos retirados y en las anteriores a 0010 los pagados quedan con pagado = importe y saldo 0) y de como mucho **8 M caracteres** descomprimidas (20 MB comprimidas). Las copias **no incluyen imágenes** (avatar y producto) por el límite de CPU; al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo. D1 Time Travel (7 días) queda como red de seguridad por CLI.
 
-Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, "Aviso a todos", y por usuario: enlace + copiar + QR, regenerar, renombrar, admin, desactivar, VPN —subir/sustituir/eliminar `.conf`, notas y enlaces— y "Enviar aviso"), **Productos** (lista global que abre `/product?id=` con permisos de edición), **Copias** (regla 22) y **Ajustes** (registro abierto).
+Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, "Aviso a todos", filtros y enlace a la ficha de cada uno, regla 20), **Denuncias** (regla 37), **Copias** (regla 22) y **Ajustes** (registro abierto, uso y límites, reglas 21 y 39).
 
 ## Notificaciones
 
@@ -103,8 +113,8 @@ Web Push estándar (VAPID + cifrado `aes128gcm`, RFC 8291/8292) implementado con
 15. **Día de pago** (cron cada 5 min, desde las 08:00 de Madrid): a cada participante con el cargo del mes sin pagar, p. ej. título *"Hoy se paga Netflix"* y cuerpo *"Envíale 4,00 € a xaime. Además debes 8,00 € de meses anteriores (total 12,00 €)."* (la segunda frase solo si hay deuda previa). Marca `charges.notified_at` para no repetir. El cron también genera los cargos (`readSync` + `syncWrites`). Un mes pagado por adelantado no avisa salvo que tenga diferencia por subida de precio (regla 31): entonces avisa de esa diferencia.
 16. **Por cada cambio**:
     - **Pagos marcados o desmarcados**, también los adelantos (regla 31) → al deudor y al propietario (salvo al que actúa). **Agrupados**: se acumulan y se envían cuando pasan 5 min sin más cambios del mismo actor hacia el mismo destinatario (o, como mucho, 30 min después del primer evento del grupo aunque siga habiendo cambios), en un solo aviso con el nº de pagos y el total (p. ej. *"andrea ha marcado 3 pagos"* — *"Total 12,00 €: Netflix (noviembre y diciembre 2026), Spotify (diciembre 2026)."*). Marcar y desmarcar el mismo cargo dentro de la ventana se anulan. Cron cada 5 min.
-    - Te añaden a un producto, cambia tu parte o el precio (`price_changed`, solo si cambia tu parte, con el mes y la nueva parte), te quitan, se archiva o se desarchiva, se dan de alta meses atrasados o se corrige un cargo tuyo → al participante afectado.
-    - Registro bloqueado por el PIN → a todos los admins activos (`registration_locked`).
+    - Te invitan a un producto, calendario o bote (`invitation`); aceptan o rechazan tu invitación a un producto o bote (`invitation_accepted`, `invitation_rejected`).
+    - Cambia tu parte o el precio (`price_changed`, solo si cambia tu parte, con el mes y la nueva parte), te quitan, se archiva o se desarchiva, se dan de alta meses atrasados o se corrige un cargo tuyo → al participante afectado.
     - Cambia tu VPN (`.conf`, notas o enlaces) → a ti (regla 29). Aviso libre del admin → a quien elija (regla 30).
 17. Solo se envía a servicios push permitidos (FCM, Mozilla, Apple, Windows; https:443, sin IP literal): en el alta, 400 `invalid_endpoint`. Si el servicio push responde 404/410, se borra esa suscripción; un 3xx (no se siguen redirecciones) o un error local (p. ej. al cifrar) no la borran. Tiempo máximo por envío: 10 s. Un endpoint que ya es de otro usuario solo cambia de dueño si coinciden sus claves (si no, 409 `subscription_conflict`).
     - **Diagnóstico**: cada envío deja en el log `push {notifications, sent, gone, failed, retry, fetches}` (y un aviso si faltan las claves VAPID). `/admin` muestra por usuario el chip "Push · N" o "Sen push" (`AdminUser.pushDevices`). Si al abrir Perfil el servidor rechaza (4xx) la suscripción guardada en el navegador, se da de baja, el interruptor se desactiva y se explica por qué.
@@ -112,48 +122,44 @@ Web Push estándar (VAPID + cifrado `aes128gcm`, RFC 8291/8292) implementado con
 
 Frontend:
 - **PWA**: `manifest.webmanifest` (`display: standalone`, iconos 192/512 y maskable, `theme_color`), `apple-touch-icon` y metas de iOS. En iOS, push solo funciona con la app añadida a la pantalla de inicio: `/perfil` lo detecta (`navigator.standalone`) y muestra cómo hacerlo.
-- **Service Worker** (`/sw.js`, compilado desde TS): recibe `push`, muestra la notificación y al pulsarla abre su `url`. Sin caché offline.
+- **Service Worker** (`/sw.js`, compilado desde TS): recibe `push`, muestra la notificación y al pulsarla abre su `url`. Sin caché offline: al abrir una página sin conexión muestra «Necesitas internet» con un botón de reintentar.
 - `/perfil`: interruptor "Avisos en este dispositivo" (pide permiso, suscribe/desuscribe).
 - **Oferta de avisos al entrar** (home): si el dispositivo admite push, no tiene suscripción y no los bloqueó, un modal explica qué se avisa (pagos pendentes, pagos marcados, cambios de prezo; 1–2 ao mes). «Activar avisos» pide el permiso en ese mismo clic y suscribe; «Agora non» no vuelve a preguntar en ese dispositivo en 30 días (`localStorage`). En iOS solo en la app instalada.
 - Campana en la top app bar con contador de no leídas → `/notificaciones`: historial, de más reciente a más antiguo; al abrirlo se marcan como leídas.
 - Formulario de producto: campo **día de pago** (1–31).
 
-## Autenticación: enlace personal
+## Autenticación
 
-Sin contraseñas que recordar, códigos, SMS ni notificaciones. Cada usuario tiene **un único enlace personal, reutilizable sin límite y sin caducidad** (solo cambia si el propio usuario lo regenera). Actúa como llave y lo guarda donde quiera (marcador, gestor de contraseñas, notas).
+Regla 27. Detalle en [docs/seguridad.md](docs/seguridad.md).
 
-- Formato: `https://<host>/acceso#k=<access_key>`. La clave va en el **fragmento**, que el navegador no envía al servidor, así que no aparece en logs, proxies ni `Referer`.
-- `access_key`: 32 bytes aleatorios en base64url. No incluye el username, así que cambiar de username no afecta al enlace.
-- Almacenamiento: como el usuario debe poder volver a verlo, se guarda **cifrado** (AES-256-GCM con WebCrypto; subclaves por HKDF) y se busca por HMAC. El secreto va en `COLEGAS_SECRET` (secret de Workers, 32 bytes); sin él la API responde 500. Si se pierde el secreto, todos los enlaces quedan inválidos y hay que regenerarlos con el CLI.
-- **Alta**: elegir `username`; tras crearse la cuenta se muestra el enlace con copiar y QR, y un aviso de que hay que guardarlo. Después se puede consultar siempre desde el perfil.
-- `/acceso`: el script lee `location.hash`, lo borra con `history.replaceState`, hace `POST /api/auth/key {key}` y, con la cookie de sesión, redirige a `/`.
-- Sesión: cookie `HttpOnly; Secure; SameSite=Lax`, 1 año. Tabla `sessions` con hash del token. Abrir el enlace en cualquier dispositivo crea una sesión nueva. **Las sesiones caducan a los 180 días sin uso** (el cron borra las caducadas).
-- `/acceso` con otra sesión abierta: `POST /auth/key/check` dice de quién es la clave sin abrir sesión y la web pide confirmación antes de canjearla.
-- **Regenerar enlace** (si se filtra): invalida la clave anterior y cierra todas las sesiones del usuario.
-- **Recuperación** (enlace perdido): `npm run admin -- reset-key <username> --url <url>` (vía `wrangler d1 execute`), que imprime un enlace nuevo.
-- Rate limit en `/auth/key` (y `/auth/key/check`, mismo contador) y `/auth/register` por IP (en memoria, 10/min cada una).
+- Sesión: cookie `HttpOnly; Secure; SameSite=Lax`; en la tabla `sessions`, solo el hash del token. **No caduca**: la cookie dura 400 días (el máximo de los navegadores) y se renueva con el uso. Se cierra desde el perfil, en ese dispositivo o en todos los demás.
+- Rate limit por IP en las rutas de `/auth` (en memoria, 10/min cada una).
 - Límites: como mucho **50 participantes** por producto.
 - CSRF: `SameSite=Lax` + exigir `Content-Type: application/json` + comprobar `Origin` en peticiones mutantes.
-- Todo en un módulo aislado (`apps/api/src/auth.ts`), por si más adelante se añaden passkeys.
 
 ## API (JSON, prefijo `/api`)
 
-Los tipos de request/response viven en `packages/shared/src/api.ts` y son el contrato entre agentes.
+Los tipos de request/response viven en `packages/shared/src/{core,subs,pots,meetups}` y son el contrato entre agentes.
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| POST | `/auth/register` | `{username, pin?}` → crea usuario + sesión, devuelve `{user, accessLink}` (201). PIN: regla 27 |
-| POST | `/auth/key` | `{key}` → sesión |
-| POST | `/auth/key/check` | `{key}` → `{user}` sin abrir sesión (confirmación en `/acceso`) |
-| POST | `/auth/key/rotate` | nueva `access_key`, cierra las demás sesiones |
-| POST | `/auth/logout` | |
+| POST | `/auth/email/start` · `/check` · `/verify` | envía código y enlace · de quién es el enlace, sin gastarlo · abre sesión o, sin cuenta, da un `ticket` |
+| POST | `/auth/register` | `{username, ticket, terms}` → crea usuario + sesión (201) |
+| POST | `/auth/passkey/options` · `/login` | reto · abre sesión |
+| POST | `/auth/logout` · `/auth/logout-others` | cierra esta sesión · las demás |
+| GET / POST / DELETE | `/me/account`, `/me/email/start` · `/verify`, `/me/passkeys[/options\|/:id]` | email y passkeys propios |
+| POST | `/me/delete` | `{username}`: elimina la cuenta (regla 34) |
 | GET | `/me` | usuario actual + resumen: total que debo / me deben |
 | GET | `/me/summary` | resumen personal (regla 26) |
-| PATCH | `/me` | `{username}` (regla 1, 409 si existe) |
-| GET | `/me/access-link` | devuelve el enlace personal completo (`Cache-Control: no-store`) |
-| GET | `/me/vpn` | metadatos del `.conf` propio, notas y enlaces (regla 29; `no-store`) |
-| GET | `/me/vpn/config` | el `.conf` propio: `text/plain; charset=utf-8`, `Content-Disposition: attachment`, `no-store`; 404 si no hay |
-| GET / PUT / PATCH / DELETE | `/admin/users/:id/vpn` | metadatos, notas y enlaces (nunca el contenido) / sube o sustituye `{fileName, config}` / notas y enlaces `{notes?, links?}` / elimina el `.conf` (regla 29) |
+| PATCH | `/me` | `{username}` (regla 1, 409 si existe), `{hidden}` (regla 35) o `{locale}` (regla 38; `null` = automático) |
+| GET | `/products/:id/vpn` | metadatos del `.conf` propio, notas y enlaces (regla 29; `no-store`) |
+| GET | `/products/:id/vpn/config` | el `.conf` propio: `text/plain; charset=utf-8`, `Content-Disposition: attachment`, `no-store`; 404 si no hay |
+| GET / PUT / PATCH / DELETE | `/products/:id/members/:userId/vpn` | solo administradores de la suscripción: metadatos, notas y enlaces (nunca el contenido) / sube o sustituye `{fileName, config}` / notas y enlaces `{notes?, links?}` / elimina el `.conf` (regla 29) |
+| PATCH | `/products/:id/members/:userId` | `{isAdmin}`: nombra o quita administrador (regla 36) |
+| POST | `/me/terms` | `{version}`: acepta las condiciones (regla 37) |
+| GET / POST / DELETE | `/blocks[/:userId]` | personas bloqueadas; se bloquea por `{username}` (regla 37) |
+| POST | `/reports` | `{type, id, reason, details}` (regla 37) |
+| GET / POST | `/admin/reports[/:id/resolve]` | denuncias / `{outcome}` (regla 37) |
 | POST | `/admin/messages` | `{userIds \| 'all', title, body}` → `{sent}`: aviso del admin (regla 30) |
 | PUT / DELETE | `/me/avatar` | sube (cuerpo binario `image/webp`, máx. 100 KB) / elimina |
 | GET | `/users/:id/avatar` | imagen con `ETag` = `avatar_updated_at`; 404 si no tiene |
@@ -172,12 +178,12 @@ Los tipos de request/response viven en `packages/shared/src/api.ts` y son el con
 | POST / DELETE | `/push/subscriptions` | alta `{endpoint, keys:{p256dh, auth}}` (400 `invalid_endpoint` si el servicio no está permitido, 409 `subscription_conflict` si el endpoint es de otro usuario con otras claves) / baja `{endpoint}` |
 | GET | `/notifications?before=` | historial paginado (30) + `unread` |
 | POST | `/notifications/read` | marca todas como leídas |
-| GET | `/health` · `/settings/public` | comprobación de vida · registro abierto y fin del bloqueo por PIN (sin sesión) |
-| — | `/admin/*` | administración y copias de seguridad: ver `packages/shared/src/api.ts` (secciones Administración y Copias) |
+| GET | `/health` · `/settings/public` | comprobación de vida · si se admiten cuentas nuevas (sin sesión) |
+| — | `/admin/*` | administración y copias de seguridad: ver `packages/shared/src/core/api.ts` (secciones Administración y Copias) |
 
 `ProductInput` y los productos devueltos incluyen `billingDay` (un `groupId` de clientes antiguos se ignora); `ProductInput.priceFrom` y `ProductDetail.prices` (regla 25). `MeResponse` incluye `unreadNotifications`.
 
-Errores: `{error: {code, message}}` con el status HTTP correcto. Validación manual en `packages/shared/src/validate.ts`.
+Errores: `{error: {code, message}}` con el status HTTP correcto. Validación manual en el `validate.ts` de cada carpeta de `packages/shared/src`.
 
 ## Frontend
 
@@ -185,7 +191,7 @@ Páginas Astro estáticas, y los datos se piden por `fetch` desde `<script>` TS:
 
 Interfaz deliberadamente simple: tres pantallas principales y el perfil.
 
-- `/`: sin sesión, registro. Con sesión:
+- `/`: sin sesión, entrar o registrarse. Con sesión:
   - Productos (propios y en los que participo) en tarjetas (1 columna en móvil, 2 en escritorio; contenedor de hasta 960 px), cada una con imagen grande, nombre, precio y día de pago, y la deuda pendiente destacada:
     - Si participo: lo que **debo** yo.
     - Si soy propietario: lo que **me deben**, desglosado por persona (chip con avatar, nombre, importe y meses).
@@ -198,20 +204,19 @@ Interfaz deliberadamente simple: tres pantallas principales y el perfil.
   - El propietario ve además un acceso a editar.
 - `/product/new` y `/product/edit?id=`: formulario.
   - Nombre, imagen/icono del producto (mismo procesado en cliente que el avatar; si no hay imagen, la inicial) y precio mensual.
-  - Participantes: buscar usuario por username, añadirlo y fijar su parte en **€ o %** (selector por fila). Muestra en vivo la suma asignada y lo que queda para el propietario; bloquea si supera el precio.
+  - Participantes: buscar usuario por username exacto, invitarlo (regla 35) y fijar su parte en **€ o %** (selector por fila). Muestra en vivo la suma asignada y lo que queda para el propietario; bloquea si supera el precio.
   - Cualquier usuario puede crear productos; quien lo crea es el propietario.
 - **Menú de perfil** (avatar en la top app bar → `/perfil`):
   - Foto: elegir imagen, recortarla a un cuadrado de 256 px y convertirla a WebP **en el cliente** con `<canvas>`, sin procesado de imágenes en el servidor. Botón quitar. Sin foto: círculo con la inicial (CSS).
   - Username: campo editable con validación en vivo.
-  - Enlace de acceso: el enlace visible, botón **copiar** (`navigator.clipboard`) y debajo el **QR** en SVG.
-  - Regenerar enlace (con diálogo de confirmación) y cerrar sesión.
-  - Pestañas **Perfil** y **VPN** (`#perfil`, `#vpn`; regla 29).
-- `/acceso#k=` → canjea la clave por sesión y redirige a `/`.
+  - Idioma: automático o uno de los tres (regla 38).
+  - Email, passkeys, cerrar sesión (aquí o en los demás dispositivos) y eliminar la cuenta.
+- `/acceso#t=`: enlace del email. `/privacidade` y `/eliminar-conta`: públicas, para Google Play.
 Diseño:
 - `styles/tokens.css`: tokens Material You (`--md-sys-color-*`, `--md-sys-shape-corner-*`, `--md-sys-typescale-*`). Paleta derivada de un color semilla con `oklch()` + `color-mix()`; claro/oscuro con `light-dark()` y `color-scheme`.
 - Componentes en CSS puro: botón filled/tonal/text, card, list item, text field outlined, chip, FAB, snackbar, top app bar. Clases semánticas, sin utilidades tipo Tailwind.
 - Mobile-first, sin JS para layout. Accesible (focus visible, contraste AA, `prefers-reduced-motion`).
-- Formato de moneda con `Intl.NumberFormat('es-ES', {style:'currency', currency:'EUR'})`.
+- Dinero, porcentajes y fechas con el formato del idioma (regla 38): `12,50 €` en gallego y español, `€12.50` en inglés.
 
 ## Fases para agentes
 
@@ -228,7 +233,7 @@ Cada fase termina con `npm run check` (type-check + tests) en verde y un PR pequ
 - **B, sistema de diseño**: `tokens.css` + componentes en claro/oscuro (la página `/styleguide` prevista no se mantuvo).
 
 **F2. En paralelo (depende de F1-A)**
-- **A, auth y perfil**: register, canje de clave, cifrado/HMAC de la clave, rotación, sesiones, logout, rate limit, CLI admin, `PATCH /me`, avatar, `GET /me/access-link`. Tests de integración contra BD `:memory:`.
+- **A, auth y perfil**: register, sesiones, logout, rate limit, CLI admin, `PATCH /me`, avatar. Tests de integración contra BD `:memory:`.
 - **C, productos/cargos**: rutas de productos, shares y charges + reglas 8–9. Tests de permisos (un tercero recibe 404).
 - **B, páginas**: todas las vistas consumiendo el contrato (con mocks si la API aún no está lista).
 
@@ -241,31 +246,39 @@ Cada fase termina con `npm run check` (type-check + tests) en verde y un PR pequ
 
 **F6. Administración, copias, desmarcar pagos y avisos de pagos agrupados** ✅ (reglas 8, 16 y 18–22).
 
-**F7. Correcciones, archivados, precios, resumen y PIN** ✅ (reglas 23–28; migración 0006).
+**F7. Correcciones, archivados, precios y resumen** ✅ (reglas 23–28; migración 0006).
 
 **F8. VPN WireGuard y avisos del admin** ✅ (reglas 29–30; migración 0008).
 
 **F9. Pagos por adelantado y saldo a favor** ✅ (regla 31; migración 0010).
+
+**F10. Cuentas con email y passkeys** ✅ (reglas 27 y 34; migración 0013).
 
 ## Convenciones para agentes
 
 - No añadir dependencias de runtime sin justificarlo en el PR. Dev deps permitidas: `typescript`, `astro`, `@types/node`, `wrangler`, `@cloudflare/workers-types`. Única excepción en el frontend: un generador de QR a SVG sin dependencias (p. ej. `uqr`).
 - `now` siempre inyectado (nunca `new Date()` dentro del dominio) para poder testear meses.
 - SQL siempre con statements preparados. `db.batch()` en toda escritura que toque más de una tabla. Nuevas tablas o columnas: nueva migración `migrations/000N_*.sql`, nunca editar las aplicadas.
-- La interfaz, los avisos y los mensajes de la API están en gallego.
+- La interfaz, los avisos y los mensajes de la API se escriben en gallego, con su traducción al español y al inglés en el `i18n.ts` del módulo (regla 38).
 - Comentarios solo donde la intención no sea obvia. Sin documentación extra salvo este plan, el README y `docs/`.
 - Commits pequeños, Conventional Commits.
 
-32. **Quedadas** (migración 0011, `/quedadas`, abre el primero; desplegable para cambiar y + para crear): calendarios compartidos entre usuarios existentes. Quien crea uno es admin; los admins (≥ 1 siempre, 409 `last_admin`) añaden/quitan personas, nombran admins, renombran, borran el calendario y cualquier propuesta. Cada miembro marca sus días como libre u ocupado (sin fila = indiferente), solo desde hoy y hasta 2 años. Vista por defecto: días que nadie marcó ocupado (más fuerte si todos libre); filtro por personas: los de una persona, o los libres para todas las elegidas. Cualquier miembro propone una quedada en un día (vota Sí automáticamente) y los demás votan Sí/No; la borra quien la propuso o un admin. Solo se avisa (push + historial, `meetup_proposed`) al proponer. Quitar a alguien borra sus marcas y votos; si sale el último, se borra el calendario. Semana de luns a domingo, grilla propia sin librerías. Navegación Subscricións/Quedadas en la barra superior (≥ 720 px) o en un cajón lateral.
+32. **Quedadas** (migración 0011, `/quedadas`, abre el primero; desplegable para cambiar y + para crear): calendarios compartidos entre usuarios existentes, que entran por invitación (regla 35). Quien crea uno es admin; los admins (≥ 1 siempre, 409 `last_admin`) invitan/quitan personas, nombran admins, renombran, borran el calendario y cualquier propuesta. Cada miembro marca sus días como libre u ocupado (sin fila = indiferente), solo desde hoy y hasta 2 años. Vista por defecto: días que nadie marcó ocupado (más fuerte si todos libre); filtro por personas: los de una persona, o los libres para todas las elegidas. Cualquier miembro propone una quedada en un día (vota Sí automáticamente) y los demás votan Sí/No; la borra quien la propuso o un admin. Solo se avisa (push + historial) al invitar y al proponer (`meetup_proposed`). Quitar a alguien borra sus marcas y votos; si sale el último, se borra el calendario. Semana de luns a domingo, grilla propia sin librerías. Navegación Subscricións/Quedadas en la barra superior (≥ 720 px) o en un cajón lateral. El admin de la app abre cualquiera (regla 19), aunque en su lista solo ve los suyos.
 
-33. **Botes** (migración 0012, `/botes`, misma navegación que Quedadas): gastos compartidos entre usuarios existentes. Quien crea uno es admin (≥ 1 siempre); los admins gestionan personas, nombre, visibilidad y borrado. Al crear se elige **privado** (cada uno solo ve los gastos en los que paga, participa o que creó, su saldo y sus transferencias; quien solo participa ve su parte) o **público** (todo); cambiarla avisa a todos (`pot_visibility`). El **admin de la app** es admin de todos los botes y lo ve todo.
+33. **Botes** (migración 0012, `/botes`, misma navegación que Quedadas): gastos compartidos entre usuarios existentes, que entran por invitación (regla 35). Quien crea uno es admin (≥ 1 siempre); los admins gestionan personas, nombre, visibilidad y borrado. Al crear se elige **privado** (cada uno solo ve los gastos en los que paga, participa o que creó, su saldo y sus transferencias; quien solo participa ve su parte) o **público** (todo); cambiarla avisa a todos (`pot_visibility`). El **admin de la app** es admin de todos los botes y lo ve todo.
     - **Gasto**: concepto, importe total, fecha, quién pagó y reparto **a partes iguales** (todos o los elegidos; los céntimos sobrantes, de uno en uno por id) o **cada uno lo suyo** (importes que suman el total). 1:1 = un único beneficiario. Lo editan o borran quien lo creó, quien pagó o un admin. Avisa (`pot_expense`) al que pagó y a los participantes.
     - **Ticket**: PDF, JPEG o PNG (por los bytes de cabecera, ≤ 10 MB; las imágenes grandes se reducen a JPEG en el navegador) en R2 (`tickets/<id>`). Lo ve quien ve el gasto; los PDF se descargan.
     - **Saldos y liquidación**: neto = pagado − consumido. Transferencias mínimas: exacto (máximo nº de subgrupos que suman 0, DP sobre subconjuntos) hasta 14 saldos no nulos; por encima, voraz. **Marcar pagado** lo hace el que paga, el que cobra o un admin: crea un movimiento `transfer` y avisa a la otra parte (`pot_settled`); borrarlo avisa igual (`pot_unsettled`).
-    - **Deudas de subscripción**: el propietario trae al bote cargos vencidos sin pagar de sus productos cuyo deudor es miembro. Cada uno es un gasto 1:1 ligado al cargo (`charge_id`), que queda pagado en Subscricións y no se puede desmarcar allí (409 `in_pot`); borrar el gasto o el bote lo devuelve a pendiente.
+    - **Deudas de subscripción**: el propietario trae al bote cargos vencidos sin pagar de sus productos cuyo deudor es miembro. Cada uno es un gasto 1:1 ligado al cargo (`charge_id`), que queda pagado en Subscricións y no se puede desmarcar allí (409 `held`); borrar el gasto o el bote lo devuelve a pendiente.
     - Nadie sale (ni es quitado) con saldo ≠ 0 (409 `has_balance`). Si sale el último, se borra el bote.
+
+35. **Invitaciones y privacidad** (migración 0014): nadie entra en un producto, calendario o bote sin aceptar (tampoco si invita el admin). Invitar exige el username exacto: `GET /users?q=` solo devuelve coincidencias completas y las rutas no aceptan ids sin nombre, para que no se pueda recorrer la lista de usuarios. El invitado acepta o rechaza en `/notificaciones`; quien gestiona ve las pendientes y puede cancelarlas. Aceptar, rechazar o cancelar borra la invitación.
+    - **Producto**: hasta aceptar no lo ve ni genera cargos y su parte la asume el propietario, pero cuenta para Σ partes ≤ precio. Al aceptar paga desde `firstPeriod(hoy)`; si ya había participado, no se cobran los meses de fuera. Si cambia su importe se sustituye por una invitación nueva (se acepta lo que se vio). Archivar las borra.
+    - **No recibir invitaciones** (`users.hidden`, Perfil → Privacidad): no sale en las búsquedas ni se le puede invitar, tampoco el admin; mismo error que si no existiera (400 `unknown_user`). No afecta a lo que ya participa ni a las invitaciones ya recibidas. El panel de administración lo sigue viendo.
 
 ## Fuera de alcance
 
 - Descartado: pagos parciales manuales (las únicas cantidades parciales salen de las diferencias por cambio de precio y del saldo a favor, regla 31), multimoneda (siempre EUR), pagos reales (Bizum, transferencias), reparto no mensual.
 - Más adelante: marcar pagos automáticamente leyendo los Bizum recibidos del banco (PSD2 vía agregador, p. ej. Enable Banking). Antes, comprobar qué llega en la descripción de un Bizum de Santander.
+
+34. **Eliminar la cuenta** (perfil, confirmando el nombre de usuario): inmediato y sin vuelta atrás. Se borran email, nombre, foto, passkeys, sesiones, avisos, invitaciones, VPN y su sitio en calendarios y botes (los que quedan vacíos desaparecen; si era el único admin, hereda el miembro más antiguo). Sus productos se archivan y sus partes en otros terminan, con aviso a los afectados. La fila queda como «Usuario eliminado N» para conservar los cargos y gastos de los demás, y no sale en `/admin`. El último admin no puede (409 `last_admin`). Restaurar una copia anterior vuelve a aplicar el borrado, también en una base de datos nueva: KV guarda 30 días el id y la fecha de alta de cada cuenta eliminada.

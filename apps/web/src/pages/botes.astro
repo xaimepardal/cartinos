@@ -1,8 +1,9 @@
 ---
 // Regla 33: botes (/botes?id=N, a URL dos avisos).
 import App from '../layouts/App.astro';
-import Icon from '../components/Icon.astro';
-import UserSearch from '../components/UserSearch.astro';
+import Icon from '../core/components/Icon.astro';
+import ReportDialog from '../core/components/ReportDialog.astro';
+import UserSearch from '../core/components/UserSearch.astro';
 ---
 
 <App title="Botes">
@@ -50,6 +51,7 @@ import UserSearch from '../components/UserSearch.astro';
       <button id="toggle-visibility" class="btn btn--text" type="button" hidden></button>
       <button id="leave" class="btn btn--text btn--danger" type="button">Saír do bote</button>
       <button id="delete" class="btn btn--text btn--danger" type="button" hidden>Borrar o bote</button>
+      <button id="report" class="btn btn--text" type="button" hidden>Denunciar o bote</button>
     </div>
   </section>
 
@@ -110,6 +112,10 @@ import UserSearch from '../components/UserSearch.astro';
       <div id="e-ticket-field" class="stack">
         <label class="btn btn--outlined" for="e-ticket"><Icon name="upload" /><span id="e-ticket-label">Ticket (PDF, JPEG ou PNG)</span></label>
         <input id="e-ticket" class="visually-hidden" type="file" accept="application/pdf,image/jpeg,image/png" />
+        <label id="e-ticket-remove-row" class="checkbox-row" hidden>
+          <input id="e-ticket-remove" class="checkbox" type="checkbox" />
+          <span>Quitar o ticket</span>
+        </label>
       </div>
       <div class="segmented" role="radiogroup" aria-label="Reparto">
         <label><input type="radio" name="split" value="equal" checked />Partes iguais</label>
@@ -167,8 +173,10 @@ import UserSearch from '../components/UserSearch.astro';
       </div>
     </form>
   </dialog>
+
+  <ReportDialog />
 </App>
 
 <script>
-  import '../scripts/botes.ts';
+  import '../modules/pots/botes.ts';
 </script>

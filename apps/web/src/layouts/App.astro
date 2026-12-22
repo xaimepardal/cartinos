@@ -1,8 +1,9 @@
 ---
-import '../styles/tokens.css';
-import '../styles/components.css';
-import Icon from '../components/Icon.astro';
-import Logo from '../components/Logo.astro';
+import '../core/styles/tokens.css';
+import '../core/styles/components.css';
+import Icon from '../core/components/Icon.astro';
+import Logo from '../core/components/Logo.astro';
+import { MODULES } from '../modules.ts';
 
 interface Props {
   /** Título de la pestaña (además de "Colegas"). */
@@ -15,14 +16,8 @@ interface Props {
   wide?: boolean;
 }
 const { title, back, noAvatar = false, wide = false } = Astro.props;
-// Sección activa da navegación principal (reglas 32 e 33).
 const path = Astro.url.pathname;
-const section = /^\/quedadas?(\/|$)/.test(path) ? 'quedadas' : /^\/botes(\/|$)/.test(path) ? 'botes' : /^\/(product|resumen)?(\/|$)/.test(path) ? 'subs' : null;
-const NAV = [
-  { id: 'subs', href: '/', label: 'Subscricións', icon: 'receipt' },
-  { id: 'quedadas', href: '/quedadas', label: 'Quedadas', icon: 'groups' },
-  { id: 'botes', href: '/botes', label: 'Botes', icon: 'savings' },
-] as const;
+const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }));
 ---
 
 <!doctype html>
@@ -42,12 +37,12 @@ const NAV = [
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Colegas" />
-    <!-- Bloqueante y externo (la CSP no permite inline): aplica el tema guardado antes de pintar. -->
+    <!-- Bloqueantes y externos (la CSP no permite inline): aplican el tema y el idioma antes de pintar. -->
     <script is:inline src="/theme.js"></script>
+    <script is:inline src="/lang.js"></script>
     <title>{title ? `${title} · Colegas` : 'Colegas'}</title>
   </head>
   <body>
-    <div class="beta-ribbon" aria-hidden="true">En probas</div>
     <header class="top-app-bar">
       {
         !noAvatar && !back && (
@@ -68,7 +63,7 @@ const NAV = [
         !noAvatar && (
           <nav id="app-nav" class="app-nav" aria-label="Secciones" hidden>
             {NAV.map((n) => (
-              <a class="app-nav__link" href={n.href} aria-current={section === n.id ? 'page' : undefined}>
+              <a class="app-nav__link" href={n.href} aria-current={n.active ? 'page' : undefined}>
                 {n.label}
               </a>
             ))}
@@ -91,13 +86,14 @@ const NAV = [
         )
       }
     </header>
+    <div class="offline-bar" role="status"><p id="offline-bar" hidden>Sen conexión a internet</p></div>
     {
       !noAvatar && (
         <dialog id="nav-drawer" class="nav-drawer" aria-label="Menú">
           <div class="nav-drawer__brand"><Logo /></div>
           <nav class="nav-drawer__list" aria-label="Secciones">
             {NAV.map((n) => (
-              <a class="nav-drawer__link" href={n.href} aria-current={section === n.id ? 'page' : undefined}>
+              <a class="nav-drawer__link" href={n.href} aria-current={n.active ? 'page' : undefined}>
                 <Icon name={n.icon} />
                 {n.label}
               </a>
@@ -111,9 +107,12 @@ const NAV = [
     </main>
     <div id="snackbar" class="snackbar" role="status" aria-live="polite"></div>
     <script>
-      import '../scripts/sw-register.ts';
-      import '../scripts/theme.ts';
-      import '../scripts/nav.ts';
+      import '../core/scripts/sw-register.ts';
+      import '../core/scripts/offline.ts';
+      import '../core/scripts/theme.ts';
+      import '../core/scripts/nav.ts';
+      // Con sus diccionarios: traducen la navegación y las páginas.
+      import '../modules.ts';
     </script>
   </body>
 </html>

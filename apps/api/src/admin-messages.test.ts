@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { AppNotification, PushPayload } from '@colegas/shared';
 import { startTestApp, type Client, type TestEnv } from './test-helpers.ts';
 import { decryptAsUa, RFC8291 } from './test-push.ts';
-import { generateVapidKeys } from './webpush.ts';
+import { generateVapidKeys } from './core/webpush.ts';
 
 let vapid: { publicKey: string; privateKey: string };
 let env: TestEnv;

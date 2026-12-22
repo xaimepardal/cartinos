@@ -1,0 +1,67 @@
+---
+import LegalLang from '../core/components/LegalLang.astro';
+import App from '../layouts/App.astro';
+
+const email = import.meta.env.PRIVACY_EMAIL;
+---
+
+<App title="Eliminar a conta" back="/" noAvatar>
+  <LegalLang />
+
+  <article class="stack" data-lang="gl">
+    <h2 class="headline">Eliminar a túa conta de Colegas</h2>
+    <ol class="steps">
+      <li>Entra en <a href="/">Colegas</a> co teu email.</li>
+      <li>Abre o <a href="/perfil">teu perfil</a> e preme <strong>Eliminar a conta</strong>.</li>
+      <li>Escribe o teu nome de usuario para confirmalo. Elimínase no momento.</li>
+    </ol>
+
+    <h3 class="section-title">O que se borra</h3>
+    <p class="body-medium">O email, o nome, a foto, as passkeys, as sesións, os avisos, a VPN e o teu sitio en calendarios e botes.</p>
+
+    <h3 class="section-title">O que se conserva</h3>
+    <p class="body-medium">
+      Os pagos e gastos compartidos con outras persoas, porque son tamén as súas contas: aparecen como «Usuario eliminado». Os avisos que
+      xa recibiron os demais poden conter o teu nome. As copias de seguridade de toda a aplicación, que inclúen os teus datos, bórranse aos 30 días como máximo.
+    </p>
+    <p class="body-medium">Se non podes entrar, escribe a <a href={`mailto:${email}`}>{email ?? '(sen configurar)'}</a>. <a href="/privacidade">Política de privacidade</a></p>
+  </article>
+
+  <article class="stack" lang="es" data-lang="es">
+    <h2 class="headline">Eliminar tu cuenta de Colegas</h2>
+    <ol class="steps">
+      <li>Entra en <a href="/">Colegas</a> con tu email.</li>
+      <li>Abre <a href="/perfil">tu perfil</a> y pulsa <strong>Eliminar la cuenta</strong>.</li>
+      <li>Escribe tu nombre de usuario para confirmarlo. Se elimina en el momento.</li>
+    </ol>
+
+    <h3 class="section-title">Lo que se borra</h3>
+    <p class="body-medium">El email, el nombre, la foto, las passkeys, las sesiones, los avisos, la VPN y tu sitio en calendarios y botes.</p>
+
+    <h3 class="section-title">Lo que se conserva</h3>
+    <p class="body-medium">
+      Los pagos y gastos compartidos con otras personas, porque son también sus cuentas: aparecen como «Usuario eliminado». Los avisos que
+      ya han recibido los demás pueden contener tu nombre. Las copias de seguridad de toda la aplicación, que incluyen tus datos, se borran a los 30 días como máximo.
+    </p>
+    <p class="body-medium">Si no puedes entrar, escribe a <a href={`mailto:${email}`}>{email ?? '(sin configurar)'}</a>. <a href="/privacidade">Política de privacidad</a></p>
+  </article>
+
+  <article class="stack" lang="en" data-lang="en">
+    <h2 class="headline">Delete your Colegas account</h2>
+    <ol class="steps">
+      <li>Sign in to <a href="/">Colegas</a> with your email.</li>
+      <li>Open <a href="/perfil">your profile</a> and tap <strong>Delete account</strong>.</li>
+      <li>Type your username to confirm. It’s deleted straight away.</li>
+    </ol>
+
+    <h3 class="section-title">What is deleted</h3>
+    <p class="body-medium">Your email, name, photo, passkeys, sessions, notifications, VPN and your place in calendars and pots.</p>
+
+    <h3 class="section-title">What is kept</h3>
+    <p class="body-medium">
+      Payments and expenses shared with other people, because they’re their accounts too: they appear as “Usuario eliminado” (deleted user).
+      Notifications others have already received may contain your name. Backups of the whole application, which include your data, are deleted after 30 days at most.
+    </p>
+    <p class="body-medium">If you can’t sign in, write to <a href={`mailto:${email}`}>{email ?? '(not set)'}</a>. <a href="/privacidade">Privacy policy</a></p>
+  </article>
+</App>

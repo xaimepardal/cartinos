@@ -1,31 +1,40 @@
-import { TICKET_TYPES } from '@colegas/shared';
-import { deriveKeys, parseSecret, type Keys } from './crypto.ts';
-import { errorReply, HttpError, mediaType, Router, toResponse, type Reply } from './http.ts';
-import { authRoutes, loadSession, RateLimiter } from './auth.ts';
-import { userRoutes } from './routes/users.ts';
-import { productRoutes } from './routes/products.ts';
-import { chargeRoutes } from './routes/charges.ts';
-import { notificationRoutes } from './routes/notifications.ts';
-import { adminRoutes } from './routes/admin.ts';
-import { vpnRoutes } from './routes/vpn.ts';
-import { calendarRoutes } from './routes/calendars.ts';
-import { potRoutes } from './routes/pots.ts';
-import { moveAvatars } from './files.ts';
-import { autoBackup } from './backup.ts';
-import { madridHour, runCron } from './cron.ts';
-import { deliverPending, PUSH_TIMEOUT_MS, vapidLoader } from './push.ts';
-import type { FetchFn } from './webpush.ts';
-import type { AppEnv, Ctx } from './context.ts';
+import { deriveKeys, parseSecret, type Keys } from './core/crypto.ts';
+import { errorReply, HttpError, mediaType, Router, toResponse, type Reply } from './core/http.ts';
+import { authRoutes, loadSession, RateLimiter } from './core/auth.ts';
+import { emailRoutes } from './core/email-login.ts';
+import { mailer } from './core/mail.ts';
+import { passkeyRoutes } from './core/passkeys.ts';
+import { userRoutes } from './core/users.ts';
+import { notificationRoutes } from './core/notifications.ts';
+import { adminRoutes } from './core/admin.ts';
+import { adminUserRoutes } from './core/admin-users.ts';
+import { accountRoutes } from './core/account.ts';
+import { invitationRoutes } from './core/invitations.ts';
+import { moderationRoutes } from './core/moderation.ts';
+import { moveAvatars } from './core/files.ts';
+import { autoBackup } from './core/backup.ts';
+import { madridHour, runCron } from './core/cron.ts';
+import { deliverPending, PUSH_TIMEOUT_MS, vapidLoader } from './core/push.ts';
+import type { FetchFn } from './core/webpush.ts';
+import type { AppEnv, Ctx } from './core/context.ts';
+import type { AppModule, ModuleEnv } from './core/module.ts';
+import { langOfHeader } from '@colegas/shared';
+import { msg } from './core/i18n.ts';
+import { createRegistry, MODULES } from './modules.ts';
 
 export type AppOptions = {
   /** Reloj inyectable (tests). */
   now?: () => Date;
-  /** Intentos por minuto e IP en /auth/key y /auth/register. */
+  /** Intentos por minuto e IP en cada ruta de /auth. */
   rateLimit?: number;
   /** fetch hacia los servicios push (tests). */
   pushFetch?: FetchFn;
+  /** fetch hacia Resend (tests). */
+  mailFetch?: FetchFn;
   /** Tiempo máximo de cada envío push (tests; por defecto PUSH_TIMEOUT_MS). */
   pushTimeoutMs?: number;
+  /** Módulos activos (por defecto, todos). */
+  modules?: readonly AppModule[];
 };
 
 /** Lo que usa la app del ExecutionContext de Workers. */
@@ -40,17 +49,9 @@ const API_SECURITY_HEADERS = {
   'referrer-policy': 'no-referrer',
 };
 
-const router = new Router<Ctx>();
-router.add('GET', '/api/health', async () => ({ json: { ok: true } }));
-authRoutes(router);
-userRoutes(router);
-productRoutes(router);
-chargeRoutes(router);
-notificationRoutes(router);
-adminRoutes(router);
-vpnRoutes(router);
-calendarRoutes(router);
-potRoutes(router);
+const CORE_ROUTES = [
+  authRoutes, emailRoutes, passkeyRoutes, userRoutes, notificationRoutes, adminRoutes, adminUserRoutes, accountRoutes, invitationRoutes, moderationRoutes,
+];
 
 /** Digital Asset Links: sen el, a TWA de Android mostra a barra de URL. */
 function assetLinks(env: AppEnv): Response {
@@ -63,30 +64,37 @@ function assetLinks(env: AppEnv): Response {
   return Response.json(body, { headers: { 'cache-control': 'public, max-age=3600', ...API_SECURITY_HEADERS } });
 }
 
-function checkCsrf(req: Request, url: URL): void {
+function checkCsrf(req: Request, url: URL, accept: readonly string[]): void {
   if (!MUTATING.has(req.method)) return;
   // I1: los navegadores modernos marcan las peticiones entre sitios aunque no manden Origin.
-  if (req.headers.get('sec-fetch-site') === 'cross-site') throw new HttpError(403, 'bad_origin', 'Orixe non permitida.');
+  if (req.headers.get('sec-fetch-site') === 'cross-site') throw new HttpError(403, 'bad_origin', msg('Orixe non permitida.'));
   const origin = req.headers.get('origin');
-  if (origin !== null && origin !== url.origin) throw new HttpError(403, 'bad_origin', 'Orixe non permitida.');
+  if (origin !== null && origin !== url.origin) throw new HttpError(403, 'bad_origin', msg('Orixe non permitida.'));
   // DELETE no lleva cuerpo y un DELETE entre orígenes siempre requiere preflight CORS.
   if (req.method === 'DELETE') return;
-  if (req.method === 'PUT' && /\/ticket$/.test(url.pathname)) {
-    if (!(TICKET_TYPES as readonly string[]).includes(mediaType(req))) throw new HttpError(415, 'unsupported_media_type', 'Agardábase PDF, JPEG ou PNG.');
-    return;
-  }
-  const expected = /\/(avatar|image)$/.test(url.pathname) && req.method === 'PUT' ? 'image/webp'
-    : url.pathname === '/api/admin/backups/restore-upload' ? 'application/gzip' : 'application/json';
-  if (mediaType(req) !== expected) throw new HttpError(415, 'unsupported_media_type', `Agardábase Content-Type ${expected}.`);
+  if (!accept.includes(mediaType(req))) throw new HttpError(415, 'unsupported_media_type', msg('Agardábase Content-Type {types}.', { types: accept.join(', ') }));
+}
+
+/** Regla 37: sen aceptar as condicións vixentes só se pode ler, saír e eliminar a conta. */
+function checkTerms(ctx: Ctx): void {
+  if (!ctx.user || ctx.termsAccepted || !MUTATING.has(ctx.req.method)) return;
+  if (/^\/api\/(auth|push)\/|^\/api\/me\/(terms|delete)$/.test(ctx.url.pathname)) return;
+  throw new HttpError(403, 'terms_required', msg('Antes tes que aceptar as condicións de uso.'));
 }
 
 export function createApp(opts: AppOptions = {}) {
+  const modules = createRegistry(opts.modules ?? MODULES);
+  const router = new Router<Ctx>();
+  router.add('GET', '/api/health', async () => ({ json: { ok: true } }));
+  for (const add of CORE_ROUTES) add(router);
+  for (const m of modules.list) m.routes(router);
   const now = opts.now ?? (() => new Date());
   // Estado por isolate: el rate limit es best-effort y las claves derivadas se cachean.
   const limiter = new RateLimiter(opts.rateLimit ?? 10, 60_000, now);
   let cachedKeys: { secret: string; keys: Promise<Keys> } | null = null;
   const loadVapid = vapidLoader();
   const pushFetch: FetchFn = opts.pushFetch ?? ((req) => fetch(req));
+  const mailFetch: FetchFn = opts.mailFetch ?? ((req) => fetch(req));
   const pushTimeoutMs = opts.pushTimeoutMs ?? PUSH_TIMEOUT_MS;
 
   function keysFor(secret: string | undefined): Promise<Keys> {
@@ -97,7 +105,7 @@ export function createApp(opts: AppOptions = {}) {
       } catch (err) {
         // I4: el detalle va al log, no a la respuesta.
         console.error('configuración:', (err as Error).message);
-        throw new HttpError(500, 'misconfigured', 'Erro de configuración do servidor.');
+        throw new HttpError(500, 'misconfigured', msg('Erro de configuración do servidor.'));
       }
       cachedKeys = { secret: secret!, keys: deriveKeys(raw) };
     }
@@ -111,15 +119,20 @@ export function createApp(opts: AppOptions = {}) {
       if (url.pathname === '/.well-known/assetlinks.json') return assetLinks(env);
       if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
       let reply: Reply;
+      let renewCookie: string | null = null;
+      let lang = langOfHeader(request.headers.get('accept-language'));
       try {
         const match = router.match(request.method, url.pathname);
-        if (!match) throw new HttpError(404, 'not_found', 'Ruta non atopada.');
-        checkCsrf(request, url);
+        if (!match) throw new HttpError(404, 'not_found', msg('Ruta non atopada.'));
+        checkCsrf(request, url, match.accept);
         const ctx: Ctx = {
-          db: env.DB, keys: await keysFor(env.COLEGAS_SECRET), now, limiter, req: request, url, user: null, isAdmin: false, sessionHash: null,
+          db: env.DB, modules, keys: await keysFor(env.COLEGAS_SECRET), now, limiter, req: request, url, user: null, isAdmin: false, hasEmail: false, termsAccepted: false, sessionHash: null, renewCookie: null, lang,
           pushPending: false, vapid: () => loadVapid(env), backups: env.BACKUPS ?? null, files: env.FILES ?? null,
+          sendMail: mailer(env, mailFetch),
         };
         Object.assign(ctx, await loadSession(env.DB, now(), request));
+        ({ renewCookie, lang } = ctx);
+        checkTerms(ctx);
         reply = await match.handler(ctx, match.params);
         // Los avisos ya están en el historial; el push sale después de responder (y si falla, lo reintenta el cron).
         if (ctx.pushPending && exec?.waitUntil) {
@@ -131,18 +144,19 @@ export function createApp(opts: AppOptions = {}) {
           })().catch((err) => console.error('push:', err)));
         }
       } catch (err) {
-        reply = errorReply(err);
+        reply = errorReply(err, lang);
       }
-      reply.headers = { 'cache-control': 'no-store', ...reply.headers, ...API_SECURITY_HEADERS };
+      reply.headers = { 'cache-control': 'no-store', ...(renewCookie ? { 'set-cookie': renewCookie } : {}), ...reply.headers, ...API_SECURITY_HEADERS };
       return toResponse(request.method, reply);
     },
 
     /** Cron Trigger (wrangler.jsonc: cada 5 min). */
     async scheduled(_controller: unknown, env: AppEnv, exec?: ExecCtx): Promise<void> {
       const t = now();
+      const job = (): ModuleEnv => ({ db: env.DB, modules, now: () => t, pushPending: false });
       const cron = (async () => {
-        const result = await runCron(env.DB, t, await loadVapid(env), pushFetch, pushTimeoutMs);
-        if (result.billingDue > 0 || result.paymentDigests > 0 || result.purged > 0 || (result.push?.notifications ?? 0) > 0) {
+        const result = await runCron(job(), await loadVapid(env), pushFetch, pushTimeoutMs);
+        if (Object.values(result.counts).some((n) => n > 0) || result.purged > 0 || (result.push?.notifications ?? 0) > 0) {
           console.log('cron', JSON.stringify(result));
         }
       })();
@@ -150,7 +164,7 @@ export function createApp(opts: AppOptions = {}) {
       // hora ni si ya hay copia automática de hoy. H4: va en paralelo y no depende de que runCron termine (ni bien ni a tiempo).
       const backup = (async () => {
         if (!env.BACKUPS) return;
-        const info = await autoBackup(env.DB, env.BACKUPS, t, madridHour(t));
+        const info = await autoBackup(job(), env.BACKUPS, madridHour(t));
         if (info) console.log('backup', JSON.stringify(info));
       })();
       const files = env.FILES ? moveAvatars(env.DB, env.FILES) : Promise.resolve(0);

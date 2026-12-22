@@ -1,0 +1,40 @@
+---
+// Diálogos comunes de /admin y /usuario: aviso del admin (lib/admin-message.ts) y confirmación (ask() de lib/admin.ts).
+---
+
+  <!-- Aviso del admin (regla 30) -->
+  <dialog id="message-dialog" class="dialog dialog--wide" aria-labelledby="message-title">
+    <form id="message-form" novalidate>
+      <h2 id="message-title" class="dialog__title">Enviar aviso</h2>
+      <div class="stack">
+        <p id="message-to" class="dialog__body"></p>
+        <div class="text-field">
+          <input id="message-subject" class="text-field__input" placeholder=" " autocomplete="off" aria-describedby="message-subject-count" required />
+          <label class="text-field__label" for="message-subject">Título</label>
+          <span id="message-subject-count" class="text-field__supporting char-count"></span>
+        </div>
+        <div class="text-field">
+          <textarea id="message-body" class="text-field__input" placeholder=" " rows="5" aria-describedby="message-body-count" required></textarea>
+          <label class="text-field__label" for="message-body">Texto</label>
+          <span id="message-body-count" class="text-field__supporting char-count"></span>
+        </div>
+        <p id="message-error" class="error-text vpn-admin__error" role="alert"></p>
+      </div>
+      <div class="dialog__actions">
+        <button id="message-cancel" class="btn btn--text" type="button">Cancelar</button>
+        <button id="message-send" class="btn btn--text" type="submit" disabled>Enviar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Confirmación genérica -->
+  <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 id="confirm-title" class="dialog__title"></h2>
+      <p id="confirm-body" class="dialog__body"></p>
+      <div class="dialog__actions">
+        <button class="btn btn--text" value="cancel">Cancelar</button>
+        <button id="confirm-ok" class="btn btn--text btn--danger" value="confirm"></button>
+      </div>
+    </form>
+  </dialog>

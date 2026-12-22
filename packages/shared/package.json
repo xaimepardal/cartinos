@@ -3,7 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/core/index.ts",
+    "./subs": "./src/subs/index.ts",
+    "./pots": "./src/pots/index.ts",
+    "./meetups": "./src/meetups/index.ts"
   },
-  "license": "MIT"
+  "license": "AGPL-3.0-only"
 }

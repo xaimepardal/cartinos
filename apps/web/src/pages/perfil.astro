@@ -1,180 +1,199 @@
 ---
 import App from '../layouts/App.astro';
-import Icon from '../components/Icon.astro';
+import EmailCode from '../core/components/EmailCode.astro';
+import Icon from '../core/components/Icon.astro';
+import Meter from '../core/components/Meter.astro';
+import { MODULES } from '../modules.ts';
 ---
 
 <App title="Perfil" back="/">
   <p id="loading" class="loading">Cargando…</p>
 
   <div id="profile" class="stack" hidden>
-    <div class="tabs" role="tablist" aria-label="Seccións do perfil">
-      <button id="tab-perfil" class="tab" type="button" role="tab" aria-controls="panel-perfil" data-tab="perfil">Perfil</button>
-      <button id="tab-vpn" class="tab" type="button" role="tab" aria-controls="panel-vpn" data-tab="vpn">VPN</button>
-    </div>
+    <section class="card stack" aria-labelledby="photo-title">
+      <h2 id="photo-title" class="section-title">Foto</h2>
+      <div class="image-picker">
+        <span id="avatar-preview"></span>
+        <div class="row">
+          <button id="avatar-pick" class="btn btn--tonal" type="button"><Icon name="image" />Cambiar a foto</button>
+          <button id="avatar-remove" class="btn btn--text" type="button" hidden>Quitar</button>
+          <input id="avatar-input" type="file" accept="image/*" hidden />
+        </div>
+      </div>
+    </section>
 
-    <div id="panel-perfil" class="stack" role="tabpanel" aria-labelledby="tab-perfil">
-      <section class="card stack" aria-labelledby="photo-title">
-        <h2 id="photo-title" class="section-title">Foto</h2>
-        <div class="image-picker">
-          <span id="avatar-preview"></span>
-          <div class="row">
-            <button id="avatar-pick" class="btn btn--tonal" type="button"><Icon name="image" />Cambiar a foto</button>
-            <button id="avatar-remove" class="btn btn--text" type="button" hidden>Quitar</button>
-            <input id="avatar-input" type="file" accept="image/*" hidden />
-          </div>
-        </div>
-      </section>
+    <form id="username-form" class="card stack" novalidate aria-labelledby="username-title">
+      <h2 id="username-title" class="section-title">Nome de usuario</h2>
+      <div class="text-field">
+        <input
+          id="username"
+          class="text-field__input"
+          placeholder=" "
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          maxlength="24"
+          required
+        />
+        <label class="text-field__label" for="username">Usuario</label>
+        <span class="text-field__supporting"></span>
+      </div>
+      <div class="row" style="justify-content: flex-end">
+        <button id="username-save" class="btn btn--filled" type="submit" disabled>Gardar</button>
+      </div>
+    </form>
 
-      <form id="username-form" class="card stack" novalidate aria-labelledby="username-title">
-        <h2 id="username-title" class="section-title">Nome de usuario</h2>
-        <div class="text-field">
-          <input
-            id="username"
-            class="text-field__input"
-            placeholder=" "
-            autocomplete="username"
-            autocapitalize="none"
-            spellcheck="false"
-            maxlength="24"
-            required
-          />
-          <label class="text-field__label" for="username">Usuario</label>
-          <span class="text-field__supporting">Cambialo non afecta á túa ligazón de acceso.</span>
+    <section class="card stack" aria-labelledby="storage-title">
+      <h2 id="storage-title" class="section-title">Almacenamento</h2>
+      <Meter id="storage-bar" label="Almacenamento" />
+      <p class="body-medium">Contan a túa foto, as imaxes dos teus produtos e os tickets que subes aos botes.</p>
+    </section>
+
+    <section class="card stack" aria-labelledby="email-title">
+      <h2 id="email-title" class="section-title">Email</h2>
+      <p id="email-current" class="list-item__headline" hidden></p>
+      <button id="email-edit" class="btn btn--outlined" type="button" hidden><Icon name="edit" />Cambiar o email</button>
+      <div id="email-editor" class="stack" hidden><EmailCode submit="Enviar o código" /></div>
+    </section>
+
+    <section class="card stack" aria-labelledby="passkeys-title">
+      <h2 id="passkeys-title" class="section-title">Passkeys</h2>
+      <p class="body-medium">Entra coa pegada, a cara ou o PIN do dispositivo, sen agardar o email.</p>
+      <ul id="passkey-list" class="list" hidden></ul>
+      <button id="passkey-add" class="btn btn--outlined" type="button" hidden><Icon name="add" />Crear unha passkey</button>
+      <p id="passkey-unsupported" class="body-medium" hidden>Este navegador non admite passkeys.</p>
+    </section>
+
+    <section class="card stack" aria-labelledby="language-title">
+      <h2 id="language-title" class="section-title">Idioma</h2>
+      <div class="text-field">
+        <select id="locale" class="text-field__input text-field__select">
+          <option value="">Automático (o do dispositivo)</option>
+          <option value="gl" lang="gl">Galego</option>
+          <option value="es" lang="es">Español</option>
+          <option value="en" lang="en">English</option>
+        </select>
+        <label class="text-field__label" for="locale">Idioma da app</label>
+        <span class="text-field__supporting">Tamén o dos avisos e os emails.</span>
+      </div>
+    </section>
+
+    <section class="card stack" aria-labelledby="privacy-title">
+      <h2 id="privacy-title" class="section-title">Privacidade</h2>
+      <label class="switch-row">
+        <span class="list-item__content">
+          <span class="list-item__headline">Non recibir invitacións</span>
+          <span class="list-item__supporting">Non aparecerás nas buscas e ninguén poderá invitarte. Segues no que xa participas.</span>
+        </span>
+        <input id="hidden-toggle" class="switch" type="checkbox" role="switch" />
+      </label>
+      <h3 class="list-item__headline">Persoas bloqueadas</h3>
+      <p class="body-medium">Ningún dos dous poderá buscar nin invitar ao outro. Non se lle avisa. O que xa compartides segue igual.</p>
+      <ul id="block-list" class="list" aria-label="Persoas bloqueadas" hidden></ul>
+      <form id="block-form" class="row" style="flex-wrap: nowrap; align-items: flex-start" novalidate>
+        <div class="text-field" style="flex: 1; min-width: 0">
+          <input id="block-username" class="text-field__input" placeholder=" " autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24" />
+          <label class="text-field__label" for="block-username">Nome de usuario</label>
+          <span class="text-field__supporting"></span>
         </div>
-        <div class="row" style="justify-content: flex-end">
-          <button id="username-save" class="btn btn--filled" type="submit" disabled>Gardar</button>
-        </div>
+        <button class="btn btn--tonal" type="submit" style="margin-top: 8px">Bloquear</button>
       </form>
+    </section>
 
-      <section class="card stack" aria-labelledby="link-title">
-        <h2 id="link-title" class="section-title">A túa ligazón de acceso</h2>
-        <p class="body-medium">É a túa chave para entrar dende calquera dispositivo. Non a compartas.</p>
-        <div class="row" style="flex-wrap: nowrap">
-          <div class="text-field" style="flex: 1; min-width: 0">
-            <input id="access-link" class="text-field__input" placeholder=" " readonly />
-            <label class="text-field__label" for="access-link">Ligazón</label>
-          </div>
-          <button id="link-copy" class="icon-button" type="button" aria-label="Copiar a ligazón"><Icon name="copy" /></button>
-        </div>
-        <div id="link-qr" class="qr"></div>
-        <button id="rotate" class="btn btn--outlined" type="button"><Icon name="refresh" />Rexenerar a ligazón</button>
-      </section>
-
-      <section id="push" class="card stack" aria-labelledby="push-title">
-        <h2 id="push-title" class="section-title">Avisos</h2>
-        <label id="push-row" class="switch-row" hidden>
-          <span class="list-item__content">
-            <span class="list-item__headline">Avisos neste dispositivo</span>
-            <span class="list-item__supporting">Días de pagamento, pagamentos marcados e cambios nos teus produtos.</span>
-          </span>
-          <input id="push-toggle" class="switch" type="checkbox" role="switch" disabled />
-        </label>
-        <p id="push-status" class="body-medium" aria-live="polite" hidden></p>
-        <div id="push-ios" class="stack" hidden>
-          <p class="body-medium">En iPhone e iPad os avisos só funcionan coa app Colegas instalada na pantalla de inicio:</p>
-          <ol class="steps">
-            <li>Abre esta páxina en Safari e preme <strong>Compartir</strong> <Icon name="share" />.</li>
-            <li>Escolle <strong>Engadir á pantalla de inicio</strong>.</li>
-            <li>Abre Colegas dende a icona nova e volve a esta sección.</li>
-          </ol>
-        </div>
-      </section>
-
-      <ul class="list">
-        <li>
-          <a class="list-item" href="/resumen">
-            <Icon name="pieChart" />
-            <span class="list-item__content">
-              <span class="list-item__headline">O teu resumo</span>
-              <span class="list-item__supporting">Canto levas pagado en cada servizo e canto pesa no teu gasto</span>
-            </span>
-            <Icon name="chevronRight" />
-          </a>
-        </li>
-      </ul>
-
-      <ul id="admin-entry" class="list" hidden>
-        <li>
-          <a class="list-item" href="/admin">
-            <Icon name="shield" />
-            <span class="list-item__content">
-              <span class="list-item__headline">Administración</span>
-              <span class="list-item__supporting">Usuarios, produtos, copias e axustes</span>
-            </span>
-            <Icon name="chevronRight" />
-          </a>
-        </li>
-      </ul>
-
-      <button id="logout" class="btn btn--text btn--danger" type="button"><Icon name="logout" />Pechar sesión</button>
-    </div>
-
-    <!-- VPN WireGuard (regla 29) -->
-    <div id="panel-vpn" class="stack" role="tabpanel" aria-labelledby="tab-vpn" hidden>
-      <section class="card stack" aria-labelledby="vpn-title">
-        <h2 id="vpn-title" class="section-title">VPN WireGuard</h2>
-        <p id="vpn-loading" class="body-medium">Cargando…</p>
-        <p id="vpn-empty" class="body-medium" hidden>Aínda non tes VPN configurada. Pídella a un administrador.</p>
-        <div id="vpn-info" class="stack" hidden>
-          <div class="vpn-file">
-            <Icon name="vpnKey" />
-            <span class="list-item__content">
-              <span id="vpn-name" class="list-item__headline"></span>
-              <span id="vpn-date" class="list-item__supporting"></span>
-            </span>
-          </div>
-          <div class="row">
-            <a id="vpn-download" class="btn btn--filled" href="/api/me/vpn/config" download><Icon name="download" />Descargar .conf</a>
-            <button id="vpn-qr-show" class="btn btn--tonal" type="button" aria-expanded="false" aria-controls="vpn-qr-box">
-              <Icon name="qrCode" />Mostrar QR
-            </button>
-          </div>
-          <div id="vpn-qr-box" class="stack" hidden>
-            <p class="notice" role="note">Este QR contén a túa clave privada: non o compartas nin fagas capturas.</p>
-            <div id="vpn-qr" class="qr qr--vpn"></div>
-            <div class="row vpn-qr__actions">
-              <button id="vpn-qr-hide" class="btn btn--text" type="button"><Icon name="visibilityOff" />Ocultar</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="vpn-notes-card" class="card stack" aria-labelledby="vpn-notes-title" hidden>
-        <h2 id="vpn-notes-title" class="section-title">Notas</h2>
-        <p id="vpn-notes" class="body-medium vpn-notes"></p>
-      </section>
-
-      <section id="vpn-links-card" class="card stack" aria-labelledby="vpn-links-title" hidden>
-        <h2 id="vpn-links-title" class="section-title">Ligazóns</h2>
-        <ul id="vpn-links" class="list"></ul>
-      </section>
-
-      <section class="card stack" aria-labelledby="vpn-howto-title">
-        <h2 id="vpn-howto-title" class="section-title">Como usala</h2>
+    <section id="push" class="card stack" aria-labelledby="push-title">
+      <h2 id="push-title" class="section-title">Avisos</h2>
+      <label id="push-row" class="switch-row" hidden>
+        <span class="list-item__content">
+          <span class="list-item__headline">Avisos neste dispositivo</span>
+          <span class="list-item__supporting">Días de pagamento, pagamentos marcados e cambios nos teus produtos.</span>
+        </span>
+        <input id="push-toggle" class="switch" type="checkbox" role="switch" disabled />
+      </label>
+      <p id="push-status" class="body-medium" aria-live="polite" hidden></p>
+      <div id="push-ios" class="stack" hidden>
+        <p class="body-medium">En iPhone e iPad os avisos só funcionan coa app Colegas instalada na pantalla de inicio:</p>
         <ol class="steps">
-          <li>Instala a app <strong>WireGuard</strong> (Android, iPhone, Windows, macOS ou Linux).</li>
-          <li>Na app, preme <strong>+</strong>.</li>
-          <li>Escolle <strong>Escanear código QR</strong> (co QR mostrado noutra pantalla) ou <strong>Importar dende ficheiro</strong> (co <strong>.conf</strong> descargado).</li>
-          <li>Activa o túnel. Se cambia a túa configuración, avisarémoste.</li>
+          <li>Abre esta páxina en Safari e preme <strong>Compartir</strong> <Icon name="share" />.</li>
+          <li>Escolle <strong>Engadir á pantalla de inicio</strong>.</li>
+          <li>Abre Colegas dende a icona nova e volve a esta sección.</li>
         </ol>
-      </section>
-    </div>
+      </div>
+    </section>
+
+    <ul class="list">
+      {MODULES.flatMap((m) => m.profile ?? []).map((e) => (
+        <li>
+          <a class="list-item" href={e.href}>
+            <Icon name={e.icon} />
+            <span class="list-item__content">
+              <span class="list-item__headline">{e.label}</span>
+              <span class="list-item__supporting">{e.hint}</span>
+            </span>
+            <Icon name="chevronRight" />
+          </a>
+        </li>
+      ))}
+    </ul>
+
+    <ul id="admin-entry" class="list" hidden>
+      <li>
+        <a class="list-item" href="/admin">
+          <Icon name="shield" />
+          <span class="list-item__content">
+            <span class="list-item__headline">Administración</span>
+            <span class="list-item__supporting">Usuarios, denuncias, copias e axustes</span>
+          </span>
+          <Icon name="chevronRight" />
+        </a>
+      </li>
+    </ul>
+
+    <section class="card stack" aria-labelledby="session-title">
+      <h2 id="session-title" class="section-title">Sesión</h2>
+      <p class="body-medium">Queda aberta neste dispositivo ata que a peches.</p>
+      <div class="row">
+        <button id="logout" class="btn btn--outlined" type="button"><Icon name="logout" />Pechar sesión</button>
+        <button id="logout-others" class="btn btn--text" type="button">Pechar nos demais dispositivos</button>
+      </div>
+    </section>
+
+    <button id="delete-account" class="btn btn--text btn--danger" type="button"><Icon name="delete" />Eliminar a conta</button>
+    <p class="body-medium" style="text-align: center"><a href="/condicions">Condicións de uso</a> · <a href="/privacidade">Política de privacidade</a></p>
+    <a class="btn btn--text" href="https://github.com/xaimepardal/colegas-app" target="_blank" rel="noopener noreferrer"><Icon name="github" />Código aberto en GitHub</a>
   </div>
 
-  <dialog id="rotate-dialog" class="dialog" aria-labelledby="rotate-title">
+  <dialog id="passkey-dialog" class="dialog" aria-labelledby="passkey-dialog-title">
     <form method="dialog">
-      <h2 id="rotate-title" class="dialog__title">Rexenerar a ligazón?</h2>
-      <p class="dialog__body">
-        A ligazón actual deixará de funcionar e pecharase a sesión nos teus outros dispositivos. Terás que gardar a nova.
-      </p>
+      <h2 id="passkey-dialog-title" class="dialog__title">Eliminar a passkey?</h2>
+      <p class="dialog__body">Non poderás volver entrar con ela. Bórraa tamén do xestor de contrasinais do dispositivo.</p>
       <div class="dialog__actions">
         <button class="btn btn--text" value="cancel">Cancelar</button>
-        <button class="btn btn--text btn--danger" value="confirm">Rexenerar</button>
+        <button class="btn btn--text btn--danger" value="confirm">Eliminar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="delete-dialog" class="dialog" aria-labelledby="delete-title">
+    <form id="delete-form" novalidate>
+      <h2 id="delete-title" class="dialog__title">Eliminar a túa conta?</h2>
+      <p class="dialog__body">
+        Bórranse o teu email, foto, passkeys, avisos e VPN, e saes dos calendarios e botes. Os teus produtos arquívanse. Os pagos e
+        gastos compartidos consérvanse para os demais, sen o teu nome. É inmediato e non se pode desfacer. Nas copias de seguridade da
+        aplicación os teus datos quedan ata 30 días.
+      </p>
+      <div class="text-field" style="margin-top: 16px">
+        <input id="delete-username" class="text-field__input" placeholder=" " autocomplete="off" autocapitalize="none" spellcheck="false" />
+        <label class="text-field__label" for="delete-username">Escribe o teu nome de usuario</label>
+        <span class="text-field__supporting"></span>
+      </div>
+      <div class="dialog__actions">
+        <button id="delete-cancel" class="btn btn--text" type="button">Cancelar</button>
+        <button id="delete-confirm" class="btn btn--text btn--danger" type="submit" disabled>Eliminar</button>
       </div>
     </form>
   </dialog>
 </App>
 
 <script>
-  import '../scripts/perfil.ts';
+  import '../core/scripts/perfil.ts';
 </script>
