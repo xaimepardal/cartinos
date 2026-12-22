@@ -34,7 +34,7 @@
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     // `npm run vapid` genera el par. Vacía = sin push (solo historial en la web).
-    "VAPID_PUBLIC_KEY": "BKro4vdQjaeeZLD5mkjisG9Oo7th92zE5EqCG-VMwpk9wFp2dCIvVg3LuU3HyhJqAxRtrD-KpMB0FpFnjg73JRg",
+    "VAPID_PUBLIC_KEY": "BOnqHw-wmYGzxOOKkDhSiUNQyw7vve5tQmEYgG-1BdeFzTpJuMIDkm_etuyzMAQKL37n9tfEVthSdWBvQE8tkis",
     // applicationId da app Android (TWA). Non se pode cambiar despois de publicala en Google Play.
     "ANDROID_PACKAGE": "com.colegasapp.app",
     // Remitente de los emails de acceso: el dominio tiene que estar verificado en Resend.
