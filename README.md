@@ -117,7 +117,7 @@ Quen a crea é o administrador inicial. No detalle, en **Administradores e VPN**
 
 ### VPN WireGuard
 
-En cada subscrición, os administradores soben un `.conf` a cada persoa (gárdase cifrado) con notas e ligazóns opcionais. Cadaquén descarga o seu ou escanea o QR no detalle da subscrición.
+En cada subscrición, os administradores soben un `.conf` a cada persoa (gárdase cifrado, pero quen aloxa a app ten a clave) con notas e ligazóns opcionais. Cadaquén descarga o seu ou escanea o QR no detalle da subscrición.
 
 <img src="docs/gifs/vpn.gif" width="300" alt="QR da VPN no detalle da subscrición">
 
