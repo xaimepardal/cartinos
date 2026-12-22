@@ -10,6 +10,7 @@ import {
 import { initAccess } from './perfil-acceso.ts';
 import { disablePush, initPush } from './push.ts';
 import { loadBlocks } from './perfil-bloqueos.ts';
+import { renderStorage } from '../lib/storage.ts';
 import { applyLocale } from '../lib/lang.ts';
 import { $, api, handleError, HttpError, loadMe, processImage, setAppBarUser, setFieldError, toast, userAvatar } from '../lib/ui.ts';
 import { tr } from '../i18n.ts';
@@ -26,6 +27,7 @@ async function init(): Promise<void> {
     const [me, account] = await Promise.all([loadMe(), api<MyAccountResponse>('GET', '/me/account')]);
     setUser(me.user);
     usernameInput.value = me.user.username;
+    renderStorage(account.storage);
     initAccess(me.user, account.email);
     $('#admin-entry').hidden = !me.isAdmin;
     hiddenToggle.checked = me.hidden;
@@ -38,6 +40,8 @@ async function init(): Promise<void> {
   void initPush();
   void loadBlocks().catch(handleError);
 }
+
+const refreshStorage = async () => renderStorage((await api<MyAccountResponse>('GET', '/me/account')).storage);
 
 function setUser(u: UserPublic): void {
   user = u;
@@ -57,6 +61,7 @@ avatarInput.addEventListener('change', async () => {
     const blob = await processImage(file);
     setUser((await api<UpdateMeResponse>('PUT', '/me/avatar', blob)).user);
     toast(tr('Foto actualizada'));
+    await refreshStorage();
   } catch (err) {
     handleError(err);
   }
@@ -65,6 +70,7 @@ $('#avatar-remove').addEventListener('click', async () => {
   try {
     setUser((await api<UpdateMeResponse>('DELETE', '/me/avatar')).user);
     toast(tr('Foto eliminada'));
+    await refreshStorage();
   } catch (err) {
     handleError(err);
   }

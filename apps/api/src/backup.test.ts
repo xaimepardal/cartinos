@@ -61,7 +61,7 @@ test('TABLES y SCHEMA_MIGRATION coinciden con las migraciones', () => {
   for (const t of TABLES) {
     const cols = db.prepare('SELECT name, type FROM pragma_table_info(?)').all(t.name) as { name: string; type: string }[];
     // Las columnas de imagen no van en la copia (se conservan al restaurar).
-    const backed = cols.filter((c) => !/^(avatar|image)(_mime|_updated_at)?$/.test(c.name));
+    const backed = cols.filter((c) => !/^(avatar|image)(_mime|_updated_at|_bytes)?$/.test(c.name));
     assert.deepEqual(t.cols, backed.map((c) => c.name), t.name);
     assert.deepEqual(t.blobs ?? [], backed.filter((c) => c.type === 'BLOB').map((c) => c.name), t.name);
   }
@@ -140,10 +140,10 @@ test('ida y vuelta: copia → cambios → restaurar deja los datos iguales, cons
   assert.equal((await env.db.prepare('SELECT count(*) AS n FROM sessions').first<{ n: number }>())!.n, 0);
   assert.equal((await ana.get('/api/me')).status, 401, 'todas las sesiones cerradas');
   const img = await env.db.prepare(
-    `SELECT (SELECT avatar_updated_at IS NOT NULL FROM users WHERE id = ?) AS avatar, (SELECT length(image) FROM products WHERE id = ?) AS image`,
-  ).bind(ids.admin, p.id).first<{ avatar: number; image: number }>();
+    `SELECT (SELECT avatar_updated_at IS NOT NULL FROM users WHERE id = ?1) AS avatar, (SELECT avatar_bytes FROM users WHERE id = ?1) AS bytes, (SELECT length(image) FROM products WHERE id = ?2) AS image`,
+  ).bind(ids.admin, p.id).first<{ avatar: number; bytes: number; image: number }>();
   // El avatar está en R2: se conserva su versión.
-  assert.deepEqual(img, { avatar: 1, image: 200 }, 'imágenes actuales conservadas');
+  assert.deepEqual(img, { avatar: 1, bytes: 301, image: 200 }, 'imágenes actuales conservadas');
   assert.equal(env.files.store.get(`avatars/${ids.admin}`)!.value.length, 301);
 
   await relogin();
@@ -398,4 +398,20 @@ test('copias anteriores a 0017: las invitaciones pasan a su formato y los cargos
   assert.deepEqual((await env.db.prepare('SELECT kind, target_id, data FROM invitations ORDER BY id').all()).results.map((r) => ({ ...r })), [
     { kind: 'product', target_id: p.id, data: '{"kind":"percent","value":2500}' }, { kind: 'pot', target_id: pot.id, data: '{}' },
   ]);
+});
+
+test('copias anteriores a 0019: los tickets quedan a nombre de quien creó el gasto, sin tamaño', async () => {
+  const pot = (await ana.post('/api/pots', { name: 'Piso', visibility: 'public' })).json;
+  const e = (await ana.post(`/api/pots/${pot.id}/expenses`, {
+    title: 'Cea', day: '2026-12-14', amountCents: 100, paidBy: ids.ana, split: { mode: 'equal', userIds: [ids.ana] },
+  })).json;
+  await ana.req('PUT', `/api/pots/${pot.id}/expenses/${e.id}/ticket`, new TextEncoder().encode('%PDF-1.7'), { 'content-type': 'application/pdf' });
+  const file = await gunzipJson(await download(((await admin.post('/api/admin/backups')).json as BackupInfo).id));
+  for (const x of file.tables.pot_expenses) {
+    delete x.ticket_bytes;
+    delete x.ticket_by;
+  }
+  assert.equal((await upload(admin, await gzip(JSON.stringify({ ...file, migration: '0018' })))).status, 204);
+  assert.deepEqual((await env.db.prepare('SELECT ticket_type, ticket_bytes, ticket_by FROM pot_expenses').all()).results.map((r) => ({ ...r })),
+    [{ ticket_type: 'application/pdf', ticket_bytes: 0, ticket_by: ids.ana }]);
 });

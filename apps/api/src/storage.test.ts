@@ -1,0 +1,106 @@
+// Regla 39: almacenamiento por usuario.
+import { afterEach, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { MAX_STORAGE_BYTES } from '@colegas/shared';
+import { MAX_TICKET_BYTES } from '@colegas/shared/pots';
+import { fakeWebp, startTestApp, type Client, type TestEnv } from './test-helpers.ts';
+
+let env: TestEnv;
+let admin: Client, ana: Client, bruno: Client;
+let ids: { admin: number; ana: number; bruno: number };
+let pot: number;
+
+beforeEach(async () => {
+  env = startTestApp();
+  [admin, ana, bruno] = [env.client(), env.client(), env.client()];
+  ids = { admin: (await admin.register('root')).id, ana: (await ana.register('ana')).id, bruno: (await bruno.register('bruno')).id };
+  pot = (await ana.post('/api/pots', { name: 'Piso', visibility: 'public' })).json.id;
+  await ana.addMembers(`/api/pots/${pot}`, ids.bruno);
+});
+afterEach(() => env.close());
+
+const used = async (c: Client): Promise<number> => (await c.get('/api/me/account')).json.storage.usedBytes;
+const pdf = (size: number) => {
+  const b = new Uint8Array(size);
+  b.set(new TextEncoder().encode('%PDF-'));
+  return b;
+};
+/** Gasto nuevo pagado por bruno, para que puedan cambiar el ticket ana (lo crea) y bruno (lo paga). */
+const expense = async (): Promise<string> => {
+  const r = await ana.post(`/api/pots/${pot}/expenses`, {
+    title: 'Cea', day: '2026-12-14', amountCents: 100, paidBy: ids.bruno, split: { mode: 'equal', userIds: [ids.bruno] },
+  });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  return `/api/pots/${pot}/expenses/${r.json.id}`;
+};
+const upload = (c: Client, path: string, size: number) => c.req('PUT', `${path}/ticket`, pdf(size), { 'content-type': 'application/pdf' });
+/** Deja a ana con `free` bytes libres sin subir 128 MB. */
+const fill = async (free: number) =>
+  void await env.db.prepare('UPDATE users SET avatar_bytes = avatar_bytes + ? WHERE id = ?').bind(MAX_STORAGE_BYTES - await used(ana) - free, ids.ana).run();
+
+test('suma foto, imágenes de sus productos y tickets que subió; al borrarlos se libera', async () => {
+  assert.equal(await used(ana), 0);
+  await ana.put('/api/me/avatar', fakeWebp(300));
+  await ana.put('/api/me/avatar', fakeWebp(200));
+  const p = (await ana.post('/api/products', { name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [] })).json;
+  assert.equal((await ana.put(`/api/products/${p.id}/image`, fakeWebp(1000))).status, 200);
+  const e = await expense();
+  assert.equal((await upload(ana, e, 5000)).status, 200);
+  assert.equal(await used(ana), 6200);
+  assert.deepEqual((await admin.get(`/api/admin/users/${ids.ana}`)).json.storage, { usedBytes: 6200, limitBytes: MAX_STORAGE_BYTES });
+
+  // Quien sustituye el ticket pasa a ocuparlo.
+  assert.equal((await upload(bruno, e, 7000)).status, 200);
+  assert.deepEqual([await used(ana), await used(bruno)], [1200, 7000]);
+  await bruno.del(`${e}/ticket`);
+  assert.equal(await used(bruno), 0);
+  await upload(ana, e, 5000);
+  await ana.del(e);
+  await ana.del(`/api/products/${p.id}/image`);
+  await ana.del('/api/me/avatar');
+  assert.equal(await used(ana), 0);
+});
+
+test('al llegar al límite: 413 storage_full y se conserva lo que había', async () => {
+  const [a, b] = [await expense(), await expense()];
+  await upload(ana, a, 1000);
+  await fill(500);
+  const r = await upload(ana, b, 501);
+  assert.equal(r.status, 413);
+  assert.equal(r.json.error.code, 'storage_full');
+  assert.match(r.json.error.message, /128 MB/);
+  assert.equal(env.files.store.size, 1);
+  assert.equal((await ana.raw('GET', `${b}/ticket`)).status, 404);
+  // Al sustituir, lo anterior no cuenta.
+  assert.equal((await upload(ana, a, 1501)).status, 413);
+  assert.equal(env.files.store.get(`tickets/${a.split('/').at(-1)}`)!.value.length, 1000);
+  assert.equal((await upload(ana, a, 1500)).status, 200);
+  assert.equal(await used(ana), MAX_STORAGE_BYTES);
+
+  const p = (await ana.post('/api/products', { name: 'Netflix', monthlyCostCents: 1200, billingDay: 15, shares: [] })).json;
+  assert.equal((await ana.put(`/api/products/${p.id}/image`, fakeWebp())).json.error.code, 'storage_full');
+  await env.db.prepare('UPDATE users SET avatar_bytes = 10 WHERE id = ?').bind(ids.ana).run();
+  await env.db.prepare('UPDATE pot_expenses SET ticket_bytes = ? WHERE ticket_by = ?').bind(MAX_STORAGE_BYTES - 10, ids.ana).run();
+  assert.equal((await ana.put('/api/me/avatar', fakeWebp(64))).json.error.code, 'storage_full');
+  // El límite de ana no afecta a bruno.
+  assert.equal((await upload(bruno, b, 501)).status, 200);
+});
+
+test('subidas simultáneas no pasan del límite', async () => {
+  const paths = [await expense(), await expense(), await expense()];
+  await fill(MAX_TICKET_BYTES * 2);
+  const codes = (await Promise.all(paths.map((p) => upload(ana, p, MAX_TICKET_BYTES)))).map((r) => r.status);
+  assert.deepEqual(codes.sort(), [200, 200, 413]);
+  assert.equal(await used(ana), MAX_STORAGE_BYTES);
+  assert.equal(env.files.store.size, 2);
+});
+
+test('si R2 falla no queda espacio ocupado', async () => {
+  const e = await expense();
+  await upload(ana, e, 1000);
+  const put = env.files.put;
+  env.files.put = async () => { throw new Error('R2'); };
+  assert.equal((await upload(bruno, e, 2000)).status, 500);
+  env.files.put = put;
+  assert.deepEqual([await used(ana), await used(bruno)], [1000, 0]);
+});

@@ -20,6 +20,7 @@ import { requireUser, type Ctx } from '../../core/context.ts';
 import { first, stmt, type Stmt } from '../../core/d1.ts';
 import { badRequest, forbidden, HttpError, notFound, readJson, type Reply, type Router } from '../../core/http.ts';
 import { imageReply, readWebp, WEBP, type ImageRow } from '../../core/images.ts';
+import { requireStorage } from '../../core/storage.ts';
 import {
   creditApply,
   creditSql,
@@ -478,6 +479,8 @@ export function productRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const p = await loadOwnedProduct(ctx, id!, user.id);
     const data = await readWebp(ctx.req);
+    const old = await first<{ bytes: number | null }>(ctx.db, 'SELECT length(image) AS bytes FROM products WHERE id = ?', p.id);
+    await requireStorage(ctx, p.owner_id, data.length, old?.bytes ?? 0);
     const update = stmt(ctx.db, "UPDATE products SET image = ?, image_mime = 'image/webp', image_updated_at = ? WHERE id = ?",
       data, nextVersion(ctx.now(), p.image_updated_at), p.id);
     return detailReply(await detailView(ctx.db, user.id, p.id, ctx.now(), [update], ctx.isAdmin));

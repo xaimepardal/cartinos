@@ -1,7 +1,7 @@
 import { type AdminBackupListResponse, type BackupInfo } from '@colegas/shared';
-import { adminApi, ask, BACKUP_KIND_LABEL, formatBytes, formatDateTime } from '../lib/admin.ts';
+import { adminApi, ask, BACKUP_KIND_LABEL, formatDateTime } from '../lib/admin.ts';
 import { iconSvg } from '../lib/icons.ts';
-import { $, confirmDialog, formatDecimal, h, handleError, HttpError, parseServerDate, relativeTime, svg, toast } from '../lib/ui.ts';
+import { $, confirmDialog, formatBytes, formatDecimal, h, handleError, HttpError, parseServerDate, relativeTime, svg, toast } from '../lib/ui.ts';
 import { tr } from '../i18n.ts';
 
 const list = $('#backup-list');

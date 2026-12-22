@@ -13,7 +13,7 @@ Cloudflare Workers + D1 + KV + R2 e web estática con Astro, sen frameworks de U
 
 A app ten tres seccións no menú ☰ (arriba, en pantallas anchas): **Subscricións** (o inicio), **Quedadas** e **Botes**. Na barra están o tema claro ou escuro, os avisos e o teu perfil.
 
-- **Conta**: [entrar](#entrar-e-crear-a-conta) · [invitacións](#invitacións-e-privacidade) · [avisos e perfil](#avisos-e-perfil) · [idiomas](#idiomas) · [denunciar e bloquear](#denunciar-e-bloquear)
+- **Conta**: [entrar](#entrar-e-crear-a-conta) · [invitacións](#invitacións-e-privacidade) · [avisos e perfil](#avisos-e-perfil) · [almacenamento](#almacenamento) · [idiomas](#idiomas) · [denunciar e bloquear](#denunciar-e-bloquear)
 - **Subscricións**: [crear](#crear-un-produto-e-repartilo) · [editar, prezo e arquivar](#editar-cambiar-o-prezo-e-arquivar) · [pagos](#pagos-propietario) · [participante](#participante-débeda-e-pagos-por-adiantado) · [meses anteriores](#meses-anteriores-e-correccións) · [administradores](#administradores-da-subscrición) · [VPN](#vpn-wireguard) · [resumo](#resumo-persoal)
 - **Grupos**: [quedadas](#quedadas) · [botes](#botes)
 - **Administrador da app**: [usuarios](#usuarios-admin) · [denuncias, copias e axustes](#administración-denuncias-copias-e-axustes)
@@ -36,9 +36,15 @@ Perfil → Privacidade → **Non recibir invitacións**: non apareces nas buscas
 
 A campá mostra as invitacións pendentes e o historial: invitacións, cambios de prezo, pagos marcados (agrupados), meses engadidos… Con push activado (Perfil → *Avisos neste dispositivo*) chegan tamén ao móbil, incluído o aviso do **día de pagamento**. En iPhone hai que engadir antes a app á pantalla de inicio (Safari → Compartir).
 
-No perfil: foto, nome de usuario, email, [idioma](#idiomas), passkeys, pechar a sesión (aquí ou nos demais dispositivos) e **eliminar a conta**: bórranse os teus datos, arquívanse as túas subscricións e os pagos compartidos quedan para os demais como «Usuario eliminado». Abaixo de todo, o logo de GitHub abre este repositorio.
+No perfil: foto, nome de usuario, [almacenamento usado](#almacenamento), email, [idioma](#idiomas), passkeys, pechar a sesión (aquí ou nos demais dispositivos) e **eliminar a conta**: bórranse os teus datos, arquívanse as túas subscricións e os pagos compartidos quedan para os demais como «Usuario eliminado». Abaixo de todo, o logo de GitHub abre este repositorio.
 
 <img src="docs/gifs/avisos-perfil.gif" width="300" alt="Historial de avisos, perfil e tema escuro">
+
+### Almacenamento
+
+Cada usuario ten **128 MB** para a súa foto, as imaxes dos seus produtos e os tickets que sobe aos botes. O perfil mostra canto leva usado; ao chegar ao límite non se pode subir nada máis ata borrar algo (nun ticket: editar o gasto → *Quitar o ticket*).
+
+<img src="docs/gifs/almacenamento.gif" width="300" alt="ana mira o almacenamento usado no perfil e libera espazo quitando un ticket">
 
 ### Idiomas
 
@@ -133,7 +139,7 @@ Exemplo: bruno e carla xa marcaron o mes seguinte; ana marca o 5 e o 18 en *Marc
 O **+** crea un bote, **privado** (cada un só ve os seus gastos e o que debe ou lle deben) ou **público** (todos ven todo). Quen o crea é admin: xestiona as persoas e os admins, renomea, cambia a visibilidade e borra.
 
 - **Engadir gasto**: concepto, importe, data, quen pagou e reparto a **partes iguais** (todos ou os que escollas) ou **cada un o seu**. Edítao ou bórrao quen o creou, quen pagou ou un admin.
-- **Engadir ticket**: o mesmo, con PDF, JPEG ou PNG (ata 10 MB).
+- **Engadir ticket**: o mesmo, con PDF, JPEG ou PNG (ata 10 MB; contan no teu [almacenamento](#almacenamento)). Para quitalo, edita o gasto.
 - **Cadrar contas**: arriba, o teu saldo e os pagamentos mínimos. *Marcar pagado* pódeo facer quen paga, quen cobra ou un admin, e avísase. Para desfacelo, borra o pagamento da lista de gastos.
 - **Engadir débedas de subscrición**: trae ao bote os cargos sen pagar dos teus produtos (en Subscricións quedan pagados; se borras o gasto, volven quedar pendentes).
 - **Saír do bote**: só co saldo a cero.

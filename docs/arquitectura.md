@@ -103,7 +103,7 @@ flowchart TB
 ```
 
 - Un módulo solo importa de `core/`, de `contracts/` (solo tipos) y de sí mismo; el núcleo no importa ninguno. Su SQL solo nombra sus tablas y las del núcleo. Lo comprueba `boundaries.test.ts`, que además arranca la app con cada módulo por separado.
-- Cada módulo exporta un `AppModule` (`core/module.ts`) con lo que aporta: rutas, tablas (para las copias), destinos de invitación y de denuncia, cierre y borrado de cuentas, cron y datos para el panel del admin.
+- Cada módulo exporta un `AppModule` (`core/module.ts`) con lo que aporta: rutas, tablas (para las copias), destinos de invitación y de denuncia, cierre y borrado de cuentas, bytes que ocupa cada usuario (`storage`), cron y datos para el panel del admin.
 - **Entre módulos** se habla por puertos (`provides` → `ctx.modules.ports`). Los que escriben devuelven sentencias que van en el `db.batch()` de quien llama, así que la operación es atómica aunque toque dos módulos; con eventos asíncronos un cargo podría quedar pagado sin estar en el bote. Un puerto puede faltar si su módulo no está activo.
 - `ChargesPort`: el bote pide los cargos pendientes (`pending`), los da por pagados (`settle`) y los devuelve (`release`). `charges.held_by` guarda qué módulo asumió el cargo.
 

@@ -2,6 +2,7 @@
 import App from '../layouts/App.astro';
 import EmailCode from '../core/components/EmailCode.astro';
 import Icon from '../core/components/Icon.astro';
+import StorageBar from '../core/components/StorageBar.astro';
 import { MODULES } from '../modules.ts';
 ---
 
@@ -41,6 +42,12 @@ import { MODULES } from '../modules.ts';
         <button id="username-save" class="btn btn--filled" type="submit" disabled>Gardar</button>
       </div>
     </form>
+
+    <section class="card stack" aria-labelledby="storage-title">
+      <h2 id="storage-title" class="section-title">Almacenamento</h2>
+      <StorageBar />
+      <p class="body-medium">Contan a túa foto, as imaxes dos teus produtos e os tickets que subes aos botes.</p>
+    </section>
 
     <section class="card stack" aria-labelledby="email-title">
       <h2 id="email-title" class="section-title">Email</h2>

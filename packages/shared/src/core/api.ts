@@ -37,8 +37,14 @@ export type EmailVerifyResponse = { user: UserPublic } | { ticket: string; email
 export type RegisterRequest = { username: string; ticket: string; terms: string };
 export type RegisterResponse = { user: UserPublic };
 
-/** GET /me/account; POST /me/email/verify {challenge, code} (409 email_taken). */
-export type MyAccountResponse = { email: string | null };
+/** Regla 39: lo que puede ocupar cada usuario con foto, imágenes de producto y tickets. Al superarlo, 413 storage_full. */
+export const MAX_STORAGE_BYTES = 128 * 1024 * 1024;
+export type StorageUsage = { usedBytes: number; limitBytes: number };
+
+/** GET /me/account */
+export type MyAccountResponse = { email: string | null; storage: StorageUsage };
+/** POST /me/email/verify {challenge, code} (409 email_taken). */
+export type ChangeEmailResponse = { email: string | null };
 
 export const MAX_PASSKEYS = 10;
 export type Passkey = { id: number; name: string; createdAt: string; lastUsedAt: string | null };
@@ -158,6 +164,7 @@ export type AdminUserDetail = {
   sessions: AdminSession[];
   passkeys: Passkey[];
   pushDevices: AdminPushDevice[];
+  storage: StorageUsage;
   /** Recibidas y enviadas sin responder. */
   invitations: AdminInvitation[];
 };

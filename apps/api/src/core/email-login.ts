@@ -6,6 +6,7 @@ import {
   type EmailStartResponse,
   type EmailVerifyResponse,
   type Lang,
+  type ChangeEmailResponse,
   type MyAccountResponse,
 } from '@colegas/shared';
 import { clientIp, closedError, disabledError, emailTaken, OPEN_SQL, openSession } from './auth.ts';
@@ -15,6 +16,7 @@ import { first, run } from './d1.ts';
 import { badRequest, HttpError, isUniqueViolation, readJson, type Router } from './http.ts';
 import { codeMail } from './mail.ts';
 import { toUserPublic, USER_COLS, type UserRow } from './model.ts';
+import { storageOf } from './storage.ts';
 import { msg } from './i18n.ts';
 
 export const CODE_TTL_MS = 10 * 60_000;
@@ -176,12 +178,12 @@ export function emailRoutes(router: Router<Ctx>): void {
       if (isUniqueViolation(err)) throw emailTaken();
       throw err;
     }
-    return { json: { email: row.email } satisfies MyAccountResponse };
+    return { json: { email: row.email } satisfies ChangeEmailResponse };
   });
 
   router.add('GET', '/api/me/account', async (ctx) => {
     const user = requireUser(ctx);
-    const row = await first<MyAccountResponse>(ctx.db, 'SELECT email FROM users WHERE id = ?', user.id);
-    return { json: row! };
+    const row = await first<{ email: string | null }>(ctx.db, 'SELECT email FROM users WHERE id = ?', user.id);
+    return { json: { email: row!.email, storage: await storageOf(ctx, user.id) } satisfies MyAccountResponse };
   });
 }

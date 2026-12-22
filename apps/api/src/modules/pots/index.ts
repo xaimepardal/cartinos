@@ -2,7 +2,7 @@ import type { PotsAdminDetail } from '@colegas/shared/pots';
 import { cleanGroups, emptyGroups, groupInvitation, leaveGroups, memberSql, sharedGroupSql } from '../../core/groups.ts';
 import { invitedSql } from '../../core/invitations.ts';
 import type { AppModule } from '../../core/module.ts';
-import { ticketKey } from './files.ts';
+import { NO_TICKET, ticketKey } from './files.ts';
 import { POT, potUrl } from './group.ts';
 import { HOLDER, potRoutes, potsOf, releaseCharges, ticketKeys } from './routes.ts';
 import { msg } from './i18n.ts';
@@ -17,7 +17,7 @@ export const pots: AppModule = {
     { name: 'pot_members', cols: ['pot_id', 'user_id', 'is_admin', 'added_at'], order: 'pot_id, user_id', since: '0012' },
     {
       name: 'pot_expenses',
-      cols: ['id', 'pot_id', 'kind', 'title', 'day', 'amount_cents', 'paid_by', 'created_by', 'created_at', 'charge_id', 'ticket_type'],
+      cols: ['id', 'pot_id', 'kind', 'title', 'day', 'amount_cents', 'paid_by', 'created_by', 'created_at', 'charge_id', 'ticket_type', 'ticket_bytes', 'ticket_by'],
       since: '0012',
     },
     { name: 'pot_splits', cols: ['expense_id', 'user_id', 'amount_cents'], order: 'expense_id, user_id', since: '0012' },
@@ -35,7 +35,7 @@ export const pots: AppModule = {
       find: `SELECT t.created_by AS author, t.title AS label FROM pot_expenses t JOIN pots p ON p.id = t.pot_id
              WHERE t.id = ?2 AND t.kind = 'expense' AND ${memberSql(POT, 'p.id')}
                AND (p.visibility = 'public' OR t.paid_by = ?1 OR EXISTS (SELECT 1 FROM pot_splits s WHERE s.expense_id = t.id AND s.user_id = ?1))`,
-      remove: 'UPDATE pot_expenses SET title = ?1, ticket_type = NULL WHERE id = ?2',
+      remove: `UPDATE pot_expenses SET title = ?1, ${NO_TICKET} WHERE id = ?2`,
       files: (id) => [ticketKey(id)],
       url: potUrl,
       urlId: '(SELECT pot_id FROM pot_expenses WHERE id = r.target_id)',
@@ -51,5 +51,6 @@ export const pots: AppModule = {
     files: (env, userId) => ticketKeys(env,
       'pot_id IN (SELECT pot_id FROM pot_members WHERE user_id = ?1) AND pot_id NOT IN (SELECT pot_id FROM pot_members WHERE user_id != ?1)', userId),
   },
+  storage: (user) => `(SELECT coalesce(sum(ticket_bytes), 0) FROM pot_expenses WHERE ticket_by = ${user})`,
   adminUser: async (ctx, userId) => ({ pots: await potsOf(ctx, userId, false) }) satisfies PotsAdminDetail,
 };

@@ -6,6 +6,10 @@ export const texts = {
     'Eres el único administrador: nombra a otro antes de eliminar tu cuenta.',
     'You’re the only admin: appoint another one before deleting your account.',
   ],
+  'Non queda espazo: cada usuario ten {limit} MB. Borra algún ticket ou imaxe.': [
+    'No queda espacio: cada usuario tiene {limit} MB. Borra algún ticket o imagen.',
+    'You’re out of space: each user gets {limit} MB. Delete a receipt or an image.',
+  ],
   'Xa non existe.': ['Ya no existe.', 'It no longer exists.'],
   'Usuario non atopado.': ['Usuario no encontrado.', 'User not found.'],
   'Agardábase true ou false.': ['Se esperaba true o false.', 'Expected true or false.'],

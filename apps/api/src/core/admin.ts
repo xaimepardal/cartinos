@@ -217,7 +217,7 @@ export function adminRoutes(router: Router<Ctx>): void {
   router.add('DELETE', '/api/admin/users/:id/avatar', async (ctx, { id }) => {
     requireAdmin(ctx);
     const user = await adminUser(ctx, id!, [
-      stmt(ctx.db, 'UPDATE users SET avatar = NULL, avatar_mime = NULL, avatar_updated_at = NULL WHERE id = ?', id!),
+      stmt(ctx.db, 'UPDATE users SET avatar = NULL, avatar_mime = NULL, avatar_updated_at = NULL, avatar_bytes = 0 WHERE id = ?', id!),
     ]);
     await removeFiles(ctx, [avatarKey(id!)]);
     return { json: { user } };

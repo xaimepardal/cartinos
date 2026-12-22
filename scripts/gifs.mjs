@@ -391,6 +391,44 @@ await scene('idiomas', 'ana', async (page) => {
   await choose('');
 });
 
+// 9. Almacenamiento: ana ve lo que ocupa y lo libera quitando un ticket. El bote se borra para no salir en otras escenas.
+{
+  const ana = await browser.newContext({ storageState: sessions.ana });
+  const pot = await api(ana, 'POST', '/api/pots', { name: 'Obra da cociña', visibility: 'private' });
+  const pdf = (mb) => Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(mb * 1024 * 1024 - 9)]);
+  for (const [title, mb] of [['Azulexos', 9], ['Fontaneiro', 8], ['Electricista', 9], ['Pintura', 7], ['Mobles', 10], ['Electrodomésticos', 10]]) {
+    const e = await api(ana, 'POST', `/api/pots/${pot.id}/expenses`, {
+      title, day: new Date().toISOString().slice(0, 10), amountCents: 25000, paidBy: ids.ana, split: { mode: 'equal', userIds: [ids.ana] },
+    });
+    const res = await ana.request.fetch(`${BASE}/api/pots/${pot.id}/expenses/${e.id}/ticket`, {
+      method: 'PUT', headers: { 'content-type': 'application/pdf', origin: BASE }, data: pdf(mb),
+    });
+    if (!res.ok()) throw new Error(`ticket: ${res.status()} ${await res.text()}`);
+  }
+  const showBar = async (page) => {
+    await page.waitForSelector('#profile:not([hidden])');
+    await page.waitForTimeout(500);
+    await scroll(page, 250);
+    await page.waitForTimeout(1500);
+  };
+  await scene('almacenamento', 'ana', async (page) => {
+    await page.ready('/perfil');
+    await showBar(page);
+    await page.goto(`${BASE}/botes`);
+    await page.waitForTimeout(1000);
+    await click(page, '[aria-label="Editar Electrodomésticos"]');
+    await page.waitForTimeout(600);
+    await click(page, '#e-ticket-remove-row');
+    await page.waitForTimeout(600);
+    await click(page, '#expense-dialog button[value=confirm]');
+    await page.waitForTimeout(1200);
+    await click(page, '#appbar-avatar');
+    await showBar(page);
+  });
+  await api(ana, 'DELETE', `/api/pots/${pot.id}`);
+  await ana.close();
+}
+
 // 10. Administradores y VPN: ana nombra a bruno y le sube un .conf, que él ve como QR en la suscripción.
 let vpnProduct;
 {
