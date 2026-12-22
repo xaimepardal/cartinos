@@ -5,6 +5,7 @@ import {
   MAX_ADVANCE_MONTHS,
   planAdvance,
   priceAt,
+  scheduledPrices,
   shareAmountCents,
   type AddChargesRequest,
   type AddChargesResponse,
@@ -538,11 +539,10 @@ initReports();
 function renderPrices(): void {
   const prices = product.prices ?? [];
   $('#prices-section').hidden = prices.length === 0;
-  const now = currentPeriod();
-  // Tramo vigente: el último que empieza en o antes del mes en curso.
-  const current = prices.filter((p) => comparePeriods(p.from, now) <= 0).at(-1);
+  const scheduled = scheduledPrices(prices, currentPeriod());
+  const current = prices.at(-1 - scheduled.length);
   const rows = [...prices].reverse().map((p) => {
-    const future = comparePeriods(p.from, now) > 0;
+    const future = scheduled.includes(p);
     const chip = future
       ? h('span', { class: 'chip chip--plain chip--small chip--success' }, tr('Programado'))
       : p === current
