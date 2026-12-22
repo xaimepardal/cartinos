@@ -268,7 +268,6 @@ export const texts = {
     'Use this after warning the person or renaming or disabling the account. Whoever reported it is told.',
   ],
   'Acceso': ['Acceso', 'Sign in'],
-  'En probas': ['En pruebas', 'Beta'],
   'Entrando…': ['Entrando…', 'Signing in…'],
   'Ir ao inicio': ['Ir al inicio', 'Go to the home page'],
   'Cancelar': ['Cancelar', 'Cancel'],
