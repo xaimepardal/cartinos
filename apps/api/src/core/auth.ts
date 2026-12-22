@@ -4,6 +4,7 @@ import { first, run, stmt, type Db, type Stmt } from './d1.ts';
 import { newHandle, randomToken, sha256 } from './crypto.ts';
 import { badRequest, HttpError, isUniqueViolation, parseCookies, readJson, type Reply, type Router } from './http.ts';
 import { toUserPublic, type UserRow } from './model.ts';
+import { closedError, OPEN_SQL, registration } from './settings.ts';
 import { msg } from './i18n.ts';
 
 export const SESSION_COOKIE = 'colegas_session';
@@ -92,15 +93,7 @@ export async function openSession(ctx: Ctx, userId: number): Promise<{ 'set-cook
   return { 'set-cookie': session.cookie };
 }
 
-/** Registro abierto: por defecto (sin ajuste) sí, y siempre con la BD vacía (el primero es el admin). */
-export const OPEN_SQL = `(coalesce((SELECT value FROM settings WHERE key = 'open_registration'), '1') = '1' OR NOT EXISTS (SELECT 1 FROM users))`;
-
-/** Upsert de un ajuste. */
-export const putSetting = (db: Db, key: string, value: string): Stmt =>
-  stmt(db, 'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', key, value);
-
 export const disabledError = () => new HttpError(403, 'account_disabled', msg('A túa conta está desactivada. Fala co administrador.'));
-export const closedError = () => new HttpError(403, 'registration_closed', msg('O rexistro está pechado. Fala co administrador.'));
 export const emailTaken = () => new HttpError(409, 'email_taken', msg('Ese email xa é doutra conta.'), 'email');
 /** 409 del UNIQUE que saltó en `users`: email o nombre. */
 export const userConflict = (err: unknown): HttpError => ((err as Error).message.includes('users.email') ? emailTaken() : usernameTaken());
@@ -139,8 +132,8 @@ export function authRoutes(router: Router<Ctx>): void {
       throw err;
     }
     if (inserted!.meta.changes === 0) {
-      const { open } = (await first<{ open: number }>(db, `SELECT ${OPEN_SQL} AS open`))!;
-      throw open ? new HttpError(401, 'ticket_expired', msg('Pasou demasiado tempo. Volve verificar o teu email.')) : closedError();
+      const reg = await registration(db);
+      throw reg.open ? new HttpError(401, 'ticket_expired', msg('Pasou demasiado tempo. Volve verificar o teu email.')) : closedError(reg);
     }
     const json: RegisterResponse = { user: toUserPublic({ id: inserted!.meta.last_row_id, username, avatar_updated_at: null }) };
     return { status: 201, json, headers: { 'set-cookie': session.cookie } };

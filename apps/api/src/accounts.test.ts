@@ -1,7 +1,7 @@
 // Regla 27: cuentas con email y passkeys.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_STORAGE_BYTES, TERMS_VERSION } from '@colegas/shared';
+import { DEFAULT_LIMITS, TERMS_VERSION } from '@colegas/shared';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { base64url, fromBase64 } from './core/crypto.ts';
@@ -24,7 +24,7 @@ test('registro con código, y después entrar con código o con enlace', async (
   const r = await c.post('/api/auth/register', { username: 'Ana', ticket: v.json.ticket, terms: TERMS_VERSION });
   assert.equal(r.status, 201);
   assert.equal((await c.get('/api/me')).json.isAdmin, true);
-  assert.deepEqual((await c.get('/api/me/account')).json, { email: 'ana@example.com', storage: { usedBytes: 0, limitBytes: MAX_STORAGE_BYTES } });
+  assert.deepEqual((await c.get('/api/me/account')).json, { email: 'ana@example.com', storage: { usedBytes: 0, limitBytes: DEFAULT_LIMITS.userStorageBytes } });
   assert.equal((await t.client().post('/api/auth/register', { username: 'otra', ticket: v.json.ticket, terms: TERMS_VERSION })).json.error.code, 'ticket_expired');
 
   assert.equal((await t.client().verifyEmail('ANA@example.com')).json.user.username, 'ana');

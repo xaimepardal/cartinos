@@ -10,7 +10,7 @@ import {
 import { initAccess } from './perfil-acceso.ts';
 import { disablePush, initPush } from './push.ts';
 import { loadBlocks } from './perfil-bloqueos.ts';
-import { renderStorage } from '../lib/storage.ts';
+import { renderStorage } from '../lib/meter.ts';
 import { applyLocale } from '../lib/lang.ts';
 import { $, api, handleError, HttpError, loadMe, processImage, setAppBarUser, setFieldError, toast, userAvatar } from '../lib/ui.ts';
 import { tr } from '../i18n.ts';

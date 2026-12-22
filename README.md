@@ -16,7 +16,7 @@ A app ten tres seccións no menú ☰ (arriba, en pantallas anchas): **Subscrici
 - **Conta**: [entrar](#entrar-e-crear-a-conta) · [invitacións](#invitacións-e-privacidade) · [avisos e perfil](#avisos-e-perfil) · [almacenamento](#almacenamento) · [idiomas](#idiomas) · [denunciar e bloquear](#denunciar-e-bloquear)
 - **Subscricións**: [crear](#crear-un-produto-e-repartilo) · [editar, prezo e arquivar](#editar-cambiar-o-prezo-e-arquivar) · [pagos](#pagos-propietario) · [participante](#participante-débeda-e-pagos-por-adiantado) · [meses anteriores](#meses-anteriores-e-correccións) · [administradores](#administradores-da-subscrición) · [VPN](#vpn-wireguard) · [resumo](#resumo-persoal)
 - **Grupos**: [quedadas](#quedadas) · [botes](#botes)
-- **Administrador da app**: [usuarios](#usuarios-admin) · [denuncias, copias e axustes](#administración-denuncias-copias-e-axustes)
+- **Administrador da app**: [usuarios](#usuarios-admin) · [denuncias, copias e axustes](#administración-denuncias-copias-e-axustes) · [límites](#límites)
 
 ### Entrar e crear a conta
 
@@ -42,7 +42,7 @@ No perfil: foto, nome de usuario, [almacenamento usado](#almacenamento), email, 
 
 ### Almacenamento
 
-Cada usuario ten **128 MB** para a súa foto, as imaxes dos seus produtos e os tickets que sobe aos botes. O perfil mostra canto leva usado; ao chegar ao límite non se pode subir nada máis ata borrar algo (nun ticket: editar o gasto → *Quitar o ticket*).
+Cada usuario ten **128 MB** ([axustable](#límites)) para a súa foto, as imaxes dos seus produtos e os tickets que sobe aos botes. O perfil mostra canto leva usado; ao chegar ao límite non se pode subir nada máis ata borrar algo (nun ticket: editar o gasto → *Quitar o ticket*).
 
 <img src="docs/gifs/almacenamento.gif" width="300" alt="ana mira o almacenamento usado no perfil e libera espazo quitando un ticket">
 
@@ -169,9 +169,19 @@ O único que non ve é o ficheiro da VPN.
 
 - **Denuncias**: *Retirar contido* (borra o texto e a imaxe ou o ticket, non os importes), *Tomei medidas* (se xa avisaches ou desactivaches a conta) ou *Sen medidas*. Avísase a quen denunciou.
 - **Copias**: crear, descargar (`.json.gz`), restaurar (tamén dende un ficheiro) e borrar. Copia automática diaria ás 03:00.
-- **Axustes**: rexistro aberto. Se o pechas, só os administradores crean contas.
+- **Axustes**: rexistro aberto (se o pechas, só os administradores crean contas) e os [límites](#límites).
 
 <img src="docs/gifs/admin.gif" width="300" alt="Revisar unha denuncia, crear unha copia e pechar o rexistro">
+
+### Límites
+
+`/admin` → **Axustes** mostra cantos usuarios hai e canto espazo ocupan entre todos, e permite cambiar:
+
+- **Máximo de usuarios** (64): ao chegar, ninguén máis pode rexistrarse. As contas que xa existen seguen entrando e os administradores poden crear máis.
+- **Espazo total** (9 GB, por debaixo dos 10 GB gratis de Cloudflare): ao encherse, ninguén pode subir ficheiros.
+- **Espazo por usuario** (128 MB).
+
+<img src="docs/gifs/limites.gif" width="300" alt="O admin sobe o máximo de usuarios e o espazo por usuario">
 
 ## Probala en local (sen conta de Cloudflare)
 

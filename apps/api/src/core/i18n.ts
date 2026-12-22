@@ -10,6 +10,15 @@ export const texts = {
     'No queda espacio: cada usuario tiene {limit} MB. Borra algún ticket o imagen.',
     'You’re out of space: each user gets {limit} MB. Delete a receipt or an image.',
   ],
+  'Colegas encheu o seu espazo e de momento non admite máis ficheiros. Avisa ao administrador.': [
+    'Colegas ha llenado su espacio y de momento no admite más archivos. Avisa al administrador.',
+    'Colegas has run out of space and can’t take more files for now. Let the admin know.',
+  ],
+  'Colegas chegou ao máximo de usuarios e de momento non admite contas novas. Téntao máis adiante.': [
+    'Colegas ha llegado al máximo de usuarios y de momento no admite cuentas nuevas. Inténtalo más adelante.',
+    'Colegas has reached its maximum number of users and isn’t taking new accounts for now. Try again later.',
+  ],
+  'Escribe un número enteiro maior ca 0.': ['Escribe un número entero mayor que 0.', 'Enter a whole number greater than 0.'],
   'Xa non existe.': ['Ya no existe.', 'It no longer exists.'],
   'Usuario non atopado.': ['Usuario no encontrado.', 'User not found.'],
   'Agardábase true ou false.': ['Se esperaba true o false.', 'Expected true or false.'],

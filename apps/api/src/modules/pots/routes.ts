@@ -1,6 +1,6 @@
 // Regla 33: botes. Só os membros (e o admin da app, que pode todo) ven un bote; 404 para o resto. Nun bote privado cada
 // un só ve os gastos nos que paga ou participa, o seu saldo e as súas transferencias. Os saldos calcúlanse ao ler.
-import { MAX_STORAGE_BYTES, type Text, sentences, moneyText, addDays, isDay, monthLabel, todayOf } from '@colegas/shared';
+import { type Text, sentences, moneyText, addDays, isDay, monthLabel, todayOf } from '@colegas/shared';
 import {
   MAX_EXPENSE_CENTS,
   MAX_EXPENSE_TITLE,
@@ -25,7 +25,7 @@ import { deleteGroup, inviteToGroup, parseName, pendingStatement, toPending } fr
 import { forbidden, HttpError, isConstraintViolation, notFound, readJson, type Router } from '../../core/http.ts';
 import type { ModuleEnv } from '../../core/module.ts';
 import { toUserPublic, type UserRow } from '../../core/model.ts';
-import { storageFull, storageSql } from '../../core/storage.ts';
+import { storageFits, storageFull } from '../../core/storage.ts';
 import { compact, notificationsInsert, type NotificationItem } from '../../core/notify.ts';
 import { NO_TICKET, readTicket, ticketKey } from './files.ts';
 import { POT, potUrl } from './group.ts';
@@ -386,9 +386,9 @@ export function potRoutes(router: Router<Ctx>): void {
     const { data, type } = await readTicket(ctx.req);
     // Resérvase o espazo antes de subir e nunha soa sentenza: dúas subidas á vez non poden pasar do límite (regla 39).
     const { changes } = await run(ctx.db, `UPDATE pot_expenses SET ticket_type = ?2, ticket_bytes = ?3, ticket_by = ?4 WHERE id = ?1
-      AND ${storageSql(ctx.modules, '?4')} - CASE WHEN ticket_by = ?4 THEN ticket_bytes ELSE 0 END + ?3 <= ?5`,
-    expenseId!, type, data.length, user.id, MAX_STORAGE_BYTES);
-    if (changes === 0) throw storageFull();
+      AND ${storageFits(ctx.modules, '?4', '?3', 'CASE WHEN ticket_by = ?4 THEN ticket_bytes ELSE 0 END', 'ticket_bytes')}`,
+    expenseId!, type, data.length, user.id);
+    if (changes === 0) throw await storageFull(ctx, user.id, data.length, row.ticket_by === user.id ? row.ticket_bytes : 0);
     try {
       await files.put(ticketKey(expenseId!), data, { httpMetadata: { contentType: type } });
     } catch (err) {

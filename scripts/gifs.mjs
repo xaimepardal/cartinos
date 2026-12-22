@@ -584,6 +584,18 @@ await scene('denuncias', 'carla', async (page) => {
   }
   await ana.close();
 }
+await scene('limites', 'ana', async (page) => {
+  await page.ready('/admin#axustes');
+  await scroll(page, 250);
+  for (const [input, value] of [['#max-users', '100'], ['#user-storage', '256']]) {
+    await click(page, input);
+    await page.locator(input).selectText();
+    await page.locator(input).pressSequentially(value, { delay: 70 });
+    await page.waitForTimeout(400);
+    await click(page, `.limits-form:has(${input}) button`);
+    await page.waitForTimeout(900);
+  }
+});
 await scene('admin', 'ana', async (page) => {
   await page.ready('/admin');
   await click(page, '#tab-denuncias');

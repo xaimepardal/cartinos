@@ -1,7 +1,8 @@
-import type { AdminSettings } from '@colegas/shared';
+import { isPositiveInt, type AdminSettingsResponse, type AdminSettingsUpdate, type AppLimits } from '@colegas/shared';
 import { adminApi } from '../lib/admin.ts';
 import type { ModuleAdmin, WebModule } from '../lib/module.ts';
-import { $, handleError, loadMe, toast } from '../lib/ui.ts';
+import { renderMeter } from '../lib/meter.ts';
+import { $, formatBytes, handleError, loadMe, setFieldError, toast } from '../lib/ui.ts';
 import { initTabs } from '../lib/tabs.ts';
 import { initBackups } from './admin-backups.ts';
 import { initReports } from './admin-reports.ts';
@@ -54,21 +55,40 @@ function load(tab: Tab): void {
 // ---- Ajustes ----
 
 const openReg = $<HTMLInputElement>('#open-registration');
+const limitForms = [...document.querySelectorAll<HTMLFormElement>('.limits-form')];
+/** Unidad en la que se escribe cada límite. */
+const UNIT: Record<keyof AppLimits, number> = { maxUsers: 1, userStorageBytes: 1024 ** 2, totalStorageBytes: 1024 ** 3 };
+let current: AdminSettingsResponse;
+
+const limitInputs = (form: HTMLFormElement) => [...form.querySelectorAll('input')];
+const unitOf = (input: HTMLInputElement) => UNIT[input.name as keyof AppLimits];
+const shownLimit = (input: HTMLInputElement) => String(current[input.name as keyof AppLimits] / unitOf(input));
+const validLimit = (input: HTMLInputElement) => isPositiveInt(input.valueAsNumber * unitOf(input));
+
+function showSettings(s: AdminSettingsResponse): void {
+  current = s;
+  openReg.checked = s.openRegistration;
+  renderMeter('users-bar', s.usage.users, s.maxUsers);
+  renderMeter('total-storage-bar', s.usage.storageBytes, s.totalStorageBytes, formatBytes);
+}
 
 async function loadSettings(): Promise<void> {
   try {
-    openReg.checked = (await adminApi<AdminSettings>('GET', '/settings')).openRegistration;
+    showSettings(await adminApi<AdminSettingsResponse>('GET', '/settings'));
+    for (const input of limitForms.flatMap(limitInputs)) input.value = shownLimit(input);
     openReg.disabled = false;
   } catch (err) {
     handleError(err);
   }
 }
 
+const patchSettings = async (update: AdminSettingsUpdate) => showSettings(await adminApi<AdminSettingsResponse>('PATCH', '/settings', update));
+
 openReg.addEventListener('change', async () => {
   const want = openReg.checked;
   openReg.disabled = true;
   try {
-    openReg.checked = (await adminApi<AdminSettings>('PATCH', '/settings', { openRegistration: want })).openRegistration;
+    await patchSettings({ openRegistration: want });
     toast(openReg.checked ? tr('Rexistro aberto') : tr('Rexistro pechado: só os administradores crean contas'));
   } catch (err) {
     openReg.checked = !want;
@@ -77,3 +97,26 @@ openReg.addEventListener('change', async () => {
     openReg.disabled = false;
   }
 });
+
+for (const form of limitForms) {
+  const inputs = limitInputs(form);
+  const submit = $<HTMLButtonElement>('button[type=submit]', form);
+  const changed = () => inputs.filter((i) => i.value !== shownLimit(i));
+  form.addEventListener('input', (e) => {
+    const input = e.target as HTMLInputElement;
+    setFieldError(input, validLimit(input) ? null : tr('Escribe un número enteiro maior ca 0.'));
+    submit.disabled = current === undefined || changed().length === 0 || !inputs.every(validLimit);
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled = true;
+    try {
+      await patchSettings(Object.fromEntries(changed().map((i) => [i.name, i.valueAsNumber * unitOf(i)])));
+      toast(tr('Límites gardados'));
+    } catch (err) {
+      submit.disabled = false;
+      handleError(err);
+    }
+  });
+}

@@ -480,6 +480,27 @@ export const texts = {
     'Cuentan tu foto, las imágenes de tus productos y los tickets que subes a los botes.',
     'Your photo, your products’ images and the receipts you add to pots count towards it.',
   ],
+  'Colegas chegou ao máximo de usuarios: de momento só poden entrar as contas que xa existen.': [
+    'Colegas ha llegado al máximo de usuarios: de momento solo pueden entrar las cuentas que ya existen.',
+    'Colegas has reached its maximum number of users: for now, only existing accounts can sign in.',
+  ],
+  'Máximo de usuarios': ['Máximo de usuarios', 'Maximum number of users'],
+  'Ao chegar, ninguén máis pode rexistrarse. Os administradores poden seguir creando contas.': [
+    'Al llegar, nadie más puede registrarse. Los administradores pueden seguir creando cuentas.',
+    'Once reached, no one else can sign up. Admins can still create accounts.',
+  ],
+  'Espazo total (GB)': ['Espacio total (GB)', 'Total space (GB)'],
+  'Ao encherse, ninguén pode subir ficheiros. Cloudflare dá 10 GB gratis e cobra o que pase.': [
+    'Al llenarse, nadie puede subir archivos. Cloudflare da 10 GB gratis y cobra lo que pase.',
+    'Once full, no one can upload files. Cloudflare gives 10 GB for free and charges for anything above that.',
+  ],
+  'Espazo por usuario (MB)': ['Espacio por usuario (MB)', 'Space per user (MB)'],
+  'Se o baixas, quen xa o supere conserva o seu pero non pode subir máis.': [
+    'Si lo bajas, quien ya lo supere conserva lo suyo pero no puede subir más.',
+    'If you lower it, anyone already over it keeps their files but can’t upload more.',
+  ],
+  'Escribe un número enteiro maior ca 0.': ['Escribe un número entero mayor que 0.', 'Enter a whole number greater than 0.'],
+  'Límites gardados': ['Límites guardados', 'Limits saved'],
   'Datos do usuario': ['Datos del usuario', 'User details'],
   'Permisos': ['Permisos', 'Permissions'],
   'Confirmar': ['Confirmar', 'Confirm'],

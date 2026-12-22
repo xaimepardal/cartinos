@@ -9,13 +9,14 @@ import {
   type ChangeEmailResponse,
   type MyAccountResponse,
 } from '@colegas/shared';
-import { clientIp, closedError, disabledError, emailTaken, OPEN_SQL, openSession } from './auth.ts';
+import { clientIp, disabledError, emailTaken, openSession } from './auth.ts';
 import { requireUser, type Ctx } from './context.ts';
 import { codeHash, randomCode, randomToken, sha256 } from './crypto.ts';
 import { first, run } from './d1.ts';
 import { badRequest, HttpError, isUniqueViolation, readJson, type Router } from './http.ts';
 import { codeMail } from './mail.ts';
 import { toUserPublic, USER_COLS, type UserRow } from './model.ts';
+import { closedError, OPEN_SQL, registration } from './settings.ts';
 import { storageOf } from './storage.ts';
 import { msg } from './i18n.ts';
 
@@ -59,7 +60,7 @@ async function sendCode(ctx: Ctx, email: string, userId: number | null): Promise
   const expiresAt = iso(now, CODE_TTL_MS);
   const gate = (await first<{ known: number; open: number; locale: Lang | null }>(db,
     `SELECT EXISTS (SELECT 1 FROM users WHERE email = ?1) AS known, ${OPEN_SQL} AS open, (SELECT locale FROM users WHERE email = ?1) AS locale`, email))!;
-  // Registro cerrado y email sin cuenta: misma respuesta, para no revelar quién tiene cuenta, pero sin enviar nada.
+  // Registro cerrado o completo y email sin cuenta: misma respuesta, para no revelar quién tiene cuenta, pero sin enviar nada.
   if (userId === null && !gate.known && !gate.open) return { challenge, expiresAt };
 
   const code = randomCode();
@@ -155,8 +156,8 @@ export function emailRoutes(router: Router<Ctx>): void {
       `UPDATE login_codes SET used_at = ?, ticket_hash = ?, expires_at = ? WHERE id = ? AND used_at IS NULL AND ${OPEN_SQL}`,
       now.toISOString(), await sha256(ticket), iso(now, TICKET_TTL_MS), row.id);
     if (changes === 0) {
-      const { open } = (await first<{ open: number }>(ctx.db, `SELECT ${OPEN_SQL} AS open`))!;
-      throw !open ? closedError() : byLink ? linkExpired() : expired();
+      const reg = await registration(ctx.db);
+      throw !reg.open ? closedError(reg) : byLink ? linkExpired() : expired();
     }
     return { json: { ticket, email: row.email } satisfies EmailVerifyResponse };
   });

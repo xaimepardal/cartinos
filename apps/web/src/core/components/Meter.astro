@@ -1,0 +1,10 @@
+---
+// Barra de uso frente a un límite, con su texto debajo. La rellena lib/meter.ts.
+interface Props { id: string; label: string }
+const { id, label } = Astro.props;
+---
+
+<div id={id} class="spend-bar spend-bar--wide" role="meter" aria-label={label} aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <span class="spend-bar__fill"></span>
+</div>
+<p id={`${id}-text`} class="body-medium"></p>

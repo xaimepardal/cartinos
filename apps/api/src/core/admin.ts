@@ -1,5 +1,6 @@
 // Administración (reglas 18–22). Todo bajo /api/admin salvo /api/settings/public.
 import {
+  isPositiveInt,
   normalizeEmail,
   normalizeUsername,
   validateEmail,
@@ -8,9 +9,10 @@ import {
   type AdminBackupListResponse,
   type AdminCreateUserResponse,
   type AdminMessageResponse,
-  type AdminSettings,
+  type AdminSettingsResponse,
   type AdminUser,
   type AdminUserListResponse,
+  type AppLimits,
   type BackupInfo,
   type PublicSettings,
 } from '@colegas/shared';
@@ -20,7 +22,9 @@ import { after, first, stmt, type Stmt } from './d1.ts';
 import { broadcastInsert } from './notify.ts';
 import { newHandle } from './crypto.ts';
 import { badRequest, HttpError, isUniqueViolation, notFound, readBody, readJson, type Reply, type Router } from './http.ts';
-import { OPEN_SQL, putSetting, sessionCookie, userConflict } from './auth.ts';
+import { sessionCookie, userConflict } from './auth.ts';
+import { LIMITS, limitSql, putLimit, putOpenRegistration, registration, SWITCH_SQL, USERS_SQL } from './settings.ts';
+import { totalStorageSql } from './storage.ts';
 import { inviteMail } from './mail.ts';
 import { statsColumns, statsSync } from './stats.ts';
 import type { Registry } from './module.ts';
@@ -85,8 +89,12 @@ function readEmail(body: Record<string, unknown>): string {
   return normalizeEmail(body.email as string);
 }
 
-const settings = async (ctx: Ctx): Promise<AdminSettings> =>
-  ({ openRegistration: (await first<{ open: number }>(ctx.db, `SELECT ${OPEN_SQL} AS open`))!.open === 1 });
+async function settings(ctx: Ctx): Promise<AdminSettingsResponse> {
+  const { open, users, storage, ...limits } = (await first<AppLimits & { open: number; users: number; storage: number }>(ctx.db,
+    `SELECT ${SWITCH_SQL} AS open, ${USERS_SQL} AS users, ${totalStorageSql(ctx.modules)} AS storage,
+            ${LIMITS.map((l) => `${limitSql(l)} AS ${l}`).join(', ')}`))!;
+  return { openRegistration: open === 1, ...limits, usage: { users, storageBytes: storage } };
+}
 
 function backups(ctx: Ctx): Kv {
   if (!ctx.backups) throw backupsUnavailable();
@@ -97,7 +105,10 @@ function backups(ctx: Ctx): Kv {
 const restoredReply = (ctx: Ctx): Reply => ({ status: 204, headers: { 'set-cookie': sessionCookie(ctx.url, '', 0) } });
 
 export function adminRoutes(router: Router<Ctx>): void {
-  router.add('GET', '/api/settings/public', async (ctx) => ({ json: (await settings(ctx)) satisfies PublicSettings }));
+  router.add('GET', '/api/settings/public', async (ctx) => {
+    const { open, full } = await registration(ctx.db);
+    return { json: { openRegistration: open, usersFull: full } satisfies PublicSettings };
+  });
 
   router.add('GET', '/api/admin/settings', async (ctx) => {
     requireAdmin(ctx);
@@ -106,8 +117,15 @@ export function adminRoutes(router: Router<Ctx>): void {
 
   router.add('PATCH', '/api/admin/settings', async (ctx) => {
     requireAdmin(ctx);
-    const open = optionalBool(await readJson(ctx.req), 'openRegistration');
-    if (open !== undefined) await putSetting(ctx.db, 'open_registration', open ? '1' : '0').run();
+    const body = await readJson(ctx.req);
+    const open = optionalBool(body, 'openRegistration');
+    const writes = LIMITS.filter((l) => body[l] !== undefined).map((l) => {
+      const value = body[l];
+      if (!isPositiveInt(value)) throw new HttpError(400, 'invalid_limit', msg('Escribe un número enteiro maior ca 0.'), l);
+      return putLimit(ctx.db, l, value);
+    });
+    if (open !== undefined) writes.push(putOpenRegistration(ctx.db, open));
+    if (writes.length > 0) await ctx.db.batch(writes);
     return { json: await settings(ctx) };
   });
 

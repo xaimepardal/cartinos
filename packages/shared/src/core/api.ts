@@ -28,17 +28,16 @@ export type EmailStartResponse = { challenge: string; expiresAt: string };
 export type EmailCheckResponse = { email: string; user: UserPublic | null };
 /**
  * POST /auth/email/verify. Con cuenta: `user` + cookie de sesión. Sin cuenta: `ticket` para /auth/register (30 min).
- * 401 invalid_code | code_expired (también tras 5 fallos) | link_expired; 403 registration_closed | account_disabled.
+ * 401 invalid_code | code_expired (también tras 5 fallos) | link_expired; 403 registration_closed | users_full | account_disabled.
  */
 export type EmailVerifyRequest = { challenge: string; code: string } | { token: string };
 export type EmailVerifyResponse = { user: UserPublic } | { ticket: string; email: string };
 
-/** POST /auth/register → 201 + cookie de sesión. `terms`: TERMS_VERSION aceptada (400 terms_required). 409 username_taken | email_taken; 401 ticket_expired; 403 registration_closed. */
+/** POST /auth/register → 201 + cookie de sesión. `terms`: TERMS_VERSION aceptada (400 terms_required). 409 username_taken | email_taken; 401 ticket_expired; 403 registration_closed | users_full. */
 export type RegisterRequest = { username: string; ticket: string; terms: string };
 export type RegisterResponse = { user: UserPublic };
 
-/** Regla 39: lo que puede ocupar cada usuario con foto, imágenes de producto y tickets. Al superarlo, 413 storage_full. */
-export const MAX_STORAGE_BYTES = 128 * 1024 * 1024;
+/** Regla 39: lo que ocupa un usuario con foto, imágenes de producto y tickets. 413 storage_full si no le cabe; app_storage_full si no cabe en la app. */
 export type StorageUsage = { usedBytes: number; limitBytes: number };
 
 /** GET /me/account */
@@ -171,11 +170,21 @@ export type AdminUserDetail = {
 /** GET /admin/users/:id/notifications?before= → NotificationListResponse */
 /** DELETE /admin/users/:id/sessions (todas menos la del propio admin) y /admin/users/:id/{sessions,passkeys,push,notifications}/:itemId → 204 */
 
-/** GET/PATCH /admin/settings. Con el registro cerrado, solo el admin crea cuentas. */
-export type AdminSettings = { openRegistration: boolean };
+/** Límites de la app (reglas 21 y 39): enteros positivos, ajustables por el admin. */
+export type AppLimits = { maxUsers: number; userStorageBytes: number; totalStorageBytes: number };
+/** Rigen mientras el admin no los cambie. El total deja margen con los 10 GB gratis de R2. */
+export const DEFAULT_LIMITS: AppLimits = { maxUsers: 64, userStorageBytes: 128 * 1024 ** 2, totalStorageBytes: 9 * 1024 ** 3 };
+
+/** Con el registro cerrado o al llegar a `maxUsers`, solo el admin crea cuentas. */
+export type AdminSettings = { openRegistration: boolean } & AppLimits;
+/** GET/PATCH /admin/settings (AdminSettingsUpdate; 400 invalid_limit). `usage`: cuentas no eliminadas y bytes de todos. */
+export type AdminSettingsResponse = AdminSettings & { usage: { users: number; storageBytes: number } };
 export type AdminSettingsUpdate = Partial<AdminSettings>;
-/** GET /settings/public (sin sesión). Con la BD vacía siempre está abierto: el primero que se registra es el admin. */
-export type PublicSettings = { openRegistration: boolean };
+/**
+ * GET /settings/public (sin sesión). `openRegistration`: si ahora se puede crear cuenta; `usersFull`: no, por el máximo de usuarios.
+ * Con la BD vacía siempre está abierto: el primero que se registra es el admin.
+ */
+export type PublicSettings = { openRegistration: boolean; usersFull: boolean };
 
 // ---- Copias de seguridad (admin) ----
 // Formato: JSON gzip { format: 'colegas-backup', version: 1, migration: '000N', createdAt, tables: { <tabla>: filas[] } },

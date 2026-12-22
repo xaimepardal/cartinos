@@ -73,7 +73,9 @@ async function showLogin(): Promise<void> {
   if (ticket) return showRegister(ticket);
   // Si falla, se muestra el formulario igualmente: el servidor decide.
   const settings = await api<PublicSettings>('GET', '/settings/public').catch(() => null);
-  $('#login-closed').hidden = settings?.openRegistration !== false;
+  const closed = $('#login-closed');
+  if (settings?.usersFull) closed.textContent = tr('Colegas chegou ao máximo de usuarios: de momento só poden entrar as contas que xa existen.');
+  closed.hidden = settings?.openRegistration !== false;
   $('#login').hidden = false;
 
   const email = initEmailCode<EmailVerifyResponse>({
@@ -135,7 +137,7 @@ function showRegister(ticket: string): void {
         setFieldError(input, err.status === 409 ? tr('Ese nome xa existe. Proba con outro.') : err.message);
         return input.focus();
       }
-      if (err instanceof HttpError && ['ticket_expired', 'email_taken', 'registration_closed'].includes(err.code)) {
+      if (err instanceof HttpError && ['ticket_expired', 'email_taken', 'registration_closed', 'users_full'].includes(err.code)) {
         takeTicket();
         $('#register').hidden = true;
         toast(err.message);
