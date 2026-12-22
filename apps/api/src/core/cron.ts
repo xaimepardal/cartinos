@@ -4,6 +4,7 @@ import { TIME_ZONE } from '@colegas/shared';
 import { sessionCutoff } from './auth.ts';
 import { stmt, type Db } from './d1.ts';
 import { CODE_RETENTION_MS } from './email-login.ts';
+import { limitAlerts } from './limits.ts';
 import type { ModuleEnv } from './module.ts';
 import { deliverPending, type DeliveryStats } from './push.ts';
 import type { FetchFn, Vapid } from './webpush.ts';
@@ -49,11 +50,12 @@ export async function runCron(env: ModuleEnv, vapid: Vapid | null, fetchFn: Fetc
   const now = env.now();
   const counts: Record<string, number> = {};
   const errors: unknown[] = [];
-  for (const m of env.modules.list) {
+  const jobs = [{ id: 'limits', cron: limitAlerts }, ...env.modules.list];
+  for (const { id, cron } of jobs) {
     try {
-      Object.assign(counts, await m.cron?.(env));
+      Object.assign(counts, await cron?.(env));
     } catch (err) {
-      console.error(`cron ${m.id}:`, err);
+      console.error(`cron ${id}:`, err);
       errors.push(err);
     }
   }

@@ -181,6 +181,8 @@ O único que non ve é o ficheiro da VPN.
 - **Espazo total** (9 GB, por debaixo dos 10 GB gratis de Cloudflare): ao encherse, ninguén pode subir ficheiros.
 - **Espazo por usuario** (128 MB).
 
+Os administradores reciben un aviso cando os usuarios ou o espazo total chegan ao 90 %.
+
 <img src="docs/gifs/limites.gif" width="300" alt="O admin sobe o máximo de usuarios e o espazo por usuario">
 
 ## Probala en local (sen conta de Cloudflare)

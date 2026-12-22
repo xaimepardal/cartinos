@@ -116,6 +116,35 @@ test('dos registros a la vez no pasan del máximo de usuarios', async () => {
   assert.deepEqual(codes.map((r) => r.status).sort(), [201, 403]);
 });
 
+test('al 90 % de un límite se avisa a los administradores, una vez por límite', async () => {
+  await admin.patch(`/api/admin/users/${ids.bob}`, { isAdmin: true });
+  const near = async (c: Client) => (await notices(c)).filter((n) => n.kind === 'limit_near').length;
+  const setUsers = (maxUsers: number) => admin.patch('/api/admin/settings', { maxUsers });
+  await setUsers(4);
+  await env.cron();
+  assert.equal(await near(admin), 0);
+  await setUsers(3);
+  await Promise.all([env.cron(), env.cron()]);
+  await env.cron();
+  assert.deepEqual([await near(admin), await near(bob), await near(ana)], [1, 1, 0]);
+
+  // Al bajar del 80 % se vuelve a avisar la próxima vez.
+  await setUsers(10);
+  await env.cron();
+  await setUsers(3);
+  await env.cron();
+  assert.equal(await near(admin), 2);
+
+  await ana.put('/api/me/avatar', fakeWebp(900));
+  await admin.patch('/api/admin/settings', { totalStorageBytes: 1000 });
+  await env.cron();
+  assert.equal(await near(admin), 3);
+  assert.equal((await notices(admin))[0]!.title, 'Colegas está quedando sen espazo');
+  await admin.patch('/api/admin/settings', { totalStorageBytes: 950 });
+  await env.cron();
+  assert.equal(await near(admin), 4);
+});
+
 test('límites: enteros positivos; uno mal no cambia ninguno', async () => {
   for (const bad of [0, -1, 1.5, '64', null, 1e300]) {
     const r = await admin.patch('/api/admin/settings', { openRegistration: false, userStorageBytes: 5, maxUsers: bad });

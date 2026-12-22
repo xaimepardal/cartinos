@@ -163,6 +163,7 @@ Un único cron cada 5 minutos (`*/5 * * * *`, en UTC) que decide qué hacer seg�
 
 | Paso | Cuándo | Qué |
 |---|---|---|
+| Límites | Siempre | Avisa a los administradores si los usuarios o el espacio total llegan al 90 % (regla 39). |
 | Cargos | Siempre | Genera los cargos pendientes de todos los productos. |
 | Avisos de día de pago | A partir de las 08:00 de Madrid | Avisa a cada participante con el cargo del mes sin pagar y lo marca como avisado. |
 | Avisos de pagos | Siempre | Agrupa la cola `payment_events` por destinatario y actor; si el último evento del grupo tiene ≥ 5 min, crea un aviso y borra los eventos (regla 16). |

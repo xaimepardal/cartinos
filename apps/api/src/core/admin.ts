@@ -9,10 +9,8 @@ import {
   type AdminBackupListResponse,
   type AdminCreateUserResponse,
   type AdminMessageResponse,
-  type AdminSettingsResponse,
   type AdminUser,
   type AdminUserListResponse,
-  type AppLimits,
   type BackupInfo,
   type PublicSettings,
 } from '@colegas/shared';
@@ -23,8 +21,8 @@ import { broadcastInsert } from './notify.ts';
 import { newHandle } from './crypto.ts';
 import { badRequest, HttpError, isUniqueViolation, notFound, readBody, readJson, type Reply, type Router } from './http.ts';
 import { sessionCookie, userConflict } from './auth.ts';
-import { LIMITS, limitSql, putLimit, putOpenRegistration, registration, SWITCH_SQL, USERS_SQL } from './settings.ts';
-import { totalStorageSql } from './storage.ts';
+import { readSettings } from './limits.ts';
+import { LIMITS, putLimit, putOpenRegistration, registration } from './settings.ts';
 import { inviteMail } from './mail.ts';
 import { statsColumns, statsSync } from './stats.ts';
 import type { Registry } from './module.ts';
@@ -89,13 +87,6 @@ function readEmail(body: Record<string, unknown>): string {
   return normalizeEmail(body.email as string);
 }
 
-async function settings(ctx: Ctx): Promise<AdminSettingsResponse> {
-  const { open, users, storage, ...limits } = (await first<AppLimits & { open: number; users: number; storage: number }>(ctx.db,
-    `SELECT ${SWITCH_SQL} AS open, ${USERS_SQL} AS users, ${totalStorageSql(ctx.modules)} AS storage,
-            ${LIMITS.map((l) => `${limitSql(l)} AS ${l}`).join(', ')}`))!;
-  return { openRegistration: open === 1, ...limits, usage: { users, storageBytes: storage } };
-}
-
 function backups(ctx: Ctx): Kv {
   if (!ctx.backups) throw backupsUnavailable();
   return ctx.backups;
@@ -112,7 +103,7 @@ export function adminRoutes(router: Router<Ctx>): void {
 
   router.add('GET', '/api/admin/settings', async (ctx) => {
     requireAdmin(ctx);
-    return { json: await settings(ctx) };
+    return { json: await readSettings(ctx) };
   });
 
   router.add('PATCH', '/api/admin/settings', async (ctx) => {
@@ -126,7 +117,7 @@ export function adminRoutes(router: Router<Ctx>): void {
     });
     if (open !== undefined) writes.push(putOpenRegistration(ctx.db, open));
     if (writes.length > 0) await ctx.db.batch(writes);
-    return { json: await settings(ctx) };
+    return { json: await readSettings(ctx) };
   });
 
   // ---- Usuarios ----

@@ -96,7 +96,7 @@ npm run admin -- enable <username>
 ## 5. Límites del plan gratuito
 
 - Workers: 100 000 peticiones/día y 10 ms de CPU por petición. Si se supera el cupo diario, la app responde error hasta medianoche UTC.
-- D1: 500 MB por base de datos y 50 consultas por invocación (un `batch` cuenta como una). La API usa como máximo ~8 por petición (incluido el envío push posterior) y el cron 7.
+- D1: 500 MB por base de datos y 50 consultas por invocación (un `batch` cuenta como una). La API usa como máximo ~8 por petición (incluido el envío push posterior) y el cron ~8, 12 como máximo si avisa de límites.
 - Subpeticiones: 50 `fetch` por invocación. El envío push usa como máximo 40 por invocación; lo que no cabe lo envía el cron siguiente (5 min).
 - Cron Triggers: 5 por cuenta en el plan gratuito; Colegas usa 1.
 - Imágenes: WebP de 256 px, máx. 100 KB. Las de producto en D1; los avatares en R2 (los antiguos de D1 los mueve el cron, 10 por ejecución).

@@ -19,6 +19,16 @@ export const texts = {
     'Colegas has reached its maximum number of users and isn’t taking new accounts for now. Try again later.',
   ],
   'Escribe un número enteiro maior ca 0.': ['Escribe un número entero mayor que 0.', 'Enter a whole number greater than 0.'],
+  'Colegas achégase ao máximo de usuarios': ['Colegas se acerca al máximo de usuarios', 'Colegas is close to its maximum number of users'],
+  'Hai {used} de {limit}. Podes cambiar o límite en Axustes.': [
+    'Hay {used} de {limit}. Puedes cambiar el límite en Ajustes.',
+    'There are {used} of {limit}. You can change the limit in Settings.',
+  ],
+  'Colegas está quedando sen espazo': ['Colegas se está quedando sin espacio', 'Colegas is running out of space'],
+  'Está ocupado o {percent} % do total. Podes cambiar o límite en Axustes.': [
+    'Está ocupado el {percent} % del total. Puedes cambiar el límite en Ajustes.',
+    '{percent}% of the total is in use. You can change the limit in Settings.',
+  ],
   'Xa non existe.': ['Ya no existe.', 'It no longer exists.'],
   'Usuario non atopado.': ['Usuario no encontrado.', 'User not found.'],
   'Agardábase true ou false.': ['Se esperaba true o false.', 'Expected true or false.'],

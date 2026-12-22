@@ -13,7 +13,7 @@ export const limitSql = (limit: keyof AppLimits): string =>
   `coalesce((SELECT CAST(value AS INTEGER) FROM settings WHERE key = '${LIMIT_KEYS[limit]}'), ${DEFAULT_LIMITS[limit]})`;
 
 /** Upsert de un ajuste. */
-const putSetting = (db: Db, key: string, value: string): Stmt =>
+export const putSetting = (db: Db, key: string, value: string): Stmt =>
   stmt(db, 'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', key, value);
 export const putLimit = (db: Db, limit: keyof AppLimits, value: number): Stmt => putSetting(db, LIMIT_KEYS[limit], String(value));
 export const putOpenRegistration = (db: Db, open: boolean): Stmt => putSetting(db, 'open_registration', open ? '1' : '0');
