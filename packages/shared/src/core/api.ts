@@ -148,6 +148,7 @@ export type AdminCreateUserResponse = { user: AdminUser; invited: boolean };
  * Cambiar el email de otra cuenta cierra sus sesiones y borra sus passkeys.
  */
 export type AdminUpdateUserRequest = { username?: string; email?: string | null; isAdmin?: boolean; disabled?: boolean; hidden?: boolean };
+/** POST /admin/users/:id/welcome → 204: (re)envía el email de bienvenida. 409 no_email o user_disabled. */
 /** DELETE /admin/users/:id/avatar → { user: AdminUser } */
 
 // Ficha de un usuario (regla 20). Productos, botes y calendarios se corrigen en sus propias rutas.

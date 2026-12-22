@@ -2258,6 +2258,20 @@ html[lang='en'] [data-lang]:not([data-lang='en']) {
   margin-top: 8px;
 }
 
+.admin-user {
+  display: flex;
+  align-items: center;
+}
+
+.admin-user > .list-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-user > .icon-button {
+  margin-inline-end: 8px;
+}
+
 .admin-user__chips {
   gap: 4px;
   margin: 2px 0;

@@ -12,6 +12,7 @@ import {
   type AdminUser,
   type AdminUserListResponse,
   type BackupInfo,
+  type Lang,
   type PublicSettings,
 } from '@colegas/shared';
 import { avatarKey, removeFiles } from './files.ts';
@@ -221,6 +222,17 @@ export function adminRoutes(router: Router<Ctx>): void {
     }
     if (results[0]!.meta.changes === 0) throw new HttpError(409, 'last_admin', msg('Debe quedar polo menos un administrador activo.'));
     return { json: { user: toAdminUser(ctx.modules, results.at(-1)!.results[0] as AdminUserRow) } };
+  });
+
+  router.add('POST', '/api/admin/users/:id/welcome', async (ctx, { id }) => {
+    requireAdmin(ctx);
+    const user = await first<{ username: string; email: string | null; disabled_at: string | null; lang: Lang | null }>(
+      ctx.db, 'SELECT username, email, disabled_at, coalesce(locale, locale_seen) AS lang FROM users WHERE id = ? AND deleted_at IS NULL', id!);
+    if (!user) throw userNotFound();
+    if (user.email === null) throw new HttpError(409, 'no_email', msg('Ese usuario non ten email.'));
+    if (user.disabled_at !== null) throw new HttpError(409, 'user_disabled', msg('Ese usuario está desactivado.'));
+    await ctx.sendMail(inviteMail(user.lang ?? ctx.lang, user.email, user.username, ctx.url.origin));
+    return { status: 204 };
   });
 
   router.add('DELETE', '/api/admin/users/:id/avatar', async (ctx, { id }) => {

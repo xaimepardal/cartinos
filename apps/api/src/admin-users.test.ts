@@ -106,6 +106,26 @@ test('sesiones, passkeys, dispositivos y avisos: se ven y se quitan solo los de 
   assert.deepEqual((await detail(ids.admin)).sessions.map((s) => s.current), [true]);
 });
 
+test('correo de bienvenida: al email actual y en el idioma del destinatario', async () => {
+  const path = `/api/admin/users/${ids.bob}/welcome`;
+  assert.equal((await ana.post(path)).status, 403);
+  assert.equal((await admin.post('/api/admin/users/999/welcome')).status, 404);
+
+  await bob.patch('/api/me', { locale: 'en' });
+  await admin.patch(`/api/admin/users/${ids.bob}`, { email: 'novo@example.com' });
+  assert.equal((await admin.post(path)).status, 204);
+  const mail = env.mails.at(-1)!;
+  assert.deepEqual(mail.to, ['novo@example.com']);
+  assert.match(mail.html, /<html lang="en"/);
+
+  const sent = env.mails.length;
+  await env.db.prepare('UPDATE users SET email = NULL WHERE id = ?').bind(ids.ana).run();
+  assert.equal((await admin.post(`/api/admin/users/${ids.ana}/welcome`)).json.error.code, 'no_email');
+  await admin.patch(`/api/admin/users/${ids.bob}`, { disabled: true });
+  assert.equal((await admin.post(path)).json.error.code, 'user_disabled');
+  assert.equal(env.mails.length, sent);
+});
+
 test('hidden se cambia desde la ficha', async () => {
   assert.equal((await admin.patch(`/api/admin/users/${ids.bob}`, { hidden: true })).json.user.hidden, true);
   assert.equal((await bob.get('/api/me')).json.hidden, true);

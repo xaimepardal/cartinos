@@ -30,6 +30,8 @@ export const texts = {
     '{percent}% of the total is in use. You can change the limit in Settings.',
   ],
   'Xa non existe.': ['Ya no existe.', 'It no longer exists.'],
+  'Ese usuario non ten email.': ['Ese usuario no tiene email.', 'That user has no email.'],
+  'Ese usuario está desactivado.': ['Ese usuario está desactivado.', 'That user is disabled.'],
   'Usuario non atopado.': ['Usuario no encontrado.', 'User not found.'],
   'Agardábase true ou false.': ['Se esperaba true o false.', 'Expected true or false.'],
   'Debe quedar polo menos un administrador activo.': ['Debe quedar al menos un administrador activo.', 'There must be at least one active admin.'],
