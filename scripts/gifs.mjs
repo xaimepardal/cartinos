@@ -363,7 +363,9 @@ await scene('avisos-perfil', 'ana', async (page) => {
   await click(page, '#appbar-avatar');
   await page.waitForTimeout(1200);
   await scroll(page, 450);
-  await scroll(page, -450);
+  await scroll(page, 2000);
+  await page.waitForTimeout(800);
+  await scroll(page, -2450);
   await click(page, '#theme-toggle');
   await page.waitForTimeout(1200);
 });

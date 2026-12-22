@@ -334,6 +334,7 @@ export const texts = {
     'Lo revisa un administrador y te avisaremos del resultado. No se le dice a nadie que has sido tú.',
     'An admin will review it and we’ll tell you the outcome. No one is told it was you.',
   ],
+  'Código aberto en GitHub': ['Código abierto en GitHub', 'Open source on GitHub'],
   'Condicións de uso': ['Condiciones de uso', 'Terms of use'],
   'Só bloquear': ['Solo bloquear', 'Just block'],
   'Denunciar': ['Denunciar', 'Report'],
