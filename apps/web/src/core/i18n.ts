@@ -348,6 +348,7 @@ export const texts = {
     'An admin will review it and we’ll tell you the outcome. No one is told it was you.',
   ],
   'Código aberto en GitHub': ['Código abierto en GitHub', 'Open source on GitHub'],
+  'Convídame a un café': ['Invítame a un café', 'Buy me a coffee'],
   'Condicións de uso': ['Condiciones de uso', 'Terms of use'],
   'Só bloquear': ['Solo bloquear', 'Just block'],
   'Denunciar': ['Denunciar', 'Report'],
