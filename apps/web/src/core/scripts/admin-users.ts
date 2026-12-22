@@ -14,12 +14,13 @@ import { adminApi } from '../lib/admin.ts';
 import { iconSvg } from '../lib/icons.ts';
 import type { ModuleAdmin } from '../lib/module.ts';
 import { $, debounce, h, handleError, HttpError, setFieldError, svg, userAvatar } from '../lib/ui.ts';
+import { tr } from '../i18n.ts';
 
 type Filter = { label: string; test: (u: AdminUser) => boolean };
-const ALL: Filter = { label: 'Todos', test: () => true };
+const ALL: Filter = { label: tr('Todos'), test: () => true };
 const FILTERS: Filter[] = [
-  { label: 'Administradores', test: (u) => u.isAdmin },
-  { label: 'Desactivados', test: (u) => u.disabled },
+  { label: tr('Administradores'), test: (u) => u.isAdmin },
+  { label: tr('Desactivados'), test: (u) => u.disabled },
 ];
 
 let myId = 0;
@@ -85,7 +86,7 @@ function userItem(u: AdminUser): HTMLLIElement {
     h(
       'span',
       { class: 'list-item__content' },
-      h('span', { class: 'list-item__headline' }, u.id === myId ? `${u.username} (ti)` : u.username),
+      h('span', { class: 'list-item__headline' }, u.id === myId ? tr('{user} (ti)', { user: u.username }) : u.username),
       h('span', { class: 'chips admin-user__chips' }, ...userChips(u)),
       ...modules.map((m) => m.userLine?.(u)),
       h('span', { class: 'list-item__supporting' }, lastSeen(u)),
@@ -138,14 +139,14 @@ createForm.addEventListener('submit', async (e) => {
     createForm.hidden = true;
     const { username, email } = res.user;
     $('#create-done-text').textContent = res.invited
-      ? `Enviámoslle unha invitación a ${email}.` : `Non se puido enviar a invitación. Dille a ${username} que entre con ${email}.`;
+      ? tr('Enviámoslle unha invitación a {email}.', { email: email! }) : tr('Non se puido enviar a invitación. Dille a {user} que entre con {email}.', { user: username, email: email! });
     $('#create-done').hidden = false;
     $('#create-close').focus();
     void loadUsers();
   } catch (err) {
     createSubmit.disabled = false;
     if (err instanceof HttpError && err.field === 'email') setFieldError(createEmail, err.message);
-    else if (err instanceof HttpError && err.status === 409) setFieldError(createInput, 'Ese nome xa existe.');
+    else if (err instanceof HttpError && err.status === 409) setFieldError(createInput, tr('Ese nome xa existe.'));
     else if (err instanceof HttpError && err.field === 'username') setFieldError(createInput, err.message);
     else handleError(err);
   }

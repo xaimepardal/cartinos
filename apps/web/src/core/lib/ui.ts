@@ -1,6 +1,10 @@
-import { formatDecimal, MAX_IMAGE_BYTES, monthLabel, monthName, monthNameOf, periodOf, type MeResponse, type Period, type UserPublic } from '@colegas/shared';
+import { MAX_IMAGE_BYTES, type MeResponse, type Text, type UserPublic } from '@colegas/shared';
 import { renderSVG } from 'uqr';
 import { api, HttpError } from './api.ts';
+import { applyLocale, lang } from './lang.ts';
+import { tr } from '../i18n.ts';
+
+export * from './format.ts';
 
 export function $<T extends Element = HTMLElement>(selector: string, root: ParentNode = document): T {
   const el = root.querySelector<T>(selector);
@@ -71,7 +75,7 @@ export function setAppBarUser(user: UserPublic): void {
   const link = document.getElementById('appbar-avatar');
   if (!link) return;
   link.replaceChildren(userAvatar(user, 'avatar--sm'));
-  link.setAttribute('aria-label', `Perfil de ${user.username}`);
+  link.setAttribute('aria-label', tr('Perfil de {user}', { user: user.username }));
   link.hidden = false;
   const bell = document.getElementById('appbar-notifications');
   if (bell) bell.hidden = false;
@@ -89,11 +93,12 @@ export function setUnreadCount(n: number): void {
   if (!bell || !badge) return;
   badge.textContent = n > 99 ? '99+' : String(n);
   badge.hidden = n <= 0;
-  bell.setAttribute('aria-label', n > 0 ? `Avisos: ${n} sen ler` : 'Avisos');
+  bell.setAttribute('aria-label', n > 0 ? tr('Avisos: {n} sen ler', { n }) : tr('Avisos'));
 }
 
-/** Pinta avatar, accesos y contador de la barra superior a partir de GET /me. */
+/** Pinta avatar, accesos y contador de la barra superior a partir de GET /me, y aplica el idioma elegido. */
 export function setAppBarMe(me: MeResponse): void {
+  applyLocale(me.locale);
   setAppBarUser(me.user);
   setUnreadCount(me.unreadNotifications);
 }
@@ -137,7 +142,7 @@ export function handleError(err: unknown): void {
     return;
   }
   console.error(err);
-  toast(err instanceof Error && err.message ? err.message : 'Non se puido conectar. Téntao de novo.');
+  toast(err instanceof Error && err.message ? err.message : tr('Non se puido conectar. Téntao de novo.'));
 }
 
 /** Muestra un <dialog> y resuelve true si se cerró con el botón value="confirm". */
@@ -150,7 +155,8 @@ export function confirmDialog(dialog: HTMLDialogElement): Promise<boolean> {
 }
 
 /** Marca un text field como inválido y muestra el mensaje en su texto de apoyo. */
-export function setFieldError(input: HTMLElement, message: string | null): void {
+export function setFieldError(input: HTMLElement, error: string | Text | null): void {
+  const message = typeof error === 'function' ? error(lang) : error;
   const support = input.closest('.text-field')?.querySelector<HTMLElement>('.text-field__supporting');
   if (support) {
     support.dataset['hint'] ??= support.textContent ?? '';
@@ -168,87 +174,6 @@ export function debounce<A extends unknown[]>(fn: (...args: A) => void, ms: numb
   };
 }
 
-// ---- Formato ----
-
-// Formato gl-ES a mano (meses, fechas, horas, tiempo relativo y números): el ICU de algunos navegadores (p. ej. Chrome
-// en Linux) no trae datos de gallego e Intl caería a en-US ("December 2026", "€12.50", "yesterday").
-export { monthLabel, monthName };
-
-/** "1 mes", "9 meses". */
-export const monthsText = (n: number): string => `${n} ${n === 1 ? 'mes' : 'meses'}`;
-
-/** Fecha del servidor: ISO o 'YYYY-MM-DD HH:MM:SS' de SQLite (UTC sin zona). */
-export function parseServerDate(s: string): Date {
-  const iso = s.includes('T') ? s : s.replace(' ', 'T');
-  return new Date(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}Z`);
-}
-
-const pad2 = (n: number) => String(n).padStart(2, '0');
-
-/** Partes numéricas de una fecha en una zona horaria (en-GB solo para leer números: siempre está en el ICU). */
-function dateParts(date: Date, timeZone?: string): { y: number; m: number; d: number; hh: number; mm: number } {
-  if (!timeZone) return { y: date.getFullYear(), m: date.getMonth() + 1, d: date.getDate(), hh: date.getHours(), mm: date.getMinutes() };
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
-  }).formatToParts(date);
-  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
-  return { y: get('year'), m: get('month'), d: get('day'), hh: get('hour') % 24, mm: get('minute') };
-}
-
-/** "14:05" (hora local o de `timeZone`). */
-export function formatTime(date: Date, timeZone?: string): string {
-  const { hh, mm } = dateParts(date, timeZone);
-  return `${pad2(hh)}:${pad2(mm)}`;
-}
-
-/** "10 de decembro de 2026, 14:05" (hora local o de `timeZone`). */
-export function formatDateTime(date: Date, timeZone?: string): string {
-  const { y, m, d } = dateParts(date, timeZone);
-  return `${d} de ${monthNameOf(m)} de ${y}, ${formatTime(date, timeZone)}`;
-}
-
-/** Fin de un bloqueo: "hoxe ás 14:30", "mañá ás 09:05", "o 13 de decembro ás 14:30" (hora local). */
-export function formatUntil(date: Date, now = new Date()): string {
-  const dayDiff = Math.round(
-    (new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
-      86_400_000,
-  );
-  const day = dayDiff === 0 ? 'hoxe' : dayDiff === 1 ? 'mañá' : `o ${date.getDate()} de ${monthNameOf(date.getMonth() + 1)}`;
-  return `${day} ás ${formatTime(date)}`;
-}
-
-/** Mes en curso (hora de Madrid, como el servidor). */
-export const currentPeriod = (): Period => periodOf(new Date());
-
-type RelUnit = { size: number; one: string; many: string; past?: string; next?: string; past2?: string; next2?: string };
-const REL_UNITS: RelUnit[] = [
-  { size: 31_536_000, one: 'ano', many: 'anos', past: 'o ano pasado', next: 'o próximo ano' },
-  { size: 2_592_000, one: 'mes', many: 'meses', past: 'o mes pasado', next: 'o próximo mes' },
-  { size: 604_800, one: 'semana', many: 'semanas', past: 'a semana pasada', next: 'a próxima semana' },
-  { size: 86_400, one: 'día', many: 'días', past: 'onte', next: 'mañá', past2: 'antonte', next2: 'pasadomañá' },
-  { size: 3_600, one: 'hora', many: 'horas' },
-  { size: 60, one: 'minuto', many: 'minutos' },
-];
-
-/** "hai 5 minutos", "onte", "hai 2 semanas"… */
-export function relativeTime(date: Date, now = Date.now()): string {
-  const secs = Math.round((date.getTime() - now) / 1000);
-  for (const u of REL_UNITS) {
-    if (Math.abs(secs) < u.size) continue;
-    const n = Math.trunc(secs / u.size);
-    const special = n === -1 ? u.past : n === 1 ? u.next : n === -2 ? u.past2 : n === 2 ? u.next2 : undefined;
-    if (special) return special;
-    const text = `${Math.abs(n)} ${Math.abs(n) === 1 ? u.one : u.many}`;
-    return n < 0 ? `hai ${text}` : `dentro de ${text}`;
-  }
-  return 'agora';
-}
-
-/** Céntimos o puntos básicos → texto editable ("12,5", "10"). */
-export function hundredthsToInput(n: number): string {
-  return formatDecimal(n / 100, 2, false);
-}
-
 // ---- QR ----
 
 export function renderQr(container: HTMLElement, text: string, label: string): void {
@@ -263,7 +188,7 @@ const IMAGE_SIZE = 256;
 
 function canvasToBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
   return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Non se puido procesar a imaxe.'))), 'image/webp', quality),
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(tr('Non se puido procesar a imaxe.')))), 'image/webp', quality),
   );
 }
 
@@ -273,12 +198,12 @@ export async function processImage(file: File): Promise<Blob> {
   try {
     bitmap = await createImageBitmap(file);
   } catch {
-    throw new Error('Non se puido ler a imaxe.');
+    throw new Error(tr('Non se puido ler a imaxe.'));
   }
   const side = Math.min(bitmap.width, bitmap.height);
   const canvas = h('canvas', { width: String(IMAGE_SIZE), height: String(IMAGE_SIZE) });
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Non se puido procesar a imaxe.');
+  if (!ctx) throw new Error(tr('Non se puido procesar a imaxe.'));
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, IMAGE_SIZE, IMAGE_SIZE);
   bitmap.close();
@@ -286,10 +211,10 @@ export async function processImage(file: File): Promise<Blob> {
   for (let quality = 0.85; quality >= 0.3; quality -= 0.15) {
     const blob = await canvasToBlob(canvas, quality);
     // Navegadores sin codificador WebP devuelven PNG: la API solo acepta WebP.
-    if (blob.type !== 'image/webp') throw new Error('O teu navegador non pode converter imaxes a WebP.');
+    if (blob.type !== 'image/webp') throw new Error(tr('O teu navegador non pode converter imaxes a WebP.'));
     if (blob.size <= MAX_IMAGE_BYTES) return blob;
   }
-  throw new Error('A imaxe é demasiado pesada.');
+  throw new Error(tr('A imaxe é demasiado pesada.'));
 }
 
 export { api, HttpError };

@@ -6,6 +6,7 @@ import { initTabs } from '../lib/tabs.ts';
 import { initBackups } from './admin-backups.ts';
 import { initReports } from './admin-reports.ts';
 import { initUsers } from './admin-users.ts';
+import { tr } from '../i18n.ts';
 
 const TABS = ['usuarios', 'denuncias', 'copias', 'axustes'] as const;
 type Tab = (typeof TABS)[number];
@@ -68,7 +69,7 @@ openReg.addEventListener('change', async () => {
   openReg.disabled = true;
   try {
     openReg.checked = (await adminApi<AdminSettings>('PATCH', '/settings', { openRegistration: want })).openRegistration;
-    toast(openReg.checked ? 'Rexistro aberto' : 'Rexistro pechado: só os administradores crean contas');
+    toast(openReg.checked ? tr('Rexistro aberto') : tr('Rexistro pechado: só os administradores crean contas'));
   } catch (err) {
     openReg.checked = !want;
     handleError(err);

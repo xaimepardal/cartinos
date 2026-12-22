@@ -1,4 +1,5 @@
 ---
+import LegalLang from '../core/components/LegalLang.astro';
 import App from '../layouts/App.astro';
 
 // Como /privacidade: apps/web/.env. Ao cambiar o texto, cambia TERMS_VERSION (packages/shared) para que todos o acepten.
@@ -7,9 +8,11 @@ const email = import.meta.env.PRIVACY_EMAIL;
 ---
 
 <App title="Condicións de uso" back="/" noAvatar>
-  <article class="prose">
+  <LegalLang />
+
+  <article class="prose" data-lang="gl">
     <h1 class="headline">Condicións de uso de Colegas</h1>
-    <p>Última actualización: 22 de decembro de 2026 · <a href="#es">En castellano</a></p>
+    <p>Última actualización: 22 de decembro de 2026</p>
 
     <h2>Quen ofrece Colegas</h2>
     <p>{controller ?? '(sen configurar)'}, España. Contacto: <a href={`mailto:${email}`}>{email ?? '(sen configurar)'}</a>, en galego ou castelán.</p>
@@ -62,9 +65,7 @@ const email = import.meta.env.PRIVACY_EMAIL;
     <p>Aplícase a lei española. Se es consumidor, podes acudir aos tribunais do teu domicilio.</p>
   </article>
 
-  <hr class="prose-divider" />
-
-  <article class="prose" id="es" lang="es">
+  <article class="prose" lang="es" data-lang="es">
     <h1 class="headline">Condiciones de uso de Colegas</h1>
     <p>Última actualización: 22 de diciembre de 2026</p>
 
@@ -110,12 +111,67 @@ const email = import.meta.env.PRIVACY_EMAIL;
     <p>Si cerramos el servicio, avisaremos en la app con 30 días de antelación, siempre que sea posible, para que guardes tus datos.</p>
 
     <h2>Tus datos</h2>
-    <p>Lo explicamos en la <a href="/privacidade#es">política de privacidad</a>.</p>
+    <p>Lo explicamos en la <a href="/privacidade">política de privacidad</a>.</p>
 
     <h2>Cambios</h2>
     <p>Si cambiamos estas condiciones, te pediremos en la app que las aceptes de nuevo. Si no quieres, puedes eliminar la cuenta.</p>
 
     <h2>Ley aplicable</h2>
     <p>Se aplica la ley española. Si eres consumidor, puedes acudir a los tribunales de tu domicilio.</p>
+  </article>
+
+  <article class="prose" lang="en" data-lang="en">
+    <h1 class="headline">Colegas terms of use</h1>
+    <p>Last updated: 22 December 2026</p>
+
+    <h2>Who offers Colegas</h2>
+    <p>{controller ?? '(not set)'}, Spain. Contact: <a href={`mailto:${email}`}>{email ?? '(not set)'}</a>, in Galician or Spanish.</p>
+
+    <h2>What it is</h2>
+    <p>A free app for splitting subscriptions and expenses and for meeting up. <strong>It only records who owes whom: it doesn’t move money</strong>, it isn’t a means of payment and it plays no part in the debts between you. What each person records is up to them: check it before you pay.</p>
+
+    <h2>Your account</h2>
+    <ul>
+      <li>You must be 14 or older.</li>
+      <li>Your account is personal. Look after access to your email and your passkeys, and tell us if you think someone else has got in.</li>
+      <li>You can delete it whenever you like in your profile or by following <a href="/eliminar-conta">these instructions</a>.</li>
+    </ul>
+
+    <h2>What you can’t do</h2>
+    <p>Don’t upload or write, in names, photos, receipts, expenses or suggestions:</p>
+    <ul>
+      <li>harassment, threats, hate or discrimination;</li>
+      <li>sexual content, explicit violence or anything that puts minors at risk;</li>
+      <li>other people’s personal data without their permission;</li>
+      <li>scams, impersonation or made-up debts;</li>
+      <li>content that is illegal or infringes other people’s rights.</li>
+    </ul>
+    <p>Don’t try to get into other people’s accounts or data, overload the service, or use the VPN that a subscription’s admin may set up for you for anything illegal.</p>
+
+    <h2>Your content</h2>
+    <p>It’s still yours. You only allow us to store it and show it to the people you share it with, so that the app works. You’re responsible for what you upload.</p>
+
+    <h2>Reporting and blocking</h2>
+    <ul>
+      <li>You can <strong>report</strong> a person or a piece of content with the flag next to it. If you don’t have an account, write to the contact email saying what it is and where it is.</li>
+      <li>A person who runs the app reviews every report, with no automated decisions, and we’ll tell you the outcome. The person reported isn’t told who did it.</li>
+      <li>You can <strong>block</strong> someone: neither of you will be able to search for or invite the other. What you already share stays the same until you leave it.</li>
+    </ul>
+
+    <h2>What we do if they aren’t followed</h2>
+    <p>Depending on how serious it is, we may remove the content, warn you or disable your account. We’ll tell you why, unless the law prevents it. If you disagree, write to the contact email and we’ll review it again; you can also go to court at any time.</p>
+
+    <h2>The service</h2>
+    <p>Colegas is offered as is, free of charge and with no guarantee that it will always be available or free of errors. Keep your own copy of anything you can’t afford to lose. To the extent the law allows, we aren’t liable for damage caused by service failures or for what other people do or record. This doesn’t limit your rights as a consumer or any liability the law doesn’t allow us to exclude.</p>
+    <p>If we close the service, we’ll tell you in the app 30 days in advance, whenever possible, so you can save your data.</p>
+
+    <h2>Your data</h2>
+    <p>We explain it in the <a href="/privacidade">privacy policy</a>.</p>
+
+    <h2>Changes</h2>
+    <p>If we change these terms, we’ll ask you to accept them again in the app. If you don’t want to, you can delete your account.</p>
+
+    <h2>Applicable law</h2>
+    <p>Spanish law applies. If you’re a consumer, you can go to the courts where you live.</p>
   </article>
 </App>

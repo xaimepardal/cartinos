@@ -1,6 +1,7 @@
 // Regla 32: quedadas. Tipos da API e lóxica pura de calendario (días 'YYYY-MM-DD', semana de luns a domingo).
 import type { UserPublic } from '../core/api.ts';
 import { addDays, fromUtc, weekdayIndex, type Day } from '../core/days.ts';
+import type { Lang } from '../core/i18n.ts';
 import type { PendingInvite } from '../core/invitations.ts';
 import type { Period } from '../core/period.ts';
 
@@ -14,7 +15,11 @@ export const MAX_MARK_DAYS = 62;
 /** Marcas e propostas: dende hoxe ata este número de días. */
 export const MAX_DAYS_AHEAD = 730;
 
-export const WEEKDAYS_GL = ['Luns', 'Martes', 'Mércores', 'Xoves', 'Venres', 'Sábado', 'Domingo'] as const;
+export const WEEKDAYS: Record<Lang, readonly string[]> = {
+  gl: ['Luns', 'Martes', 'Mércores', 'Xoves', 'Venres', 'Sábado', 'Domingo'],
+  es: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'],
+  en: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+};
 
 export type CalendarSummary = {
   id: number;

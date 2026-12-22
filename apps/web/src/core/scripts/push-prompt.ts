@@ -1,5 +1,6 @@
 import { enablePush, isIos, isStandalone, pushSupported, registration } from '../lib/push.ts';
 import { $, handleError, toast } from '../lib/ui.ts';
+import { tr } from '../i18n.ts';
 
 /** Tras «Agora non» no se vuelve a preguntar en este dispositivo hasta pasados estos días. */
 const SNOOZE_DAYS = 30;
@@ -44,12 +45,12 @@ export async function maybeAskPush(): Promise<void> {
       const result = await enablePush();
       if (result === 'enabled') {
         dialog.close('enabled');
-        toast('Avisos activados neste dispositivo');
+        toast(tr('Avisos activados neste dispositivo'));
         return;
       }
       dialog.close(result);
-      if (result === 'denied') toast('Bloqueaches os avisos. Podes activalos máis tarde no Perfil.');
-      else if (result === 'unconfigured') toast('Os avisos non están configurados no servidor.');
+      if (result === 'denied') toast(tr('Bloqueaches os avisos. Podes activalos máis tarde no Perfil.'));
+      else if (result === 'unconfigured') toast(tr('Os avisos non están configurados no servidor.'));
     } catch (err) {
       dialog.close('error');
       handleError(err);

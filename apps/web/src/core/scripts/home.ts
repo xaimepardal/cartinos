@@ -15,6 +15,7 @@ import {
 } from '../lib/passkey.ts';
 import { maybeAskPush } from './push-prompt.ts';
 import { $, api, handleError, HttpError, setAppBarMe, setFieldError, toast } from '../lib/ui.ts';
+import { tr } from '../i18n.ts';
 
 const loading = $('#loading');
 
@@ -77,7 +78,7 @@ async function showLogin(): Promise<void> {
 
   const email = initEmailCode<EmailVerifyResponse>({
     base: '/auth/email',
-    hint: 'Escríbeo aquí ou abre a ligazón do email.',
+    hint: tr('Escríbeo aquí ou abre a ligazón do email.'),
     onDone: (res) => {
       if ('ticket' in res) {
         $('#login').hidden = true;
@@ -131,7 +132,7 @@ function showRegister(ticket: string): void {
     } catch (err) {
       submit.disabled = false;
       if (err instanceof HttpError && err.field === 'username') {
-        setFieldError(input, err.status === 409 ? 'Ese nome xa existe. Proba con outro.' : err.message);
+        setFieldError(input, err.status === 409 ? tr('Ese nome xa existe. Proba con outro.') : err.message);
         return input.focus();
       }
       if (err instanceof HttpError && ['ticket_expired', 'email_taken', 'registration_closed'].includes(err.code)) {
@@ -159,7 +160,7 @@ function offerPasskey(me: MeResponse): Promise<void> {
       create.disabled = true;
       try {
         if (await createPasskey(me.user)) {
-          toast('Passkey creada');
+          toast(tr('Passkey creada'));
           return done();
         }
       } catch (err) {

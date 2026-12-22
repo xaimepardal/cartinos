@@ -1,7 +1,7 @@
-import { formatCents, formatPercent } from '@colegas/shared';
 import { type SummaryItem, type SummaryResponse } from '@colegas/shared/subs';
-import { $, api, h, handleError, loadMe, monthLabel, monthsText } from '../../core/lib/ui.ts';
+import { $, api, formatCents, formatPercent, h, handleError, loadMe, monthLabel, monthsText } from '../../core/lib/ui.ts';
 import { productThumb } from './products.ts';
+import { tr } from './i18n.ts';
 
 async function init(): Promise<void> {
   let data: SummaryResponse;
@@ -34,28 +34,28 @@ function item(it: SummaryItem): HTMLLIElement {
   const p = it.product;
   const owner = it.role === 'owner';
   const chips = [
-    owner ? h('span', { class: 'chip chip--plain chip--small chip--success' }, 'Propietario') : null,
-    p.archived ? h('span', { class: 'chip chip--plain chip--small' }, 'Arquivado') : null,
+    owner ? h('span', { class: 'chip chip--plain chip--small chip--success' }, tr('Propietario')) : null,
+    p.archived ? h('span', { class: 'chip chip--plain chip--small' }, tr('Arquivado')) : null,
   ];
 
   // Participante: lo que debe. Propietario: lo que le deben. Solo lo propio (regla 9).
   const pending = owner
     ? it.receivableCents > 0
-      ? h('span', null, 'Débenche ', h('span', { class: 'amount-owed' }, formatCents(it.receivableCents)))
+      ? h('span', null, tr('Débenche '), h('span', { class: 'amount-owed' }, formatCents(it.receivableCents)))
       : null
     : it.owedCents > 0
-      ? h('span', null, 'Debes ', h('span', { class: 'amount-owe' }, formatCents(it.owedCents)))
+      ? h('span', null, tr('Debes '), h('span', { class: 'amount-owe' }, formatCents(it.owedCents)))
       : null;
   // Regla 31: saldo a favor propio o, como propietario, el de mis participantes (lo que les debo).
   const credit = it.creditCents > 0
-    ? h('span', { class: 'list-item__supporting' }, owner ? 'Saldo a favor dos participantes: ' : 'A favor: ', h('strong', null, formatCents(it.creditCents)))
+    ? h('span', { class: 'list-item__supporting' }, owner ? tr('Saldo a favor dos participantes: ') : tr('A favor: '), h('strong', null, formatCents(it.creditCents)))
     : null;
 
   const spend = Math.max(0, Math.min(10_000, it.spendBasisPoints));
   const bar = h('span', { class: 'spend-bar', 'aria-hidden': 'true' }, h('span', { class: 'spend-bar__fill' }));
   (bar.firstElementChild as HTMLElement).style.setProperty('--spend', String(spend / 10_000));
 
-  const since = it.since ? `Dende ${monthLabel(it.since)} · ${monthsText(it.months)}` : monthsText(it.months);
+  const since = it.since ? `${tr('Dende {month}', { month: monthLabel(it.since) })} · ${monthsText(it.months)}` : monthsText(it.months);
 
   return h(
     'li',
@@ -71,7 +71,7 @@ function item(it: SummaryItem): HTMLLIElement {
         h(
           'span',
           { class: 'list-item__supporting' },
-          owner ? 'Custouche ' : 'Pagado ',
+          owner ? tr('Custouche ') : tr('Pagado '),
           h('strong', { class: 'summary-item__paid' }, formatCents(it.paidCents)),
           pending ? ' · ' : null,
           pending,
@@ -79,13 +79,13 @@ function item(it: SummaryItem): HTMLLIElement {
         h(
           'span',
           { class: 'list-item__supporting' },
-          `${owner ? 'A túa parte' : 'A túa parte do prezo'}: ${formatPercent(it.shareBasisPoints)}`,
+          `${owner ? tr('A túa parte') : tr('A túa parte do prezo')}: ${formatPercent(it.shareBasisPoints)}`,
         ),
         h(
           'span',
           { class: 'spend-row' },
           bar,
-          h('span', { class: 'spend-row__label' }, `${formatPercent(spend)} do teu gasto`),
+          h('span', { class: 'spend-row__label' }, tr('{spend} do teu gasto', { spend: formatPercent(spend) })),
         ),
         credit,
         h('span', { class: 'list-item__supporting' }, since),

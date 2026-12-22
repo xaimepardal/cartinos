@@ -1,6 +1,5 @@
-import { formatCents } from '@colegas/shared';
 import type { ProductListResponse } from '@colegas/shared/subs';
-import { $, api } from '../../core/lib/ui.ts';
+import { $, api, formatCents } from '../../core/lib/ui.ts';
 import { productCard } from './products.ts';
 
 /** Rellena <ProductList>. */

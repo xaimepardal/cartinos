@@ -37,8 +37,9 @@ const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Colegas" />
-    <!-- Bloqueante y externo (la CSP no permite inline): aplica el tema guardado antes de pintar. -->
+    <!-- Bloqueantes y externos (la CSP no permite inline): aplican el tema y el idioma antes de pintar. -->
     <script is:inline src="/theme.js"></script>
+    <script is:inline src="/lang.js"></script>
     <title>{title ? `${title} · Colegas` : 'Colegas'}</title>
   </head>
   <body>
@@ -109,6 +110,8 @@ const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }
       import '../core/scripts/sw-register.ts';
       import '../core/scripts/theme.ts';
       import '../core/scripts/nav.ts';
+      // Con sus diccionarios: traducen la navegación y las páginas.
+      import '../modules.ts';
     </script>
   </body>
 </html>

@@ -57,6 +57,20 @@ import { MODULES } from '../modules.ts';
       <p id="passkey-unsupported" class="body-medium" hidden>Este navegador non admite passkeys.</p>
     </section>
 
+    <section class="card stack" aria-labelledby="language-title">
+      <h2 id="language-title" class="section-title">Idioma</h2>
+      <div class="text-field">
+        <select id="locale" class="text-field__input text-field__select">
+          <option value="">Automático (o do dispositivo)</option>
+          <option value="gl" lang="gl">Galego</option>
+          <option value="es" lang="es">Español</option>
+          <option value="en" lang="en">English</option>
+        </select>
+        <label class="text-field__label" for="locale">Idioma da app</label>
+        <span class="text-field__supporting">Tamén o dos avisos e os emails.</span>
+      </div>
+    </section>
+
     <section class="card stack" aria-labelledby="privacy-title">
       <h2 id="privacy-title" class="section-title">Privacidade</h2>
       <label class="switch-row">

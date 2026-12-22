@@ -1,4 +1,4 @@
-import { addMonths, comparePeriods, formatCents, formatPercent, parseEuros, periodRange, type MeResponse, type Period } from '@colegas/shared';
+import { addMonths, capitalize, comparePeriods, listJoin, parseEuros, periodRange, type MeResponse, type Period } from '@colegas/shared';
 import {
   freeMonths,
   lastDuePeriod,
@@ -22,12 +22,15 @@ import {
 import { initPurgeDialog, purgeProduct, unarchiveProduct } from './archived.ts';
 import { iconSvg } from '../../core/lib/icons.ts';
 import { pendingInviteItem } from '../../core/lib/invitations.ts';
+import { lang } from '../../core/lib/lang.ts';
 import { flagButton, flagPerson, initReports } from '../../core/lib/moderation.ts';
 import {
   $,
   api,
   confirmDialog,
   currentPeriod,
+  formatCents,
+  formatPercent,
   h,
   handleError,
   HttpError,
@@ -46,6 +49,7 @@ import {
 import { productThumb } from './products.ts';
 import { renderMembers } from './product-members.ts';
 import { loadVpn } from './product-vpn.ts';
+import { tr } from './i18n.ts';
 
 const id = Number(new URLSearchParams(location.search).get('id'));
 let product: ProductDetail;
@@ -101,13 +105,13 @@ function renderHeader(): void {
   document.title = `${p.name} · Colegas`;
   $('#p-thumb').replaceChildren(productThumb(p, 'avatar--lg'));
   $('#p-name').textContent = p.name;
-  $('#p-price').textContent = `${formatCents(p.monthlyCostCents)} ao mes${p.archived ? ' · Arquivado' : ''}`;
-  $('#p-billing').textContent = `Págase o día ${p.billingDay}`;
+  $('#p-price').textContent = `${tr('{amount} ao mes', { amount: formatCents(p.monthlyCostCents) })}${p.archived ? ` · ${tr('Arquivado')}` : ''}`;
+  $('#p-billing').textContent = tr('Págase o día {billingDay}', { billingDay: p.billingDay });
   const mine = p.owner.id === me.user.id;
   $('#p-owner').textContent =
     mine && p.ownerPartCents !== null
-      ? `A túa parte: ${formatCents(p.ownerPartCents)}`
-      : `De ${p.owner.username}${p.ownerPartCents !== null ? ` · a súa parte: ${formatCents(p.ownerPartCents)}` : ''}`;
+      ? `${tr('A túa parte')}: ${formatCents(p.ownerPartCents)}`
+      : `${tr('De {user}', { user: p.owner.username })}${p.ownerPartCents !== null ? ` · ${tr('a súa parte: {part}', { part: formatCents(p.ownerPartCents) })}` : ''}`;
   $('#admin-view').hidden = !canManage() || mine;
   if (!mine && p.shares.some((s) => s.user.id === me.user.id)) {
     $('#p-report').replaceChildren(flagButton({ type: 'product', id: p.id, name: p.name, person: p.owner }));
@@ -121,15 +125,17 @@ function renderHeader(): void {
     $('#unarchive-btn').hidden = !p.archived;
     $('#purge-btn').hidden = !p.archived;
   }
-  $('#shares-title').textContent = canManage() ? 'Meses pendentes por persoa' : 'Os teus meses pendentes';
+  $('#shares-title').textContent = canManage() ? tr('Meses pendentes por persoa') : tr('Os teus meses pendentes');
 }
+
+const perMonth = (cents: number): string => tr('{amount}/mes', { amount: formatCents(cents) });
 
 function renderShares(): void {
   const container = $('#shares');
   container.replaceChildren(...product.shares.map(shareCard));
   $('#no-shares').hidden = product.shares.length + product.invited.length > 0 || !canManage();
   $('#invited-block').hidden = product.invited.length === 0;
-  $('#invited-list').replaceChildren(...product.invited.map((i) => pendingInviteItem(i, reload, `Pendente de aceptar · ${formatCents(i.monthlyCents)}/mes`)));
+  $('#invited-list').replaceChildren(...product.invited.map((i) => pendingInviteItem(i, reload, `${tr('Pendente de aceptar')} · ${perMonth(i.monthlyCents)}`)));
 }
 
 /** El propietario o un admin (reglas 19 y 36). La API ya debería marcar isOwner para admins; isAdmin es el respaldo. */
@@ -143,7 +149,7 @@ const isWaived = (c: Charge): boolean => c.amountCents === 0 && c.paidAt === nul
 
 function editAmountButton(s: ShareDetail, c: Charge): HTMLButtonElement {
   const label = monthLabel(c.period);
-  const btn = h('button', { class: 'icon-button', type: 'button', 'aria-label': `Editar o importe de ${label}`, title: 'Editar o importe' }, svg(iconSvg('edit')));
+  const btn = h('button', { class: 'icon-button', type: 'button', 'aria-label': tr('Editar o importe de {label}', { label }), title: tr('Editar o importe') }, svg(iconSvg('edit')));
   btn.addEventListener('click', () => void openEditCharge(s, c));
   return btn;
 }
@@ -162,7 +168,7 @@ const byCredit = (c: Charge): boolean => c.paidBy === null && c.fromCreditCents 
 
 function shareCard(s: ShareDetail): HTMLElement {
   const isMe = s.user.id === me.user.id;
-  const part = `${formatCents(s.monthlyCents)}/mes${s.kind === 'percent' ? ` (${formatPercent(s.value)})` : ''}`;
+  const part = `${perMonth(s.monthlyCents)}${s.kind === 'percent' ? ` (${formatPercent(s.value)})` : ''}`;
   const header = h(
     'li',
     { class: 'share-header' },
@@ -170,7 +176,7 @@ function shareCard(s: ShareDetail): HTMLElement {
     h(
       'span',
       { class: 'list-item__content' },
-      h('span', { class: 'list-item__headline' }, isMe ? `${s.user.username} (ti)` : s.user.username),
+      h('span', { class: 'list-item__headline' }, isMe ? tr('{user} (ti)', { user: s.user.username }) : s.user.username),
       h('span', { class: 'list-item__supporting' }, part),
     ),
   );
@@ -178,9 +184,9 @@ function shareCard(s: ShareDetail): HTMLElement {
 
   if (product.isAdmin && s.active && s.user.id !== me.user.id) header.append(flagPerson(s.user));
   if (s.unpaid.length === 0) {
-    header.append(h('span', { class: 'chip chip--plain chip--success' }, svg(iconSvg('check')), 'Ao día'));
+    header.append(h('span', { class: 'chip chip--plain chip--success' }, svg(iconSvg('check')), tr('Ao día')));
   } else {
-    const payAll = h('button', { class: 'btn btn--text', type: 'button' }, svg(iconSvg('doneAll')), 'Marcar todo');
+    const payAll = h('button', { class: 'btn btn--text', type: 'button' }, svg(iconSvg('doneAll')), tr('Marcar todo'));
     payAll.addEventListener('click', () => void payAllShare(s));
     header.append(h('span', { class: 'share-header__trailing' }, h('span', { class: 'amount-owe' }, formatCents(s.unpaidCents)), payAll));
     items.push(debtSince(s, isMe), ...unpaidRows(s));
@@ -189,18 +195,18 @@ function shareCard(s: ShareDetail): HTMLElement {
 
   const actions: HTMLButtonElement[] = [];
   if (canAdvance(s)) {
-    const adv = h('button', { class: 'btn btn--tonal', type: 'button' }, svg(iconSvg('savings')), 'Pagar por adiantado');
+    const adv = h('button', { class: 'btn btn--tonal', type: 'button' }, svg(iconSvg('savings')), tr('Pagar por adiantado'));
     adv.addEventListener('click', () => openAdvance(s));
     actions.push(adv);
   }
   if (canEditAmounts()) {
-    const add = h('button', { class: 'btn btn--text', type: 'button' }, svg(iconSvg('history')), 'Engadir meses anteriores');
+    const add = h('button', { class: 'btn btn--text', type: 'button' }, svg(iconSvg('history')), tr('Engadir meses anteriores'));
     add.addEventListener('click', () => void openAddCharges(s));
     actions.push(add);
   }
   if (actions.length > 0) items.push(h('li', { class: 'share-actions' }, ...actions));
   items.push(aheadSection(s), paidSection(s));
-  return h('ul', { class: 'list', 'aria-label': isMe ? 'Os teus meses' : `Meses de ${s.user.username}` }, ...items);
+  return h('ul', { class: 'list', 'aria-label': isMe ? tr('Os teus meses') : tr('Meses de {user}', { user: s.user.username }) }, ...items);
 }
 
 /** "No paga desde marzo 2026 · 9 meses · 36,00 €" (regla 28). */
@@ -212,7 +218,7 @@ function debtSince(s: ShareDetail, isMe: boolean): HTMLLIElement | null {
   return h(
     'li',
     { class: 'debt-since' },
-    `${isMe ? 'Non pagas' : 'Non paga'} dende ${monthLabel(since)} · ${monthsText(charges.length)} · `,
+    `${isMe ? tr('Non pagas dende {month}', { month: monthLabel(since) }) : tr('Non paga dende {month}', { month: monthLabel(since) })} · ${monthsText(charges.length)} · `,
     h('span', { class: 'amount-owe' }, formatCents(s.unpaidCents)),
   );
 }
@@ -232,19 +238,21 @@ function unpaidRows(s: ShareDetail): HTMLLIElement[] {
   return out;
 }
 
+const priceDiff = (cents: number): string => tr('Diferenza por cambio de prezo: +{amount}', { amount: formatCents(cents) });
+
 function chargeRow(s: ShareDetail, c: Charge): HTMLLIElement {
   const label = monthLabel(c.period);
-  const box = h('input', { type: 'checkbox', class: 'checkbox', 'aria-label': `Marcar ${label} como pagado` });
+  const box = h('input', { type: 'checkbox', class: 'checkbox', 'aria-label': tr('Marcar {label} como pagado', { label }) });
   box.addEventListener('change', () => void payCharge(s, c.id));
   const amount =
     c.amountCents === 0
-      ? h('span', { class: 'chip chip--plain chip--small' }, 'Condonado')
+      ? h('span', { class: 'chip chip--plain chip--small' }, tr('Condonado'))
       : h('span', { class: 'list-item__trailing' }, formatCents(due(c)));
   // Regla 31: mes adelantado cuyo precio subió (diferencia ya vencida) o cubierto en parte con saldo a favor.
   const manual = c.paidCents - c.fromCreditCents;
   const partial = c.paidCents === 0 ? null
-    : manual > 0 ? `Diferenza por cambio de prezo: +${formatCents(due(c))} (pagado ${formatCents(c.paidCents)} de ${formatCents(c.amountCents)})`
-    : `${formatCents(c.fromCreditCents)} cubertos co saldo a favor`;
+    : manual > 0 ? `${priceDiff(due(c))} (${tr('pagado {paid} de {total}', { paid: formatCents(c.paidCents), total: formatCents(c.amountCents) })})`
+    : tr('{amount} cubertos co saldo a favor', { amount: formatCents(c.fromCreditCents) });
   let edit: HTMLButtonElement | null = null;
   if (canEditAmounts()) edit = editAmountButton(s, c);
   return h(
@@ -273,9 +281,9 @@ function aheadInfo(s: ShareDetail): HTMLLIElement | null {
   return h(
     'li',
     { class: 'ahead-info' },
-    h('span', null, `Pagado ata ${monthLabel(last.period)} · ${monthsText(s.ahead.length)} · ${formatCents(s.aheadCents)}`),
+    h('span', null, `${tr('Pagado ata {month}', { month: monthLabel(last.period) })} · ${monthsText(s.ahead.length)} · ${formatCents(s.aheadCents)}`),
     s.adjustCents > 0
-      ? h('span', { class: 'ahead-info__adjust' }, `Diferenza por cambio de prezo: +${formatCents(s.adjustCents)}, pendente de axuste (conta como débeda ao chegar o seu día de pago)`)
+      ? h('span', { class: 'ahead-info__adjust' }, `${priceDiff(s.adjustCents)}, ${tr('pendente de axuste (conta como débeda ao chegar o seu día de pago)')}`)
       : null,
   );
 }
@@ -283,13 +291,13 @@ function aheadInfo(s: ShareDetail): HTMLLIElement | null {
 /** Saldo a favor o "a devolver" (regla 31); el propietario o el admin pueden marcarlo como devuelto. */
 function creditInfo(s: ShareDetail, isMe: boolean): HTMLLIElement | null {
   if (s.creditCents <= 0) return null;
-  const label = s.creditToRefund ? 'A devolver' : 'A favor';
+  const label = s.creditToRefund ? tr('A devolver') : tr('A favor');
   const help = s.creditToRefund
-    ? (isMe ? 'Pagaches por adiantado meses que xa non se cobrarán.' : 'Pagou por adiantado meses que xa non se cobrarán.')
-    : 'Cobre automaticamente o próximo pendente.';
+    ? (isMe ? tr('Pagaches por adiantado meses que xa non se cobrarán.') : tr('Pagou por adiantado meses que xa non se cobrarán.'))
+    : tr('Cobre automaticamente o próximo pendente.');
   let refund: HTMLButtonElement | null = null;
   if (canManage()) {
-    refund = h('button', { class: 'btn btn--text', type: 'button' }, svg(iconSvg('check')), 'Marcar como devolto');
+    refund = h('button', { class: 'btn btn--text', type: 'button' }, svg(iconSvg('check')), tr('Marcar como devolto'));
     refund.addEventListener('click', () => void refundShare(s));
   }
   return h(
@@ -307,11 +315,11 @@ function aheadSection(s: ShareDetail): HTMLLIElement | null {
   const rows = s.ahead.map((c) => {
     let unpay: HTMLButtonElement | null = null;
     if (c.canUnpay) {
-      unpay = h('button', { class: 'btn btn--text', type: 'button', 'aria-label': `Desmarcar ${monthLabel(c.period)}` }, svg(iconSvg('undo')), 'Desmarcar');
+      unpay = h('button', { class: 'btn btn--text', type: 'button', 'aria-label': tr('Desmarcar {month}', { month: monthLabel(c.period) }) }, svg(iconSvg('undo')), tr('Desmarcar'));
       unpay.addEventListener('click', () => void unpayAhead(s, c));
     }
     const diff = due(c);
-    const who = c.paidBy === null ? null : c.paidBy.id === me.user.id ? 'ti' : c.paidBy.username;
+    const who = c.paidBy === null ? null : c.paidBy.id === me.user.id ? tr('ti') : c.paidBy.username;
     return h(
       'li',
       { class: 'list-item paid-item' },
@@ -319,8 +327,8 @@ function aheadSection(s: ShareDetail): HTMLLIElement | null {
         'span',
         { class: 'list-item__content' },
         h('span', { class: 'list-item__headline' }, monthLabel(c.period)),
-        diff > 0 ? h('span', { class: 'list-item__supporting' }, `Diferenza por cambio de prezo: +${formatCents(diff)} (pendente de axuste)`) : null,
-        who ? h('span', { class: 'list-item__supporting' }, `Marcado por ${who}`) : null,
+        diff > 0 ? h('span', { class: 'list-item__supporting' }, `${priceDiff(diff)} (${tr('pendente de axuste')})`) : null,
+        who ? h('span', { class: 'list-item__supporting' }, tr('Marcado por {user}', { user: who })) : null,
       ),
       h('span', { class: 'list-item__trailing' }, formatCents(c.paidCents)),
       unpay,
@@ -330,8 +338,8 @@ function aheadSection(s: ShareDetail): HTMLLIElement | null {
   const details = h(
     'details',
     { class: 'paid-history', open: openPaid.has(key) },
-    h('summary', null, svg(iconSvg('chevronRight')), `Pagados por adiantado (${s.ahead.length})`),
-    h('ul', { class: 'paid-history__list', 'aria-label': `Pagados por adiantado de ${s.user.username}` }, ...rows),
+    h('summary', null, svg(iconSvg('chevronRight')), tr('Pagados por adiantado ({n})', { n: s.ahead.length })),
+    h('ul', { class: 'paid-history__list', 'aria-label': tr('Pagados por adiantado de {user}', { user: s.user.username }) }, ...rows),
   );
   details.addEventListener('toggle', () => (details.open ? openPaid.add(key) : openPaid.delete(key)));
   return h('li', null, details);
@@ -349,18 +357,18 @@ function paidSection(s: ShareDetail): HTMLLIElement | null {
           'span',
           { class: 'list-item__content' },
           h('span', { class: 'list-item__headline' }, monthLabel(c.period)),
-          h('span', { class: 'list-item__supporting' }, 'Non conta como débeda'),
+          h('span', { class: 'list-item__supporting' }, tr('Non conta como débeda')),
         ),
-        h('span', { class: 'chip chip--plain chip--small' }, 'Condonado'),
+        h('span', { class: 'chip chip--plain chip--small' }, tr('Condonado')),
         canEditAmounts() ? editAmountButton(s, c) : null,
       );
     }
-    const who = c.paidBy === null ? null : c.paidBy.id === me.user.id ? 'ti' : c.paidBy.username;
+    const who = c.paidBy === null ? null : c.paidBy.id === me.user.id ? tr('ti') : c.paidBy.username;
     const when = c.paidAt === null ? null : relativeTime(parseServerDate(c.paidAt));
-    const detail = [byCredit(c) ? 'Pagado co saldo a favor' : who && `Marcado por ${who}`, when].filter(Boolean).join(' · ');
+    const detail = [byCredit(c) ? tr('Pagado co saldo a favor') : who && tr('Marcado por {user}', { user: who }), when].filter(Boolean).join(' · ');
     let unpay: HTMLButtonElement | null = null;
     if (c.canUnpay) {
-      unpay = h('button', { class: 'btn btn--text', type: 'button', 'aria-label': `Desmarcar ${monthLabel(c.period)}` }, svg(iconSvg('undo')), 'Desmarcar');
+      unpay = h('button', { class: 'btn btn--text', type: 'button', 'aria-label': tr('Desmarcar {month}', { month: monthLabel(c.period) }) }, svg(iconSvg('undo')), tr('Desmarcar'));
       unpay.addEventListener('click', () => void unpayCharge(s, c));
     }
     return h(
@@ -376,12 +384,12 @@ function paidSection(s: ShareDetail): HTMLLIElement | null {
       unpay,
     );
   });
-  const label = s.paid.length >= PAID_SHOWN ? `Pagados (últimos ${PAID_SHOWN})` : `Pagados (${s.paid.length})`;
+  const label = s.paid.length >= PAID_SHOWN ? tr('Pagados (últimos {n})', { n: PAID_SHOWN }) : tr('Pagados ({n})', { n: s.paid.length });
   const details = h(
     'details',
     { class: 'paid-history', open: openPaid.has(s.id) },
     h('summary', null, svg(iconSvg('chevronRight')), label),
-    h('ul', { class: 'paid-history__list', 'aria-label': `Pagados de ${s.user.username}` }, ...rows),
+    h('ul', { class: 'paid-history__list', 'aria-label': tr('Pagados de {user}', { user: s.user.username }) }, ...rows),
   );
   details.addEventListener('toggle', () => (details.open ? openPaid.add(s.id) : openPaid.delete(s.id)));
   return h('li', null, details);
@@ -414,7 +422,7 @@ function payCharge(s: ShareDetail, chargeId: number): Promise<void> {
     s,
     () => (s.unpaid = s.unpaid.filter((c) => c.id !== chargeId)),
     () => api<ChargeResponse>('POST', `/charges/${chargeId}/pay`),
-    charge ? `${monthLabel(charge.period)} marcado como pagado` : 'Marcado como pagado',
+    charge ? tr('{month} marcado como pagado', { month: monthLabel(charge.period) }) : tr('Marcado como pagado'),
     ({ charge: paid }) => (s.paid = [paid, ...s.paid.filter((c) => c.id !== paid.id)].sort(byPeriodDesc).slice(0, PAID_SHOWN)),
   );
 }
@@ -428,7 +436,7 @@ function payAllShare(s: ShareDetail): Promise<void> {
       // La respuesta solo trae el nº de pagos: se relee el detalle para la lista de pagados.
       return api<ProductDetail>('GET', `/products/${id}`).catch(() => null);
     },
-    'Todo marcado como pagado',
+    tr('Todo marcado como pagado'),
     (fresh) => {
       if (fresh) product = fresh;
     },
@@ -438,14 +446,16 @@ function payAllShare(s: ShareDetail): Promise<void> {
 /** A quién avisará el servidor (deudor y propietario, salvo yo). */
 function unpayRecipients(s: ShareDetail): string {
   const names = [s.user, product.owner].filter((u) => u.id !== me.user.id).map((u) => u.username);
-  return names.length === 2 ? `${names[0]} e ${names[1]}` : (names[0] ?? '');
+  return listJoin(names, lang);
 }
 
 async function unpayCharge(s: ShareDetail, charge: Charge): Promise<void> {
   const who = unpayRecipients(s);
-  const month = monthLabel(charge.period);
-  $('#unpay-body').textContent = `${month.charAt(0).toUpperCase()}${month.slice(1)} (${formatCents(charge.paidCents - charge.fromCreditCents)}) volverá contar como pendente`
-    + (who ? ` e avisarase a ${who}.` : '.');
+  const month = capitalize(monthLabel(charge.period));
+  $('#unpay-body').textContent = [
+    tr('{month} ({amount}) volverá contar como pendente.', { month, amount: formatCents(charge.paidCents - charge.fromCreditCents) }),
+    who && tr('Avisarase a {user}.', { user: who }),
+  ].filter(Boolean).join(' ');
   if (!(await confirmDialog($<HTMLDialogElement>('#unpay-dialog')))) return;
   return optimistic(
     s,
@@ -455,7 +465,7 @@ async function unpayCharge(s: ShareDetail, charge: Charge): Promise<void> {
         .sort((a, b) => a.period.localeCompare(b.period));
     },
     () => api<ChargeResponse>('POST', `/charges/${charge.id}/unpay`),
-    `${monthLabel(charge.period)} volve estar pendente`,
+    tr('{month} volve estar pendente', { month: monthLabel(charge.period) }),
     ({ charge: c }) => {
       // Si entre medias otro lo volvió a marcar, el servidor lo devuelve pagado: se respeta.
       if (c.paidAt !== null) {
@@ -470,14 +480,16 @@ async function unpayCharge(s: ShareDetail, charge: Charge): Promise<void> {
 /** Regla 31: desmarcar un mes adelantado lo borra (y lo que cubrió el saldo vuelve a él). */
 async function unpayAhead(s: ShareDetail, charge: Charge): Promise<void> {
   const who = unpayRecipients(s);
-  const month = monthLabel(charge.period);
-  const back = charge.fromCreditCents > 0 ? ` ${formatCents(charge.fromCreditCents)} volven ao saldo a favor.` : '';
-  $('#unpay-body').textContent = `${month.charAt(0).toUpperCase()}${month.slice(1)} deixará de estar pagado por adiantado.${back}`
-    + (who ? ` Avisarase a ${who}.` : '');
+  const month = capitalize(monthLabel(charge.period));
+  $('#unpay-body').textContent = [
+    tr('{month} deixará de estar pagado por adiantado.', { month }),
+    charge.fromCreditCents > 0 && tr('{amount} volven ao saldo a favor.', { amount: formatCents(charge.fromCreditCents) }),
+    who && tr('Avisarase a {user}.', { user: who }),
+  ].filter(Boolean).join(' ');
   if (!(await confirmDialog($<HTMLDialogElement>('#unpay-dialog')))) return;
   try {
     await api<ChargeResponse>('POST', `/charges/${charge.id}/unpay`);
-    toast(`${month.charAt(0).toUpperCase()}${month.slice(1)} xa non está pagado`);
+    toast(tr('{month} xa non está pagado', { month }));
     await reload();
   } catch (err) {
     handleError(err);
@@ -485,13 +497,13 @@ async function unpayAhead(s: ShareDetail, charge: Charge): Promise<void> {
 }
 
 async function refundShare(s: ShareDetail): Promise<void> {
-  const who = s.user.id === me.user.id ? 'ti' : s.user.username;
-  $('#refund-body').textContent = `Confirmas que se lle devolveron ${formatCents(s.creditCents)} a ${who}? O seu saldo a favor neste produto quedará a 0`
-    + (s.user.id === me.user.id ? '.' : ' e avisaráselle.');
+  const who = s.user.id === me.user.id ? tr('ti') : s.user.username;
+  $('#refund-body').textContent = tr('Confirmas que se lle devolveron {amount} a {user}? O seu saldo a favor neste produto quedará a 0.', { amount: formatCents(s.creditCents), user: who })
+    + (s.user.id === me.user.id ? '' : ` ${tr('Avisaráselle.')}`);
   if (!(await confirmDialog($<HTMLDialogElement>('#refund-dialog')))) return;
   try {
     const r = await api<RefundResponse>('POST', `/shares/${s.id}/refund`);
-    toast(`Devolto: ${formatCents(r.refundedCents)}`);
+    toast(tr('Devolto: {amount}', { amount: formatCents(r.refundedCents) }));
     await reload();
   } catch (err) {
     handleError(err);
@@ -532,9 +544,9 @@ function renderPrices(): void {
   const rows = [...prices].reverse().map((p) => {
     const future = comparePeriods(p.from, now) > 0;
     const chip = future
-      ? h('span', { class: 'chip chip--plain chip--small chip--success' }, 'Programado')
+      ? h('span', { class: 'chip chip--plain chip--small chip--success' }, tr('Programado'))
       : p === current
-        ? h('span', { class: 'chip chip--plain chip--small' }, 'Vixente')
+        ? h('span', { class: 'chip chip--plain chip--small' }, tr('Vixente'))
         : null;
     return h(
       'li',
@@ -542,9 +554,9 @@ function renderPrices(): void {
       h(
         'span',
         { class: 'list-item__content' },
-        h('span', { class: 'list-item__title-row' }, h('span', { class: 'list-item__headline' }, `Dende ${monthLabel(p.from)}`), chip),
+        h('span', { class: 'list-item__title-row' }, h('span', { class: 'list-item__headline' }, tr('Dende {month}', { month: monthLabel(p.from) })), chip),
       ),
-      h('span', { class: 'price-item__amount' }, `${formatCents(p.monthlyCostCents)}/mes`),
+      h('span', { class: 'price-item__amount' }, perMonth(p.monthlyCostCents)),
     );
   });
   $('#prices').replaceChildren(...rows);
@@ -569,7 +581,7 @@ let addShare: ShareDetail | null = null;
   const months = Array.from({ length: 12 }, (_, i) => {
     const m = String(i + 1).padStart(2, '0');
     const name = monthName(`2000-${m}`);
-    return h('option', { value: m }, name.charAt(0).toUpperCase() + name.slice(1));
+    return h('option', { value: m }, capitalize(name));
   });
   fromMonth.replaceChildren(...months.map((o) => o.cloneNode(true)));
   toMonth.replaceChildren(...months);
@@ -594,12 +606,12 @@ function updateAddSummary(): { from: Period; to: Period; amountCents: number } |
   const from = readPeriod(fromMonth, fromYear);
   const to = readPeriod(toMonth, toYear);
   const amount = parseEuros(addAmount.value);
-  setFieldError(addAmount, addAmount.value && (amount === null || amount === 0) ? 'Importe non válido (p. ex. 4,99).' : null);
+  setFieldError(addAmount, addAmount.value && (amount === null || amount === 0) ? tr('Importe non válido (p. ex. 4,99).') : null);
   let error: string | null = null;
   const n = comparePeriods(to, from) + 1;
-  if (comparePeriods(to, currentPeriod()) > 0) error = 'Non se poden engadir meses futuros.';
-  else if (n < 1) error = '«Dende» ten que ser anterior ou igual a «Ata».';
-  else if (n > MAX_BACK_MONTHS) error = `Como moito ${MAX_BACK_MONTHS} meses dunha vez (escolliches ${n}).`;
+  if (comparePeriods(to, currentPeriod()) > 0) error = tr('Non se poden engadir meses futuros.');
+  else if (n < 1) error = tr('«Dende» ten que ser anterior ou igual a «Ata».');
+  else if (n > MAX_BACK_MONTHS) error = tr('Como moito {n} meses dunha vez (escolliches {n2}).', { n: MAX_BACK_MONTHS, n2: n });
   addSummary.classList.toggle('summary--error', error !== null);
   if (error) {
     addSummary.textContent = error;
@@ -612,7 +624,8 @@ function updateAddSummary(): { from: Period; to: Period; amountCents: number } |
   const created = n - existing;
   const total = amount ? formatCents(amount * created) : '–';
   addSummary.textContent =
-    `${created === 1 ? 'Crearase' : 'Crearanse'} ${monthsText(created)} (total ${total}).` + (existing ? ` ${existing === 1 ? 'Un xa ten cargo e omitirase' : `${existing} xa teñen cargo e omitiranse`}.` : '');
+    (created === 1 ? tr('Crearase 1 mes (total {total}).', { total }) : tr('Crearanse {n} meses (total {total}).', { n: created, total }))
+    + (existing ? ` ${existing === 1 ? tr('Un xa ten cargo e omitirase.') : tr('{n} xa teñen cargo e omitiranse.', { n: existing })}` : '');
   const ok = amount !== null && amount > 0 && created > 0;
   addOk.disabled = !ok;
   return ok ? { from, to, amountCents: amount } : null;
@@ -633,7 +646,9 @@ function openAddCharges(s: ShareDetail): void {
   setPeriod(fromMonth, fromYear, to);
   addAmount.value = hundredthsToInput(s.monthlyCents);
   $('#add-charges-intro').textContent =
-    `Dá de alta meses sen pagar de ${s.user.id === me.user.id ? 'ti' : s.user.username}: anteriores á alta no produto ou que falten. Nunca meses futuros; os que xa existan omítense.`;
+    tr('Dá de alta meses sen pagar de {user}: anteriores á alta no produto ou que falten. Nunca meses futuros; os que xa existan omítense.', {
+      user: s.user.id === me.user.id ? tr('ti') : s.user.username,
+    });
   updateAddSummary();
   addDialog.showModal();
   fromMonth.focus();
@@ -651,15 +666,15 @@ addForm.addEventListener('submit', async (e) => {
     const created = res.created.length;
     const skipped = res.skipped.length;
     toast(
-      (created ? `${created === 1 ? 'Creado 1 mes' : `Creados ${created} meses`}` : 'Non se creou ningún mes') +
-        (skipped ? ` · ${skipped === 1 ? 'omitido 1 que xa existía' : `omitidos ${skipped} que xa existían`}` : ''),
+      (created === 0 ? tr('Non se creou ningún mes') : created === 1 ? tr('Creado 1 mes') : tr('Creados {n} meses', { n: created })) +
+        (skipped ? ` · ${skipped === 1 ? tr('omitido 1 que xa existía') : tr('omitidos {n} que xa existían', { n: skipped })}` : ''),
     );
     await reload();
   } catch (err) {
     addOk.disabled = false;
     if (err instanceof HttpError && err.code === 'archived') {
       addDialog.close();
-      toast('O produto está arquivado: non se poden engadir meses');
+      toast(tr('O produto está arquivado: non se poden engadir meses'));
       await reload();
     } else if (err instanceof HttpError && err.code === 'invalid_period') {
       addSummary.textContent = err.message;
@@ -678,19 +693,23 @@ let editTarget: { s: ShareDetail; c: Charge } | null = null;
 const editValue = (): number | null => parseEuros(editAmount.value);
 editAmount.addEventListener('input', () => {
   const v = editValue();
-  setFieldError(editAmount, editAmount.value && v === null ? 'Importe non válido (p. ex. 4,99 ou 0).' : null);
+  setFieldError(editAmount, editAmount.value && v === null ? tr('Importe non válido (p. ex. 4,99 ou 0).') : null);
   editOk.disabled = v === null;
-  editOk.textContent = v === 0 ? 'Condonar' : 'Gardar';
+  editOk.textContent = v === 0 ? tr('Condonar') : tr('Gardar');
 });
 $('#edit-charge-cancel').addEventListener('click', () => editDialog.close());
 
 function openEditCharge(s: ShareDetail, c: Charge): void {
   editTarget = { s, c };
-  $('#edit-charge-intro').textContent = `${monthLabel(c.period).replace(/^./, (x) => x.toUpperCase())} · ${s.user.id === me.user.id ? 'o teu cargo' : `cargo de ${s.user.username}`}. ${isWaived(c) ? 'Está condonado: cun importe maior que 0 volve quedar pendente' : 'Só cambia este mes'}. Avisaráselle.`;
+  $('#edit-charge-intro').textContent = [
+    `${capitalize(monthLabel(c.period))} · ${s.user.id === me.user.id ? tr('o teu cargo') : tr('cargo de {user}', { user: s.user.username })}.`,
+    isWaived(c) ? tr('Está condonado: cun importe maior que 0 volve quedar pendente.') : tr('Só cambia este mes.'),
+    s.user.id === me.user.id ? '' : tr('Avisaráselle.'),
+  ].filter(Boolean).join(' ');
   editAmount.value = hundredthsToInput(c.amountCents);
   setFieldError(editAmount, null);
   editOk.disabled = false;
-  editOk.textContent = c.amountCents === 0 ? 'Condonar' : 'Gardar';
+  editOk.textContent = c.amountCents === 0 ? tr('Condonar') : tr('Gardar');
   editDialog.showModal();
   editAmount.select();
 }
@@ -704,17 +723,17 @@ $('#edit-charge-form').addEventListener('submit', async (e) => {
   try {
     await api<ChargeResponse>('PATCH', `/charges/${c.id}`, { amountCents: v } satisfies UpdateChargeRequest);
     editDialog.close();
-    toast(v === 0 ? `${monthLabel(c.period)} condonado` : `${monthLabel(c.period)}: agora ${formatCents(v)}`);
+    toast(v === 0 ? tr('{month} condonado', { month: monthLabel(c.period) }) : tr('{month}: agora {amount}', { month: monthLabel(c.period), amount: formatCents(v) }));
     await reload();
   } catch (err) {
     editOk.disabled = false;
     if (err instanceof HttpError && err.code === 'archived') {
       editDialog.close();
-      toast('O produto está arquivado: non se poden cambiar importes');
+      toast(tr('O produto está arquivado: non se poden cambiar importes'));
       await reload();
     } else if (err instanceof HttpError && err.code === 'already_paid') {
       editDialog.close();
-      toast('Ese mes xa está marcado como pagado: desmárcao antes de cambiar o importe');
+      toast(tr('Ese mes xa está marcado como pagado: desmárcao antes de cambiar o importe'));
       await reload();
     } else if (err instanceof HttpError && err.status === 400) setFieldError(editAmount, err.message);
     else handleError(err);
@@ -751,7 +770,7 @@ function advanceState(s: ShareDetail) {
 function advanceRequest(): AdvanceRequest | null {
   if (radioValue('advance-mode') === 'amount') {
     const cents = parseEuros(advAmount.value);
-    setFieldError(advAmount, advAmount.value && (cents === null || cents === 0) ? 'Importe non válido (p. ex. 25 ou 12,50).' : null);
+    setFieldError(advAmount, advAmount.value && (cents === null || cents === 0) ? tr('Importe non válido (p. ex. 25 ou 12,50).') : null);
     return cents ? { amountCents: cents } : null;
   }
   const n = radioValue('advance-n');
@@ -764,12 +783,12 @@ const until = (plan: AdvancePlan) => monthLabel(plan.months.at(-1)!.period);
 /** "Cubre: débeda de 2 meses + 3 meses ata marzo de 2027 · A favor: 1,50 €". */
 function previewText(plan: AdvancePlan, debts: number): string {
   const parts: string[] = [];
-  if (plan.debtIds.length > 0) parts.push(`débeda de ${monthsText(plan.debtIds.length)} (${formatCents(plan.debtCents)})`);
-  if (plan.months.length > 0) parts.push(`${monthsText(plan.months.length)} ata ${until(plan)} (${formatCents(plan.monthsCents)})`);
-  let text = parts.length > 0 ? `Cubre: ${parts.join(' + ')}` : '';
+  if (plan.debtIds.length > 0) parts.push(`${tr('débeda de {months}', { months: monthsText(plan.debtIds.length) })} (${formatCents(plan.debtCents)})`);
+  if (plan.months.length > 0) parts.push(`${tr('{months} ata {month}', { months: monthsText(plan.months.length), month: until(plan) })} (${formatCents(plan.monthsCents)})`);
+  let text = parts.length > 0 ? tr('Cubre: {what}', { what: parts.join(' + ') }) : '';
   if (plan.creditCents > 0) {
-    const rest = plan.debtIds.length < debts ? ' (cobre parte da débeda que queda)' : '';
-    text += `${text ? ' · ' : ''}A favor: ${formatCents(plan.creditCents)}${rest}`;
+    const rest = plan.debtIds.length < debts ? ` (${tr('cobre parte da débeda que queda')})` : '';
+    text += `${text ? ' · ' : ''}${tr('A favor')}: ${formatCents(plan.creditCents)}${rest}`;
   }
   return `${text}.`;
 }
@@ -786,16 +805,16 @@ function updateAdvance(): AdvanceRequest | null {
   const plan = req && planAdvance(state, req);
   advPreview.classList.toggle('summary--error', false);
   if (!req) {
-    advPreview.textContent = amountMode ? 'Escribe o importe que se pagou.' : '';
+    advPreview.textContent = amountMode ? tr('Escribe o importe que se pagou.') : '';
   } else if (!plan) {
-    advPreview.textContent = `Xa están pagados todos os meses ata ${monthLabel(addMonths(state.current, MAX_ADVANCE_MONTHS))}.`;
+    advPreview.textContent = tr('Xa están pagados todos os meses ata {month}.', { month: monthLabel(addMonths(state.current, MAX_ADVANCE_MONTHS)) });
     advPreview.classList.add('summary--error');
   } else {
     advPreview.textContent = previewText(plan, state.debts.length);
   }
   const total = req && 'amountCents' in req ? req.amountCents : plan?.monthsCents ?? 0;
   advOk.disabled = !plan;
-  advOk.textContent = plan ? `Rexistrar ${formatCents(total)}` : 'Rexistrar';
+  advOk.textContent = plan ? tr('Rexistrar {amount}', { amount: formatCents(total) }) : tr('Rexistrar');
   return plan ? req : null;
 }
 
@@ -810,14 +829,19 @@ function openAdvance(s: ShareDetail): void {
   const free = freeMonths(state);
   advTo.replaceChildren(...free.map((p) => {
     const label = monthLabel(p);
-    return h('option', { value: p }, label.charAt(0).toUpperCase() + label.slice(1));
+    return h('option', { value: p }, capitalize(label));
   }));
   advTo.selectedIndex = Math.min(free.length - 1, 2);
   advAmount.value = '';
   setFieldError(advAmount, null);
-  const whose = s.user.id === me.user.id ? 'teu' : `de ${s.user.username}`;
-  $('#advance-intro').textContent = `Rexistra un pagamento ${whose} de meses seguintes (como moito ${MAX_ADVANCE_MONTHS} despois do mes en curso) ou dun importe. ` +
-    `A parte mensual é ${formatCents(s.monthlyCents)}${s.unpaidCents > 0 ? `; débense ${formatCents(s.unpaidCents)}` : ''}.`;
+  const n = MAX_ADVANCE_MONTHS;
+  $('#advance-intro').textContent = [
+    s.user.id === me.user.id
+      ? tr('Rexistra un pagamento teu de meses seguintes (como moito {n} despois do mes en curso) ou dun importe.', { n })
+      : tr('Rexistra un pagamento de {user} de meses seguintes (como moito {n} despois do mes en curso) ou dun importe.', { user: s.user.username, n }),
+    tr('A parte mensual é {amount}.', { amount: formatCents(s.monthlyCents) }),
+    s.unpaidCents > 0 && tr('Débense {amount}.', { amount: formatCents(s.unpaidCents) }),
+  ].filter(Boolean).join(' ');
   updateAdvance();
   advDialog.showModal();
   advForm.querySelector<HTMLInputElement>('input[name="advance-mode"]:checked')?.focus();
@@ -833,11 +857,11 @@ advForm.addEventListener('submit', async (e) => {
     const r = await api<AdvanceResponse>('POST', `/shares/${s.id}/advance`, req satisfies AdvanceRequest);
     advDialog.close();
     const parts = [
-      r.debtPeriods.length > 0 ? `débeda de ${monthsText(r.debtPeriods.length)}` : '',
-      r.months.length > 0 ? `pagado ata ${monthLabel(r.months.at(-1)!)}` : '',
-      r.creditCents > 0 ? `a favor ${formatCents(r.creditCents)}` : '',
+      r.debtPeriods.length > 0 ? tr('débeda de {months}', { months: monthsText(r.debtPeriods.length) }) : '',
+      r.months.length > 0 ? tr('pagado ata {month}', { month: monthLabel(r.months.at(-1)!) }) : '',
+      r.creditCents > 0 ? `${tr('a favor')} ${formatCents(r.creditCents)}` : '',
     ].filter(Boolean);
-    toast(`Rexistrado: ${parts.join(' · ')}`);
+    toast(`${tr('Rexistrado')}: ${parts.join(' · ')}`);
     await reload();
   } catch (err) {
     advOk.disabled = false;

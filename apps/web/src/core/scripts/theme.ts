@@ -1,3 +1,4 @@
+import { tr } from '../i18n.ts';
 // Botón de la top app bar: alterna claro/oscuro y guarda la elección (ver public/theme.js).
 const KEY = 'colegas-theme';
 const COLORS = { light: '#f6faf7', dark: '#111613' } as const;
@@ -16,7 +17,7 @@ function render(): void {
   if (!button) return;
   const mode = current();
   button.dataset.mode = mode;
-  button.setAttribute('aria-label', mode === 'dark' ? 'Cambiar ao tema claro' : 'Cambiar ao tema escuro');
+  button.setAttribute('aria-label', mode === 'dark' ? tr('Cambiar ao tema claro') : tr('Cambiar ao tema escuro'));
 }
 
 function apply(mode: Mode): void {

@@ -14,8 +14,10 @@ import {
 } from '@colegas/shared/subs';
 import { ask, formatBytes, formatDateTime } from '../../core/lib/admin.ts';
 import { iconSvg } from '../../core/lib/icons.ts';
+import { lang } from '../../core/lib/lang.ts';
 import { $, api, h, handleError, HttpError, parseServerDate, svg, toast, userAvatar } from '../../core/lib/ui.ts';
 import { loadVpn as loadMyVpn } from './product-vpn.ts';
+import { tr } from './i18n.ts';
 
 const dialog = $<HTMLDialogElement>('#mv-dialog');
 let productId = 0;
@@ -31,12 +33,12 @@ export function renderMembers(p: ProductDetail, meId: number, canManage: boolean
   const row = (user: UserPublic, isAdmin: boolean, isOwner: boolean) => {
     const buttons: HTMLElement[] = [];
     if (p.isAdmin && !p.archived) {
-      const vpn = h('button', { class: 'btn btn--text', type: 'button', 'aria-label': `VPN de ${user.username}` }, svg(iconSvg('vpnKey')), 'VPN');
+      const vpn = h('button', { class: 'btn btn--text', type: 'button', 'aria-label': tr('VPN de {user}', { user: user.username }) }, svg(iconSvg('vpnKey')), 'VPN');
       vpn.addEventListener('click', () => openVpn(user));
       buttons.push(vpn);
     }
     if (!isOwner) {
-      const toggle = h('button', { class: 'btn btn--text', type: 'button' }, isAdmin ? 'Quitar admin' : 'Facer admin');
+      const toggle = h('button', { class: 'btn btn--text', type: 'button' }, isAdmin ? tr('Quitar admin') : tr('Facer admin'));
       toggle.addEventListener('click', async () => {
         toggle.disabled = true;
         try {
@@ -55,8 +57,8 @@ export function renderMembers(p: ProductDetail, meId: number, canManage: boolean
       h(
         'span',
         { class: 'list-item__content' },
-        h('span', { class: 'list-item__headline' }, user.id === meId ? `${user.username} (ti)` : user.username),
-        isOwner || isAdmin ? h('span', { class: 'list-item__supporting' }, isOwner ? 'Creador · administrador' : 'Administrador') : null,
+        h('span', { class: 'list-item__headline' }, user.id === meId ? tr('{user} (ti)', { user: user.username }) : user.username),
+        isOwner || isAdmin ? h('span', { class: 'list-item__supporting' }, isOwner ? tr('Creador · administrador') : tr('Administrador')) : null,
       ),
       h('span', { class: 'member-item__actions' }, ...buttons),
     );
@@ -66,7 +68,7 @@ export function renderMembers(p: ProductDetail, meId: number, canManage: boolean
 
 function openVpn(u: UserPublic): void {
   current = u;
-  $('#mv-title').textContent = u.id === myId ? 'A túa VPN' : `VPN de ${u.username}`;
+  $('#mv-title').textContent = u.id === myId ? tr('A túa VPN') : tr('VPN de {user}', { user: u.username });
   void loadVpn(u);
   dialog.showModal();
 }
@@ -98,9 +100,9 @@ let savedExtras = '';
 const chars = (s: string) => Array.from(s).length;
 
 function renderConf(vpn: VpnInfo | null): void {
-  $('#mv-name').textContent = vpn ? vpn.fileName : 'Sen VPN';
-  $('#mv-date').textContent = vpn ? `Actualizada o ${formatDateTime(parseServerDate(vpn.updatedAt))} · ${formatBytes(vpn.sizeBytes)}` : '';
-  vpnUpload.querySelector('span')!.textContent = vpn ? 'Substituír' : 'Subir .conf';
+  $('#mv-name').textContent = vpn ? vpn.fileName : tr('Sen VPN');
+  $('#mv-date').textContent = vpn ? tr('Actualizada o {date} · {size}', { date: formatDateTime(parseServerDate(vpn.updatedAt)), size: formatBytes(vpn.sizeBytes) }) : '';
+  vpnUpload.querySelector('span')!.textContent = vpn ? tr('Substituír') : tr('Subir .conf');
   vpnUpload.disabled = false;
   vpnDelete.hidden = vpn === null;
 }
@@ -124,15 +126,15 @@ function linkRow(l: VpnLink = { label: '', url: '' }): HTMLDivElement {
     input.addEventListener('input', updateExtras);
     return h('div', { class: 'text-field text-field--dense' }, input, h('label', { class: 'text-field__label', for: id }, label));
   };
-  const remove = h('button', { class: 'icon-button', type: 'button', 'aria-label': 'Quitar a ligazón' }, svg(iconSvg('close')));
+  const remove = h('button', { class: 'icon-button', type: 'button', 'aria-label': tr('Quitar a ligazón') }, svg(iconSvg('close')));
   const row = h(
     'div',
     { class: 'vpn-link-row' },
     h(
       'div',
       { class: 'vpn-link-row__fields' },
-      field(`vpn-link-label-${n}`, 'Texto', l.label, { 'data-link': 'label' }),
-      field(`vpn-link-url-${n}`, 'Enderezo (https://…)', l.url, { 'data-link': 'url', type: 'url', inputmode: 'url', autocapitalize: 'none' }),
+      field(`vpn-link-label-${n}`, tr('Texto'), l.label, { 'data-link': 'label' }),
+      field(`vpn-link-url-${n}`, tr('Enderezo (https://…)'), l.url, { 'data-link': 'url', type: 'url', inputmode: 'url', autocapitalize: 'none' }),
     ),
     remove,
   );
@@ -159,7 +161,7 @@ function updateExtras(): void {
   const checked = validateVpnExtras(readExtras());
   const unchanged = JSON.stringify(readExtras()) === savedExtras;
   extrasSave.disabled = unchanged || !checked.ok;
-  extrasError.textContent = !checked.ok && !unchanged ? checked.error.message : '';
+  extrasError.textContent = !checked.ok && !unchanged ? checked.error.message(lang) : '';
 }
 
 notesInput.addEventListener('input', updateExtras);
@@ -177,7 +179,7 @@ extrasForm.addEventListener('submit', async (e) => {
   const body: AdminVpnExtrasRequest = readExtras();
   const checked = validateVpnExtras(body);
   if (!checked.ok) {
-    extrasError.textContent = checked.error.message;
+    extrasError.textContent = checked.error.message(lang);
     return;
   }
   extrasSave.disabled = true;
@@ -187,7 +189,7 @@ extrasForm.addEventListener('submit', async (e) => {
     if (mine !== vpnSeq) return;
     renderVpn(res);
     onChange(u);
-    toast(`Notas e ligazóns gardadas para ${u.username}`);
+    toast(tr('Notas e ligazóns gardadas para {user}', { user: u.username }));
   } catch (err) {
     if (mine !== vpnSeq) return;
     extrasSave.disabled = false;
@@ -202,14 +204,14 @@ async function loadVpn(u: UserPublic): Promise<void> {
   vpnUpload.disabled = true;
   vpnDelete.hidden = true;
   extrasForm.hidden = true;
-  $('#mv-name').textContent = 'Cargando…';
+  $('#mv-name').textContent = tr('Cargando…');
   $('#mv-date').textContent = '';
   try {
     const res = await api<MyVpnResponse>('GET', vpnPath(u));
     if (mine === vpnSeq) renderVpn(res);
   } catch (err) {
     if (mine !== vpnSeq) return;
-    $('#mv-name').textContent = 'Non se puido cargar a VPN';
+    $('#mv-name').textContent = tr('Non se puido cargar a VPN');
     handleError(err);
   }
 }
@@ -227,13 +229,13 @@ vpnFile.addEventListener('change', async () => {
   vpnError.textContent = '';
   // Sin leer ficheros enormes: el límite real (8 KB de texto) lo comprueba validateVpnConfig.
   if (file.size > 64 * 1024) {
-    vpnError.textContent = 'O ficheiro supera os 8 KB: non parece un .conf de WireGuard.';
+    vpnError.textContent = tr('O ficheiro supera os 8 KB: non parece un .conf de WireGuard.');
     return;
   }
   const body: AdminVpnRequest = { fileName: file.name, config: await file.text() };
   const checked = validateVpnConfig(body);
   if (!checked.ok) {
-    vpnError.textContent = checked.error.message;
+    vpnError.textContent = checked.error.message(lang);
     return;
   }
   vpnUpload.disabled = true;
@@ -243,7 +245,7 @@ vpnFile.addEventListener('change', async () => {
     if (mine !== vpnSeq) return;
     renderConf(res.vpn);
     onChange(u);
-    toast(`VPN gardada para ${u.username}`);
+    toast(tr('VPN gardada para {user}', { user: u.username }));
   } catch (err) {
     if (mine !== vpnSeq) return;
     vpnUpload.disabled = false;
@@ -256,9 +258,9 @@ vpnDelete.addEventListener('click', async () => {
   const u = current;
   if (!u) return;
   const ok = await ask(
-    'Eliminar a VPN?',
-    `${u.username} deixará de ter a súa configuración WireGuard en Colegas (as notas e ligazóns quedan). Avisarémoslle.`,
-    'Eliminar',
+    tr('Eliminar a VPN?'),
+    tr('{user} deixará de ter a súa configuración WireGuard en Colegas (as notas e ligazóns quedan). Avisarémoslle.', { user: u.username }),
+    tr('Eliminar'),
   );
   if (!ok) return;
   vpnError.textContent = '';
@@ -268,7 +270,7 @@ vpnDelete.addEventListener('click', async () => {
     if (mine !== vpnSeq) return;
     renderConf(null);
     onChange(u);
-    toast('VPN eliminada');
+    toast(tr('VPN eliminada'));
   } catch (err) {
     if (mine !== vpnSeq) return;
     // 404: xa non tiña (outro admin eliminouna).

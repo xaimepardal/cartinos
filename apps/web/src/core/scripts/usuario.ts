@@ -18,6 +18,7 @@ import { iconSvg } from '../lib/icons.ts';
 import type { ModuleAdmin, WebModule } from '../lib/module.ts';
 import { initTabs } from '../lib/tabs.ts';
 import { $, api, h, handleError, HttpError, loadMe, setFieldError, svg, toast, userAvatar } from '../lib/ui.ts';
+import { tr } from '../i18n.ts';
 
 const id = Number(new URLSearchParams(location.search).get('id'));
 let myId = 0;
@@ -87,15 +88,15 @@ function render(): void {
   renderUser(data.user);
   renderAccess();
   for (const p of panels) p.render(data);
-  fill('#invitation-list', data.invitations.map(invitationItem), 'Ningunha.');
+  fill('#invitation-list', data.invitations.map(invitationItem), tr('Ningunha.'));
 }
 
 function renderUser(u: AdminUser): void {
   const isMe = u.id === myId;
   $('#u-avatar').replaceChildren(userAvatar(u, 'avatar--md'));
-  $('#u-name').textContent = isMe ? `${u.username} (ti)` : u.username;
+  $('#u-name').textContent = isMe ? tr('{user} (ti)', { user: u.username }) : u.username;
   $('#u-chips').replaceChildren(...userChips(u));
-  $('#u-meta').replaceChildren(...lines.flatMap((l) => [l(u), h('br')]), `${lastSeen(u)} · conta creada `, when(u.createdAt));
+  $('#u-meta').replaceChildren(...lines.flatMap((l) => [l(u), h('br')]), tr('{activity} · conta creada ', { activity: lastSeen(u) }), when(u.createdAt));
   // No se pisa lo que se esté escribiendo en el otro campo.
   if (shown?.username !== u.username) {
     usernameInput.value = u.username;
@@ -111,11 +112,11 @@ function renderUser(u: AdminUser): void {
   adminSwitch.checked = u.isAdmin;
   // Un admin no puede quitarse el rol ni desactivarse (regla 18); el servidor también lo impide.
   adminSwitch.disabled = isMe;
-  $('#admin-hint').textContent = isMe ? 'Non podes quitarte o rol a ti mesmo.' : 'Ve e corrixe todo o de calquera usuario, as copias e os axustes.';
+  $('#admin-hint').textContent = isMe ? tr('Non podes quitarte o rol a ti mesmo.') : tr('Ve e corrixe todo o de calquera usuario, as copias e os axustes.');
   hiddenSwitch.checked = u.hidden;
   $('#remove-photo').hidden = u.avatarVersion === null;
   disableBtn.hidden = isMe;
-  disableBtn.replaceChildren(svg(iconSvg(u.disabled ? 'personAdd' : 'personRemove')), u.disabled ? 'Reactivar' : 'Desactivar');
+  disableBtn.replaceChildren(svg(iconSvg(u.disabled ? 'personAdd' : 'personRemove')), u.disabled ? tr('Reactivar') : tr('Desactivar'));
   disableBtn.classList.toggle('btn--danger', !u.disabled);
 }
 
@@ -147,10 +148,10 @@ $('#rename-form').addEventListener('submit', async (e) => {
   if (renameSave.disabled) return;
   renameSave.disabled = true;
   try {
-    await patch({ username: normalizeUsername(usernameInput.value) }, 'Nome actualizado');
+    await patch({ username: normalizeUsername(usernameInput.value) }, tr('Nome actualizado'));
   } catch (err) {
     renameSave.disabled = false;
-    if (err instanceof HttpError && err.code === 'username_taken') setFieldError(usernameInput, 'Ese nome xa existe.');
+    if (err instanceof HttpError && err.code === 'username_taken') setFieldError(usernameInput, tr('Ese nome xa existe.'));
     else handleError(err);
   }
 });
@@ -164,7 +165,7 @@ $('#email-form').addEventListener('submit', async (e) => {
   if (emailSave.disabled) return;
   emailSave.disabled = true;
   try {
-    await patch({ email: normalizeEmail(emailInput.value) }, 'Email actualizado');
+    await patch({ email: normalizeEmail(emailInput.value) }, tr('Email actualizado'));
   } catch (err) {
     emailSave.disabled = false;
     if (err instanceof HttpError && err.field === 'email') setFieldError(emailInput, err.message);
@@ -186,56 +187,56 @@ function bindSwitch(input: HTMLInputElement, body: (on: boolean) => AdminUpdateU
     input.disabled = input === adminSwitch && id === myId;
   });
 }
-bindSwitch(adminSwitch, (isAdmin) => ({ isAdmin }), (on) => (on ? 'Agora é administrador' : 'Xa non é administrador'));
-bindSwitch(hiddenSwitch, (hidden) => ({ hidden }), (on) => (on ? 'Xa non recibirá invitacións' : 'Volve recibir invitacións'));
+bindSwitch(adminSwitch, (isAdmin) => ({ isAdmin }), (on) => (on ? tr('Agora é administrador') : tr('Xa non é administrador')));
+bindSwitch(hiddenSwitch, (hidden) => ({ hidden }), (on) => (on ? tr('Xa non recibirá invitacións') : tr('Volve recibir invitacións')));
 
 $('#send-message').addEventListener('click', () => openMessage([id], data.user.username));
-$('#remove-photo').addEventListener('click', () => act(() => adminApi('DELETE', `/users/${id}/avatar`), 'Foto eliminada'));
+$('#remove-photo').addEventListener('click', () => act(() => adminApi('DELETE', `/users/${id}/avatar`), tr('Foto eliminada')));
 disableBtn.addEventListener('click', async () => {
   const u = data.user;
   const ok = u.disabled
-    ? await ask('Reactivar o usuario?', `${u.username} poderá volver entrar e aparecerá de novo no buscador.`, 'Reactivar', false)
+    ? await ask(tr('Reactivar o usuario?'), tr('{user} poderá volver entrar e aparecerá de novo no buscador.', { user: u.username }), tr('Reactivar'), false)
     : await ask(
-        'Desactivar o usuario?',
-        `${u.username} non poderá entrar, pecharanse as súas sesións e deixará de aparecer no buscador. O seu historial de cargos consérvase.`,
-        'Desactivar',
+        tr('Desactivar o usuario?'),
+        tr('{user} non poderá entrar, pecharanse as súas sesións e deixará de aparecer no buscador. O seu historial de cargos consérvase.', { user: u.username }),
+        tr('Desactivar'),
       );
-  if (ok) await patch({ disabled: !u.disabled }, u.disabled ? 'Usuario reactivado' : 'Usuario desactivado').catch(handleError);
+  if (ok) await patch({ disabled: !u.disabled }, u.disabled ? tr('Usuario reactivado') : tr('Usuario desactivado')).catch(handleError);
 });
 
 /** "Chrome en Android" a partir del user-agent. */
 function deviceName(ua: string | null): string {
-  if (!ua) return 'Dispositivo descoñecido';
+  if (!ua) return tr('Dispositivo descoñecido');
   const find = (list: [RegExp, string][]) => list.find(([re]) => re.test(ua))?.[1];
   const browser = find([[/Edg/, 'Edge'], [/OPR|Opera/, 'Opera'], [/SamsungBrowser/, 'Samsung Internet'], [/Firefox|FxiOS/, 'Firefox'], [/Chrome|CriOS/, 'Chrome'], [/Safari/, 'Safari']]);
   const os = find([[/Android/, 'Android'], [/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Windows/, 'Windows'], [/Mac OS/, 'Mac'], [/CrOS/, 'ChromeOS'], [/Linux/, 'Linux']]);
-  return browser || os ? [browser ?? 'Navegador', os].filter(Boolean).join(' en ') : ua.slice(0, 40);
+  return browser || os ? [browser ?? tr('Navegador'), os].filter(Boolean).join(tr(' en ')) : ua.slice(0, 40);
 }
 
 const SERVICES: [RegExp, string][] = [
-  [/googleapis\.com$/, 'Chrome ou Android'], [/mozilla\.com$/, 'Firefox'], [/apple\.com$/, 'iPhone, iPad ou Mac'], [/windows\.com$/, 'Windows'],
+  [/googleapis\.com$/, tr('Chrome ou Android')], [/mozilla\.com$/, 'Firefox'], [/apple\.com$/, tr('iPhone, iPad ou Mac')], [/windows\.com$/, 'Windows'],
 ];
 
 function renderAccess(): void {
   const remove = (kind: string, itemId: number, done: string) => act(() => adminApi('DELETE', `/users/${id}/${kind}/${itemId}`), done);
   fill('#session-list', data.sessions.map((s) => row(null, deviceName(s.userAgent), [
-    line('Último uso ', when(s.lastSeenAt), ' · aberta ', when(s.createdAt)),
-  ], s.current ? chip('Esta sesión', 'chip--success') : iconButton('logout', 'Pechar a sesión', () => remove('sessions', s.id, 'Sesión pechada')))), 'Ningunha.');
+    line(tr('Último uso '), when(s.lastSeenAt), tr(' · aberta '), when(s.createdAt)),
+  ], s.current ? chip(tr('Esta sesión'), 'chip--success') : iconButton('logout', tr('Pechar a sesión'), () => remove('sessions', s.id, tr('Sesión pechada'))))), tr('Ningunha.'));
   $('#sessions-close-row').hidden = data.sessions.every((s) => s.current);
   fill('#passkey-list', data.passkeys.map((p) => row(null, p.name, [
-    line('Creada ', when(p.createdAt), ' · ', ...(p.lastUsedAt ? ['usada ', when(p.lastUsedAt)] : ['sen usar'])),
-  ], iconButton('delete', `Eliminar a passkey ${p.name}`, async () => {
-    if (await ask('Eliminar a passkey?', `${data.user.username} non poderá entrar con «${p.name}». Seguirá podendo entrar co email.`, 'Eliminar')) {
-      await remove('passkeys', p.id, 'Passkey eliminada');
+    line(tr('Creada '), when(p.createdAt), ' · ', ...(p.lastUsedAt ? [tr('usada '), when(p.lastUsedAt)] : [tr('sen usar')])),
+  ], iconButton('delete', tr('Eliminar a passkey {name}', { name: p.name }), async () => {
+    if (await ask(tr('Eliminar a passkey?'), tr('{user} non poderá entrar con «{name}». Seguirá podendo entrar co email.', { user: data.user.username, name: p.name }), tr('Eliminar'))) {
+      await remove('passkeys', p.id, tr('Passkey eliminada'));
     }
-  }))), 'Ningunha.');
-  fill('#push-list', data.pushDevices.map((p) => row(null, SERVICES.find(([re]) => re.test(p.service))?.[1] ?? p.service, [line('Activado ', when(p.createdAt))],
-    iconButton('delete', 'Quitar os avisos deste dispositivo', () => remove('push', p.id, 'Avisos quitados dese dispositivo')))), 'Ningún: só verá os avisos no historial.');
+  }))), tr('Ningunha.'));
+  fill('#push-list', data.pushDevices.map((p) => row(null, SERVICES.find(([re]) => re.test(p.service))?.[1] ?? p.service, [line(tr('Activado '), when(p.createdAt))],
+    iconButton('delete', tr('Quitar os avisos deste dispositivo'), () => remove('push', p.id, tr('Avisos quitados dese dispositivo'))))), tr('Ningún: só verá os avisos no historial.'));
 }
 
 $('#sessions-close').addEventListener('click', async () => {
-  if (await ask('Pechar todas as sesións?', `${data.user.username} terá que volver entrar${id === myId ? ' nos demais dispositivos' : ''}.`, 'Pechar')) {
-    await act(() => adminApi('DELETE', `/users/${id}/sessions`), 'Sesións pechadas');
+  if (await ask(tr('Pechar todas as sesións?'), id === myId ? tr('Terás que volver entrar nos demais dispositivos.') : tr('{user} terá que volver entrar.', { user: data.user.username }), tr('Pechar'))) {
+    await act(() => adminApi('DELETE', `/users/${id}/sessions`), tr('Sesións pechadas'));
   }
 });
 
@@ -244,10 +245,11 @@ $('#sessions-close').addEventListener('click', async () => {
 function invitationItem(i: AdminInvitation): HTMLLIElement {
   const received = i.to.id === id;
   const kind = modules.map((m) => m.invitations[i.type]).find(Boolean);
+  const to = kind?.to ?? '';
   return row(userAvatar(received ? i.from : i.to, 'avatar--sm'), i.name, [
-    line(`${received ? `${i.from.username} invitouno` : `Invitou a ${i.to.username}`} ${kind?.to ?? ''} `, when(i.createdAt)),
+    line(`${received ? tr('{user} invitouno {to}', { user: i.from.username, to }) : tr('Invitou a {user} {to}', { user: i.to.username, to })} `, when(i.createdAt)),
     kind?.details ? line(kind.details(i, false)) : null,
-  ], iconButton('close', `Cancelar a invitación a ${i.name}`, () => act(() => api('DELETE', `/invitations/${i.id}`), 'Invitación cancelada')));
+  ], iconButton('close', tr('Cancelar a invitación a {name}', { name: i.name }), () => act(() => api('DELETE', `/invitations/${i.id}`), tr('Invitación cancelada'))));
 }
 
 const notificationList = $('#notification-list');
@@ -260,7 +262,7 @@ async function loadNotifications(more = false): Promise<void> {
     const res = await adminApi<NotificationListResponse>('GET', `/users/${id}/notifications${more ? `?before=${lastNotification}` : ''}`);
     const items = res.notifications.map(notificationItem);
     if (more) notificationList.append(...items);
-    else fill('#notification-list', items, 'Ningún.');
+    else fill('#notification-list', items, tr('Ningún.'));
     lastNotification = res.notifications.at(-1)?.id ?? lastNotification;
     notificationsMore.hidden = !res.hasMore;
   } catch (err) {
@@ -271,12 +273,12 @@ async function loadNotifications(more = false): Promise<void> {
 }
 
 function notificationItem(n: AppNotification): HTMLLIElement {
-  const li = row(null, n.title, [line(n.body), line(when(n.createdAt), n.read ? ' · lido' : ' · sen ler')],
-    iconButton('delete', `Borrar o aviso «${n.title}»`, async () => {
+  const li = row(null, n.title, [line(n.body), line(when(n.createdAt), n.read ? tr(' · lido') : tr(' · sen ler'))],
+    iconButton('delete', tr('Borrar o aviso «{title}»', { title: n.title }), async () => {
       try {
         await adminApi('DELETE', `/users/${id}/notifications/${n.id}`);
         li.remove();
-        toast('Aviso borrado');
+        toast(tr('Aviso borrado'));
       } catch (err) {
         handleError(err);
       }

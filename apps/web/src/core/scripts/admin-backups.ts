@@ -1,7 +1,8 @@
-import { formatDecimal, type AdminBackupListResponse, type BackupInfo } from '@colegas/shared';
+import { type AdminBackupListResponse, type BackupInfo } from '@colegas/shared';
 import { adminApi, ask, BACKUP_KIND_LABEL, formatBytes, formatDateTime } from '../lib/admin.ts';
 import { iconSvg } from '../lib/icons.ts';
-import { $, confirmDialog, h, handleError, HttpError, parseServerDate, relativeTime, svg, toast } from '../lib/ui.ts';
+import { $, confirmDialog, formatDecimal, h, handleError, HttpError, parseServerDate, relativeTime, svg, toast } from '../lib/ui.ts';
+import { tr } from '../i18n.ts';
 
 const list = $('#backup-list');
 const createBtn = $<HTMLButtonElement>('#backup-create');
@@ -9,7 +10,7 @@ const fileInput = $<HTMLInputElement>('#backup-file');
 const restoreDialog = $<HTMLDialogElement>('#restore-dialog');
 const restoreInput = $<HTMLInputElement>('#restore-confirm-input');
 const restoreOk = $<HTMLButtonElement>('#restore-ok');
-const CONFIRM_WORD = 'RESTAURAR';
+const CONFIRM_WORD = tr('RESTAURAR');
 
 export function initBackups(): void {
   void loadBackups();
@@ -36,11 +37,11 @@ function backupItem(b: BackupInfo): HTMLLIElement {
     'a',
     { class: 'btn btn--text', href: `/api/admin/backups/${encodeURIComponent(b.id)}/download`, download: true },
     svg(iconSvg('download')),
-    'Descargar',
+    tr('Descargar'),
   );
-  const restore = h('button', { class: 'btn btn--text', type: 'button' }, svg(iconSvg('restore')), 'Restaurar');
-  restore.addEventListener('click', () => void restoreFrom(`a copia do ${formatDateTime(date)}`, () => adminApi<void>('POST', `/backups/${encodeURIComponent(b.id)}/restore`)));
-  const del = h('button', { class: 'btn btn--text btn--danger', type: 'button' }, svg(iconSvg('delete')), 'Eliminar');
+  const restore = h('button', { class: 'btn btn--text', type: 'button' }, svg(iconSvg('restore')), tr('Restaurar'));
+  restore.addEventListener('click', () => void restoreFrom(tr('Vas a restaurar a copia do {date}.', { date: formatDateTime(date) }), () => adminApi<void>('POST', `/backups/${encodeURIComponent(b.id)}/restore`)));
+  const del = h('button', { class: 'btn btn--text btn--danger', type: 'button' }, svg(iconSvg('delete')), tr('Eliminar'));
   del.addEventListener('click', () => void remove(b));
 
   return h(
@@ -62,7 +63,7 @@ function backupItem(b: BackupInfo): HTMLLIElement {
         h(
           'span',
           { class: 'list-item__supporting' },
-          `${relativeTime(date)} · ${formatBytes(b.sizeBytes)} · ${formatDecimal(b.rows, 0)} ${b.rows === 1 ? 'fila' : 'filas'}`,
+          `${relativeTime(date)} · ${formatBytes(b.sizeBytes)} · ${b.rows === 1 ? tr('1 fila') : tr('{n} filas', { n: formatDecimal(b.rows, 0) })}`,
         ),
       ),
     ),
@@ -88,8 +89,8 @@ async function busy<T>(button: HTMLButtonElement, label: string, task: () => Pro
 
 createBtn.addEventListener('click', async () => {
   try {
-    await busy(createBtn, 'Creando copia…', () => adminApi<BackupInfo>('POST', '/backups'));
-    toast('Copia creada');
+    await busy(createBtn, tr('Creando copia…'), () => adminApi<BackupInfo>('POST', '/backups'));
+    toast(tr('Copia creada'));
     await loadBackups();
   } catch (err) {
     handleError(err);
@@ -97,11 +98,11 @@ createBtn.addEventListener('click', async () => {
 });
 
 async function remove(b: BackupInfo): Promise<void> {
-  const ok = await ask('Eliminar a copia?', `Eliminarase a copia do ${formatDateTime(backupDate(b))}. Non se pode desfacer.`, 'Eliminar');
+  const ok = await ask(tr('Eliminar a copia?'), tr('Eliminarase a copia do {date}. Non se pode desfacer.', { date: formatDateTime(backupDate(b)) }), tr('Eliminar'));
   if (!ok) return;
   try {
     await adminApi<void>('DELETE', `/backups/${encodeURIComponent(b.id)}`);
-    toast('Copia eliminada');
+    toast(tr('Copia eliminada'));
     await loadBackups();
   } catch (err) {
     handleError(err);
@@ -121,7 +122,7 @@ restoreInput.addEventListener('keydown', (e) => {
 });
 
 async function restoreFrom(source: string, request: () => Promise<void>): Promise<void> {
-  $('#restore-source').textContent = `Vas a restaurar ${source}.`;
+  $('#restore-source').textContent = source;
   restoreInput.value = '';
   restoreOk.disabled = true;
   const confirmed = confirmDialog(restoreDialog);
@@ -129,14 +130,14 @@ async function restoreFrom(source: string, request: () => Promise<void>): Promis
   if (!(await confirmed)) return;
 
   for (const b of document.querySelectorAll<HTMLButtonElement>('#panel-copias button')) b.disabled = true;
-  toast('Restaurando…');
+  toast(tr('Restaurando…'));
   try {
     await request();
     // La restauración cierra todas las sesiones, también la nuestra.
     location.replace('/');
   } catch (err) {
     for (const b of document.querySelectorAll<HTMLButtonElement>('#panel-copias button')) b.disabled = false;
-    if (err instanceof HttpError && err.code === 'incompatible_backup') toast('A copia non é compatible con esta versión');
+    if (err instanceof HttpError && err.code === 'incompatible_backup') toast(tr('A copia non é compatible con esta versión'));
     else handleError(err);
   }
 }
@@ -147,10 +148,10 @@ fileInput.addEventListener('change', () => {
   fileInput.value = '';
   if (!file) return;
   if (!/\.gz$/i.test(file.name)) {
-    toast('Escolle un ficheiro .json.gz descargado dende Copias');
+    toast(tr('Escolle un ficheiro .json.gz descargado dende Copias'));
     return;
   }
   // Se fuerza el tipo: según el sistema llega vacío o como application/x-gzip, y la API espera application/gzip.
   const blob = new Blob([file], { type: 'application/gzip' });
-  void restoreFrom(`o ficheiro «${file.name}»`, () => adminApi<void>('POST', '/backups/restore-upload', blob));
+  void restoreFrom(tr('Vas a restaurar o ficheiro «{name}».', { name: file.name }), () => adminApi<void>('POST', '/backups/restore-upload', blob));
 });

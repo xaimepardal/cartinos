@@ -1,6 +1,7 @@
 import { normalizeEmail, validateEmail, type EmailStartResponse } from '@colegas/shared';
 import { createCodeInput } from './code.ts';
 import { $, api, handleError, HttpError, setFieldError, toast } from './ui.ts';
+import { tr } from '../i18n.ts';
 
 const RESEND_WAIT_MS = 30_000;
 
@@ -64,7 +65,7 @@ export function initEmailCode<T>(opts: { base: string; hint: string; onDone: (re
     submit.disabled = true;
     try {
       await send();
-      $('#email-code-text').textContent = `Enviamos un código a ${normalizeEmail(input.value)}. ${opts.hint}`;
+      $('#email-code-text').textContent = tr('Enviamos un código a {value}. {hint}', { value: normalizeEmail(input.value), hint: opts.hint });
       form.hidden = true;
       step.hidden = false;
       code.focus();
@@ -82,7 +83,7 @@ export function initEmailCode<T>(opts: { base: string; hint: string; onDone: (re
     resend.disabled = true;
     try {
       await send();
-      toast('Enviamos outro código');
+      toast(tr('Enviamos outro código'));
       code.focus();
     } catch (err) {
       resend.disabled = false;

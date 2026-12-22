@@ -1,5 +1,6 @@
 import type { PushPublicKeyResponse, PushSubscriptionInput } from '@colegas/shared';
 import { api, HttpError } from './ui.ts';
+import { tr } from '../i18n.ts';
 
 export function isIos(): boolean {
   // iPadOS se presenta como Mac: se distingue por la pantalla táctil.
@@ -32,7 +33,7 @@ export function toInput(sub: PushSubscription): PushSubscriptionInput {
   const json = sub.toJSON();
   const p256dh = json.keys?.['p256dh'];
   const auth = json.keys?.['auth'];
-  if (!json.endpoint || !p256dh || !auth) throw new Error('O navegador devolveu unha subscrición incompleta.');
+  if (!json.endpoint || !p256dh || !auth) throw new Error(tr('O navegador devolveu unha subscrición incompleta.'));
   return { endpoint: json.endpoint, keys: { p256dh, auth } };
 }
 

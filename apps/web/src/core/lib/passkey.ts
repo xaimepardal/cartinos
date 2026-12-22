@@ -1,5 +1,6 @@
 import type { LoginResponse, Passkey, PasskeyChallengeResponse, PasskeyCreateRequest, PasskeyLoginRequest, PasskeyOptionsResponse, UserPublic } from '@colegas/shared';
 import { api, HttpError } from './api.ts';
+import { tr } from '../i18n.ts';
 
 const encode = (b: ArrayBuffer): string =>
   btoa(Array.from(new Uint8Array(b), (x) => String.fromCharCode(x)).join('')).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
@@ -34,13 +35,13 @@ export async function createPasskey(user: UserPublic): Promise<Passkey | null> {
     }) as PublicKeyCredential | null;
   } catch (err) {
     if (err instanceof DOMException && err.name === 'NotAllowedError') return null;
-    if (err instanceof DOMException && err.name === 'InvalidStateError') throw new Error('Este dispositivo xa ten unha passkey da túa conta.');
+    if (err instanceof DOMException && err.name === 'InvalidStateError') throw new Error(tr('Este dispositivo xa ten unha passkey da túa conta.'));
     throw err;
   }
   if (!cred) return null;
   const res = cred.response as AuthenticatorAttestationResponse;
   const publicKey = res.getPublicKey();
-  if (!publicKey) throw new Error('Este dispositivo non admite passkeys compatibles.');
+  if (!publicKey) throw new Error(tr('Este dispositivo non admite passkeys compatibles.'));
   return api<Passkey>('POST', '/me/passkeys', {
     credentialId: encode(cred.rawId), publicKey: encode(publicKey), alg: res.getPublicKeyAlgorithm(),
     clientDataJSON: encode(res.clientDataJSON), authenticatorData: encode(res.getAuthenticatorData()), name: deviceName(),
@@ -66,7 +67,7 @@ export async function loginWithPasskey(): Promise<boolean> {
 }
 
 export const passkeyErrorText = (err: unknown): string =>
-  err instanceof HttpError || (err instanceof Error && !(err instanceof DOMException) && !(err instanceof TypeError)) ? err.message : 'Non se puido usar a passkey.';
+  err instanceof HttpError || (err instanceof Error && !(err instanceof DOMException) && !(err instanceof TypeError)) ? err.message : tr('Non se puido usar a passkey.');
 
 // ---- Paso entre páginas tras entrar con email ----
 

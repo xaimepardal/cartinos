@@ -1,5 +1,6 @@
 import { disablePush, enablePush, fetchPublicKey, isIos, isStandalone, pushSupported, registration, toInput } from '../lib/push.ts';
 import { $, api, handleError, HttpError, toast } from '../lib/ui.ts';
+import { tr } from '../i18n.ts';
 
 export { disablePush };
 
@@ -12,7 +13,7 @@ function setStatus(text: string | null): void {
   status.hidden = !text;
 }
 
-const DENIED = 'Bloqueaches os avisos para Colegas. Para activalos, permite as notificacións deste sitio nos axustes do navegador e recarga a páxina.';
+const DENIED = tr('Bloqueaches os avisos para Colegas. Para activalos, permite as notificacións deste sitio nos axustes do navegador e recarga a páxina.');
 
 export async function initPush(): Promise<void> {
   if (isIos() && !isStandalone()) {
@@ -20,10 +21,10 @@ export async function initPush(): Promise<void> {
     return;
   }
   row.hidden = false;
-  if (!pushSupported()) return setStatus('Este navegador non admite avisos.');
+  if (!pushSupported()) return setStatus(tr('Este navegador non admite avisos.'));
 
   try {
-    if ((await fetchPublicKey()) === null) return setStatus('Avisos non configurados no servidor.');
+    if ((await fetchPublicKey()) === null) return setStatus(tr('Avisos non configurados no servidor.'));
     const sub = await (await registration()).pushManager.getSubscription();
     toggle.checked = sub !== null && Notification.permission === 'granted';
     // Reenvía la suscripción existente por si el servidor la perdió (alta idempotente por endpoint).
@@ -33,11 +34,11 @@ export async function initPush(): Promise<void> {
         if (!(err instanceof HttpError) || err.status >= 500) return;
         await sub.unsubscribe().catch(() => {});
         toggle.checked = false;
-        setStatus(`Os avisos desactiváronse: o servidor rexeitou este dispositivo (${err.message}). Volve activalos.`);
+        setStatus(tr('Os avisos desactiváronse: o servidor rexeitou este dispositivo ({message}). Volve activalos.', { message: err.message }));
       });
     }
   } catch (err) {
-    setStatus('Non se puideron preparar os avisos neste navegador.');
+    setStatus(tr('Non se puideron preparar os avisos neste navegador.'));
     return handleError(err);
   }
   if (Notification.permission === 'denied') setStatus(DENIED);
@@ -48,14 +49,14 @@ async function enable(): Promise<void> {
   const result = await enablePush();
   if (result === 'enabled') {
     setStatus(null);
-    return toast('Avisos activados neste dispositivo');
+    return toast(tr('Avisos activados neste dispositivo'));
   }
   toggle.checked = false;
   if (result === 'denied') {
     setStatus(DENIED);
     toggle.disabled = true;
-  } else if (result === 'unconfigured') setStatus('Avisos non configurados no servidor.');
-  else setStatus('Non se activaron os avisos: fai falta darlles permiso.');
+  } else if (result === 'unconfigured') setStatus(tr('Avisos non configurados no servidor.'));
+  else setStatus(tr('Non se activaron os avisos: fai falta darlles permiso.'));
 }
 
 toggle.addEventListener('change', async () => {
@@ -65,7 +66,7 @@ toggle.addEventListener('change', async () => {
     if (on) await enable();
     else {
       await disablePush();
-      toast('Avisos desactivados neste dispositivo');
+      toast(tr('Avisos desactivados neste dispositivo'));
     }
   } catch (err) {
     toggle.checked = !on;

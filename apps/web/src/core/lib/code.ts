@@ -1,4 +1,5 @@
 import { h } from './ui.ts';
+import { tr } from '../i18n.ts';
 
 export const CODE_LENGTH = 6;
 
@@ -34,7 +35,7 @@ export function createCodeInput(container: HTMLElement, opts: Options = {}): Cod
       pattern: '[0-9]',
       maxlength: String(CODE_LENGTH), // permite que el autorrelleno de iOS meta el código entero en la primera
       autocomplete: i === 0 ? 'one-time-code' : 'off',
-      'aria-label': `Díxito ${i + 1} de ${CODE_LENGTH}`,
+      'aria-label': tr('Díxito {i} de {n}', { i: i + 1, n: CODE_LENGTH }),
       spellcheck: 'false',
     }),
   );

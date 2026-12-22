@@ -1,17 +1,18 @@
-import { formatCents, formatPercent, parseEuros, type AdminUser, type AdminUserDetail } from '@colegas/shared';
+import { parseEuros, type AdminUser, type AdminUserDetail } from '@colegas/shared';
 import type { AdminCharge, AdminChargeListResponse, SubsAdminDetail, SubsAdminUser, SummaryItem } from '@colegas/shared/subs';
 import { chip, fill, iconButton, line, linkRow, when, type UserPage } from '../../core/lib/admin-user.ts';
 import { adminApi, ask } from '../../core/lib/admin.ts';
 import type { ModuleAdmin } from '../../core/lib/module.ts';
-import { $, api, h, handleError, HttpError, hundredthsToInput, monthLabel, setFieldError, toast } from '../../core/lib/ui.ts';
+import { $, api, formatCents, formatPercent, h, handleError, HttpError, hundredthsToInput, monthLabel, setFieldError, toast } from '../../core/lib/ui.ts';
 import { productThumb } from './products.ts';
+import { tr } from './i18n.ts';
 
 export const subsAdmin: ModuleAdmin = {
   userLine: ({ totals: t }: AdminUser & SubsAdminUser) => line(
-    'Debe ', h('span', { class: t.owesCents > 0 ? 'amount-owe' : '' }, formatCents(t.owesCents)),
-    ' · Débenlle ', h('span', { class: t.owedCents > 0 ? 'amount-owed' : '' }, formatCents(t.owedCents)),
+    tr('Debe '), h('span', { class: t.owesCents > 0 ? 'amount-owe' : '' }, formatCents(t.owesCents)),
+    tr(' · Débenlle '), h('span', { class: t.owedCents > 0 ? 'amount-owed' : '' }, formatCents(t.owedCents)),
   ),
-  userFilters: [{ label: 'Con débeda', test: (u: AdminUser & SubsAdminUser) => u.totals.owesCents > 0 }],
+  userFilters: [{ label: tr('Con débeda'), test: (u: AdminUser & SubsAdminUser) => u.totals.owesCents > 0 }],
   userPanel,
 };
 
@@ -19,22 +20,22 @@ function renderSummary(data: AdminUserDetail & SubsAdminDetail): void {
   const t = data.summary.totals;
   const cell = (label: string, cents: number, cls: string) => h('div', null, h('dt', null, label), h('dd', { class: cents > 0 ? cls : '' }, formatCents(cents)));
   $('#totals').replaceChildren(
-    cell('Pagado', t.paidCents, ''), cell('Debe', t.owedCents, 'amount-owe'), cell('Débenlle', t.receivableCents, 'amount-owed'),
-    ...(t.creditCents > 0 ? [cell('A favor', t.creditCents, 'amount-owed')] : []),
+    cell(tr('Pagado'), t.paidCents, ''), cell(tr('Debe'), t.owedCents, 'amount-owe'), cell(tr('Débenlle'), t.receivableCents, 'amount-owed'),
+    ...(t.creditCents > 0 ? [cell(tr('A favor'), t.creditCents, 'amount-owed')] : []),
   );
-  fill('#product-list', data.summary.items.map(productItem), 'Ningunha.');
+  fill('#product-list', data.summary.items.map(productItem), tr('Ningunha.'));
 }
 
 function productItem(it: SummaryItem): HTMLLIElement {
   const owner = it.role === 'owner';
   const amount = owner ? it.receivableCents : it.owedCents;
   return linkRow(`/product?id=${it.product.id}`, productThumb(it.product), it.product.name, [
-    ...(owner ? [chip('Propietario', 'chip--success')] : []),
-    ...(it.product.archived ? [chip('Arquivada')] : !owner && it.shareBasisPoints === 0 ? [chip('Xa non participa')] : []),
+    ...(owner ? [chip(tr('Propietario'), 'chip--success')] : []),
+    ...(it.product.archived ? [chip(tr('Arquivada'))] : !owner && it.shareBasisPoints === 0 ? [chip(tr('Xa non participa'))] : []),
   ], [
-    line(owner ? 'Custoulle ' : 'Pagou ', formatCents(it.paidCents), ` · a súa parte: ${formatPercent(it.shareBasisPoints)}`),
-    amount > 0 ? line(owner ? 'Débenlle ' : 'Debe ', h('span', { class: owner ? 'amount-owed' : 'amount-owe' }, formatCents(amount))) : line('Ao día'),
-    it.creditCents > 0 ? line(owner ? 'Saldo a favor dos participantes: ' : 'A favor: ', formatCents(it.creditCents)) : null,
+    line(owner ? tr('Custoulle ') : tr('Pagou '), formatCents(it.paidCents), ` · ${tr('a súa parte: {part}', { part: formatPercent(it.shareBasisPoints) })}`),
+    amount > 0 ? line(owner ? tr('Débenlle ') : tr('Debe '), h('span', { class: owner ? 'amount-owed' : 'amount-owe' }, formatCents(amount))) : line(tr('Ao día')),
+    it.creditCents > 0 ? line(owner ? tr('Saldo a favor dos participantes: ') : tr('A favor: '), formatCents(it.creditCents)) : null,
   ]);
 }
 
@@ -62,7 +63,7 @@ function userPanel(page: UserPage): ReturnType<NonNullable<ModuleAdmin['userPane
         hasMore = res.hasMore;
       }
       charges = next;
-      fill('#charge-list', charges.map(chargeItem), pending ? 'Non debe nada.' : 'Aínda non ten cargos.');
+      fill('#charge-list', charges.map(chargeItem), pending ? tr('Non debe nada.') : tr('Aínda non ten cargos.'));
       chargesMore.hidden = !hasMore;
     } catch (err) {
       handleError(err);
@@ -78,9 +79,9 @@ function userPanel(page: UserPage): ReturnType<NonNullable<ModuleAdmin['userPane
     const month = monthLabel(c.period);
     const what = `${c.product.name}, ${month}`;
     const status = paid
-      ? line('Pagado ', when(c.paidAt!), c.paidBy ? ` · marcouno ${c.paidBy.username}` : c.fromCreditCents > 0 ? ' · con saldo a favor' : null)
-      : waived ? line('Condonado')
-        : line('Débelle ', h('span', { class: 'amount-owe' }, formatCents(due)), ` a ${c.owner.username}`, c.paidCents > 0 ? ` (pagou ${formatCents(c.paidCents)} de ${formatCents(c.amountCents)})` : null);
+      ? line(tr('Pagado '), when(c.paidAt!), c.paidBy ? tr(' · marcouno {user}', { user: c.paidBy.username }) : c.fromCreditCents > 0 ? tr(' · con saldo a favor') : null)
+      : waived ? line(tr('Condonado'))
+        : line(tr('Débelle '), h('span', { class: 'amount-owe' }, formatCents(due)), ` a ${c.owner.username}`, c.paidCents > 0 ? ` ${tr('(pagou {paid} de {total})', { paid: formatCents(c.paidCents), total: formatCents(c.amountCents) })}` : null);
     const change = async (path: string, done: string) => {
       await page.act(() => api('POST', `/charges/${c.id}/${path}`), done);
       await loadCharges();
@@ -92,11 +93,11 @@ function userPanel(page: UserPage): ReturnType<NonNullable<ModuleAdmin['userPane
         line(paid ? `${month} · ${formatCents(c.amountCents)}` : month),
         status),
       // Un archivado no se corrige (regla 24).
-      !paid && !c.product.archived ? iconButton('edit', `Corrixir o importe de ${what}`, () => editCharge(c)) : null,
-      !paid && !waived ? iconButton('check', `Marcar como pagado ${what}`, () => change('pay', `${month} marcado como pagado`)) : null,
-      c.canUnpay ? iconButton('undo', `Desmarcar o pagamento de ${what}`, async () => {
-        if (await ask('Desmarcar o pagamento?', `${c.product.name}, ${month} (${formatCents(c.paidCents)}). Se é dun mes futuro, bórrase o adianto.`, 'Desmarcar')) {
-          await change('unpay', 'Pagamento desmarcado');
+      !paid && !c.product.archived ? iconButton('edit', tr('Corrixir o importe de {what}', { what }), () => editCharge(c)) : null,
+      !paid && !waived ? iconButton('check', tr('Marcar como pagado {what}', { what }), () => change('pay', tr('{month} marcado como pagado', { month }))) : null,
+      c.canUnpay ? iconButton('undo', tr('Desmarcar o pagamento de {what}', { what }), async () => {
+        if (await ask(tr('Desmarcar o pagamento?'), `${what} (${formatCents(c.paidCents)}). ${tr('Se é dun mes futuro, bórrase o adianto.')}`, tr('Desmarcar'))) {
+          await change('unpay', tr('Pagamento desmarcado'));
         }
       }) : null);
   }
@@ -116,7 +117,7 @@ function userPanel(page: UserPage): ReturnType<NonNullable<ModuleAdmin['userPane
 
   function editCharge(c: AdminCharge): void {
     editing = c;
-    $('#charge-intro').textContent = `${c.product.name}, ${monthLabel(c.period)}. Só cambia este mes e avisarase a ${username}.`;
+    $('#charge-intro').textContent = `${c.product.name}, ${monthLabel(c.period)}. ${tr('Só cambia este mes e avisarase a {user}.', { user: username })}`;
     chargeAmount.value = hundredthsToInput(c.amountCents);
     setFieldError(chargeAmount, null);
     chargeOk.disabled = false;
@@ -126,7 +127,7 @@ function userPanel(page: UserPage): ReturnType<NonNullable<ModuleAdmin['userPane
 
   chargeAmount.addEventListener('input', () => {
     const invalid = parseEuros(chargeAmount.value) === null;
-    setFieldError(chargeAmount, chargeAmount.value && invalid ? 'Importe non válido (p. ex. 4,99).' : null);
+    setFieldError(chargeAmount, chargeAmount.value && invalid ? tr('Importe non válido (p. ex. 4,99).') : null);
     chargeOk.disabled = invalid;
   });
   $('#charge-cancel').addEventListener('click', () => chargeDialog.close());
@@ -139,7 +140,7 @@ function userPanel(page: UserPage): ReturnType<NonNullable<ModuleAdmin['userPane
     try {
       await api('PATCH', `/charges/${charge.id}`, { amountCents });
       chargeDialog.close();
-      toast(amountCents === 0 ? 'Mes condonado' : 'Importe corrixido');
+      toast(amountCents === 0 ? tr('Mes condonado') : tr('Importe corrixido'));
       await Promise.all([page.reload(), loadCharges()]);
     } catch (err) {
       chargeOk.disabled = false;

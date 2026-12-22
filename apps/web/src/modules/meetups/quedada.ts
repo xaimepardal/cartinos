@@ -6,7 +6,6 @@ import {
   freeForAll,
   indexMarks,
   monthGrid,
-  WEEKDAYS_GL,
   type CalendarDetail,
   type CalendarListResponse,
   type CalendarSummary,
@@ -19,7 +18,8 @@ import { pendingInviteItem } from '../../core/lib/invitations.ts';
 import { $, api, confirmDialog, h, handleError, loadMe, monthLabel, svg, toast, userAvatar } from '../../core/lib/ui.ts';
 import { flagButton, flagPerson, initReports, openReport } from '../../core/lib/moderation.ts';
 import { attachUserSearch } from '../../core/lib/user-search.ts';
-import { dayLabel } from './calendar.ts';
+import { dayLabel, weekdays } from './calendar.ts';
+import { tr } from './i18n.ts';
 
 type Mode = 'all' | 'filter' | 'mine';
 type Brush = DayStatus | 'clear';
@@ -40,7 +40,7 @@ const selected = new Set<number>();
 const grid = $('#grid');
 const dayDialog = $<HTMLDialogElement>('#day-dialog');
 const radio = (name: string) => ($<HTMLInputElement>(`input[name=${name}]:checked`).value);
-const nameOf = (userId: number) => cal.members.find((m) => m.user.id === userId)?.user.username ?? 'alguén';
+const nameOf = (userId: number) => cal.members.find((m) => m.user.id === userId)?.user.username ?? tr('alguén');
 const isMember = (userId: number) => cal.members.some((m) => m.user.id === userId);
 const names = (ids: number[]) => (ids.length ? ids.map(nameOf).join(', ') : '—');
 const today = () => todayOf(new Date());
@@ -75,7 +75,7 @@ function render(): void {
 function renderActor(): void {
   const other = actor !== me;
   $('#actor-bar').hidden = !other;
-  $('#mine-label').textContent = other ? `Marcar os de ${nameOf(actor)}` : 'Marcar os meus';
+  $('#mine-label').textContent = other ? tr('Marcar os de {name}', { name: nameOf(actor) }) : tr('Marcar os meus');
   if (!other) return;
   actorSelect.replaceChildren(...cal.members.map((m) => h('option', { value: String(m.user.id) }, m.user.username)));
   actorSelect.value = String(actor);
@@ -93,21 +93,21 @@ function dayState(d: Day): { cls: string | null; text: string } {
   const all = cal.members.map((m) => m.user.id);
   if (mode === 'mine') {
     const s = idx.get(actor)?.get(d);
-    return { cls: s ?? null, text: s === 'free' ? 'libre' : s === 'busy' ? 'ocupado' : 'sen marcar' };
+    return { cls: s ?? null, text: s === 'free' ? tr('libre') : s === 'busy' ? tr('ocupado') : tr('sen marcar') };
   }
   if (mode === 'filter' && selected.size === 1) {
     const [only] = selected;
     const s = idx.get(only!)?.get(d);
-    return { cls: s ?? null, text: `${nameOf(only!)}: ${s === 'free' ? 'libre' : s === 'busy' ? 'ocupado' : 'sen marcar'}` };
+    return { cls: s ?? null, text: `${nameOf(only!)}: ${s === 'free' ? tr('libre') : s === 'busy' ? tr('ocupado') : tr('sen marcar')}` };
   }
   if (mode === 'filter') {
     const c = countDay(idx, selected.size ? [...selected] : all, d);
-    return { cls: freeForAll(c) ? 'free' : c.busy > 0 ? 'busy' : null, text: `${c.free} libres, ${c.busy} ocupados` };
+    return { cls: freeForAll(c) ? 'free' : c.busy > 0 ? 'busy' : null, text: tr('{free} libres, {busy} ocupados', { free: c.free, busy: c.busy }) };
   }
   const c = countDay(idx, all, d);
   return {
     cls: freeForAll(c) ? 'free' : availableForAll(c) ? 'ok' : 'busy',
-    text: `${c.free} libres, ${c.busy} ocupados, ${c.unmarked} sen marcar`,
+    text: tr('{free} libres, {busy} ocupados, {unmarked} sen marcar', { free: c.free, busy: c.busy, unmarked: c.unmarked }),
   };
 }
 
@@ -115,10 +115,10 @@ function renderGrid(): void {
   $('#month-label').textContent = monthLabel(cal.month);
   const meetupDays = new Set(cal.meetups.map((m) => m.day));
   const t = today();
-  const cells: HTMLElement[] = WEEKDAYS_GL.map((w) => h('span', { class: 'cal-grid__weekday', 'aria-hidden': 'true' }, w.slice(0, 2)));
+  const cells: HTMLElement[] = weekdays.map((w) => h('span', { class: 'cal-grid__weekday', 'aria-hidden': 'true' }, w.slice(0, 2)));
   for (const d of monthGrid(cal.month)) {
     const { cls, text } = dayState(d);
-    const extra = meetupDays.has(d) ? ', hai quedada proposta' : '';
+    const extra = meetupDays.has(d) ? tr(', hai quedada proposta') : '';
     const btn = h('button', { type: 'button', class: 'cal-day', 'aria-label': `${dayLabel(d)}: ${text}${extra}` }, String(Number(d.slice(8))));
     btn.classList.toggle('cal-day--other', !d.startsWith(cal.month));
     btn.classList.toggle('cal-day--past', d < t);
@@ -141,16 +141,16 @@ function renderGrid(): void {
     el.style.setProperty('--swatch', 'light-dark(oklch(86% 0.11 62), oklch(45% 0.11 55))');
     return el;
   };
-  const meetup = h('span', { class: 'cal-legend__meetup' }, 'Quedada');
+  const meetup = h('span', { class: 'cal-legend__meetup' }, tr('Quedada'));
   $('#legend').replaceChildren(...(mode === 'all'
-    ? [swatch('Todos libres', '--md-sys-color-primary'), swatch('Ninguén ocupado', '--md-sys-color-primary-container'), busySwatch('Alguén ocupado')]
+    ? [swatch(tr('Todos libres'), '--md-sys-color-primary'), swatch(tr('Ninguén ocupado'), '--md-sys-color-primary-container'), busySwatch(tr('Alguén ocupado'))]
     : mode === 'filter' && selected.size !== 1
-      ? [swatch('Libres todas', '--md-sys-color-primary'), busySwatch('Alguén ocupado')]
-      : [swatch('Libre', '--md-sys-color-primary'), busySwatch('Ocupado')]), meetup);
+      ? [swatch(tr('Libres todas'), '--md-sys-color-primary'), busySwatch(tr('Alguén ocupado'))]
+      : [swatch(tr('Libre'), '--md-sys-color-primary'), busySwatch(tr('Ocupado'))]), meetup);
 }
 
 async function mark(d: Day, brush = radio('brush') as Brush): Promise<void> {
-  if (d < today()) return toast('Non se poden marcar días pasados.');
+  if (d < today()) return toast(tr('Non se poden marcar días pasados.'));
   const mine = idx.get(actor) ?? new Map<Day, DayStatus>();
   idx.set(actor, mine);
   const prev = mine.get(d);
@@ -177,7 +177,7 @@ function renderFilter(): void {
     return b;
   };
   $('#filter-chips').replaceChildren(
-    chip('Todas', selected.size === 0, () => {
+    chip(tr('Todas'), selected.size === 0, () => {
       selected.clear();
       renderFilter();
       renderGrid();
@@ -203,11 +203,11 @@ function myDayRow(d: Day): HTMLElement {
     });
     return b;
   };
-  const label = actor === me ? 'O teu día' : `O día de ${nameOf(actor)}`;
+  const label = actor === me ? tr('O teu día') : tr('O día de {name}', { name: nameOf(actor) });
   return h('div', { class: 'stack' },
     h('p', { class: 'body-medium' }, h('strong', null, `${label}:`)),
     h('div', { class: 'vote-row', role: 'group', 'aria-label': label },
-      option('free', 'Libre'), option('busy', 'Ocupado'), option('clear', 'Sen marcar')));
+      option('free', tr('Libre')), option('busy', tr('Ocupado')), option('clear', tr('Sen marcar'))));
 }
 
 function renderDayBody(d: Day): void {
@@ -217,9 +217,9 @@ function renderDayBody(d: Day): void {
   const meetups = cal.meetups.filter((m) => m.day === d);
   $('#day-body').replaceChildren(
     ...(d >= today() ? [myDayRow(d)] : []),
-    line('Libres', by('free')),
-    line('Ocupados', by('busy')),
-    line('Sen marcar', by(undefined)),
+    line(tr('Libres'), by('free')),
+    line(tr('Ocupados'), by('busy')),
+    line(tr('Sen marcar'), by(undefined)),
     ...(meetups.length ? [h('ul', { class: 'list' }, ...meetups.map(meetupItem))] : []),
   );
 }
@@ -237,7 +237,7 @@ function openDay(d: Day): void {
     if (dayDialog.returnValue !== 'propose') return;
     try {
       await api<Meetup>('POST', `/calendars/${id}/meetups`, { day: d, title: $<HTMLInputElement>('#meetup-title').value.trim() });
-      toast('Quedada proposta');
+      toast(tr('Quedada proposta'));
       await load();
     } catch (err) {
       handleError(err);
@@ -261,9 +261,9 @@ function meetupItem(m: Meetup): HTMLLIElement {
     return b;
   };
   const canDelete = cal.isAdmin || m.proposedBy === me;
-  const del = canDelete ? h('button', { type: 'button', class: 'icon-button', 'aria-label': `Borrar a quedada ${m.title}` }, svg(iconSvg('delete'))) : null;
+  const del = canDelete ? h('button', { type: 'button', class: 'icon-button', 'aria-label': tr('Borrar a quedada {title}', { title: m.title }) }, svg(iconSvg('delete'))) : null;
   del?.addEventListener('click', async () => {
-    if (!(await ask('Borrar a quedada?', `«${m.title}» do ${dayLabel(m.day)}. Bórranse tamén os votos.`))) return;
+    if (!(await ask(tr('Borrar a quedada?'), tr('«{title}» do {day}. Bórranse tamén os votos.', { title: m.title, day: dayLabel(m.day) })))) return;
     try {
       await api('DELETE', `/calendars/${id}/meetups/${m.id}`);
       await load();
@@ -274,9 +274,9 @@ function meetupItem(m: Meetup): HTMLLIElement {
   return h('li', { class: 'list-item' },
     h('span', { class: 'list-item__content' },
       h('span', { class: 'list-item__headline' }, m.title),
-      h('span', { class: 'list-item__supporting' }, `${dayLabel(m.day)} · propúxoa ${nameOf(m.proposedBy)}`),
-      h('span', { class: 'list-item__supporting' }, `Si: ${names(m.yes)} · Non: ${names(m.no)}`),
-      h('span', { class: 'vote-row' }, vote('yes', 'Si'), vote('no', 'Non'))),
+      h('span', { class: 'list-item__supporting' }, tr('{day} · propúxoa {name}', { day: dayLabel(m.day), name: nameOf(m.proposedBy) })),
+      h('span', { class: 'list-item__supporting' }, tr('Si: {yes} · Non: {no}', { yes: names(m.yes), no: names(m.no) })),
+      h('span', { class: 'vote-row' }, vote('yes', tr('Si')), vote('no', tr('Non')))),
     m.proposedBy === me || !isMember(me) ? null : flagButton({ type: 'meetup', id: m.id, name: m.title, person: cal.members.find((x) => x.user.id === m.proposedBy)?.user ?? null }),
     del);
 }
@@ -294,13 +294,13 @@ function renderMembers(): void {
   $('#member-list').replaceChildren(...[...cal.members.map((m) => {
     const actions: HTMLElement[] = m.user.id === me || !isMember(me) ? [] : [flagPerson(m.user)];
     if (cal.isAdmin) {
-      const toggle = h('button', { type: 'button', class: 'btn btn--text' }, m.isAdmin ? 'Quitar admin' : 'Facer admin');
+      const toggle = h('button', { type: 'button', class: 'btn btn--text' }, m.isAdmin ? tr('Quitar admin') : tr('Facer admin'));
       toggle.addEventListener('click', () => act(() => api('PATCH', `/calendars/${id}/members/${m.user.id}`, { isAdmin: !m.isAdmin })));
       actions.push(toggle);
       if (m.user.id !== me) {
-        const remove = h('button', { type: 'button', class: 'icon-button', 'aria-label': `Quitar a ${m.user.username}` }, svg(iconSvg('personRemove')));
+        const remove = h('button', { type: 'button', class: 'icon-button', 'aria-label': tr('Quitar a {user}', { user: m.user.username }) }, svg(iconSvg('personRemove')));
         remove.addEventListener('click', async () => {
-          if (await ask(`Quitar a ${m.user.username}?`, 'Bórranse as súas marcas e votos neste calendario.')) {
+          if (await ask(tr('Quitar a {user}?', { user: m.user.username }), tr('Bórranse as súas marcas e votos neste calendario.'))) {
             await act(() => api('DELETE', `/calendars/${id}/members/${m.user.id}`));
           }
         });
@@ -311,7 +311,7 @@ function renderMembers(): void {
       userAvatar(m.user, 'avatar--sm'),
       h('span', { class: 'list-item__content' },
         h('span', { class: 'list-item__headline' }, m.user.username),
-        m.isAdmin ? h('span', { class: 'list-item__supporting' }, 'Administrador') : null),
+        m.isAdmin ? h('span', { class: 'list-item__supporting' }, tr('Administrador')) : null),
       ...actions);
   }), ...cal.invited.map((i) => pendingInviteItem(i, load))]);
 }
@@ -354,7 +354,7 @@ $('#rename').addEventListener('click', async () => {
 });
 
 $('#leave').addEventListener('click', async () => {
-  if (!(await ask('Saír do calendario?', 'Bórranse as túas marcas e votos. Se es a última persoa, bórrase o calendario.'))) return;
+  if (!(await ask(tr('Saír do calendario?'), tr('Bórranse as túas marcas e votos. Se es a última persoa, bórrase o calendario.')))) return;
   try {
     await api('DELETE', `/calendars/${id}/members/${me}`);
     location.href = '/quedadas';
@@ -367,7 +367,7 @@ $('#report').addEventListener('click', () => openReport({ type: 'calendar', id, 
 initReports();
 
 $('#delete').addEventListener('click', async () => {
-  if (!(await ask('Borrar o calendario?', 'Bórranse para todos as marcas e as quedadas. Non se pode desfacer.'))) return;
+  if (!(await ask(tr('Borrar o calendario?'), tr('Bórranse para todos as marcas e as quedadas. Non se pode desfacer.')))) return;
   try {
     await api('DELETE', `/calendars/${id}`);
     location.href = '/quedadas';
@@ -382,7 +382,7 @@ attachUserSearch({
   exclude: () => new Set([...cal.members, ...cal.invited].map((m) => m.user.id)),
   onPick: (u) => void act(async () => {
     await api('POST', `/calendars/${id}/members`, { username: u.username });
-    toast(`Invitación enviada a ${u.username}`);
+    toast(tr('Invitación enviada a {user}', { user: u.username }));
   }),
 });
 

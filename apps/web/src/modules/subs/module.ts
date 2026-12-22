@@ -1,11 +1,12 @@
-import { formatCents } from '@colegas/shared';
 import type { NotificationKind, ProductInvitation } from '@colegas/shared/subs';
+import { formatCents } from '../../core/lib/format.ts';
 import type { IconName } from '../../core/lib/icons.ts';
 import type { WebModule } from '../../core/lib/module.ts';
+import { tr } from './i18n.ts';
 
 export const subs: WebModule = {
   id: 'subs',
-  nav: { href: '/', label: 'Subscricións', icon: 'receipt', section: /^\/(product|resumen)?(\/|$)/ },
+  nav: { href: '/', label: tr('Subscricións'), icon: 'receipt', section: /^\/(product|resumen)?(\/|$)/ },
   notificationIcons: {
     billing_due: 'event',
     payment_marked: 'paid',
@@ -25,13 +26,13 @@ export const subs: WebModule = {
   } satisfies Record<NotificationKind, IconName>,
   invitations: {
     product: {
-      to: 'á subscrición',
+      to: tr('á subscrición'),
       details: ({ share }: ProductInvitation, mine) => {
-        const monthly = `${formatCents(share.monthlyCents)} ao mes`;
-        return mine ? `Pagarías ${monthly}, o día ${share.billingDay}` : monthly;
+        const monthly = tr('{amount} ao mes', { amount: formatCents(share.monthlyCents) });
+        return mine ? tr('Pagarías {monthly}, o día {day}', { monthly, day: share.billingDay }) : monthly;
       },
     },
   },
-  reports: { product: 'Produto' },
-  profile: [{ href: '/resumen', icon: 'pieChart', label: 'O teu resumo', hint: 'Canto levas pagado en cada servizo e canto pesa no teu gasto' }],
+  reports: { product: tr('Produto') },
+  profile: [{ href: '/resumen', icon: 'pieChart', label: tr('O teu resumo'), hint: tr('Canto levas pagado en cada servizo e canto pesa no teu gasto') }],
 };

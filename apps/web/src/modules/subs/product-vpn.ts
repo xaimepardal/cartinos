@@ -4,7 +4,9 @@ import { safeHttpsUrl, type MyVpnResponse, type VpnLink } from '@colegas/shared/
 import { renderSVG } from 'uqr';
 import { formatBytes } from '../../core/lib/admin.ts';
 import { iconSvg } from '../../core/lib/icons.ts';
+import { lang } from '../../core/lib/lang.ts';
 import { $, api, formatDateTime, h, handleError, HttpError, parseServerDate, svg, toast } from '../../core/lib/ui.ts';
+import { tr } from './i18n.ts';
 
 const qrBox = $('#vpn-qr-box');
 const qr = $('#vpn-qr');
@@ -54,7 +56,7 @@ function render({ vpn, notes, links }: MyVpnResponse): void {
   hideQr();
   if (!vpn) return;
   $('#vpn-name').textContent = vpn.fileName;
-  $('#vpn-date').textContent = `Actualizada o ${formatDateTime(parseServerDate(vpn.updatedAt))} · ${formatBytes(vpn.sizeBytes)}`;
+  $('#vpn-date').textContent = tr('Actualizada o {date} · {size}', { date: formatDateTime(parseServerDate(vpn.updatedAt)), size: formatBytes(vpn.sizeBytes) });
 }
 
 /** Oculta el QR y lo quita del DOM (también invalida un "Mostrar QR" en curso). */
@@ -72,7 +74,7 @@ async function showQr(): Promise<void> {
   const mine = ++showSeq;
   showBtn.disabled = true;
   try {
-    const res = await fetch(`/api${path}/config`, { credentials: 'same-origin', cache: 'no-store' });
+    const res = await fetch(`/api${path}/config`, { credentials: 'same-origin', cache: 'no-store', headers: { 'accept-language': lang } });
     if (!res.ok) {
       const body = res.headers.get('content-type')?.includes('application/json') ? await res.json() : null;
       throw new HttpError(res.status, body);
@@ -83,14 +85,14 @@ async function showQr(): Promise<void> {
     // nivel si cabe en la misma versión. Unos 500 B → versión 15 (77 módulos): ≥ 3 px por módulo a 360 px de ancho.
     qr.replaceChildren(svg(renderSVG(config, { ecc: 'L', boostEcc: true, border: 2, pixelSize: 4 })));
     qr.setAttribute('role', 'img');
-    qr.setAttribute('aria-label', 'Código QR da túa configuración WireGuard');
+    qr.setAttribute('aria-label', tr('Código QR da túa configuración WireGuard'));
     qrBox.hidden = false;
     showBtn.hidden = true;
     showBtn.setAttribute('aria-expanded', 'true');
     $<HTMLButtonElement>('#vpn-qr-hide').focus();
   } catch (err) {
     if (err instanceof HttpError && err.status === 404) {
-      toast('Xa non tes VPN configurada');
+      toast(tr('Xa non tes VPN configurada'));
       render(await api<MyVpnResponse>('GET', path));
     } else {
       handleError(err);

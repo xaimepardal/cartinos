@@ -4,16 +4,17 @@ import { initEmailCode } from '../lib/email-code.ts';
 import { iconSvg } from '../lib/icons.ts';
 import { createPasskey, passkeyErrorText, passkeysSupported } from '../lib/passkey.ts';
 import { $, api, confirmDialog, h, handleError, parseServerDate, relativeTime, svg, toast } from '../lib/ui.ts';
+import { tr } from '../i18n.ts';
 
 export function initAccess(user: UserPublic, email: string | null): void {
   const editor = $('#email-editor');
   const form = initEmailCode<MyAccountResponse>({
     base: '/me/email',
-    hint: 'Escríbeo aquí para confirmalo.',
+    hint: tr('Escríbeo aquí para confirmalo.'),
     onDone: (res) => {
       form.reset();
       render(res.email);
-      toast('Email gardado');
+      toast(tr('Email gardado'));
     },
   });
   const render = (email: string | null) => {
@@ -43,18 +44,18 @@ async function initPasskeys(user: UserPublic): Promise<void> {
     list.hidden = passkeys.length === 0;
   };
   const item = (p: Passkey) => {
-    const remove = h('button', { class: 'icon-button', type: 'button', 'aria-label': `Eliminar a passkey ${p.name}` }, svg(iconSvg('delete')));
+    const remove = h('button', { class: 'icon-button', type: 'button', 'aria-label': tr('Eliminar a passkey {name}', { name: p.name }) }, svg(iconSvg('delete')));
     remove.addEventListener('click', async () => {
       if (!(await confirmDialog($<HTMLDialogElement>('#passkey-dialog')))) return;
       try {
         await api<void>('DELETE', `/me/passkeys/${p.id}`);
-        toast('Passkey eliminada');
+        toast(tr('Passkey eliminada'));
         await load();
       } catch (err) {
         handleError(err);
       }
     });
-    const used = p.lastUsedAt ? `Usada ${relativeTime(parseServerDate(p.lastUsedAt))}` : `Creada ${relativeTime(parseServerDate(p.createdAt))}`;
+    const used = p.lastUsedAt ? tr('Usada {time}', { time: relativeTime(parseServerDate(p.lastUsedAt)) }) : tr('Creada {time}', { time: relativeTime(parseServerDate(p.createdAt)) });
     return h('li', { class: 'list-item' }, svg(iconSvg('vpnKey')),
       h('span', { class: 'list-item__content' }, h('span', { class: 'list-item__headline' }, p.name), h('span', { class: 'list-item__supporting' }, used)), remove);
   };
@@ -62,7 +63,7 @@ async function initPasskeys(user: UserPublic): Promise<void> {
     add.disabled = true;
     try {
       if (await createPasskey(user)) {
-        toast('Passkey creada');
+        toast(tr('Passkey creada'));
         await load();
       }
     } catch (err) {

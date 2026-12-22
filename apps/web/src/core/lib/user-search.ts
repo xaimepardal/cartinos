@@ -1,5 +1,6 @@
 import type { UserPublic, UserSearchResponse } from '@colegas/shared';
 import { api, debounce, h, handleError, userAvatar } from './ui.ts';
+import { tr } from '../i18n.ts';
 
 type Options = {
   input: HTMLInputElement;
@@ -31,7 +32,7 @@ export function attachUserSearch({ input, results, exclude, onPick }: Options): 
               });
               return h('li', null, btn);
             })
-          : [h('li', { class: 'list-item list-item__supporting' }, 'Ninguén con ese nome exacto que admita invitacións')]),
+          : [h('li', { class: 'list-item list-item__supporting' }, tr('Ninguén con ese nome exacto que admita invitacións'))]),
       );
       results.hidden = false;
     } catch (err) {

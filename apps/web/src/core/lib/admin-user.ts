@@ -2,21 +2,22 @@ import type { AdminUser } from '@colegas/shared';
 import { formatDateTime } from './admin.ts';
 import { iconSvg, type IconName } from './icons.ts';
 import { $, h, parseServerDate, relativeTime, svg } from './ui.ts';
+import { tr } from '../i18n.ts';
 
 export function userChips(u: AdminUser): HTMLElement[] {
   const chips: HTMLElement[] = [];
-  if (u.isAdmin) chips.push(h('span', { class: 'chip chip--plain chip--small chip--success' }, 'Admin'));
-  if (u.disabled) chips.push(h('span', { class: 'chip chip--plain chip--small chip--error' }, 'Desactivado'));
-  if (u.hidden) chips.push(h('span', { class: 'chip chip--plain chip--small', title: 'Non sae nas buscas nin se pode invitar' }, 'Sen invitacións'));
+  if (u.isAdmin) chips.push(h('span', { class: 'chip chip--plain chip--small chip--success' }, tr('Admin')));
+  if (u.disabled) chips.push(h('span', { class: 'chip chip--plain chip--small chip--error' }, tr('Desactivado')));
+  if (u.hidden) chips.push(h('span', { class: 'chip chip--plain chip--small', title: tr('Non sae nas buscas nin se pode invitar') }, tr('Sen invitacións')));
   chips.push(
     u.pushDevices > 0
-      ? h('span', { class: 'chip chip--plain chip--small chip--info', title: 'Dispositivos con avisos push activados' }, `Push · ${u.pushDevices}`)
-      : h('span', { class: 'chip chip--plain chip--small', title: 'Non ten avisos push activados en ningún dispositivo: só os verá no historial' }, 'Sen push'),
+      ? h('span', { class: 'chip chip--plain chip--small chip--info', title: tr('Dispositivos con avisos push activados') }, tr('Push · {pushDevices}', { pushDevices: u.pushDevices }))
+      : h('span', { class: 'chip chip--plain chip--small', title: tr('Non ten avisos push activados en ningún dispositivo: só os verá no historial') }, tr('Sen push')),
   );
   return chips;
 }
 
-export const lastSeen = (u: AdminUser) => (u.lastSeenAt ? `Activo ${relativeTime(parseServerDate(u.lastSeenAt))}` : 'Sen actividade');
+export const lastSeen = (u: AdminUser) => (u.lastSeenAt ? tr('Activo {time}', { time: relativeTime(parseServerDate(u.lastSeenAt)) }) : tr('Sen actividade'));
 
 // ---- Ficha (/usuario) ----
 
@@ -53,4 +54,4 @@ export function fill(selector: string, items: HTMLElement[], empty: string): voi
   $(selector).replaceChildren(...(items.length > 0 ? items : [h('li', { class: 'list-item' }, line(empty))]));
 }
 
-export const people = (n: number) => `${n} ${n === 1 ? 'persoa' : 'persoas'}`;
+export const people = (n: number) => (n === 1 ? tr('1 persoa') : tr('{n} persoas', { n }));

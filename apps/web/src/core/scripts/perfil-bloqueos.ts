@@ -1,5 +1,6 @@
 import type { BlockListResponse, BlockRequest, UserPublic } from '@colegas/shared';
 import { $, api, h, handleError, HttpError, setFieldError, toast, userAvatar } from '../lib/ui.ts';
+import { tr } from '../i18n.ts';
 
 /** Persoas bloqueadas (regra 37). */
 export async function loadBlocks(): Promise<void> {
@@ -9,11 +10,11 @@ export async function loadBlocks(): Promise<void> {
 }
 
 function item(u: UserPublic): HTMLLIElement {
-  const undo = h('button', { type: 'button', class: 'btn btn--text', 'aria-label': `Desbloquear a ${u.username}` }, 'Desbloquear');
+  const undo = h('button', { type: 'button', class: 'btn btn--text', 'aria-label': tr('Desbloquear a {user}', { user: u.username }) }, tr('Desbloquear'));
   undo.addEventListener('click', async () => {
     try {
       await api('DELETE', `/blocks/${u.id}`);
-      toast(`Desbloqueaches a ${u.username}`);
+      toast(tr('Desbloqueaches a {user}', { user: u.username }));
       await loadBlocks();
     } catch (err) {
       handleError(err);
@@ -31,7 +32,7 @@ $('#block-form').addEventListener('submit', async (e) => {
   try {
     const u = await api<UserPublic>('POST', '/blocks', { username: input.value } satisfies BlockRequest);
     input.value = '';
-    toast(`Bloqueaches a ${u.username}`);
+    toast(tr('Bloqueaches a {user}', { user: u.username }));
     await loadBlocks();
   } catch (err) {
     if (err instanceof HttpError && err.field === 'username') setFieldError(input, err.message);

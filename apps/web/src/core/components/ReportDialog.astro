@@ -9,7 +9,7 @@ import { MAX_REPORT_DETAILS, REPORT_REASONS } from '@colegas/shared';
     <div class="text-field">
       <select id="report-reason" class="text-field__input text-field__select">
         <option value="">Escolle un motivo</option>
-        {Object.entries(REPORT_REASONS).map(([value, label]) => <option value={value}>{label}</option>)}
+        {Object.entries(REPORT_REASONS).map(([value, label]) => <option value={value}>{label('gl')}</option>)}
       </select>
       <label class="text-field__label" for="report-reason">Motivo</label>
     </div>

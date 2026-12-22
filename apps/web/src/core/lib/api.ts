@@ -1,4 +1,5 @@
 import type { ApiError } from '@colegas/shared';
+import { lang } from './lang.ts';
 
 export class HttpError extends Error {
   readonly status: number;
@@ -17,7 +18,7 @@ export class HttpError extends Error {
 
 /** Cliente mínimo para /api. Lanza HttpError en respuestas no 2xx. */
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const init: RequestInit = { method, credentials: 'same-origin', headers: {} };
+  const init: RequestInit = { method, credentials: 'same-origin', headers: { 'accept-language': lang } };
   if (body instanceof Blob) {
     init.body = body;
     (init.headers as Record<string, string>)['content-type'] = body.type;

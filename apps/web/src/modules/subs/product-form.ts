@@ -1,4 +1,4 @@
-import { addMonths, comparePeriods, formatCents, parseEuros, parsePercent, type Period, type UserPublic } from '@colegas/shared';
+import { addMonths, comparePeriods, parseEuros, parsePercent, type Period, type UserPublic } from '@colegas/shared';
 import {
   firstPeriod,
   PERCENT_SCALE,
@@ -14,6 +14,7 @@ import {
   $,
   api,
   currentPeriod,
+  formatCents,
   h,
   handleError,
   HttpError,
@@ -27,6 +28,7 @@ import {
   userAvatar,
 } from '../../core/lib/ui.ts';
 import { productThumb } from './products.ts';
+import { tr } from './i18n.ts';
 
 /** `auto`: la parte se recalcula a partes iguales hasta que se escribe a mano. */
 type Row = { user: UserPublic; kind: ShareKind; el: HTMLLIElement; input: HTMLInputElement; auto: boolean };
@@ -88,8 +90,8 @@ async function init(): Promise<void> {
 
 function setEditMode(id: number): void {
   productId = id;
-  $('#form-title').textContent = 'Editar produto';
-  document.title = 'Editar produto · Colegas';
+  $('#form-title').textContent = tr('Editar produto');
+  document.title = `${tr('Editar produto')} · Colegas`;
   const back = `/product?id=${id}`;
   $<HTMLAnchorElement>('#cancel').href = back;
   document.querySelector<HTMLAnchorElement>('.top-app-bar a.icon-button')?.setAttribute('href', back);
@@ -106,8 +108,9 @@ function fill(p: ProductDetail): void {
     priceInput.value = hundredthsToInput(future.monthlyCostCents);
     const note = $('#price-scheduled');
     note.textContent =
-      `Hai un cambio programado: ${formatCents(future.monthlyCostCents)} dende ${monthLabel(future.from)} (agora ${formatCents(p.monthlyCostCents)}). ` +
-      `Para cancelalo, garda ${formatCents(p.monthlyCostCents)} dende ${monthLabel(future.from)}.`;
+      tr('Hai un cambio programado: {price} dende {month} (agora {now}). Para cancelalo, garda {now} dende {month}.', {
+        price: formatCents(future.monthlyCostCents), month: monthLabel(future.from), now: formatCents(p.monthlyCostCents),
+      });
     note.hidden = false;
   }
   // Quien ya no participa (sale en shares si debe algo) no se vuelve a invitar al guardar.
@@ -140,7 +143,7 @@ function renderPriceFromOptions(): void {
   priceFromSelect.replaceChildren(
     ...periods.map((p) => {
       const label = monthLabel(p);
-      const extra = p === now ? ' (mes en curso)' : p === def && !future ? ' (próximo pagamento)' : '';
+      const extra = p === now ? ` (${tr('mes en curso')})` : p === def && !future ? ` (${tr('próximo pagamento')})` : '';
       return h('option', { value: p }, `${label.charAt(0).toUpperCase()}${label.slice(1)}${extra}`);
     }),
   );
@@ -240,8 +243,8 @@ function addRow(user: UserPublic, kind: ShareKind, value: string, auto: boolean,
     const r = h('input', { type: 'radio', name: `kind-${n}`, value: k, checked: kind === k, 'aria-label': label });
     return h('label', null, r, text);
   };
-  const segmented = h('span', { class: 'segmented', role: 'radiogroup', 'aria-label': `Tipo de parte de ${user.username}` }, radio('fixed', '€', 'Importe fixo'), radio('percent', '%', 'Porcentaxe'));
-  const remove = h('button', { class: 'icon-button', type: 'button', 'aria-label': `Quitar a ${user.username}` }, svg(iconSvg('close')));
+  const segmented = h('span', { class: 'segmented', role: 'radiogroup', 'aria-label': tr('Tipo de parte de {user}', { user: user.username }) }, radio('fixed', '€', tr('Importe fixo')), radio('percent', '%', tr('Porcentaxe')));
+  const remove = h('button', { class: 'icon-button', type: 'button', 'aria-label': tr('Quitar a {user}', { user: user.username }) }, svg(iconSvg('close')));
 
   const el = h(
     'li',
@@ -249,7 +252,7 @@ function addRow(user: UserPublic, kind: ShareKind, value: string, auto: boolean,
     userAvatar(user),
     h('span', { class: 'list-item__content' },
       h('span', { class: 'list-item__headline' }, user.username),
-      invited ? h('span', { class: 'list-item__supporting' }, 'Pendente de aceptar') : null),
+      invited ? h('span', { class: 'list-item__supporting' }, tr('Pendente de aceptar')) : null),
     remove,
     h(
       'span',
@@ -259,7 +262,7 @@ function addRow(user: UserPublic, kind: ShareKind, value: string, auto: boolean,
         'span',
         { class: 'text-field text-field--dense' },
         input,
-        h('label', { class: 'text-field__label', for: input.id }, `Parte de ${user.username}`),
+        h('label', { class: 'text-field__label', for: input.id }, tr('Parte de {user}', { user: user.username })),
         suffix,
         h('span', { class: 'text-field__supporting' }),
       ),
@@ -315,10 +318,10 @@ function update(): boolean {
   participants.hidden = rows.length === 0;
   equalBtn.hidden = rows.length === 0;
   const cost = parseEuros(priceInput.value);
-  setFieldError(priceInput, priceInput.value && (cost === null || cost === 0) ? 'Importe non válido (p. ex. 9,99).' : null);
+  setFieldError(priceInput, priceInput.value && (cost === null || cost === 0) ? tr('Importe non válido (p. ex. 9,99).') : null);
 
   const day = billingDay();
-  setFieldError(dayInput, dayInput.value && day === null ? 'Entre 1 e 31.' : null);
+  setFieldError(dayInput, dayInput.value && day === null ? tr('Entre 1 e 31.') : null);
   const wasHidden = priceFromField.hidden;
   priceFromField.hidden = !priceChange(cost).show;
   if (!priceFromField.hidden && (wasHidden || !priceFromTouched)) renderPriceFromOptions();
@@ -326,20 +329,20 @@ function update(): boolean {
   let assigned = 0;
   for (const r of rows) {
     const v = rowValue(r);
-    setFieldError(r.input, r.input.value && v === null ? (r.kind === 'percent' ? 'Entre 0 e 100.' : 'Importe non válido.') : null);
+    setFieldError(r.input, r.input.value && v === null ? (r.kind === 'percent' ? tr('Entre 0 e 100.') : tr('Importe non válido.')) : null);
     if (v === null) valid = false;
     else if (cost) assigned += shareAmountCents(cost, r.kind, v);
   }
 
   sharesError.hidden = true;
   if (!cost) {
-    summary.textContent = rows.length ? 'Indica o prezo para ver o reparto.' : '';
+    summary.textContent = rows.length ? tr('Indica o prezo para ver o reparto.') : '';
     summary.classList.remove('summary--error');
   } else {
     const over = assigned > cost;
     summary.textContent = over
-      ? `Asignado ${formatCents(assigned)} de ${formatCents(cost)}: supera o prezo en ${formatCents(assigned - cost)}`
-      : `Asignado ${formatCents(assigned)} de ${formatCents(cost)} · ${ownerId === myId ? 'A túa parte' : `Parte de ${existing?.owner.username ?? ''}`} ${formatCents(cost - assigned)}`;
+      ? tr('Asignado {assigned} de {price}: supera o prezo en {over}', { assigned: formatCents(assigned), price: formatCents(cost), over: formatCents(assigned - cost) })
+      : `${tr('Asignado {assigned} de {price}', { assigned: formatCents(assigned), price: formatCents(cost) })} · ${ownerId === myId ? tr('A túa parte') : tr('Parte de {user}', { user: existing?.owner.username ?? '' })}: ${formatCents(cost - assigned)}`;
     summary.classList.toggle('summary--error', over);
     if (over) valid = false;
   }
@@ -416,7 +419,7 @@ form.addEventListener('submit', async (e) => {
     setEditMode(saved.id);
     saveBtn.disabled = false;
     handleError(err);
-    toast('Produto gardado, pero non se puido subir a imaxe. Téntao de novo.');
+    toast(tr('Produto gardado, pero non se puido subir a imaxe. Téntao de novo.'));
     return;
   }
   // Al crear se vuelve a la lista (donde aparece el producto nuevo); al editar, al detalle que se estaba editando.

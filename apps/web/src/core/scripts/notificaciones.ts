@@ -9,6 +9,7 @@ import { iconSvg, type IconName } from '../lib/icons.ts';
 import type { WebModule } from '../lib/module.ts';
 import { flagButton, initReports } from '../lib/moderation.ts';
 import { $, api, formatDateTime, h, handleError, loadMe, parseServerDate, relativeTime, setUnreadCount, svg, userAvatar } from '../lib/ui.ts';
+import { tr } from '../i18n.ts';
 
 const CORE_ICONS: Record<string, IconName> = {
   admin_message: 'campaign',
@@ -55,8 +56,8 @@ function item(n: AppNotification): HTMLLIElement {
       h(
         'span',
         { class: 'list-item__content' },
-        h('span', { class: 'list-item__headline' }, n.read ? null : h('span', { class: 'visually-hidden' }, 'Sen ler: '), n.title),
-        fromAdmin ? h('span', { class: 'list-item__supporting notification__from' }, 'De: administración') : null,
+        h('span', { class: 'list-item__headline' }, n.read ? null : h('span', { class: 'visually-hidden' }, tr('Sen ler: ')), n.title),
+        fromAdmin ? h('span', { class: 'list-item__supporting notification__from' }, tr('De: administración')) : null,
         h('span', { class: `list-item__supporting${fromAdmin ? ' notification__message' : ''}` }, n.body),
         valid ? h('time', { class: 'notification__time', datetime: date.toISOString(), title: formatDateTime(date) }, relativeTime(date)) : null,
       ),
@@ -70,7 +71,7 @@ function item(n: AppNotification): HTMLLIElement {
 function invitationItem(i: Invitation): HTMLLIElement {
   const kind = modules.map((m) => m.invitations[i.type]).find(Boolean);
   const answer = (label: string, cls: string, fn: () => Promise<unknown>) => {
-    const b = h('button', { type: 'button', class: `btn ${cls}`, 'aria-label': `${label} a invitación a ${i.name}` }, label);
+    const b = h('button', { type: 'button', class: `btn ${cls}`, 'aria-label': tr('{action} a invitación a {name}', { action: label, name: i.name }) }, label);
     b.addEventListener('click', async () => {
       b.disabled = true;
       try {
@@ -87,13 +88,13 @@ function invitationItem(i: Invitation): HTMLLIElement {
     userAvatar(i.from, 'avatar--sm'),
     h('span', { class: 'list-item__content' },
       h('span', { class: 'list-item__headline' }, i.name),
-      h('span', { class: 'list-item__supporting' }, `${i.from.username} invítate ${kind?.to ?? ''}`),
+      h('span', { class: 'list-item__supporting' }, tr('{user} invítate {to}', { user: i.from.username, to: kind?.to ?? '' })),
       kind?.details ? h('span', { class: 'list-item__supporting' }, kind.details(i, true)) : null,
       h('span', { class: 'vote-row' },
-        answer('Aceptar', 'btn--filled', async () => {
+        answer(tr('Aceptar'), 'btn--filled', async () => {
           location.href = safeUrl((await api<AcceptInvitationResponse>('POST', `/invitations/${i.id}/accept`)).url);
         }),
-        answer('Rexeitar', 'btn--outlined', async () => {
+        answer(tr('Rexeitar'), 'btn--outlined', async () => {
           await api('DELETE', `/invitations/${i.id}`);
           await loadInvitations();
         }))),

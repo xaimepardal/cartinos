@@ -1,0 +1,15 @@
+---
+/** Idioma de los textos legales, que llevan los tres en el HTML (data-lang): también lo cambia quien no tiene cuenta. */
+---
+
+<p class="body-medium" data-lang-picker>
+  <button class="btn btn--text" type="button" lang="gl" value="gl">Galego</button>
+  <button class="btn btn--text" type="button" lang="es" value="es">Español</button>
+  <button class="btn btn--text" type="button" lang="en" value="en">English</button>
+</p>
+
+<script>
+  document.querySelector('[data-lang-picker]')!.addEventListener('click', (e) => {
+    if (e.target instanceof HTMLButtonElement) document.documentElement.lang = e.target.value;
+  });
+</script>

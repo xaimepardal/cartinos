@@ -1,7 +1,9 @@
 // Regla 30: diálogo «Enviar aviso» (AdminDialogs.astro).
 import { MAX_MESSAGE_BODY, MAX_MESSAGE_TITLE, validateAdminMessage, type AdminMessageRequest, type AdminMessageResponse } from '@colegas/shared';
 import { adminApi, ask } from './admin.ts';
+import { lang } from './lang.ts';
 import { $, handleError, HttpError, toast } from './ui.ts';
+import { tr } from '../i18n.ts';
 
 const chars = (s: string) => Array.from(s).length;
 const messageDialog = $<HTMLDialogElement>('#message-dialog');
@@ -20,15 +22,15 @@ function updateMessage(): void {
   const touched = subject.value !== '' || messageBody.value !== '';
   // Solo se avisa de pasarse del límite; los campos vacíos ya dejan "Enviar" desactivado.
   const tooLong = chars(subject.value.trim()) > MAX_MESSAGE_TITLE || chars(messageBody.value.trim()) > MAX_MESSAGE_BODY;
-  messageError.textContent = !checked.ok && touched && tooLong ? checked.error.message : '';
+  messageError.textContent = !checked.ok && touched && tooLong ? checked.error.message(lang) : '';
 }
 
 export function openMessage(ids: number[] | 'all', name: string): void {
   recipients = { ids, name };
   messageForm.reset();
   $('#message-to').textContent = ids === 'all'
-    ? 'Para todos os usuarios activos (menos ti). Chégalles como aviso no historial e no móbil.'
-    : `Para ${name}. Chégalle como aviso no historial e no móbil.`;
+    ? tr('Para todos os usuarios activos (menos ti). Chégalles como aviso no historial e no móbil.')
+    : tr('Para {name}. Chégalle como aviso no historial e no móbil.', { name });
   updateMessage();
   messageDialog.showModal();
   subject.focus();
@@ -45,15 +47,15 @@ messageForm.addEventListener('submit', async (e) => {
   const body: AdminMessageRequest = { userIds: to.ids, title: subject.value, body: messageBody.value };
   const checked = validateAdminMessage(body);
   if (!checked.ok) {
-    messageError.textContent = checked.error.message;
+    messageError.textContent = checked.error.message(lang);
     return;
   }
-  if (to.ids === 'all' && !(await ask('Enviar o aviso a todos?', `«${checked.value.title}» chegaralles a todos os usuarios activos.`, 'Enviar', false))) return;
+  if (to.ids === 'all' && !(await ask(tr('Enviar o aviso a todos?'), tr('«{title}» chegaralles a todos os usuarios activos.', { title: checked.value.title }), tr('Enviar'), false))) return;
   messageSend.disabled = true;
   try {
     const { sent } = await adminApi<AdminMessageResponse>('POST', '/messages', checked.value);
     messageDialog.close();
-    toast(sent === 0 ? 'Ninguén o recibiu (usuario desactivado?)' : sent === 1 ? `Aviso enviado a ${to.ids === 'all' ? '1 usuario' : to.name}` : `Aviso enviado a ${sent} usuarios`);
+    toast(sent === 0 ? tr('Ninguén o recibiu (usuario desactivado?)') : tr('Aviso enviado a {to}', { to: sent > 1 ? tr('{n} usuarios', { n: sent }) : to.ids === 'all' ? tr('1 usuario') : to.name }));
   } catch (err) {
     messageSend.disabled = false;
     if (err instanceof HttpError && err.status === 400) messageError.textContent = err.message;

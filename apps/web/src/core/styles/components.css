@@ -2214,10 +2214,25 @@ fieldset.segmented {
   gap: 8px;
 }
 
-.prose-divider {
-  width: 100%;
-  border: 0;
-  border-top: 1px solid var(--md-sys-color-outline-variant);
+/* ---- Idiomas ---- */
+
+/* Textos legales: los tres están en el HTML. */
+html[lang='gl'] [data-lang]:not([data-lang='gl']),
+html[lang='es'] [data-lang]:not([data-lang='es']),
+html[lang='en'] [data-lang]:not([data-lang='en']) {
+  display: none;
+}
+
+/* Hasta traducir la página (core/lib/lang.ts); si los scripts fallan, se ve en gallego. */
+.translating body {
+  visibility: hidden;
+  animation: untranslated 0s 3s forwards;
+}
+
+@keyframes untranslated {
+  to {
+    visibility: visible;
+  }
 }
 
 /* ---- Ficha de usuario (admin) ---- */

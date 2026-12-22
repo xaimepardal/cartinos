@@ -1,4 +1,5 @@
 import {
+  isLang,
   normalizeUsername,
   validateUsername,
   type DeleteAccountRequest,
@@ -9,11 +10,14 @@ import {
 import { initAccess } from './perfil-acceso.ts';
 import { disablePush, initPush } from './push.ts';
 import { loadBlocks } from './perfil-bloqueos.ts';
+import { applyLocale } from '../lib/lang.ts';
 import { $, api, handleError, HttpError, loadMe, processImage, setAppBarUser, setFieldError, toast, userAvatar } from '../lib/ui.ts';
+import { tr } from '../i18n.ts';
 
 const usernameInput = $<HTMLInputElement>('#username');
 const usernameSave = $<HTMLButtonElement>('#username-save');
 const hiddenToggle = $<HTMLInputElement>('#hidden-toggle');
+const localeSelect = $<HTMLSelectElement>('#locale');
 const avatarInput = $<HTMLInputElement>('#avatar-input');
 let user: UserPublic;
 
@@ -25,6 +29,7 @@ async function init(): Promise<void> {
     initAccess(me.user, account.email);
     $('#admin-entry').hidden = !me.isAdmin;
     hiddenToggle.checked = me.hidden;
+    localeSelect.value = me.locale ?? '';
   } catch (err) {
     return handleError(err);
   }
@@ -51,7 +56,7 @@ avatarInput.addEventListener('change', async () => {
   try {
     const blob = await processImage(file);
     setUser((await api<UpdateMeResponse>('PUT', '/me/avatar', blob)).user);
-    toast('Foto actualizada');
+    toast(tr('Foto actualizada'));
   } catch (err) {
     handleError(err);
   }
@@ -59,7 +64,7 @@ avatarInput.addEventListener('change', async () => {
 $('#avatar-remove').addEventListener('click', async () => {
   try {
     setUser((await api<UpdateMeResponse>('DELETE', '/me/avatar')).user);
-    toast('Foto eliminada');
+    toast(tr('Foto eliminada'));
   } catch (err) {
     handleError(err);
   }
@@ -81,12 +86,25 @@ $('#username-form').addEventListener('submit', async (e) => {
     const res = await api<UpdateMeResponse>('PATCH', '/me', { username: normalizeUsername(usernameInput.value) });
     setUser(res.user);
     usernameInput.value = res.user.username;
-    toast('Nome actualizado');
+    toast(tr('Nome actualizado'));
   } catch (err) {
     usernameSave.disabled = false;
-    if (err instanceof HttpError && err.status === 409) setFieldError(usernameInput, 'Ese nome xa existe.');
+    if (err instanceof HttpError && err.status === 409) setFieldError(usernameInput, tr('Ese nome xa existe.'));
     else if (err instanceof HttpError && err.field === 'username') setFieldError(usernameInput, err.message);
     else handleError(err);
+  }
+});
+
+// ---- Idioma (regla 38) ----
+
+localeSelect.addEventListener('change', async () => {
+  const locale = isLang(localeSelect.value) ? localeSelect.value : null;
+  try {
+    await api<UpdateMeResponse>('PATCH', '/me', { locale });
+    toast(tr('Idioma gardado'));
+    applyLocale(locale);
+  } catch (err) {
+    handleError(err);
   }
 });
 
@@ -96,7 +114,7 @@ hiddenToggle.addEventListener('change', async () => {
   hiddenToggle.disabled = true;
   try {
     await api<UpdateMeResponse>('PATCH', '/me', { hidden: hiddenToggle.checked });
-    toast(hiddenToggle.checked ? 'Xa non te poden buscar nin invitar' : 'Xa te poden buscar e invitar');
+    toast(hiddenToggle.checked ? tr('Xa non te poden buscar nin invitar') : tr('Xa te poden buscar e invitar'));
   } catch (err) {
     hiddenToggle.checked = !hiddenToggle.checked;
     handleError(err);
@@ -125,7 +143,7 @@ $('#logout').addEventListener('click', async () => {
 $('#logout-others').addEventListener('click', async () => {
   try {
     await api<void>('POST', '/auth/logout-others');
-    toast('Sesión pechada nos demais dispositivos');
+    toast(tr('Sesión pechada nos demais dispositivos'));
   } catch (err) {
     handleError(err);
   }
