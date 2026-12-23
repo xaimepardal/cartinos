@@ -14,7 +14,7 @@ import {
 import { iconSvg } from '../../core/lib/icons.ts';
 import { pendingInviteItem } from '../../core/lib/invitations.ts';
 import { $, api, confirmDialog, formatCents, h, handleError, hundredthsToInput, loadMe, monthLabel, setFieldError, svg, toast, userAvatar } from '../../core/lib/ui.ts';
-import { closeMembers, setMembersTitle } from '../../core/lib/members.ts';
+import { allowInvite, closeMembers, setMembersTitle } from '../../core/lib/members.ts';
 import { flagButton, flagPerson, initReports, openReport } from '../../core/lib/moderation.ts';
 import { lang } from '../../core/lib/lang.ts';
 import { attachUserSearch } from '../../core/lib/user-search.ts';
@@ -63,7 +63,7 @@ function render(): void {
   renderSelect();
   $('#rename').hidden = !pot.isAdmin;
   $('#delete').hidden = !pot.isAdmin;
-  $('#add-member').hidden = !pot.isAdmin;
+  allowInvite(pot.isAdmin);
   $('#report').hidden = pot.isAdmin;
   const toggle = $('#toggle-visibility');
   toggle.hidden = !pot.isAdmin;
@@ -347,6 +347,7 @@ function renderMembers(): void {
 attachUserSearch({
   input: $<HTMLInputElement>('#search'),
   results: $('#search-results'),
+  action: tr('Enviar invitación'),
   exclude: () => new Set([...pot.members, ...pot.invited].map((m) => m.user.id)),
   onPick: (u) => void act(async () => {
     await api('POST', `/pots/${id}/members`, { username: u.username });

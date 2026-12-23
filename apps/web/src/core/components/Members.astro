@@ -1,9 +1,26 @@
 ---
-// Lista de membros pregada; o título complétao setMembersTitle().
+// Lista de membros pregada e, con `invite`, icona que desprega o buscador para invitar. Funciona con lib/members.ts.
 import Icon from './Icon.astro';
+import UserSearch from './UserSearch.astro';
+interface Props {
+  invite?: boolean;
+}
+const { invite = false } = Astro.props;
 ---
 
-<details id="members-box" class="paid-history members">
-  <summary><Icon name="chevronRight" /><h3 id="members-title" class="section-title">Membros</h3></summary>
-  <slot />
-</details>
+<div class="members">
+  <div class="members__header">
+    <h3 class="members__heading">
+      <button id="members-toggle" class="members__toggle" type="button" aria-expanded="false" aria-controls="members-box">
+        <Icon name="chevronRight" /><span id="members-title">Membros</span>
+      </button>
+    </h3>
+    {invite && (
+      <button id="add-member" class="icon-button" type="button" aria-label="Engadir persoa" title="Engadir persoa" aria-expanded="false" aria-controls="add-member-box" hidden>
+        <Icon name="personAdd" />
+      </button>
+    )}
+  </div>
+  {invite && <div id="add-member-box" class="stack" hidden><UserSearch label="Engadir persoa" /></div>}
+  <div id="members-box" class="stack" hidden><slot /></div>
+</div>
