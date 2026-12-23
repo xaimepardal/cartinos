@@ -1737,7 +1737,8 @@ textarea.text-field__input {
 
 /* La home usa un contenedor más ancho (2 columnas en escritorio); el registro y la bienvenida siguen estrechos. */
 .page--wide {
-  max-width: 960px;
+  --page-width: 960px;
+  max-width: var(--page-width);
 }
 
 .page__narrow {
@@ -1747,7 +1748,7 @@ textarea.text-field__input {
 }
 
 .page--wide .fab {
-  right: max(16px, calc((100vw - 960px) / 2 + 16px));
+  right: max(16px, calc((100vw - var(--page-width)) / 2 + 16px));
 }
 
 .product-grid {
@@ -1763,6 +1764,48 @@ textarea.text-field__input {
   .product-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
+  }
+}
+
+/* Dúas columnas en ordenador; por debaixo, unha soa coa mesma separación que .stack. */
+.split {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (min-width: 1200px) {
+  .page--wide {
+    --page-width: 1360px;
+  }
+
+  .page--split {
+    max-width: 1360px;
+  }
+
+  .page--split > section > .row > .text-field,
+  .page--split > section > #actor-bar {
+    max-width: 480px;
+  }
+
+  .product-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    align-items: start;
+    gap: 24px;
+  }
+
+  .split--start {
+    grid-template-columns: 400px minmax(0, 1fr);
+  }
+
+  /* Que o mes enteiro caiba na pantalla. */
+  .split .cal-day {
+    height: clamp(56px, (100vh - 420px) / 6, 104px);
   }
 }
 

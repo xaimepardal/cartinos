@@ -24,6 +24,8 @@ import UserSearch from '../../core/components/UserSearch.astro';
       </div>
     </div>
 
+    <div class="split">
+    <div class="stack">
     <div class="segmented" role="radiogroup" aria-label="Vista">
       <label><input type="radio" name="mode" value="all" checked />Todos</label>
       <label><input type="radio" name="mode" value="filter" />Filtrar</label>
@@ -54,6 +56,8 @@ import UserSearch from '../../core/components/UserSearch.astro';
       <p id="legend" class="cal-legend"></p>
     </div>
 
+    </div>
+    <div class="stack">
     <h3 class="section-title">Quedadas propostas</h3>
     <ul id="meetup-list" class="list" aria-label="Quedadas"></ul>
     <p id="meetups-empty" class="body-medium" hidden>Ningunha. Toca un día do calendario para propoñer unha.</p>
@@ -67,6 +71,8 @@ import UserSearch from '../../core/components/UserSearch.astro';
       <button id="leave" class="btn btn--text btn--danger" type="button">Saír do calendario</button>
       <button id="delete" class="btn btn--text btn--danger" type="button" hidden>Borrar o calendario</button>
       <button id="report" class="btn btn--text" type="button" hidden>Denunciar o calendario</button>
+    </div>
+    </div>
     </div>
   </section>
 
