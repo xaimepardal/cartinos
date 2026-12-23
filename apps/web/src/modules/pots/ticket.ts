@@ -119,7 +119,7 @@ export async function offerReading(file: File | undefined): Promise<void> {
     readButton.disabled = state !== 'ok';
     readNote.textContent = state === 'off' ? OFF()
       : state === 'user_limit' ? tr('Xa liches {n} tickets hoxe, o máximo por persoa. Podes escribir o gasto á man.', { n: perUser })
-        : tr('A IA é de Cloudflare: o ticket irá á nube.');
+        : tr('A IA é de Cloudflare: o ticket irá á nube e pode procesarse fóra da UE.');
   } catch (err) {
     handleError(err);
   }

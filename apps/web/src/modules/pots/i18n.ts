@@ -4,7 +4,10 @@ import { dictionary } from '../../core/lib/lang.ts';
 export const texts = {
   'Subir ticket (opcional)': ['Subir ticket (opcional)', 'Upload receipt (optional)'],
   'Ler os prezos con IA': ['Leer los precios con IA', 'Read the prices with AI'],
-  'A IA é de Cloudflare: o ticket irá á nube.': ['La IA es de Cloudflare: el ticket irá a la nube.', 'The AI is Cloudflare’s: the receipt will go to the cloud.'],
+  'A IA é de Cloudflare: o ticket irá á nube e pode procesarse fóra da UE.': [
+    'La IA es de Cloudflare: el ticket irá a la nube y puede procesarse fuera de la UE.',
+    'The AI is Cloudflare’s: the receipt will go to the cloud and may be processed outside the EU.',
+  ],
   'A lectura de tickets está desactivada temporalmente polos límites de uso da app. Podes escribir o gasto á man.': [
     'La lectura de tickets está desactivada temporalmente por los límites de uso de la app. Puedes escribir el gasto a mano.',
     'Receipt reading is temporarily turned off because of the app’s usage limits. You can enter the expense by hand.',
