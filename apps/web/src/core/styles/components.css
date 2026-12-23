@@ -2285,8 +2285,9 @@ fieldset.segmented {
   }
 
   .app-nav__link {
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    gap: 8px;
     height: 40px;
     padding: 0 16px;
     border-radius: var(--md-sys-shape-corner-full);

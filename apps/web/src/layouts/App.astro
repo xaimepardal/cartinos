@@ -64,6 +64,7 @@ const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }
           <nav id="app-nav" class="app-nav" aria-label="Secciones" hidden>
             {NAV.map((n) => (
               <a class="app-nav__link" href={n.href} aria-current={n.active ? 'page' : undefined}>
+                <Icon name={n.icon} />
                 {n.label}
               </a>
             ))}
