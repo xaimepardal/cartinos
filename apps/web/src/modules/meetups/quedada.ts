@@ -16,6 +16,7 @@ import {
 import { iconSvg } from '../../core/lib/icons.ts';
 import { pendingInviteItem } from '../../core/lib/invitations.ts';
 import { $, api, confirmDialog, h, handleError, loadMe, monthLabel, svg, toast, userAvatar } from '../../core/lib/ui.ts';
+import { allowInvite, closeMembers, setMembersTitle } from '../../core/lib/members.ts';
 import { flagButton, flagPerson, initReports, openReport } from '../../core/lib/moderation.ts';
 import { attachUserSearch } from '../../core/lib/user-search.ts';
 import { dayLabel, weekdays } from './calendar.ts';
@@ -63,7 +64,7 @@ function render(): void {
   $('#leave').hidden = !isMember(me);
   $('#rename').hidden = !cal.isAdmin;
   $('#delete').hidden = !cal.isAdmin;
-  $('#add-member').hidden = !cal.isAdmin;
+  allowInvite(cal.isAdmin);
   $('#report').hidden = cal.isAdmin;
   renderGrid();
   renderFilter();
@@ -290,6 +291,7 @@ function renderMeetups(): void {
 // ---- Persoas ----
 
 function renderMembers(): void {
+  setMembersTitle(cal.members.length, cal.invited.length);
   $('#member-list').replaceChildren(...[...cal.members.map((m) => {
     const actions: HTMLElement[] = m.user.id === me || !isMember(me) ? [] : [flagPerson(m.user)];
     if (cal.isAdmin) {
@@ -378,6 +380,7 @@ $('#delete').addEventListener('click', async () => {
 attachUserSearch({
   input: $<HTMLInputElement>('#search'),
   results: $('#search-results'),
+  action: tr('Enviar invitación'),
   exclude: () => new Set([...cal.members, ...cal.invited].map((m) => m.user.id)),
   onPick: (u) => void act(async () => {
     await api('POST', `/calendars/${id}/members`, { username: u.username });
@@ -400,6 +403,7 @@ function renderSelect(): void {
 /** Cambia de calendario (mes en curso e sen filtro). */
 async function show(calendarId: number, as = me): Promise<void> {
   id = calendarId;
+  closeMembers();
   month = undefined;
   actor = as;
   selected.clear();

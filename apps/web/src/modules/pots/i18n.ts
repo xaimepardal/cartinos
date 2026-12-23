@@ -40,6 +40,7 @@ export const texts = {
   'Gasto engadido': ['Gasto añadido', 'Expense added'],
   'Gasto gardado': ['Gasto guardado', 'Expense saved'],
   'Importe total non válido.': ['Importe total no válido.', 'Invalid total amount.'],
+  'Enviar invitación': ['Enviar invitación', 'Send invitation'],
   'Invitación enviada a {user}': ['Invitación enviada a {user}', 'Invitation sent to {user}'],
   'Marcar como pagado?': ['¿Marcar como pagado?', 'Mark as paid?'],
   'Marcar pagado': ['Marcar pagado', 'Mark as paid'],

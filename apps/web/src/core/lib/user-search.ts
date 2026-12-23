@@ -8,10 +8,12 @@ type Options = {
   /** Ids que no deben aparecer (ya añadidos, yo mismo). */
   exclude: () => Set<number>;
   onPick: (user: UserPublic) => void;
+  /** Texto ao final de cada resultado: que pasa ao premelo. */
+  action?: string;
 };
 
 /** Buscador por username exacto (GET /users?q=, regla 35) con el resultado clicable. */
-export function attachUserSearch({ input, results, exclude, onPick }: Options): void {
+export function attachUserSearch({ input, results, exclude, onPick, action }: Options): void {
   let seq = 0;
   const search = debounce(async (q: string) => {
     const mine = ++seq;
@@ -24,7 +26,8 @@ export function attachUserSearch({ input, results, exclude, onPick }: Options): 
       results.replaceChildren(
         ...(candidates.length
           ? candidates.map((u) => {
-              const btn = h('button', { class: 'list-item', type: 'button' }, userAvatar(u, 'avatar--sm'), h('span', { class: 'list-item__headline' }, u.username));
+              const btn = h('button', { class: 'list-item', type: 'button' }, userAvatar(u, 'avatar--sm'), h('span', { class: 'list-item__content' }, h('span', { class: 'list-item__headline' }, u.username)),
+                action ? h('span', { class: 'search-results__action' }, action) : null);
               btn.addEventListener('click', () => {
                 input.value = '';
                 results.hidden = true;

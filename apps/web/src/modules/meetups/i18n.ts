@@ -20,6 +20,7 @@ export const texts = {
   ],
   'Calendario': ['Calendario', 'Calendar'],
   'Facer admin': ['Hacer admin', 'Make admin'],
+  'Enviar invitación': ['Enviar invitación', 'Send invitation'],
   'Invitación enviada a {user}': ['Invitación enviada a {user}', 'Invitation sent to {user}'],
   'Libre': ['Libre', 'Free'],
   'Libres': ['Libres', 'Free'],

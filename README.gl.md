@@ -122,7 +122,7 @@ Se alguén xa debía de antes de usar a app: **Engadir meses anteriores** (rango
 
 ### Administradores da subscrición
 
-Quen a crea é o administrador inicial. No detalle, en **Administradores e VPN**, pode facer admin a outros participantes: editan a subscrición, xestionan os pagos e poñen as VPN coma el. A débeda segue sendo con quen a creou.
+Quen a crea é o administrador inicial. No detalle, en **Membros** (pregado; tócao para abrilo), pode facer admin a outros participantes: editan a subscrición, xestionan os pagos e poñen as VPN coma el. A débeda segue sendo con quen a creou.
 
 <img src="docs/gifs/administradores.gif" width="300" alt="Facer admin a bruno e subirlle a VPN">
 
@@ -140,7 +140,7 @@ Perfil → **O teu resumo**: por servizo, canto pagaches, canto debes, canto che
 
 ### Quedadas
 
-O despregable cambia de calendario e o **+** crea un. Quen o crea é admin: invita ou quita persoas, nomea outros admins, renomea e borra. Calquera pode saír.
+O despregable cambia de calendario e o **+** crea un. Quen o crea é admin: invita ou quita persoas, nomea outros admins, renomea e borra. Calquera pode saír. Quen forma parte vese en **Membros** (pregado; tócao para abrilo); a icona de persoa cun máis abre o buscador para invitar a alguén.
 
 - **Marcar os teus días**: *Marcar os meus* para varios seguidos, ou toca un día. Libre, ocupado ou sen marcar (indiferente).
 - **Todos**: verde se ninguén está ocupado (máis forte se todos están libres), laranxa se alguén o está.
@@ -153,7 +153,7 @@ Exemplo: bruno e carla xa marcaron o mes seguinte; ana marca o 5 e o 18 en *Marc
 
 ### Botes
 
-O **+** crea un bote, **privado** (cada un só ve os seus gastos e o que debe ou lle deben) ou **público** (todos ven todo). Quen o crea é admin: xestiona as persoas e os admins, renomea, cambia a visibilidade e borra.
+O **+** crea un bote, **privado** (cada un só ve os seus gastos e o que debe ou lle deben) ou **público** (todos ven todo). Quen o crea é admin: xestiona as persoas e os admins, renomea, cambia a visibilidade e borra. Quen forma parte vese en **Membros** (pregado; tócao para abrilo); a icona de persoa cun máis abre o buscador para invitar a alguén.
 
 - **Engadir gasto**: concepto, importe, data, quen pagou e reparto a **partes iguais** (todos ou os que escollas) ou **cada un o seu**. Edítao ou bórrao quen o creou, quen pagou ou un admin.
 - **Engadir ticket**: o mesmo, con PDF, JPEG ou PNG (ata 10 MB; contan no teu [almacenamento](#almacenamento)). Para quitalo, edita o gasto.

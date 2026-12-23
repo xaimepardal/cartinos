@@ -122,7 +122,7 @@ If someone already owed money from before using the app: **Add previous months**
 
 ### Subscription admins
 
-Whoever creates it is the initial admin. On its page, under **Admins and VPN**, they can make other participants admins: they edit the subscription, manage payments and set up the VPNs just like the creator. The debt is still owed to whoever created it.
+Whoever creates it is the initial admin. On its page, under **Members** (collapsed; tap to open it), they can make other participants admins: they edit the subscription, manage payments and set up the VPNs just like the creator. The debt is still owed to whoever created it.
 
 <img src="docs/gifs/administradores.gif" width="300" alt="Making bruno an admin and uploading their VPN">
 
@@ -140,7 +140,7 @@ Profile → **Your summary**: for each service, how much you've paid, how much y
 
 ### Meetups
 
-The dropdown switches calendars and **+** creates one. Whoever creates it is an admin: they invite or remove people, appoint other admins, rename it and delete it. Anyone can leave.
+The dropdown switches calendars and **+** creates one. Whoever creates it is an admin: they invite or remove people, appoint other admins, rename it and delete it. Anyone can leave. The people in it are under **Members** (collapsed; tap to open it); the person icon with a plus opens the search to invite someone.
 
 - **Mark your days**: *Mark mine* for several in a row, or tap a day. Free, busy or unmarked (no preference).
 - **Everyone**: green if no one is busy (stronger if everyone is free), orange if someone is.
@@ -153,7 +153,7 @@ Example: bruno and carla have already marked next month; ana marks the 5th and t
 
 ### Pots
 
-**+** creates a pot, **private** (each person only sees their own expenses and what they owe or are owed) or **public** (everyone sees everything). Whoever creates it is an admin: they manage people and admins, rename it, change its visibility and delete it.
+**+** creates a pot, **private** (each person only sees their own expenses and what they owe or are owed) or **public** (everyone sees everything). Whoever creates it is an admin: they manage people and admins, rename it, change its visibility and delete it. The people in it are under **Members** (collapsed; tap to open it); the person icon with a plus opens the search to invite someone.
 
 - **Add expense**: description, amount, date, who paid and a split in **equal shares** (everyone or the people you choose) or **own amounts**. It can be edited or deleted by whoever created it, whoever paid or an admin.
 - **Add receipt**: the same, with a PDF, JPEG or PNG (up to 10 MB; it counts towards your [storage](#storage)). To remove it, edit the expense.

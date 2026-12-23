@@ -1,8 +1,8 @@
 ---
 // Regla 32: vista de Quedadas (/quedadas e /quedada?id=N, a URL dos avisos).
 import Icon from '../../core/components/Icon.astro';
+import Members from '../../core/components/Members.astro';
 import ReportDialog from '../../core/components/ReportDialog.astro';
-import UserSearch from '../../core/components/UserSearch.astro';
 ---
 
   <p id="loading" class="loading">Cargando…</p>
@@ -58,11 +58,9 @@ import UserSearch from '../../core/components/UserSearch.astro';
     <ul id="meetup-list" class="list" aria-label="Quedadas"></ul>
     <p id="meetups-empty" class="body-medium" hidden>Ningunha. Toca un día do calendario para propoñer unha.</p>
 
-    <h3 class="section-title">Persoas</h3>
-    <ul id="member-list" class="list" aria-label="Persoas"></ul>
-    <div id="add-member" class="stack" hidden>
-      <UserSearch label="Engadir persoa" />
-    </div>
+    <Members invite>
+      <ul id="member-list" class="list" aria-labelledby="members-title"></ul>
+    </Members>
     <div class="row">
       <button id="leave" class="btn btn--text btn--danger" type="button">Saír do calendario</button>
       <button id="delete" class="btn btn--text btn--danger" type="button" hidden>Borrar o calendario</button>
