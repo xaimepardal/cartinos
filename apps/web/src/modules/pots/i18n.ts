@@ -4,12 +4,7 @@ import { dictionary } from '../../core/lib/lang.ts';
 export const texts = {
   'Subir ticket (opcional)': ['Subir ticket (opcional)', 'Upload receipt (optional)'],
   'Ler os prezos con IA': ['Leer los precios con IA', 'Read the prices with AI'],
-  'A foto procésaa unha IA de Cloudflare: tapa antes os datos persoais.': [
-    'La foto la procesa una IA de Cloudflare: tapa antes los datos personales.',
-    'The photo is processed by a Cloudflare AI: cover any personal data first.',
-  ],
-  'Hoxe quédache 1 lectura.': ['Hoy te queda 1 lectura.', 'You have 1 reading left today.'],
-  'Hoxe quédanche {n} lecturas.': ['Hoy te quedan {n} lecturas.', 'You have {n} readings left today.'],
+  'A IA é de Cloudflare: o ticket irá á nube.': ['La IA es de Cloudflare: el ticket irá a la nube.', 'The AI is Cloudflare’s: the receipt will go to the cloud.'],
   'A lectura de tickets está desactivada temporalmente polos límites de uso da app. Podes escribir o gasto á man.': [
     'La lectura de tickets está desactivada temporalmente por los límites de uso de la app. Puedes escribir el gasto a mano.',
     'Receipt reading is temporarily turned off because of the app’s usage limits. You can enter the expense by hand.',
@@ -61,7 +56,7 @@ export const texts = {
   'A túa parte': ['Tu parte', 'Your share'],
   'Xa marcaches {amount} como pagado.': ['Ya has marcado {amount} como pagado.', 'You already marked {amount} as paid.'],
   'Xa llo paguei a {name}: {amount}': ['Ya se lo he pagado a {name}: {amount}', 'I already paid {name}: {amount}'],
-  'É meu, vai ao bote': ['Es mío, va al bote', 'It’s mine, add it to the pot'],
+  'Apúntamo, pago logo': ['Apúntamelo, pago luego', 'Put it on my tab, I’ll pay later'],
   'Gardar': ['Guardar', 'Save'],
   'Nome': ['Nombre', 'Name'],
   'Gardado': ['Guardado', 'Saved'],

@@ -115,11 +115,11 @@ export async function offerReading(file: File | undefined): Promise<void> {
   readButton.disabled = true;
   readNote.textContent = '';
   try {
-    const { state, left, perUser } = await api<AiQuota>('GET', '/pots/read-ticket');
+    const { state, perUser } = await api<AiQuota>('GET', '/pots/read-ticket');
     readButton.disabled = state !== 'ok';
     readNote.textContent = state === 'off' ? OFF()
       : state === 'user_limit' ? tr('Xa liches {n} tickets hoxe, o máximo por persoa. Podes escribir o gasto á man.', { n: perUser })
-        : `${tr('A foto procésaa unha IA de Cloudflare: tapa antes os datos persoais.')} ${left === 1 ? tr('Hoxe quédache 1 lectura.') : tr('Hoxe quédanche {n} lecturas.', { n: left })}`;
+        : tr('A IA é de Cloudflare: o ticket irá á nube.');
   } catch (err) {
     handleError(err);
   }
@@ -187,7 +187,7 @@ export async function chooseItems(e: Expense, me: number, people: UserPublic[]):
     $('#claims-paid').textContent = paid > 0 ? tr('Xa marcaches {amount} como pagado.', { amount: formatCents(paid) }) : '';
     pay.hidden = due <= 0;
     pay.textContent = tr('Xa llo paguei a {name}: {amount}', { name: name(e.paidBy), amount: formatCents(Math.max(0, due)) });
-    save.textContent = due > 0 ? tr('É meu, vai ao bote') : tr('Gardar');
+    save.textContent = due > 0 ? tr('Apúntamo, pago logo') : tr('Gardar');
     save.className = `btn btn--block ${due > 0 ? 'btn--tonal' : 'btn--filled'}`;
     for (const i of after) {
       const others = i.claimedBy.length;
