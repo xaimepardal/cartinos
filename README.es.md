@@ -142,6 +142,7 @@ Perfil → **Tu resumen**: por servicio, cuánto has pagado, cuánto debes, cuá
 
 El desplegable cambia de calendario y el **+** crea uno. Quien lo crea es admin: invita o quita personas, nombra otros admins, renombra y borra. Cualquiera puede salir.
 
+- **Cambiar de mes**: con las flechas, o toca el nombre del mes para saltar a cualquier mes y año.
 - **Marcar tus días**: *Marcar los míos* para varios seguidos, o toca un día. Libre, ocupado o sin marcar (indiferente).
 - **Todos**: verde si nadie está ocupado (más fuerte si todos están libres), naranja si alguien lo está.
 - **Filtrar**: los días de una persona, o los libres para todas las que elijas.

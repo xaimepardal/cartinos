@@ -505,7 +505,9 @@ await scene('vpn', 'bruno', async (page) => {
 const day = (n) => `#grid button.cal-day:not(.cal-day--other):text-is("${n}")`;
 await scene('quedadas', 'ana', async (page) => {
   await page.ready('/quedadas');
-  await click(page, '#next-month');
+  await click(page, '#month-open');
+  if (new Date().getMonth() === 11) await click(page, '#next-year');
+  await click(page, `#month-grid button >> nth=${(new Date().getMonth() + 1) % 12}`);
   await click(page, 'label:has-text("Marcar os meus")');
   for (const n of [5, 18]) await click(page, day(n));
   await click(page, 'label:has-text("Todos")');

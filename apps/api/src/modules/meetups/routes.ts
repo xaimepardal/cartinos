@@ -6,6 +6,8 @@ import {
   MAX_DAYS_AHEAD,
   MAX_MARK_DAYS,
   MAX_MEETUP_TITLE,
+  MAX_MONTH,
+  MIN_MONTH,
   monthGrid,
   type CalendarDetail,
   type CalendarListResponse,
@@ -146,7 +148,7 @@ export function calendarRoutes(router: Router<Ctx>): void {
   router.add('GET', '/api/calendars/:id', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const month = ctx.url.searchParams.get('month');
-    if (month !== null && (!isPeriod(month) || month < '2000-01' || month > '2100-12')) throw bad('invalid_month', msg('Mes non válido.'), 'month');
+    if (month !== null && (!isPeriod(month) || month < MIN_MONTH || month > MAX_MONTH)) throw bad('invalid_month', msg('Mes non válido.'), 'month');
     return { json: await detail(ctx, id!, user.id, month ?? undefined) };
   });
 

@@ -49,7 +49,9 @@ import UserSearch from '../../core/components/UserSearch.astro';
     <div class="card stack">
       <div class="cal-toolbar">
         <button id="prev-month" class="icon-button" type="button" aria-label="Mes anterior"><Icon name="chevronLeft" /></button>
-        <span id="month-label" class="cal-toolbar__month" aria-live="polite"></span>
+        <button id="month-open" class="cal-toolbar__open" type="button" aria-haspopup="dialog" title="Cambiar de mes">
+          <span id="month-label" class="cal-toolbar__month" aria-live="polite"></span><Icon name="chevronRight" />
+        </button>
         <button id="next-month" class="icon-button" type="button" aria-label="Mes seguinte"><Icon name="chevronRight" /></button>
       </div>
       <div id="grid" class="cal-grid"></div>
@@ -75,6 +77,27 @@ import UserSearch from '../../core/components/UserSearch.astro';
     </div>
     </div>
   </section>
+
+  <dialog id="month-dialog" class="dialog" aria-labelledby="month-title">
+    <form method="dialog">
+      <h2 id="month-title" class="dialog__title">Cambiar de mes</h2>
+      <div class="stack">
+        <div class="row month-year">
+          <button id="prev-year" class="icon-button" type="button" aria-label="Ano anterior"><Icon name="chevronLeft" /></button>
+          <div class="text-field">
+            <select id="year-select" class="text-field__input text-field__select"></select>
+            <label class="text-field__label" for="year-select">Ano</label>
+          </div>
+          <button id="next-year" class="icon-button" type="button" aria-label="Ano seguinte"><Icon name="chevronRight" /></button>
+        </div>
+        <div id="month-grid" class="month-grid"></div>
+      </div>
+      <div class="dialog__actions">
+        <button id="this-month" class="btn btn--text" type="button">Este mes</button>
+        <button class="btn btn--text" value="cancel">Pechar</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="day-dialog" class="dialog dialog--wide" aria-labelledby="day-title">
     <form method="dialog">

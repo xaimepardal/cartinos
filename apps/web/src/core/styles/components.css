@@ -2209,7 +2209,66 @@ fieldset.segmented {
 }
 
 .cal-toolbar__month {
+  display: inline-block;
+}
+
+.cal-toolbar__open {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding-inline: 16px 8px;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: inherit;
   font: var(--md-sys-typescale-title-medium);
+  cursor: pointer;
+}
+
+.cal-toolbar__open .icon {
+  width: 20px;
+  height: 20px;
+  transform: rotate(90deg);
+}
+
+.cal-toolbar__open:hover,
+.month-grid__month:hover {
+  background: color-mix(in oklch, var(--md-sys-color-on-surface) var(--md-sys-state-hover), transparent);
+}
+
+.month-year {
+  flex-wrap: nowrap;
+}
+
+.month-year .text-field {
+  flex: 1;
+}
+
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.month-grid__month {
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  font: var(--md-sys-typescale-label-large);
+  text-transform: capitalize;
+  cursor: pointer;
+}
+
+.month-grid__month--current {
+  box-shadow: inset 0 0 0 1px var(--md-sys-color-primary);
+}
+
+.month-grid__month[aria-pressed='true'] {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
 }
 
 .cal-toolbar__month::first-letter {

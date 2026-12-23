@@ -142,6 +142,7 @@ Perfil → **O teu resumo**: por servizo, canto pagaches, canto debes, canto che
 
 O despregable cambia de calendario e o **+** crea un. Quen o crea é admin: invita ou quita persoas, nomea outros admins, renomea e borra. Calquera pode saír.
 
+- **Cambiar de mes**: coas frechas, ou toca o nome do mes para saltar a calquera mes e ano.
 - **Marcar os teus días**: *Marcar os meus* para varios seguidos, ou toca un día. Libre, ocupado ou sen marcar (indiferente).
 - **Todos**: verde se ninguén está ocupado (máis forte se todos están libres), laranxa se alguén o está.
 - **Filtrar**: os días dunha persoa, ou os libres para todas as que escollas.

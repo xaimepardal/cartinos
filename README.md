@@ -142,6 +142,7 @@ Profile → **Your summary**: for each service, how much you've paid, how much y
 
 The dropdown switches calendars and **+** creates one. Whoever creates it is an admin: they invite or remove people, appoint other admins, rename it and delete it. Anyone can leave.
 
+- **Change month**: the arrows, or tap the month name to jump to any month and year.
 - **Mark your days**: *Mark mine* for several in a row, or tap a day. Free, busy or unmarked (no preference).
 - **Everyone**: green if no one is busy (stronger if everyone is free), orange if someone is.
 - **Filter**: one person's days, or the days when everyone you choose is free.
