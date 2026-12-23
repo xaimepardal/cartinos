@@ -6,7 +6,7 @@ import { tr } from './i18n.ts';
 
 export const subs: WebModule = {
   id: 'subs',
-  nav: { href: '/', label: tr('Subscricións'), emoji: '💳', section: /^\/(product|resumen)?(\/|$)/ },
+  nav: { href: '/', label: tr('Subscricións'), icon: 'receipt', section: /^\/(product|resumen)?(\/|$)/ },
   notificationIcons: {
     billing_due: 'event',
     payment_marked: 'paid',

@@ -64,7 +64,7 @@ const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }
           <nav id="app-nav" class="app-nav" aria-label="Secciones" hidden>
             {NAV.map((n) => (
               <a class="app-nav__link" href={n.href} aria-current={n.active ? 'page' : undefined}>
-                <span class="nav-emoji" aria-hidden="true">{n.emoji}</span>
+                <Icon name={n.icon} />
                 {n.label}
               </a>
             ))}
@@ -95,7 +95,7 @@ const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }
           <nav class="nav-drawer__list" aria-label="Secciones">
             {NAV.map((n) => (
               <a class="nav-drawer__link" href={n.href} aria-current={n.active ? 'page' : undefined}>
-                <span class="nav-emoji" aria-hidden="true">{n.emoji}</span>
+                <Icon name={n.icon} />
                 {n.label}
               </a>
             ))}
