@@ -101,6 +101,10 @@ export const texts = {
     'Your share changed in the meantime. Check it and mark it again.',
   ],
   'A foto debe ser JPEG.': ['La foto debe ser JPEG.', 'The photo must be a JPEG.'],
+  'A foto non parece un ticket de compra. Proba con outra ou escribe o gasto á man.': [
+    'La foto no parece un ticket de compra. Prueba con otra o escribe el gasto a mano.',
+    'The photo doesn’t look like a receipt. Try another one or enter the expense by hand.',
+  ],
   'Non se puideron ler os prezos. Proba con outra foto, máis preto e con luz, ou escribe o gasto á man.': [
     'No se han podido leer los precios. Prueba con otra foto, más cerca y con luz, o escribe el gasto a mano.',
     'The prices couldn’t be read. Try another photo, closer and well lit, or enter the expense by hand.',

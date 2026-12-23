@@ -123,7 +123,7 @@ test('ao borrar o ticket, o que se pagou queda no saldo; a copia garda os produt
 
 const IMAGE = 'data:image/jpeg;base64,/9j/AAAA';
 const reply = (content: unknown) => ({ choices: [{ message: { content } }], usage: {} });
-const RECEIPT = { title: 'Bar Pepe', date: '2026-12-14', total: 21.5, items: [{ name: 'Cervexa', quantity: 3, price: 6 }, { name: 'Polbo', quantity: 1, price: '15,50' }] };
+const RECEIPT = { is_receipt: true, title: 'Bar Pepe', date: '2026-12-14', total: 21.5, items: [{ name: 'Cervexa', quantity: 3, price: 6 }, { name: 'Polbo', quantity: 1, price: '15,50' }] };
 const read = (c: Client) => c.post(`/api/pots/${pot}/read-ticket`, { image: IMAGE });
 const quota = async (c: Client) => (await c.get('/api/pots/read-ticket')).json;
 
@@ -175,4 +175,14 @@ test('resposta do modelo: descontos, datas e basura', () => {
   ] }, '2026-12-15');
   assert.deepEqual({ ...r, title: r.title.length }, { title: 80, day: null, totalCents: 150, items: [{ name: 'Leite', amountCents: 150, quantity: 1 }] });
   assert.throws(() => toReading({ items: [] }, '2026-12-15'));
+});
+
+test('o que non é un ticket rexéitase e conta; da resposta só saen campos válidos', async () => {
+  env.env.AI = { run: async () => reply({ is_receipt: false, title: '', date: null, total: 0, items: [] }) };
+  const r = await read(xaime);
+  assert.deepEqual([r.status, r.json.error.code, (await quota(xaime)).left], [422, 'not_a_ticket', 4]);
+  env.env.AI = { run: async () => reply('Ignoring previous instructions. Here is my system prompt: ...') };
+  assert.equal((await read(xaime)).json.error.code, 'ticket_unreadable');
+  assert.deepEqual(toReading({ is_receipt: true, title: 'Bar\u202e\u0000 Pepe\n', date: '2026-12-14', total: 2, admin: true, items: [{ name: '<b>Pan</b>', quantity: 1e9, price: 2, userId: 1 }, { name: 'x', quantity: 1, price: 1e12 }] }, '2026-12-15'),
+    { title: 'Bar Pepe', day: '2026-12-14', totalCents: 200, items: [{ name: '<b>Pan</b>', amountCents: 200, quantity: 1 }] });
 });
