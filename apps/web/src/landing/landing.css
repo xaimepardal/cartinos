@@ -1,0 +1,40 @@
+/* Portada pública ([lang].astro). */
+.landing {
+  --gutter: max(20px, calc((100vw - 1040px) / 2));
+}
+.landing-bar { display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding-inline: var(--gutter); }
+.landing-bar .btn { margin-right: -12px; }
+.landing main { display: grid; gap: 32px; padding: 24px var(--gutter) 56px; }
+.landing h1 { font: 500 clamp(2rem, 1.6rem + 1.7vw, 2.75rem)/1.12 var(--md-ref-typeface); letter-spacing: -0.02em; text-wrap: balance; }
+.landing h2 { font: var(--md-sys-typescale-headline-small); }
+.landing h3, .landing dt { font: var(--md-sys-typescale-title-medium); }
+.landing p { text-wrap: pretty; }
+.landing-lead { margin-top: 16px; max-width: 46ch; font-size: 1.125rem; line-height: 1.5; color: var(--md-sys-color-on-surface-variant); }
+.landing-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.landing-actions .btn { min-height: 48px; }
+
+.landing-shot { height: 360px; overflow: hidden; border: 1px solid var(--md-sys-color-outline-variant); border-bottom: 0; border-radius: var(--md-sys-shape-corner-extra-large) var(--md-sys-shape-corner-extra-large) 0 0; }
+.landing-shot img { width: 100%; height: auto; }
+
+.landing-facts { margin: 0; }
+.landing-facts div, .landing-features div { display: grid; gap: 0 24px; padding-block: 12px; border-top: 1px solid var(--md-sys-color-outline-variant); }
+.landing-facts div { grid-template-columns: 6rem 1fr; }
+.landing-facts dd { margin: 0; }
+.landing-features { padding-top: 16px; }
+.landing-features h2 { margin-bottom: 16px; }
+.landing-features div p { max-width: 68ch; }
+.landing-features .body-medium { padding-top: 16px; border-top: 1px solid var(--md-sys-color-outline-variant); }
+
+.landing-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 32px; padding: 16px var(--gutter) 32px; font: var(--md-sys-typescale-body-medium); }
+.landing-footer :is(nav, p) { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.landing-footer a { padding-block: 12px; }
+.landing-footer [aria-current] { color: inherit; text-decoration: none; }
+
+@media (min-width: 720px) {
+  .landing main { grid-template: 'intro shot' auto 'facts shot' 1fr 'features features' auto / 1fr 320px; column-gap: 72px; }
+  .landing-intro { grid-area: intro; }
+  .landing-shot { grid-area: shot; height: 600px; }
+  .landing-facts { grid-area: facts; }
+  .landing-features { grid-area: features; }
+  .landing-features div { grid-template-columns: 15rem 1fr; }
+}

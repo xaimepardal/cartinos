@@ -1,0 +1,84 @@
+---
+// Portada pública, una por idioma (/es, /gl, /en). La app sigue en «/».
+import '../core/styles/tokens.css';
+import '../core/styles/components.css';
+import '../landing/landing.css';
+import { LANGS, type Lang } from '@colegas/shared';
+import Logo from '../core/components/Logo.astro';
+import Social from '../landing/Social.astro';
+import { LANDING, LANG_NAMES, REPO } from '../landing/texts.ts';
+
+export const getStaticPaths = () => LANGS.map((lang) => ({ params: { lang } }));
+
+const lang = Astro.params.lang as Lang;
+const t = LANDING[lang];
+const abs = (path: string) => new URL(path, Astro.site).href;
+const APP = '/?entrar';
+const app = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'Colegas',
+  url: abs(`/${lang}`),
+  description: t.description,
+  inLanguage: lang,
+  applicationCategory: 'FinanceApplication',
+  operatingSystem: 'Web, Android, iOS',
+  offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' },
+};
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{t.title}</title>
+    <Social lang={lang} path={`/${lang}`} />
+    <link rel="canonical" href={abs(`/${lang}`)} />
+    {LANGS.map((l) => <link rel="alternate" hreflang={l} href={abs(`/${l}`)} />)}
+    <link rel="alternate" hreflang="x-default" href={abs('/')} />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <script is:inline src="/theme.js"></script>
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(app)} />
+  </head>
+  <body class="landing">
+    <header class="landing-bar">
+      <a class="top-app-bar__brand" href={`/${lang}`}><Logo /></a>
+      <a class="btn btn--text" href={APP}>{t.signIn}</a>
+    </header>
+
+    <main>
+      <div class="landing-intro">
+        <h1>{t.heading}</h1>
+        <p class="landing-lead">{t.lead}</p>
+        <p class="landing-actions">
+          <a class="btn btn--filled" href={APP}>{t.start}</a>
+          <a class="btn btn--outlined" href={`${REPO}/releases`} rel="noopener">{t.apk}</a>
+        </p>
+      </div>
+      <div class="landing-shot"><img src={`/landing/${lang}.webp`} width="780" height="1560" alt={t.alt} fetchpriority="high" /></div>
+      <dl class="landing-facts">
+        {t.facts.map((f) => <div><dt>{f.term}</dt><dd>{f.text}{f.link && <Fragment>{' '}<a href={f.link.href} rel="noopener">{f.link.label}</a></Fragment>}</dd></div>)}
+      </dl>
+
+      <section class="landing-features">
+        <h2>{t.featuresHeading}</h2>
+        {t.features.map((f) => <div><h3>{f.heading}</h3><p>{f.text}</p></div>)}
+        <p class="body-medium">{t.note}</p>
+      </section>
+    </main>
+
+    <footer class="landing-footer">
+      <nav aria-label={t.languages}>
+        {LANGS.map((l) => <a href={`/${l}`} hreflang={l} lang={l} aria-current={l === lang ? 'page' : undefined}>{LANG_NAMES[l]}</a>)}
+      </nav>
+      <p>
+        <a href="/condicions">{t.terms}</a>
+        <a href="/privacidade">{t.privacy}</a>
+      </p>
+    </footer>
+  </body>
+</html>

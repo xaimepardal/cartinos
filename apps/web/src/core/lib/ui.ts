@@ -135,7 +135,7 @@ export function toast(message: string): void {
 export function handleError(err: unknown): void {
   if (err instanceof HttpError) {
     if (err.status === 401) {
-      location.replace('/');
+      location.replace('/?entrar');
       return;
     }
     toast(err.message);

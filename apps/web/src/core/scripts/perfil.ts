@@ -150,7 +150,7 @@ $('#logout').addEventListener('click', async () => {
   } catch (err) {
     if (!(err instanceof HttpError && err.status === 401)) return handleError(err);
   }
-  location.href = '/';
+  location.href = '/?entrar';
 });
 
 $('#logout-others').addEventListener('click', async () => {

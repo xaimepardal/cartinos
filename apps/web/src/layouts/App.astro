@@ -3,6 +3,7 @@ import '../core/styles/tokens.css';
 import '../core/styles/components.css';
 import Icon from '../core/components/Icon.astro';
 import Logo from '../core/components/Logo.astro';
+import Social from '../landing/Social.astro';
 import { MODULES } from '../modules.ts';
 
 interface Props {
@@ -14,10 +15,12 @@ interface Props {
   noAvatar?: boolean;
   /** Contenedor ancho (la rejilla de tarjetas de la home en escritorio). */
   wide?: boolean;
+  /** Indexable por los buscadores (inicio y páginas legales). */
+  index?: boolean;
   /** Dos columnas (.split) en pantallas de ordenador. */
   split?: boolean;
 }
-const { title, back, noAvatar = false, wide = false, split = false } = Astro.props;
+const { title, back, noAvatar = false, wide = false, split = false, index = false } = Astro.props;
 const path = Astro.url.pathname;
 const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }));
 ---
@@ -30,7 +33,9 @@ const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f3f9f6" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0a100d" media="(prefers-color-scheme: dark)" />
-    <meta name="description" content="Gastos recorrentes compartidos" />
+    {!index && <meta name="robots" content="noindex" />}
+    <!-- La portada en español: es lo que se ve al compartir el dominio, sin JS que elija idioma. -->
+    {path === '/' && <Social lang="es" path="/" />}
     <meta name="referrer" content="no-referrer" />
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />

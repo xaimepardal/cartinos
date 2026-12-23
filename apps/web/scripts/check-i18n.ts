@@ -1,13 +1,14 @@
 // Tras compilar: todo texto de las páginas y de tr() está en algún diccionario, sin traducciones contradictorias ni sobrantes.
 import { globSync, readFileSync } from 'node:fs';
-import { REPORT_REASONS, type Texts } from '@colegas/shared';
+import { LANGS, REPORT_REASONS, type Texts } from '@colegas/shared';
 import { texts as core } from '../src/core/i18n.ts';
 import { texts as meetups } from '../src/modules/meetups/i18n.ts';
 import { texts as pots } from '../src/modules/pots/i18n.ts';
 import { texts as subs } from '../src/modules/subs/i18n.ts';
 
 const root = new URL('..', import.meta.url).pathname;
-const read = (pattern: string) => globSync(pattern, { cwd: root }).map((f) => readFileSync(root + f, 'utf8'));
+// La portada (/es, /gl, /en) lleva sus textos en src/landing/texts.ts.
+const read = (pattern: string) => globSync(pattern, { cwd: root, exclude: LANGS.map((l) => `dist/${l}.html`) }).map((f) => readFileSync(root + f, 'utf8'));
 const dictionaries: Texts[] = [core, subs, pots, meetups];
 /** Iguales en los tres idiomas o traducidos por un script. */
 const NEUTRAL = new Set(['Colegas', 'Galego', 'Español', 'English', 'support@colegasapp.com', ...Object.values(REPORT_REASONS).map((r) => r('gl'))]);
