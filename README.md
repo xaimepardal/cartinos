@@ -2,7 +2,7 @@
 
 **English** · [Español](README.es.md) · [Galego](README.gl.md)
 
-Shared recurring expenses (Spotify, Netflix, electricity…): who pays, how much each person owes and which months are missing. Plus **meetups**: shared calendars to find a day when everyone is free. Plus **pots**: a group's expenses (trips, dinners) and who owes whom, with as few payments as possible. A PWA in Galician, Spanish and English, with no passwords: you sign in with your email or a passkey.
+Shared recurring expenses (Disney+, Netflix, Prime Video…): who pays, how much each person owes and which months are missing. Plus **meetups**: shared calendars to find a day when everyone is free. Plus **pots**: a group's expenses (trips, dinners) and who owes whom, with as few payments as possible. A PWA in Galician, Spanish and English, with no passwords: you sign in with your email or a passkey.
 
 [![Buy me a coffee on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/xaimepardal)
 

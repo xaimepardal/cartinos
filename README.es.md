@@ -2,7 +2,7 @@
 
 [English](README.md) · **Español** · [Galego](README.gl.md)
 
-Gastos recurrentes compartidos (Spotify, Netflix, la luz…): quién paga, cuánto le debe cada uno y qué meses faltan. Y **quedadas**: calendarios compartidos para encontrar un día libre para todos. Y **botes**: gastos de un grupo (viajes, cenas) y quién le debe a quién con el mínimo de pagos. PWA en gallego, español e inglés, sin contraseñas: se entra con el email o con una passkey.
+Gastos recurrentes compartidos (Disney+, Netflix, Prime Video…): quién paga, cuánto le debe cada uno y qué meses faltan. Y **quedadas**: calendarios compartidos para encontrar un día libre para todos. Y **botes**: gastos de un grupo (viajes, cenas) y quién le debe a quién con el mínimo de pagos. PWA en gallego, español e inglés, sin contraseñas: se entra con el email o con una passkey.
 
 [![Invítame a un café en Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/xaimepardal)
 

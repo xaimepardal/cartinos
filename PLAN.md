@@ -1,6 +1,6 @@
 # Colegas — Plan de implementación
 
-Gastos recurrentes compartidos. Un usuario crea un producto (p. ej. Spotify 10 €/mes), asigna a otros usuarios una parte (importe fijo o %) y la app acumula cada mes lo que cada uno debe hasta que se marca como pagado.
+Gastos recurrentes compartidos. Un usuario crea un producto (p. ej. Disney+ 10 €/mes), asigna a otros usuarios una parte (importe fijo o %) y la app acumula cada mes lo que cada uno debe hasta que se marca como pagado.
 
 Repo: `xaimepardal/colegas-app`.
 
@@ -114,7 +114,7 @@ Web Push estándar (VAPID + cifrado `aes128gcm`, RFC 8291/8292) implementado con
 
 15. **Día de pago** (cron cada 5 min, desde las 08:00 de Madrid): a cada participante con el cargo del mes sin pagar, p. ej. título *"Hoy se paga Netflix"* y cuerpo *"Envíale 4,00 € a xaime. Además debes 8,00 € de meses anteriores (total 12,00 €)."* (la segunda frase solo si hay deuda previa). Marca `charges.notified_at` para no repetir. El cron también genera los cargos (`readSync` + `syncWrites`). Un mes pagado por adelantado no avisa salvo que tenga diferencia por subida de precio (regla 31): entonces avisa de esa diferencia.
 16. **Por cada cambio**:
-    - **Pagos marcados o desmarcados**, también los adelantos (regla 31) → al deudor y al propietario (salvo al que actúa). **Agrupados**: se acumulan y se envían cuando pasan 5 min sin más cambios del mismo actor hacia el mismo destinatario (o, como mucho, 30 min después del primer evento del grupo aunque siga habiendo cambios), en un solo aviso con el nº de pagos y el total (p. ej. *"andrea ha marcado 3 pagos"* — *"Total 12,00 €: Netflix (noviembre y diciembre 2026), Spotify (diciembre 2026)."*). Marcar y desmarcar el mismo cargo dentro de la ventana se anulan. Cron cada 5 min.
+    - **Pagos marcados o desmarcados**, también los adelantos (regla 31) → al deudor y al propietario (salvo al que actúa). **Agrupados**: se acumulan y se envían cuando pasan 5 min sin más cambios del mismo actor hacia el mismo destinatario (o, como mucho, 30 min después del primer evento del grupo aunque siga habiendo cambios), en un solo aviso con el nº de pagos y el total (p. ej. *"andrea ha marcado 3 pagos"* — *"Total 12,00 €: Netflix (noviembre y diciembre 2026), Disney+ (diciembre 2026)."*). Marcar y desmarcar el mismo cargo dentro de la ventana se anulan. Cron cada 5 min.
     - Te invitan a un producto, calendario o bote (`invitation`); aceptan o rechazan tu invitación a un producto o bote (`invitation_accepted`, `invitation_rejected`).
     - Cambia tu parte o el precio (`price_changed`, solo si cambia tu parte, con el mes y la nueva parte), te quitan, se archiva o se desarchiva, se dan de alta meses atrasados o se corrige un cargo tuyo → al participante afectado.
     - Cambia tu VPN (`.conf`, notas o enlaces) → a ti (regla 29). Aviso libre del admin → a quien elija (regla 30).
@@ -240,7 +240,7 @@ Cada fase termina con `npm run check` (type-check + tests) en verde y un PR pequ
 - **B, páginas**: todas las vistas consumiendo el contrato (con mocks si la API aún no está lista).
 
 **F3. Integración (1 agente)**
-- Flujo completo: Xaime crea Spotify 10 €, Andrea 2 €, Juan 3 €; avanzar el reloj (inyectar `now`) 3 meses; Andrea debe 6 €; paga; queda 0. Test de ese flujo en `node --test`.
+- Flujo completo: Xaime crea Disney+ 10 €, Andrea 2 €, Juan 3 €; avanzar el reloj (inyectar `now`) 3 meses; Andrea debe 6 €; paga; queda 0. Test de ese flujo en `node --test`.
 
 **F4. Despliegue** ✅ Cloudflare Workers + D1 (ver docs/cloudflare.md).
 
