@@ -6,7 +6,7 @@ Gastos recorrentes compartidos (Disney+, Netflix, Prime Video…): quen paga, ca
 
 [![Convídame a un café en Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/xaimepardal)
 
-Cloudflare Workers + D1 + KV + R2 e web estática con Astro, sen frameworks de UI. Funciona enteira en local, sen conta de Cloudflare. Documentación técnica en [docs/](docs/README.md); regras de dominio en [PLAN.md](PLAN.md).
+Cloudflare Workers + D1 + KV + R2 e web estática con Astro, sen frameworks de UI. Funciona enteira en local, sen conta de Cloudflare. Documentación técnica en [docs/](docs/README.md); regras de dominio en [docs/reglas.md](docs/reglas.md).
 
 - [Instrucións de uso](#instrucións-de-uso)
 - [Despregar en Cloudflare](#despregar-en-cloudflare) · [App Android](#app-android)
@@ -372,7 +372,7 @@ Os da API chaman a `createApp().fetch()` cun D1 en memoria: non precisan `npm ru
 
 ### Cambios habituais
 
-- **Regra de negocio**: actualiza a súa regra numerada en [PLAN.md](PLAN.md).
+- **Regra de negocio**: actualiza a súa regra numerada en [docs/reglas.md](docs/reglas.md).
 - **Texto**: escríbese en galego, con `tr('…')` na web e `msg('…')` na API, e tradúcese no `i18n.ts` do módulo como `'texto': ['español', 'inglés']` ([Idiomas](docs/arquitectura.md#idiomas)).
 - **Base de datos**: nova `apps/api/migrations/00NN_*.sql` (nunca edites unha xa aplicada) e sobe `SCHEMA_MIGRATION` en `apps/api/src/schema.ts`. As táboas e columnas novas decláranse tamén no `index.ts` do módulo (ou en `core/backup.ts`), para que entren nas copias, e `upgradeBackup` adapta as copias anteriores ([Migracións](docs/datos.md#migraciones)).
 - **Módulo novo**: [pasos](docs/arquitectura.md#módulos).

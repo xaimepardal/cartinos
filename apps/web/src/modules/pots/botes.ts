@@ -18,7 +18,6 @@ import { $, api, confirmDialog, formatCents, h, handleError, hundredthsToInput, 
 import { cardPeople, renderGroupCards } from '../../core/lib/group-cards.ts';
 import { allowInvite, closeMembers, setMembersTitle } from '../../core/lib/members.ts';
 import { flagButton, flagPerson, initReports, openReport } from '../../core/lib/moderation.ts';
-import { lang } from '../../core/lib/lang.ts';
 import { attachUserSearch } from '../../core/lib/user-search.ts';
 import { chooseItems, hasItems, itemsTotal, offerReading, paidBy, readItems, readTicket, setItems, unclaimed } from './ticket.ts';
 import { tr } from './i18n.ts';

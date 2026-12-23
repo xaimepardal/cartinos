@@ -1,6 +1,6 @@
 # Seguridad
 
-Este documento describe lo que hace el código. El detalle de la última revisión (pruebas, hallazgos y correcciones) está en [auditoria-seguridad.md](auditoria-seguridad.md).
+Lo que hace el código. Los tests de regresión de la auditoría de 2026-12-10 están en `apps/api/src/security.test.ts`.
 
 ## Modelo
 
@@ -149,7 +149,7 @@ Para POST, PUT, PATCH y DELETE:
 - **Almacenamiento:** KV, dentro de la cuenta de Cloudflare. Un `.json.gz` descargado hay que tratarlo como dato sensible.
 - **Permisos:** solo el admin puede crearlas, descargarlas o restaurarlas. Restaurar exige escribir RESTAURAR y antes guarda automáticamente el estado actual.
 - **Restaurar un archivo subido:**
-  - comprueba formato, versión y esquema (copias de `0003` a `0009`; a las anteriores a `0006` se les crea el tramo de precio inicial, las anteriores a `0008` se restauran sin VPN y en las anteriores a `0009` se ignoran los grupos retirados) y tamaño;
+  - comprueba formato, versión y esquema ([copias antiguas](datos.md#copias-antiguas)) y tamaño;
   - comprueba que las url de los avisos sean rutas internas;
   - no comprueba las reglas de negocio (por ejemplo, la suma de partes): **restaura solo copias de origen fiable**.
 - **Copia automática diaria:** va en paralelo con el resto del cron y no depende de que este termine.
@@ -172,9 +172,12 @@ Para POST, PUT, PATCH y DELETE:
 
 | Riesgo | Estado |
 |---|---|
-| El primer registro tras desplegar se queda el admin | Aceptado. Regístrate nada más desplegar ([auditoría, H1](auditoria-seguridad.md)). |
+| El primer registro tras desplegar se queda el admin | Aceptado. Regístrate nada más desplegar. |
 | Con el registro abierto, cualquiera puede crear cuenta, buscar usernames y añadir a otros a productos | Pendiente. Mientras tanto, el admin puede cerrar el registro. |
 | Rate limit no global y sin límites por usuario en las rutas autenticadas | Aceptado. Si hiciera falta, usar el binding de Rate Limiting de Workers. |
 | El admin puede cambiar el email de cualquiera y entrar en su cuenta | Por diseño (regla 20). |
 | Sin registro de auditoría de acciones del admin | Pendiente. Los afectados reciben aviso de los cambios en sus productos. |
-| Cookie sin prefijo `__Host-`; la restauración no valida reglas de negocio; sin HSTS con dominio propio | Defensa en profundidad no aplicada ([auditoría, I2, I3, I8, I9](auditoria-seguridad.md)). |
+| Cookie sin prefijo `__Host-` | Aceptado. Convendría si hubiera subdominios de terceros en `colegasapp.com`. |
+| AES-GCM sin AAD | Aceptado. Intercambiar datos cifrados entre usuarios exige escribir en D1. |
+| Restaurar no valida reglas de negocio | Aceptado. Solo restaura el admin y siguen vigentes las `CHECK` del esquema. |
+| HSTS no lo pone el Worker | Se activa en Cloudflare. |

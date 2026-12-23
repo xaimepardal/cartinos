@@ -56,20 +56,12 @@ npm run deploy
 
 Aplica las migraciones **antes** del deploy: el código nuevo espera el esquema nuevo. Las migraciones solo añaden; nunca se editan las ya aplicadas.
 
-`0002_groups_notifications.sql` añade día de pago, grupos (retirados después en `0009_drop_groups.sql`) y notificaciones; marca los cargos existentes como ya avisados para que el primer cron no envíe avisos de día de pago atrasados.
-
-`0004_payment_events.sql` añade la cola de avisos de pagos agrupados; las copias hechas con `0003` se siguen pudiendo restaurar.
-
-`0013_accounts.sql` retira los enlaces de acceso y el PIN y deja el registro abierto. Configura antes `RESEND_API_KEY`.
-
-`0006_prices.sql` crea el historial de precios (`product_prices`, con un tramo por producto: su precio actual desde que empezó), las pausas de los desarchivados (`product_pauses`) y la marca de cargos corregidos a mano (`charges.adjusted_at`). Las copias de `0003` a `0005` se siguen pudiendo restaurar: a cada producto se le crea su tramo inicial.
-
 Volver a una versión anterior: `npx wrangler rollback --config apps/api/wrangler.jsonc` (no deshace migraciones de D1).
 
 ## 4. Mantenimiento
 
 **Copias de seguridad**
-- Desde `/admin` → Copias: crear, descargar (`.json.gz`), restaurar, subir un `.json.gz` y borrar. Se guardan en KV (`BACKUPS`). Automática cada día a las 03:00 de Madrid; se conservan 14 automáticas, 30 manuales y 5 `pre-restore` (la que se crea sola antes de cada restauración), ninguna de más de 30 días. Solo se restauran copias de un esquema compatible (hoy, hechas con 0003 a 0021; las anteriores a 0015, sin VPN, y las anteriores a 0009, sin los grupos retirados) y de como mucho 20 MB comprimidas y 8 M caracteres descomprimidas. Restaurar reemplaza todas las tablas (salvo las imágenes actuales, que se conservan), vacía `sessions`, `payment_events` y `activity_events` y cierra todas las sesiones. El email y las passkeys actuales se conservan.
+- Desde `/admin` → Copias: crear, descargar (`.json.gz`), restaurar, subir un `.json.gz` y borrar. Se guardan en KV (`BACKUPS`). Automática cada día a las 03:00 de Madrid; se conservan 14 automáticas, 30 manuales y 5 `pre-restore` (la que se crea sola antes de cada restauración), ninguna de más de 30 días. Solo se restauran copias de un esquema compatible ([detalle](datos.md#copias-antiguas)) y de como mucho 20 MB comprimidas y 8 M caracteres descomprimidas. Restaurar reemplaza todas las tablas (salvo las imágenes actuales, que se conservan), vacía `sessions`, `payment_events` y `activity_events` y cierra todas las sesiones. El email y las passkeys actuales se conservan.
 - D1 Time Travel guarda 7 días en el plan gratuito. Restaurar a un momento: `npx wrangler d1 time-travel restore colegas-app-eu --timestamp=<ISO8601> --config apps/api/wrangler.jsonc`.
 - Copia fuera de Cloudflare (recomendado, p. ej. semanal desde tu homelab con cron):
   ```sh

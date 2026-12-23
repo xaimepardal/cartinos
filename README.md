@@ -6,7 +6,7 @@ Shared recurring expenses (Disney+, Netflix, Prime Video…): who pays, how much
 
 [![Buy me a coffee on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/xaimepardal)
 
-Cloudflare Workers + D1 + KV + R2 and a static Astro site, with no UI frameworks. It runs entirely locally, without a Cloudflare account. Technical documentation in [docs/](docs/README.md) and domain rules in [PLAN.md](PLAN.md), both in Spanish.
+Cloudflare Workers + D1 + KV + R2 and a static Astro site, with no UI frameworks. It runs entirely locally, without a Cloudflare account. Technical documentation in [docs/](docs/README.md) and domain rules in [docs/reglas.md](docs/reglas.md), both in Spanish.
 
 - [User guide](#user-guide)
 - [Deploy to Cloudflare](#deploy-to-cloudflare) · [Android app](#android-app)
@@ -372,7 +372,7 @@ The API tests call `createApp().fetch()` with an in-memory D1: they don't need `
 
 ### Common changes
 
-- **Business rule**: update its numbered rule in [PLAN.md](PLAN.md).
+- **Business rule**: update its numbered rule in [docs/reglas.md](docs/reglas.md).
 - **Text**: written in Galician, with `tr('…')` on the web and `msg('…')` in the API, and translated in the module's `i18n.ts` as `'text': ['Spanish', 'English']` ([Languages](docs/arquitectura.md#idiomas)).
 - **Database**: a new `apps/api/migrations/00NN_*.sql` (never edit one that's already applied) and bump `SCHEMA_MIGRATION` in `apps/api/src/schema.ts`. New tables and columns are also declared in the module's `index.ts` (or in `core/backup.ts`) so that backups include them, and `upgradeBackup` adapts earlier backups ([Migrations](docs/datos.md#migraciones)).
 - **New module**: [steps](docs/arquitectura.md#módulos).

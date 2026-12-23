@@ -190,17 +190,6 @@ svg {
   box-shadow: var(--md-sys-elevation-1);
 }
 
-.card--filled {
-  background: var(--md-sys-color-surface-container-highest);
-  box-shadow: none;
-}
-
-.card--outlined {
-  background: var(--md-sys-color-surface);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  box-shadow: none;
-}
-
 .section-card {
   padding: 0;
 }
@@ -1691,8 +1680,6 @@ textarea.text-field__input {
 /* Fondo que tapa el borde bajo el label flotante, según el contenedor */
 .list { --field-bg: var(--md-sys-color-surface-container-low); }
 .card { --field-bg: var(--md-sys-color-surface-container-low); }
-.card--filled { --field-bg: var(--md-sys-color-surface-container-highest); }
-.card--outlined { --field-bg: var(--md-sys-color-surface); }
 .dialog { --field-bg: var(--md-sys-color-surface-container-high); }
 
 /* Botón de tema: muestra la luna en claro y el sol en oscuro (data-mode lo pone scripts/theme.ts). */

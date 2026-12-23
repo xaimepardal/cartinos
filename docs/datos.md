@@ -148,7 +148,7 @@ erDiagram
     int updated_by FK
   }
   settings {
-    text key PK "open_registration, registration_pin, pin_failures, registration_locked_until"
+    text key PK "registro abierto, límites y estado del cron"
     text value
   }
 ```
@@ -172,7 +172,7 @@ Fuera de D1:
 | KV `BACKUPS` | Contenido de las copias `.json.gz` (sin imágenes). El listado sale de la tabla `backups` de D1 (migración 0007), porque `kv.list` es eventualmente consistente. Los metadatos (tipo, fecha, tamaño, filas) permiten listarlas sin leerlas. También `deleted:<id>:<created_at>`, sin contenido y con caducidad de 30 días, por cada cuenta eliminada (regla 34). |
 | R2 `FILES` | `avatars/<userId>` (WebP; `users.avatar_updated_at` es la versión) y `tickets/<expenseId>` (regla 33). No va en las copias. |
 | Secrets del Worker | `COLEGAS_SECRET`, `RESEND_API_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `ANDROID_CERT_SHA256` |
-| Vars del Worker | `VAPID_PUBLIC_KEY`, `ANDROID_PACKAGE`, `MAIL_FROM` |
+| Vars del Worker | `VAPID_PUBLIC_KEY`, `ANDROID_PACKAGE`, `MAIL_FROM`, `APP_ORIGIN` |
 
 ## Migraciones
 
@@ -186,7 +186,7 @@ Fuera de D1:
 | `0006_prices.sql` | `product_prices` (con el tramo inicial de cada producto: su precio desde `start_period`), `product_pauses` y `charges.adjusted_at` |
 | `0007_backup_index.sql` | Índice de copias `backups` en D1 |
 | `0008_vpn.sql` | `vpn_configs`: `.conf` WireGuard, notas y enlaces por usuario, cifrados (regla 29) |
-| `0009_drop_groups.sql` | Retira los grupos: borra `groups`, `group_members`, `products.group_id` y los avisos de grupo (ver abajo) |
+| `0009_drop_groups.sql` | Retira los grupos: borra `groups`, `group_members`, `products.group_id` y los avisos de grupo |
 | `0010_advance_payments.sql` | `charges.paid_cents` (los pagados, = `amount_cents`) y `from_credit_cents`, `shares.credit_cents` (0); reconstruye `payment_events` para admitir `advance`, `unadvance` y `credit` (regla 31) |
 | `0011_meetups.sql` | Quedadas: calendarios, miembros, marcas, propuestas y votos (regla 32) |
 | `0012_pots.sql` | Botes: `pots`, `pot_members`, `pot_expenses` (gastos y transferencias, `charge_id` de subscrición, `ticket_type`), `pot_splits` (regla 33) |
@@ -201,75 +201,11 @@ Fuera de D1:
 | `0021_activity.sql` | `activity_events`, `notification_mutes` y `payment_events.debtor_id` (regla 42) |
 | `0022_ticket_items.sql` | `pot_items`, `pot_item_claims`, `pot_expenses.settles_id` y `ai_usage` (regla 43) |
 
-Las copias de 0003–0005 se restauran sin pérdida: a cada producto se le crea su tramo inicial, como hace la migración. Las de 0003–0014 se restauran sin administradores nombrados ni VPN (la VPN por usuario se descarta). Las de 0003–0015, sin bloqueos ni denuncias, y hay que volver a aceptar las condiciones. En las de 0003–0008 se ignoran las tablas `groups` y `group_members`, la columna `products.group_id` y los avisos de grupo (lo mismo que borra 0009). En las de 0003–0009 los cargos pagados quedan con `paid_cents = amount_cents` y el saldo a 0 (como 0010). En las de 0003–0012 se ignoran las claves de acceso y se conservan el email y las passkeys actuales.
+### Copias antiguas
 
-**0009 y las FK.** SQLite no permite `DROP COLUMN` de una columna con `FOREIGN KEY`, así que 0009 reconstruye `products`. D1 no deja apagar las FK y el `DELETE` implícito de `DROP TABLE products` dispara los `ON DELETE CASCADE` de las hijas (`shares` → `charges`, `product_prices`, `product_pauses`, `payment_events`), aunque estén diferidas con `PRAGMA defer_foreign_keys`. Por eso la migración copia antes `products` y sus hijas a tablas auxiliares, borra y recrea `products` (mismas columnas, `CHECK`, `DEFAULT` e índice, sin `group_id`) y vuelve a insertar todas las filas con sus mismos id, padres antes que hijos; las hijas referencian `products` por nombre y siguen apuntando a la tabla nueva. Va entera en la transacción de la migración y con las FK diferidas: si quedara alguna referencia rota, falla sin cambiar nada. `migrations.test.ts` lo comprueba con datos en todas las tablas (`PRAGMA foreign_key_check` vacío e `integrity_check` ok).
+Se restauran las hechas desde 0003 (`schema.ts`). Las de 0003–0005 se restauran sin pérdida: a cada producto se le crea su tramo inicial, como hace la migración. Las de 0003–0014 se restauran sin administradores nombrados ni VPN (la VPN por usuario se descarta). Las de 0003–0015, sin bloqueos ni denuncias, y hay que volver a aceptar las condiciones. En las de 0003–0008 se ignoran las tablas `groups` y `group_members`, la columna `products.group_id` y los avisos de grupo (lo mismo que borra 0009). En las de 0003–0009 los cargos pagados quedan con `paid_cents = amount_cents` y el saldo a 0 (como 0010). En las de 0003–0012 se ignoran las claves de acceso y se conservan el email y las passkeys actuales.
 
-## Vista de clases del dominio
-
-El código es funcional, sin clases de dominio, pero conceptualmente:
-
-```mermaid
-classDiagram
-  class User {
-    username
-    isAdmin
-    disabled
-    accessLink()
-  }
-  class Product {
-    name
-    monthlyCostCents
-    billingDay
-    ownerPartCents()
-    archive()
-  }
-  note for Product "ownerPartCents = coste − Σ partes"
-  class Share {
-    kind: fixed|percent
-    value
-    monthlyCents()
-    unpaidCents()
-  }
-  note for Share "monthlyCents: fixed → value; percent → round_half_up(coste×value/10000)"
-  class Charge {
-    period
-    amountCents
-    paidAt
-    pay(by)
-    unpay()
-  }
-  class Notification {
-    kind
-    title
-    body
-    url
-  }
-  User "1" --> "*" Product : propietario
-  User "1" --> "*" Share : participante
-  Product "1" --> "*" Share
-  Share "1" --> "*" Charge
-  User "1" --> "*" Notification
-```
-
-## Reglas clave
-
-| Regla | Resumen |
-|---|---|
-| Propietario | Paga el producto y nunca se debe nada a sí mismo: no tiene share. "Tu parte" (coste − Σ partes) es solo informativa. |
-| Reparto | Σ partes ≤ coste. Puede ser menor; el resto lo pone el propietario. |
-| Importe | `fixed` → `value`; `percent` → `round_half_up(coste × value / 10000)`. |
-| Día de pago | `billing_day` 1–31, recortado al último día en meses cortos. El cargo del mes aparece ese día (hora de Madrid). |
-| Inicio | Algo creado después del día de pago empieza a cobrar el mes siguiente (`firstPeriod`). |
-| Congelado | El importe se guarda en el cargo. Editar el precio o la parte solo recalcula el cargo no pagado del mes en curso, salvo que esté ajustado a mano. |
-| Precio por tramos | Cambiar el precio pide desde qué mes (en curso o futuro; por defecto, el próximo día de pago pendiente) y sustituye los tramos posteriores. Σ partes ≤ precio en el tramo vigente y en los futuros. |
-| Deuda | Σ (importe − pagado) de los cargos con `paid_at` NULL, acumulados mes a mes. Los condonados (importe 0) no cuentan ni salen como pendientes. |
-| Adelantos y saldo | Meses futuros pagados (≤ 24); si sube su precio la diferencia es deuda al vencer, si baja el exceso pasa al saldo a favor, que cubre lo pendiente más antiguo. Al archivar o quitar al participante, lo adelantado queda a devolver (regla 31). |
-| Atrasados | El propietario puede dar de alta meses pasados (≤ 36 por vez) y corregir importes no pagados. La sincronización no los rellena ni los pisa. |
-| Desarchivar | Vuelve a cobrar desde `firstPeriod(hoy)`; los meses archivados no se cobran (se adelanta `start_period` de las shares activas). |
-| Borrar | Solo archivados sin deuda; cascada a shares, cargos, precios, pausas, eventos y avisos del producto. |
-| Quitar participante | `end_period` = mes anterior. Su deuda pendiente se mantiene. |
-| Archivar | Deja de generar cargos desde ese mes. Se muestra mientras haya deuda. |
+**Reconstruir una tabla.** SQLite no permite `DROP COLUMN` de una columna con `FOREIGN KEY` y D1 no deja apagar las FK: el `DROP TABLE` dispara los `ON DELETE CASCADE` de las hijas aunque estén diferidas. Hay que copiar antes la tabla y sus hijas a auxiliares y volver a insertarlas, como hace `0009_drop_groups.sql`; `migrations.test.ts` lo comprueba con datos.
 
 ## Ciclo de vida de un cargo
 
