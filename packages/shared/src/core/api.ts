@@ -68,10 +68,10 @@ export type LoginResponse = { user: UserPublic };
 export type DeleteAccountRequest = { username: string };
 
 /** GET /me → 200 | 401. `locale`: idioma elegido en el perfil; null, el del dispositivo (regla 38). Cada módulo puede añadir campos suyos (p. ej. SubsMe). */
-export type MeResponse = { user: UserPublic; unreadNotifications: number; isAdmin: boolean; hasEmail: boolean; termsAccepted: boolean; hidden: boolean; locale: Lang | null };
+export type MeResponse = { user: UserPublic; unreadNotifications: number; isAdmin: boolean; hasEmail: boolean; termsAccepted: boolean; hidden: boolean; locale: Lang | null; usage: boolean };
 
-/** PATCH /me → 200 | 409 username_taken. `hidden`: no sale en las búsquedas ni se le puede invitar (regla 35). */
-export type UpdateMeRequest = { username?: string; hidden?: boolean; locale?: Lang | null };
+/** PATCH /me → 200 | 409 username_taken. `hidden`: no sale en las búsquedas ni se le puede invitar (regla 35). `usage`: se registra su uso; al apagarlo se borra (regla 41). */
+export type UpdateMeRequest = { username?: string; hidden?: boolean; usage?: boolean; locale?: Lang | null };
 export type UpdateMeResponse = { user: UserPublic };
 
 /** PUT /me/avatar (body binario image/webp, máx. 100 KB) → UpdateMeResponse. DELETE /me/avatar → UpdateMeResponse. */

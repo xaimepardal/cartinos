@@ -4,6 +4,7 @@ import {
   validateUsername,
   type DeleteAccountRequest,
   type MyAccountResponse,
+  type UpdateMeRequest,
   type UpdateMeResponse,
   type UserPublic,
 } from '@colegas/shared';
@@ -18,6 +19,7 @@ import { tr } from '../i18n.ts';
 const usernameInput = $<HTMLInputElement>('#username');
 const usernameSave = $<HTMLButtonElement>('#username-save');
 const hiddenToggle = $<HTMLInputElement>('#hidden-toggle');
+const usageToggle = $<HTMLInputElement>('#usage-toggle');
 const localeSelect = $<HTMLSelectElement>('#locale');
 const avatarInput = $<HTMLInputElement>('#avatar-input');
 let user: UserPublic;
@@ -31,6 +33,7 @@ async function init(): Promise<void> {
     initAccess(me.user, account.email);
     $('#admin-entry').hidden = !me.isAdmin;
     hiddenToggle.checked = me.hidden;
+    usageToggle.checked = me.usage;
     localeSelect.value = me.locale ?? '';
   } catch (err) {
     return handleError(err);
@@ -114,20 +117,24 @@ localeSelect.addEventListener('change', async () => {
   }
 });
 
-// ---- Privacidade (regla 35) ----
+// ---- Privacidade (reglas 35 y 41) ----
 
-hiddenToggle.addEventListener('change', async () => {
-  hiddenToggle.disabled = true;
-  try {
-    await api<UpdateMeResponse>('PATCH', '/me', { hidden: hiddenToggle.checked });
-    toast(hiddenToggle.checked ? tr('Xa non te poden buscar nin invitar') : tr('Xa te poden buscar e invitar'));
-  } catch (err) {
-    hiddenToggle.checked = !hiddenToggle.checked;
-    handleError(err);
-  } finally {
-    hiddenToggle.disabled = false;
-  }
-});
+function bindToggle(input: HTMLInputElement, body: (on: boolean) => UpdateMeRequest, done: (on: boolean) => string): void {
+  input.addEventListener('change', async () => {
+    input.disabled = true;
+    try {
+      await api<UpdateMeResponse>('PATCH', '/me', body(input.checked));
+      toast(done(input.checked));
+    } catch (err) {
+      input.checked = !input.checked;
+      handleError(err);
+    } finally {
+      input.disabled = false;
+    }
+  });
+}
+bindToggle(hiddenToggle, (hidden) => ({ hidden }), (on) => (on ? tr('Xa non te poden buscar nin invitar') : tr('Xa te poden buscar e invitar')));
+bindToggle(usageToggle, (usage) => ({ usage }), (on) => (on ? tr('Rexistrarase o teu uso') : tr('Xa non se rexistra o teu uso, e borrouse o gardado')));
 
 // ---- Sesión y cuenta ----
 

@@ -6,8 +6,11 @@ import type { PushPayload } from '@colegas/shared';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 
-sw.addEventListener('install', () => {
+sw.addEventListener('install', (event) => {
   void sw.skipWaiting();
+  // /api va directo a la red. Pasando por aquí, Chrome pierde lo que una página envía con sendBeacon al cerrarse (regla 41).
+  const { addRoutes } = event as { addRoutes?: (rule: object) => Promise<void> };
+  if (addRoutes) event.waitUntil(addRoutes.call(event, { condition: { urlPattern: '/api/*' }, source: 'network' }).catch(() => {}));
 });
 
 sw.addEventListener('activate', (event) => {

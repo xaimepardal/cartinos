@@ -20,7 +20,7 @@ The app has three sections in the ☰ menu (at the top on wide screens): **Subsc
 - **Account**: [sign in](#sign-in-and-create-an-account) · [install on your phone](#install-on-your-phone) · [invitations](#invitations-and-privacy) · [notifications and profile](#notifications-and-profile) · [storage](#storage) · [languages](#languages) · [offline](#offline) · [report and block](#report-and-block)
 - **Subscriptions**: [create](#create-a-subscription-and-split-it) · [edit, price and archive](#edit-change-the-price-and-archive) · [payments](#payments-owner) · [participant](#participant-debt-and-advance-payments) · [previous months](#previous-months-and-corrections) · [admins](#subscription-admins) · [VPN](#wireguard-vpn) · [summary](#personal-summary)
 - **Groups**: [meetups](#meetups) · [pots](#pots)
-- **App admin**: [users](#users-admin) · [reports, backups and settings](#administration-reports-backups-and-settings) · [limits](#limits)
+- **App admin**: [users](#users-admin) · [usage](#app-usage) · [reports, backups and settings](#administration-reports-backups-and-settings) · [limits](#limits)
 
 ### Sign in and create an account
 
@@ -40,6 +40,8 @@ Colegas installs from the browser and behaves like any other app:
 To add someone to a subscription, calendar or pot you have to type their **full username**, and they aren't in until they **accept** the invitation in Notifications (they can also decline it). Meanwhile, whoever invited them sees *Not accepted yet* and can cancel it; in a subscription they aren't charged anything, and if their share changes they get a new invitation.
 
 Profile → Privacy → **Don't receive invitations**: you don't show up in searches and no one can invite you. You stay in whatever you already take part in.
+
+In the same place, **Record my usage** lets you turn off [usage recording](#app-usage) and delete what was stored.
 
 <img src="docs/gifs/invitaciones.gif" width="300" alt="bruno accepts the invitation to Netflix and turns off invitations in the profile">
 
@@ -181,6 +183,18 @@ Tapping a user opens their page, with everything of theirs to view and correct:
 The only thing the admin can't see is the VPN file.
 
 <img src="docs/gifs/ficha-usuario.gif" width="300" alt="The admin corrects one of carla's charges and opens their meetups">
+
+### App usage
+
+`/admin` → **Usage** shows what people have done in the last 7, 30 or 90 days:
+
+- Active people, how far they get when signing in and getting started, and how many come back each week.
+- For each action, how often it's started, finished, undone or fails, and with which error; places where people get stuck are in red. Also what nobody uses.
+- Tap a person to see everything they did, in order and with the time.
+
+Only the action and the moment are stored, never text, amounts or who was searched for, and it all stays in your database. The detail is kept for one year; totals without names, forever.
+
+<img src="docs/gifs/uso.gif" width="300" alt="The admin looks at the app's usage and what ana did">
 
 ### Administration: reports, backups and settings
 

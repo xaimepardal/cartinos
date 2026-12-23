@@ -159,6 +159,7 @@ export function emailRoutes(router: Router<Ctx>): void {
       const reg = await registration(ctx.db);
       throw !reg.open ? closedError(reg) : byLink ? linkExpired() : expired();
     }
+    ctx.usage.push({ names: ['open:register'] });
     return { json: { ticket, email: row.email } satisfies EmailVerifyResponse };
   });
 

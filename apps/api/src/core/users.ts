@@ -9,6 +9,7 @@ import { nextVersion, toUserPublic, USER_COLS, type UserRow } from './model.ts';
 import { findInvitable } from './invitations.ts';
 import { requireStorage } from './storage.ts';
 import { statsColumns, statsSync } from './stats.ts';
+import { forgetUsage } from './usage.ts';
 import { msg } from './i18n.ts';
 
 /** UPDATE … RETURNING del usuario actual. */
@@ -22,30 +23,33 @@ export function userRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const pre = await statsSync(ctx, user.id);
     const [rows] = after(await ctx.db.batch([...pre, stmt(ctx.db,
-      `SELECT u.hidden, u.locale, u.locale_seen, (SELECT count(*) FROM notifications WHERE user_id = u.id AND read_at IS NULL) AS unread${statsColumns(ctx.modules)}
-       FROM users u WHERE u.id = ?`, user.id)]), pre) as [{ hidden: number; locale: Lang | null; locale_seen: Lang | null; unread: number }[]];
+      `SELECT u.hidden, u.usage_off, u.locale, u.locale_seen, (SELECT count(*) FROM notifications WHERE user_id = u.id AND read_at IS NULL) AS unread${statsColumns(ctx.modules)}
+       FROM users u WHERE u.id = ?`, user.id)]), pre) as [{ hidden: number; usage_off: number; locale: Lang | null; locale_seen: Lang | null; unread: number }[]];
     const row = rows[0]!;
     // Los avisos que salen sin él delante (cron, otros usuarios) van en el último idioma de su dispositivo.
     const seen = langOfHeader(ctx.req.headers.get('accept-language'));
     if (row.locale === null && seen !== row.locale_seen) await run(ctx.db, 'UPDATE users SET locale_seen = ? WHERE id = ?', seen, user.id);
     const json: MeResponse = {
       user: toUserPublic(user), unreadNotifications: row.unread, isAdmin: ctx.isAdmin, hasEmail: ctx.hasEmail, termsAccepted: ctx.termsAccepted,
-      hidden: row.hidden === 1, locale: row.locale, ...Object.assign({}, ...ctx.modules.list.map((m) => m.userStats?.me(row))),
+      hidden: row.hidden === 1, locale: row.locale, usage: row.usage_off === 0, ...Object.assign({}, ...ctx.modules.list.map((m) => m.userStats?.me(row))),
     };
     return { json };
   });
 
   router.add('PATCH', '/api/me', async (ctx) => {
-    requireUser(ctx);
-    const { username, hidden, locale } = await readJson(ctx.req);
+    const user = requireUser(ctx);
+    const { username, hidden, locale, usage } = await readJson(ctx.req);
     if (hidden !== undefined && typeof hidden !== 'boolean') throw new HttpError(400, 'invalid_hidden', msg('hidden debe ser true ou false.'), 'hidden');
+    if (usage !== undefined && typeof usage !== 'boolean') throw new HttpError(400, 'invalid_value', msg('Agardábase true ou false.'), 'usage');
     if (locale !== undefined && locale !== null && !isLang(locale)) throw new HttpError(400, 'invalid_locale', msg('Idioma non válido.'), 'locale');
-    const invalid = username === undefined && (hidden !== undefined || locale !== undefined) ? null : validateUsername(username);
+    const invalid = username === undefined && (hidden !== undefined || locale !== undefined || usage !== undefined) ? null : validateUsername(username);
     if (invalid) throw badRequest(invalid);
     try {
-      return await updateMe(ctx, 'username = coalesce(?, username), hidden = coalesce(?, hidden), locale = CASE WHEN ? THEN ? ELSE locale END',
+      const reply = await updateMe(ctx, 'username = coalesce(?, username), hidden = coalesce(?, hidden), usage_off = coalesce(?, usage_off), locale = CASE WHEN ? THEN ? ELSE locale END',
         username === undefined ? null : normalizeUsername(username as string), hidden === undefined ? null : Number(hidden),
-        locale === undefined ? 0 : 1, locale ?? null);
+        usage === undefined ? null : Number(!usage), locale === undefined ? 0 : 1, locale ?? null);
+      if (usage === false) await forgetUsage(ctx.db, user.id);
+      return reply;
     } catch (err) {
       if (isUniqueViolation(err)) throw usernameTaken();
       throw err;
@@ -75,6 +79,7 @@ export function userRoutes(router: Router<Ctx>): void {
     // Regla 35: só o nome exacto, para que ninguén poida percorrer a lista de usuarios.
     const found = await findInvitable(ctx, ctx.url.searchParams.get('q'));
     const users = found && found.id !== user.id ? [found] : [];
+    if (users.length === 0) ctx.usage.push({ names: ['fail:search:no_results'] });
     return { json: { users: users.map(toUserPublic) } satisfies UserSearchResponse };
   });
 

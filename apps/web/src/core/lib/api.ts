@@ -1,6 +1,7 @@
 import type { ApiError } from '@colegas/shared';
 import { tr } from '../i18n.ts';
 import { lang } from './lang.ts';
+import { track, trackHere } from './track.ts';
 
 export class HttpError extends Error {
   readonly status: number;
@@ -25,11 +26,14 @@ export class NetworkError extends Error {
 }
 
 const networkError = (cause: unknown): never => {
+  track('network');
   throw new NetworkError(cause);
 };
 
 /** fetch a /api que lanza NetworkError, en lugar del error técnico del navegador, si falla la red. */
 export const request = (path: string, init: RequestInit): Promise<Response> => fetch(`/api${path}`, init).catch(networkError);
+
+const SLOW_MS = 3000;
 
 /** Cliente mínimo para /api. Lanza HttpError en respuestas no 2xx y NetworkError si falla la red. */
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -45,7 +49,10 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
     init.body = '{}';
     (init.headers as Record<string, string>)['content-type'] = 'application/json';
   }
+  const start = performance.now();
   const res = await request(path, init);
+  // Subir un ticket o una foto tarda lo que tarde la conexión.
+  if (!(body instanceof Blob) && performance.now() - start > SLOW_MS) trackHere('slow');
   if (res.status === 204) return undefined as T;
   const data = res.headers.get('content-type')?.includes('application/json') ? await res.json().catch(networkError) : null;
   if (!res.ok) throw new HttpError(res.status, data as ApiError | null);

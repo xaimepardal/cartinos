@@ -28,7 +28,8 @@ export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 type Handler<C> = (ctx: C, params: Record<string, number>) => Promise<Reply>;
 /** `accept`: tipos admitidos del cuerpo (por defecto, JSON). */
 type RouteOptions = { accept?: readonly string[] };
-type Route<C> = { method: Method; parts: string[]; handler: Handler<C>; accept: readonly string[] };
+/** `key`: 'POST /api/pots/:id/members'. */
+type Route<C> = { key: string; method: Method; parts: string[]; handler: Handler<C>; accept: readonly string[] };
 const JSON_ONLY = ['application/json'];
 
 /** Router mínimo. Los segmentos `:x` solo aceptan enteros positivos (ids). */
@@ -36,12 +37,12 @@ export class Router<C> {
   #routes: Route<C>[] = [];
 
   add(method: Method, pattern: string, handler: Handler<C>, { accept = JSON_ONLY }: RouteOptions = {}): this {
-    this.#routes.push({ method, parts: pattern.split('/').filter(Boolean), handler, accept });
+    this.#routes.push({ key: `${method} ${pattern}`, method, parts: pattern.split('/').filter(Boolean), handler, accept });
     return this;
   }
 
   /** null si ninguna ruta coincide con la ruta; 405 si coincide la ruta pero no el método. */
-  match(method: string, path: string): { handler: Handler<C>; accept: readonly string[]; params: Record<string, number> } | null {
+  match(method: string, path: string): { key: string; handler: Handler<C>; accept: readonly string[]; params: Record<string, number> } | null {
     const segs = path.split('/').filter(Boolean);
     let pathMatched = false;
     for (const route of this.#routes) {
@@ -56,7 +57,7 @@ export class Router<C> {
       });
       if (!ok) continue;
       pathMatched = true;
-      if (route.method === method || (method === 'HEAD' && route.method === 'GET')) return { handler: route.handler, accept: route.accept, params };
+      if (route.method === method || (method === 'HEAD' && route.method === 'GET')) return { key: route.key, handler: route.handler, accept: route.accept, params };
     }
     if (pathMatched) throw new HttpError(405, 'method_not_allowed', msg('Método non permitido.'));
     return null;

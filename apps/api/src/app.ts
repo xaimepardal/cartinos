@@ -11,6 +11,7 @@ import { adminRoutes } from './core/admin.ts';
 import { adminUserRoutes } from './core/admin-users.ts';
 import { accountRoutes } from './core/account.ts';
 import { invitationRoutes } from './core/invitations.ts';
+import { countUsage, usageHits, usageRoutes, usageTracker } from './core/usage.ts';
 import { moderationRoutes } from './core/moderation.ts';
 import { moveAvatars } from './core/files.ts';
 import { autoBackup } from './core/backup.ts';
@@ -51,7 +52,7 @@ const API_SECURITY_HEADERS = {
 };
 
 const CORE_ROUTES = [
-  authRoutes, emailRoutes, passkeyRoutes, userRoutes, notificationRoutes, adminRoutes, adminUserRoutes, accountRoutes, invitationRoutes, moderationRoutes,
+  authRoutes, emailRoutes, passkeyRoutes, userRoutes, notificationRoutes, adminRoutes, adminUserRoutes, accountRoutes, invitationRoutes, moderationRoutes, usageRoutes,
 ];
 
 /** Digital Asset Links: sen el, a TWA de Android mostra a barra de URL. */
@@ -89,6 +90,7 @@ export function createApp(opts: AppOptions = {}) {
   router.add('GET', '/api/health', async () => ({ json: { ok: true } }));
   for (const add of CORE_ROUTES) add(router);
   for (const m of modules.list) m.routes(router);
+  const tracker = usageTracker(modules);
   const now = opts.now ?? (() => new Date());
   // Estado por isolate: el rate limit es best-effort y las claves derivadas se cachean.
   const limiter = new RateLimiter(opts.rateLimit ?? 10, 60_000, now);
@@ -122,18 +124,21 @@ export function createApp(opts: AppOptions = {}) {
       let reply: Reply;
       let renewCookie: string | null = null;
       let lang = langOfHeader(request.headers.get('accept-language'));
+      /** Regla 41: lo que se apunta tras responder. */
+      let usage: { ctx: Ctx; key: string } | null = null;
       try {
         const match = router.match(request.method, url.pathname);
         if (!match) throw new HttpError(404, 'not_found', msg('Ruta non atopada.'));
         checkCsrf(request, url, match.accept);
         const ctx: Ctx = {
           db: env.DB, modules, keys: await keysFor(env.COLEGAS_SECRET), now, limiter, req: request, url, user: null, isAdmin: false, hasEmail: false, termsAccepted: false, sessionHash: null, renewCookie: null, lang,
-          pushPending: false, vapid: () => loadVapid(env), backups: env.BACKUPS ?? null, files: env.FILES ?? null,
+          pushPending: false, usage: [], vapid: () => loadVapid(env), backups: env.BACKUPS ?? null, files: env.FILES ?? null,
           sendMail: mailer(env, mailFetch),
         };
         Object.assign(ctx, await loadSession(env.DB, now(), request));
         ({ renewCookie, lang } = ctx);
         checkTerms(ctx);
+        usage = { ctx, key: match.key };
         reply = await match.handler(ctx, match.params);
         // Los avisos ya están en el historial; el push sale después de responder (y si falla, lo reintenta el cron).
         if (ctx.pushPending && exec?.waitUntil) {
@@ -146,6 +151,10 @@ export function createApp(opts: AppOptions = {}) {
         }
       } catch (err) {
         reply = errorReply(err, lang);
+      }
+      if (usage && exec?.waitUntil) {
+        const hits = usageHits(tracker, usage.ctx, usage.key, reply);
+        if (hits.length > 0) exec.waitUntil(countUsage(usage.ctx, hits).catch((err) => console.error('uso:', err)));
       }
       reply.headers = { 'cache-control': 'no-store', ...(renewCookie ? { 'set-cookie': renewCookie } : {}), ...reply.headers, ...API_SECURITY_HEADERS };
       return toResponse(request.method, reply);

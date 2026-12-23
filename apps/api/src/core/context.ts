@@ -8,6 +8,7 @@ import type { Vapid } from './webpush.ts';
 import type { Kv } from './backup.ts';
 import type { FileStore } from './files.ts';
 import type { SendMail } from './mail.ts';
+import type { UsageHit } from './usage.ts';
 import type { Registry } from './module.ts';
 import { msg } from './i18n.ts';
 
@@ -59,6 +60,8 @@ export type Ctx = {
   renewCookie: string | null;
   /** Lo activa notificationsInsert: tras responder se envían los push pendientes. */
   pushPending: boolean;
+  /** Eventos de uso que añade la ruta a los que salen de su resultado (regla 41). */
+  usage: UsageHit[];
   /** KV de copias (null si no hay binding). */
   backups: Kv | null;
   files: FileStore | null;

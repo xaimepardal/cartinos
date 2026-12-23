@@ -200,6 +200,22 @@ export const texts = {
     '{user} ha cambiado {what}. Consulta los cambios en la suscripción.',
     '{user} changed {what}. See the changes in the subscription.',
   ],
+  'Detalle dunha subscrición': ['Detalle de una suscripción', 'Subscription details'],
+  'Nova subscrición': ['Nueva suscripción', 'New subscription'],
+  'Editar subscrición': ['Editar suscripción', 'Edit subscription'],
+  'Resumo persoal': ['Resumen personal', 'Personal summary'],
+  'Crear unha subscrición': ['Crear una suscripción', 'Create a subscription'],
+  'Editar unha subscrición': ['Editar una suscripción', 'Edit a subscription'],
+  'Arquivar unha subscrición': ['Archivar una suscripción', 'Archive a subscription'],
+  'Marcar un pago': ['Marcar un pago', 'Mark a payment'],
+  'Pagar por adiantado': ['Pagar por adelantado', 'Pay in advance'],
+  'Engadir meses anteriores': ['Añadir meses anteriores', 'Add previous months'],
+  'Corrixir un cargo': ['Corregir un cargo', 'Correct a charge'],
+  'Marcar unha devolución': ['Marcar una devolución', 'Mark a refund'],
+  'Configurar unha VPN': ['Configurar una VPN', 'Set up a VPN'],
+  'Descargar ou ver a VPN': ['Descargar o ver la VPN', 'Download or view the VPN'],
+  'Cambiar administradores': ['Cambiar administradores', 'Change admins'],
+  'Subscricións sen participantes': ['Suscripciones sin participantes', 'Subscriptions with no participants'],
 } as const satisfies Texts;
 
 export const msg = messages(texts);

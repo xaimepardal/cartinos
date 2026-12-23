@@ -42,5 +42,20 @@ export const meetups: AppModule = {
       ...cleanGroups(db, CALENDAR),
     ],
   },
+  usage: {
+    screens: { '/quedadas': msg('Quedadas'), '/quedada': msg('Detalle dunha quedada') },
+    actions: {
+      calendar: { label: msg('Crear un calendario'), open: '/quedadas#create-dialog', done: ['POST /api/calendars'], undo: ['DELETE /api/calendars/:id'] },
+      calendar_invite: { label: msg('Invitar a un calendario'), done: ['POST /api/calendars/:id/members'] },
+      marks: { label: msg('Marcar días libres ou ocupados'), done: ['PUT /api/calendars/:id/marks'] },
+      meetup: { label: msg('Propoñer unha quedada'), done: ['POST /api/calendars/:id/meetups'], undo: ['DELETE /api/calendars/:id/meetups/:meetupId'] },
+      vote: { label: msg('Votar unha quedada'), done: ['PUT /api/calendars/:id/meetups/:meetupId/vote'] },
+    },
+    idle: [{
+      label: msg('Calendarios sen quedadas propostas nos últimos 30 días'),
+      sql: `SELECT count(*) AS total, count(*) FILTER (WHERE created_at < ?1 AND NOT EXISTS (SELECT 1 FROM meetups m WHERE m.calendar_id = c.id AND m.created_at >= ?1)) AS n
+            FROM calendars c WHERE ?2 = ?2`,
+    }],
+  },
   adminUser: async (ctx, userId) => ({ calendars: await calendarsOf(ctx, userId) }) satisfies MeetupsAdminDetail,
 };
