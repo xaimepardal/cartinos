@@ -107,7 +107,7 @@ sequenceDiagram
   Note over Q,D: más marcas/desmarcas de Andrea → más eventos en la cola
   C->>D: grupos (destinatario, actor) con el último evento ≥ 5 min
   C->>D: batch[INSERT avisos (normalmente 1 por grupo, uno por sentido si hay marcas y desmarcas), DELETE sus eventos]<br/>(solo si el grupo sigue intacto)
-  C--)O: push "andrea ha marcado 3 pagos" · "Total 12,00 €: Netflix (noviembre y diciembre 2026), Spotify (diciembre 2026)."
+  C--)O: push "andrea ha marcado 3 pagos" · "Total 12,00 €: Netflix (noviembre y diciembre 2026), Disney+ (diciembre 2026)."
 ```
 
 - Los eventos van al **deudor y al propietario, salvo al que actúa** (un admin ajeno avisa a los dos). `pay-all` mete un evento por cargo.

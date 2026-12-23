@@ -262,9 +262,9 @@ export const texts = {
   ],
   'á subscrición': ['a la suscripción', 'to the subscription'],
   'Aínda non hai nada que repartir': ['Aún no hay nada que repartir', 'Nothing to split yet'],
-  'Crea un produto co botón + (Spotify, Netflix, a luz…) e engade a quen comparte o gasto contigo.': [
-    'Crea un producto con el botón + (Spotify, Netflix, la luz…) y añade a quien comparte el gasto contigo.',
-    'Create a subscription with the + button (Spotify, Netflix, electricity…) and add whoever shares the cost with you.',
+  'Crea un produto co botón + (Disney+, Netflix, Prime Video…) e engade a quen comparte o gasto contigo.': [
+    'Crea un producto con el botón + (Disney+, Netflix, Prime Video…) y añade a quien comparte el gasto contigo.',
+    'Create a subscription with the + button (Disney+, Netflix, Prime Video…) and add whoever shares the cost with you.',
   ],
   'Os teus produtos': ['Tus productos', 'Your subscriptions'],
   'Produtos': ['Productos', 'Subscriptions'],
@@ -375,7 +375,7 @@ export const texts = {
   'Pendentes': ['Pendientes', 'Unpaid'],
   'Corrixir o importe': ['Corregir el importe', 'Correct the amount'],
   'Escoller imaxe': ['Elegir imagen', 'Choose image'],
-  'Por exemplo: Spotify, Netflix, a luz…': ['Por ejemplo: Spotify, Netflix, la luz…', 'For example: Spotify, Netflix, electricity…'],
+  'Por exemplo: Disney+, Netflix, Prime Video…': ['Por ejemplo: Disney+, Netflix, Prime Video…', 'For example: Disney+, Netflix, Prime Video…'],
   'Prezo mensual': ['Precio mensual', 'Monthly price'],
   'Dende que mes': ['Desde qué mes', 'From which month'],
   'O prezo novo aplícase dende ese mes. Os meses anteriores non cambian.': [

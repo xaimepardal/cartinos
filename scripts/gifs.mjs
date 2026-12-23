@@ -191,30 +191,30 @@ await scene('crear-usuarios', 'ana', async (page) => {
   await ana.close();
 }
 
-// Datos de partida (fuera de cámara): ana paga Spotify con bruno y carla, y bruno paga la luz con ana.
+// Datos de partida (fuera de cámara): ana paga Disney+ con bruno y carla, y bruno paga Prime Video con ana.
 const ids = {};
 {
   const ana = await browser.newContext({ storageState: sessions.ana });
   const bruno = await browser.newContext({ storageState: sessions.bruno });
   const users = (await api(ana, 'GET', '/api/admin/users')).users;
   for (const u of users) ids[u.username] = u.id;
-  let spotify = await api(ana, 'POST', '/api/products', {
-    name: 'Spotify Familiar', monthlyCostCents: 1799, billingDay: 5,
+  let disney = await api(ana, 'POST', '/api/products', {
+    name: 'Disney+', monthlyCostCents: 1799, billingDay: 5,
     shares: [{ userId: ids.bruno, username: 'bruno', kind: 'fixed', value: 450 }, { userId: ids.carla, username: 'carla', kind: 'fixed', value: 450 }],
   });
   await acceptAll('bruno', 'carla');
-  spotify = await api(ana, 'GET', `/api/products/${spotify.id}`);
-  ids.spotify = spotify.id;
-  for (const s of spotify.shares) {
+  disney = await api(ana, 'GET', `/api/products/${disney.id}`);
+  ids.disney = disney.id;
+  for (const s of disney.shares) {
     await api(ana, 'POST', `/api/shares/${s.id}/charges`, { from: '2026-08', to: '2026-11', amountCents: 450 });
   }
-  let luz = await api(bruno, 'POST', '/api/products', {
-    name: 'Luz do piso', monthlyCostCents: 6000, billingDay: 10,
+  let prime = await api(bruno, 'POST', '/api/products', {
+    name: 'Prime Video', monthlyCostCents: 600, billingDay: 10,
     shares: [{ userId: ids.ana, username: 'ana', kind: 'percent', value: 5000 }],
   });
   await acceptAll('ana');
-  luz = await api(bruno, 'GET', `/api/products/${luz.id}`);
-  await api(bruno, 'POST', `/api/shares/${luz.shares[0].id}/charges`, { from: '2026-10', to: '2026-11', amountCents: 3000 });
+  prime = await api(bruno, 'GET', `/api/products/${prime.id}`);
+  await api(bruno, 'POST', `/api/shares/${prime.shares[0].id}/charges`, { from: '2026-10', to: '2026-11', amountCents: 300 });
   await ana.close();
   await bruno.close();
 }
@@ -279,7 +279,7 @@ await acceptAll('bruno', 'carla');
 // 4. Propietario: ver quién debe qué y marcar pagos.
 await scene('pagos', 'ana', async (page) => {
   await page.ready('/');
-  await click(page, '.product-grid li:has-text("Spotify") a');
+  await click(page, '.product-grid li:has-text("Disney+") a');
   await page.waitForTimeout(1200);
   await scroll(page, 250);
   await click(page, '[aria-label^="Marcar"][aria-label*="agosto"] >> nth=0');
@@ -322,7 +322,7 @@ await scene('editar-producto', 'ana', async (page) => {
 await scene('participante', 'bruno', async (page) => {
   await page.ready('/');
   await page.waitForTimeout(800);
-  await click(page, '.product-grid li:has-text("Spotify") a');
+  await click(page, '.product-grid li:has-text("Disney+") a');
   await page.waitForTimeout(1000);
   await click(page, 'button:has-text("Pagar por adiantado")');
   await click(page, '#advance-months label:has-text("3")');
@@ -335,7 +335,7 @@ await scene('participante', 'bruno', async (page) => {
 // 6. Meses anteriores y corrección de un importe (0 = condonar).
 await scene('meses-anteriores', 'bruno', async (page) => {
   await page.ready('/');
-  await click(page, '.product-grid li:has-text("Luz") a');
+  await click(page, '.product-grid li:has-text("Prime Video") a');
   await page.waitForTimeout(1000);
   await click(page, 'button:has-text("Engadir meses anteriores")');
   await page.selectOption('#from-month', { index: 6 });
@@ -387,7 +387,7 @@ await scene('idiomas', 'ana', async (page) => {
   await choose('en');
   await click(page, '.top-app-bar__brand');
   await page.waitForTimeout(1500);
-  await click(page, '.product-grid li:has-text("Spotify") a');
+  await click(page, '.product-grid li:has-text("Disney+") a');
   await page.waitForTimeout(1500);
   await page.goto(`${BASE}/perfil`);
   await page.waitForTimeout(800);
@@ -454,7 +454,7 @@ let vpnProduct;
   const conf = `[Interface]\nPrivateKey = ${key()}\nAddress = 10.8.0.2/32\nDNS = 1.1.1.1\n\n[Peer]\nPublicKey = ${key()}\nEndpoint = vpn.example.org:51820\nAllowedIPs = 0.0.0.0/0\n`;
   const ana = await browser.newContext({ storageState: sessions.ana });
   const p = await api(ana, 'POST', '/api/products', {
-    name: 'Servidor da casa', monthlyCostCents: 900, billingDay: 1,
+    name: 'Disney+ Premium', monthlyCostCents: 900, billingDay: 1,
     shares: ['bruno', 'carla'].map((username) => ({ userId: ids[username], username, kind: 'fixed', value: 300 })),
   });
   await acceptAll('bruno', 'carla');
@@ -566,7 +566,7 @@ await scene('botes', 'ana', async (page) => {
 {
   const ana = await browser.newContext({ storageState: sessions.ana });
   const { shares } = await api(ana, 'GET', `/api/products/${vpnProduct.split('=')[1]}`);
-  // A escena `pagos` deixa a carla sen débeda en Spotify.
+  // A escena `pagos` deixa a carla sen débeda en Disney+.
   await api(ana, 'POST', `/api/shares/${shares.find((x) => x.user.id === ids.carla).id}/charges`, { from: '2026-11', to: '2026-11', amountCents: 300 });
   await ana.close();
 }

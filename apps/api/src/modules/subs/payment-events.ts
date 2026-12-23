@@ -89,7 +89,7 @@ export function monthsLabel(periods: Period[], lang: Lang): string {
 type Net = EventRow & { sign: 1 | -1 };
 type Credit = Pick<EventRow, 'product_id' | 'product' | 'amount_cents'>;
 
-/** "Netflix (novembro e decembro de 2026), Spotify de bob (decembro de 2026) e 2 máis". */
+/** "Netflix (novembro e decembro de 2026), Disney+ de bob (decembro de 2026) e 2 máis". */
 const detailText = (groups: { label: Text; periods: Period[] }[], max = Infinity): Text => (lang) => {
   const items = groups.map((g) => ({ label: g.label(lang), months: monthsLabel(g.periods, lang) }))
     .sort((a, b) => a.label.localeCompare(b.label, lang))
