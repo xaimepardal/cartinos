@@ -89,7 +89,7 @@ Al añadir gente, la parte se propone **a partes iguales** contigo (hasta que la
 
 Ejemplo: *Netflix 17,99 €, día 15; bruno y carla* → al aceptar, cada uno debe 5,99 € al mes (o 33,33 %) y tu parte es 6,01 €.
 
-Cada mes, al llegar el día de pago, se genera el cargo de cada participante. En la lista, cada tarjeta dice cuánto debes o te deben y desde cuándo; abajo, los totales.
+Cada mes, al llegar el día de pago, se genera el cargo de cada participante. En la lista, cada tarjeta dice cuánto debes o te deben y desde cuándo.
 
 <img src="docs/gifs/crear-producto.gif" width="300" alt="Crear Netflix y repartirlo a partes iguales">
 

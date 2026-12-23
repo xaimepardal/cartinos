@@ -89,7 +89,7 @@ Ao engadir xente, a parte proponse **a partes iguais** contigo (ata que a cambie
 
 Exemplo: *Netflix 17,99 €, día 15; bruno e carla* → ao aceptar, cada un debe 5,99 € ao mes (ou 33,33 %) e a túa parte é 6,01 €.
 
-Cada mes, ao chegar o día de pagamento, xérase o cargo de cada participante. Na lista, cada tarxeta di canto debes ou che deben e desde cando; abaixo, os totais.
+Cada mes, ao chegar o día de pagamento, xérase o cargo de cada participante. Na lista, cada tarxeta di canto debes ou che deben e desde cando.
 
 <img src="docs/gifs/crear-producto.gif" width="300" alt="Crear Netflix e repartilo a partes iguais">
 

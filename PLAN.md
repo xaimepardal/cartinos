@@ -215,7 +215,6 @@ Interfaz deliberadamente simple: tres pantallas principales y el perfil.
     - Si participo: lo que **debo** yo.
     - Si soy propietario: lo que **me deben**, desglosado por persona (chip con avatar, nombre, importe y meses).
     - Sin deuda: "Ao día".
-  - Abajo, fijo, el **total**: "Debes X €" y "Te deben Y €".
   - FAB "+" para crear un producto.
 - `/product?id=`: detalle del producto.
   - Cabecera con imagen, nombre y precio mensual (y "tu parte" si eres propietario).

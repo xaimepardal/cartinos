@@ -89,7 +89,7 @@ When you add people, the suggested share is **equal** between them and you (unti
 
 Example: *Netflix €17.99, day 15; bruno and carla* → once they accept, each owes €5.99 a month (or 33.33%) and your share is €6.01.
 
-Every month, on the payment day, each participant's charge is created. In the list, each card says how much you owe or are owed and since when; the totals are below.
+Every month, on the payment day, each participant's charge is created. In the list, each card says how much you owe or are owed and since when.
 
 <img src="docs/gifs/crear-producto.gif" width="300" alt="Creating Netflix and splitting it equally">
 

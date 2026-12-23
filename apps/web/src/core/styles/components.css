@@ -523,7 +523,7 @@ button.list-item:active {
   position: fixed;
   z-index: 20;
   right: max(16px, calc((100vw - 640px) / 2 + 16px));
-  bottom: calc(80px + env(safe-area-inset-bottom));
+  bottom: calc(24px + env(safe-area-inset-bottom));
   display: inline-grid;
   place-items: center;
   width: 56px;
@@ -536,25 +536,6 @@ button.list-item:active {
   box-shadow: var(--md-sys-elevation-3);
   text-decoration: none;
   cursor: pointer;
-}
-
-/* ---- Barra inferior de totales ---- */
-
-.bottom-bar {
-  position: fixed;
-  z-index: 15;
-  inset: auto 0 0;
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
-  background: var(--md-sys-color-surface-container);
-  font: var(--md-sys-typescale-title-medium);
-  text-align: center;
-}
-
-.bottom-bar__sep {
-  color: var(--md-sys-color-outline);
 }
 
 /* ---- Text field outlined ---- */
