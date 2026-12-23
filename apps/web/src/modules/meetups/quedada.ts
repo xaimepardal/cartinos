@@ -150,11 +150,7 @@ function renderGrid(): void {
     s.style.setProperty('--swatch', `var(${v})`);
     return s;
   };
-  const busySwatch = (label: string) => {
-    const el = h('span', null, label);
-    el.style.setProperty('--swatch', 'light-dark(oklch(86% 0.11 62), oklch(45% 0.11 55))');
-    return el;
-  };
+  const busySwatch = (label: string) => swatch(label, '--app-color-busy');
   const meetup = h('span', { class: 'cal-legend__meetup' }, tr('Quedada'));
   $('#legend').replaceChildren(...(mode === 'all'
     ? [swatch(tr('Todos libres'), '--md-sys-color-primary'), swatch(tr('Ninguén ocupado'), '--md-sys-color-primary-container'), busySwatch(tr('Alguén ocupado'))]

@@ -38,6 +38,10 @@
   --md-sys-color-error-container: light-dark(oklch(92% 0.05 27), oklch(38% 0.13 27));
   --md-sys-color-on-error-container: light-dark(oklch(30% 0.12 27), oklch(92% 0.04 27));
 
+  /* Fuera de Material: día ocupado en el calendario */
+  --app-color-busy: light-dark(oklch(86% 0.11 62), oklch(45% 0.11 55));
+  --app-color-on-busy: light-dark(oklch(30% 0.08 50), oklch(94% 0.04 62));
+
   /* Capas de estado (hover/focus/pressed) sobre el color del contenido */
   --md-sys-state-hover: 8%;
   --md-sys-state-focus: 10%;

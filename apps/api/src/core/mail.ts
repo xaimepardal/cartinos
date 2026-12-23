@@ -37,8 +37,8 @@ export function mailer(env: AppEnv, fetchFn: FetchFn): SendMail {
 
 const FONT = "system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 // Los estilos en línea son el modo claro; las clases solo sirven para el oscuro, en los clientes que lo admiten.
-const DARK = '.bg{background:#0d110e!important}.card{background:#1a1f1c!important}.text{color:#e2e8e4!important}.muted{color:#b4beb7!important}'
-  + '.code{color:#8adbb0!important}.btn{background:#8adbb0!important;color:#06301c!important}';
+const DARK = '.bg{background:#0a100d!important}.card{background:#161a17!important}.text{color:#dfe7e2!important}.muted{color:#b3c2b9!important}'
+  + '.code{color:#85d9ad!important}.btn{background:#85d9ad!important;color:#002a11!important}';
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -46,15 +46,15 @@ const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeA
 const layout = (lang: Lang, origin: string, body: string): string =>
   `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
 <style>:root{color-scheme:light dark}@media (prefers-color-scheme:dark){${DARK}}</style></head>
-<body class="bg" style="margin:0;background:#eef4f0">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="bg" bgcolor="#eef4f0" style="font-family:${FONT}"><tr><td align="center" style="padding:28px 16px">
+<body class="bg" style="margin:0;background:#ebefed">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="bg" bgcolor="#ebefed" style="font-family:${FONT}"><tr><td align="center" style="padding:28px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;border-collapse:separate">
-<tr><td align="center" bgcolor="#1f6b4a" style="padding:28px 24px 24px;border-radius:24px 24px 0 0;background:#1f6b4a"><img src="${origin}/icons/mail-hand.png" width="72" height="72" alt="" style="display:block;margin:0 auto"><div style="padding-top:8px;font-size:24px;line-height:32px;font-weight:600;color:#ffffff">Colegas</div></td></tr>
+<tr><td align="center" bgcolor="#006738" style="padding:28px 24px 24px;border-radius:24px 24px 0 0;background:#006738"><img src="${origin}/icons/mail-hand.png" width="72" height="72" alt="" style="display:block;margin:0 auto"><div style="padding-top:8px;font-size:24px;line-height:32px;font-weight:600;color:#ffffff">Colegas</div></td></tr>
 <tr><td class="card" align="center" bgcolor="#ffffff" style="padding:28px 24px;border-radius:0 0 24px 24px;background:#ffffff">${body}</td></tr>
 </table></td></tr></table></body></html>`;
-const text = (html: string): string => `<div class="text" style="font-size:16px;line-height:24px;color:#181d19">${html}</div>`;
+const text = (html: string): string => `<div class="text" style="font-size:16px;line-height:24px;color:#141a17">${html}</div>`;
 const button = (url: string, label: string): string =>
-  `<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:0 auto"><tr><td class="btn" bgcolor="#006b3f" style="border-radius:28px"><a href="${url}" class="btn" style="display:inline-block;padding:14px 28px;border-radius:28px;background:#006b3f;color:#ffffff;font-size:16px;line-height:24px;font-weight:600;text-decoration:none">${label}</a></td></tr></table>`;
+  `<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:0 auto"><tr><td class="btn" bgcolor="#006738" style="border-radius:28px"><a href="${url}" class="btn" style="display:inline-block;padding:14px 28px;border-radius:28px;background:#006738;color:#ffffff;font-size:16px;line-height:24px;font-weight:600;text-decoration:none">${label}</a></td></tr></table>`;
 
 /** `link` null: solo código (añadir un email a una cuenta ya abierta). */
 export function codeMail(lang: Lang, to: string, code: string, origin: string, link: string | null): Mail {
@@ -64,8 +64,8 @@ export function codeMail(lang: Lang, to: string, code: string, origin: string, l
     to,
     subject: msg('{code} é o teu código de Colegas', { code })(lang),
     text: `${title} ${code}\n\n${link ? `${msg('Ou entra con esta ligazón:')(lang)}\n${link}\n\n` : ''}${ignore}\n`,
-    html: layout(lang, origin, `${text(title)}<div class="code" style="padding:8px 0 20px 8px;font-size:44px;line-height:56px;font-weight:700;letter-spacing:8px;color:#006b3f">${code}</div>${
-      link ? button(link, msg('Entrar en Colegas')(lang)) : ''}<div class="muted" style="padding-top:${link ? 24 : 0}px;font-size:14px;line-height:21px;color:#4b554e">${ignore}</div>`),
+    html: layout(lang, origin, `${text(title)}<div class="code" style="padding:8px 0 20px 8px;font-size:44px;line-height:56px;font-weight:700;letter-spacing:8px;color:#006738">${code}</div>${
+      link ? button(link, msg('Entrar en Colegas')(lang)) : ''}<div class="muted" style="padding-top:${link ? 24 : 0}px;font-size:14px;line-height:21px;color:#3f4b44">${ignore}</div>`),
   };
 }
 
@@ -74,12 +74,12 @@ export function inviteMail(lang: Lang, to: string, username: string, origin: str
   const created = (name: string) => msg('Creáronche unha conta en Colegas co nome {name}.', { name })(lang);
   const enter = msg('Entra con este email:')(lang);
   // Enlace propio: si no, Gmail convierte la dirección en uno azul.
-  const address = `<a href="mailto:${esc(to)}" class="text" style="color:#181d19;font-weight:700;text-decoration:none;word-break:break-word">${esc(to)}</a>`;
+  const address = `<a href="mailto:${esc(to)}" class="text" style="color:#141a17;font-weight:700;text-decoration:none;word-break:break-word">${esc(to)}</a>`;
   return {
     to,
     subject: title,
     text: `${created(username)}\n\n${enter} ${to}\n${origin}\n`,
-    html: layout(lang, origin, `<div class="text" style="font-size:22px;line-height:30px;font-weight:600;color:#181d19">${title}</div><div style="padding:12px 0 24px">${
+    html: layout(lang, origin, `<div class="text" style="font-size:22px;line-height:30px;font-weight:600;color:#141a17">${title}</div><div style="padding:12px 0 24px">${
       text(`${created(`<strong>${esc(username)}</strong>`)}<br><br>${enter}<br>${address}`)}</div>${button(origin, msg('Abrir Colegas')(lang))}`),
   };
 }
@@ -97,7 +97,7 @@ export function adminMail(lang: Lang, to: string, news: AdminNews, origin: strin
     to,
     subject: `Colegas · ${lines.join(' · ')}`,
     text: `${title}\n\n${lines.join('\n')}\n\n${url}\n`,
-    html: layout(lang, origin, `<div class="text" style="font-size:22px;line-height:30px;font-weight:600;color:#181d19">${title}</div><div style="padding:12px 0 24px">${
+    html: layout(lang, origin, `<div class="text" style="font-size:22px;line-height:30px;font-weight:600;color:#141a17">${title}</div><div style="padding:12px 0 24px">${
       text(lines.join('<br>'))}</div>${button(url, msg('Abrir o panel')(lang))}`),
   };
 }
