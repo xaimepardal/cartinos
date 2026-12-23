@@ -101,11 +101,28 @@ export interface AppModule {
   /** Expresión SQL con los bytes de ficheros que tiene aquí el usuario `user` (regla 39). */
   storage?: (user: string) => string;
   userStats?: UserStats;
+  usage?: UsageSpec;
   /** Lo que añade a la ficha del admin (GET /admin/users/:id). */
   adminUser?: (ctx: Ctx, userId: number) => Promise<object>;
   /** Cada 5 min, aislado de los demás. Devuelve contadores para el log. */
   cron?: (env: ModuleEnv) => Promise<Record<string, number>>;
 }
+
+/** Lo que se mide de una acción (regla 41). Rutas como 'POST /api/pots'. */
+export type UsageActionSpec = {
+  label: Text;
+  /** Dónde empieza: ruta de la API, pantalla ('/product/new') o diálogo ('/botes#create-dialog'). */
+  open?: string;
+  done: readonly string[];
+  undo?: readonly string[];
+};
+export type UsageSpec = {
+  /** Por ruta de la web. */
+  screens: Record<string, Text>;
+  actions: Record<string, UsageActionSpec>;
+  /** SELECT de `total` y `n` (los que nadie usa). ?1: hace 30 días; ?2: hace 7. */
+  idle?: { label: Text; sql: string }[];
+};
 
 /** Historia del esquema (schema.ts), para restaurar copias antiguas. */
 export type Schema = {

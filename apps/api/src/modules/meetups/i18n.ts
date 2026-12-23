@@ -28,6 +28,13 @@ export const texts = {
     'Only whoever suggested it or an admin can delete it.',
   ],
   'Resposta non válida.': ['Respuesta no válida.', 'Invalid answer.'],
+  'Crear un calendario': ['Crear un calendario', 'Create a calendar'],
+  'Invitar a un calendario': ['Invitar a un calendario', 'Invite to a calendar'],
+  'Marcar días libres ou ocupados': ['Marcar días libres u ocupados', 'Mark free or busy days'],
+  'Propoñer unha quedada': ['Proponer una quedada', 'Suggest a meetup'],
+  'Votar unha quedada': ['Votar una quedada', 'Vote on a meetup'],
+  'Detalle dunha quedada': ['Detalle de una quedada', 'Meetup details'],
+  'Calendarios sen quedadas propostas nos últimos 30 días': ['Calendarios sin quedadas propuestas en los últimos 30 días', 'Calendars with no meetups suggested in the last 30 days'],
 } as const satisfies Texts;
 
 export const msg = messages(texts);

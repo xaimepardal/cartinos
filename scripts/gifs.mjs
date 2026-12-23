@@ -647,5 +647,19 @@ await scene('admin', 'ana', async (page) => {
   await page.waitForTimeout(1500);
 });
 
+// 16. Uso da app: o que fixeron todos nas escenas anteriores.
+await scene('uso', 'ana', async (page) => {
+  await page.ready('/admin');
+  await click(page, '#tab-uso');
+  await page.waitForTimeout(1500);
+  for (let i = 0; i < 5; i++) { await scroll(page, 420); await page.waitForTimeout(700); }
+  await click(page, '#usage-people a:has-text("ana")');
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(1200);
+  await page.locator('#usage-events').scrollIntoViewIfNeeded();
+  await scroll(page, 500);
+  await page.waitForTimeout(1200);
+});
+
 await browser.close();
 rmSync(tmp, { recursive: true, force: true });

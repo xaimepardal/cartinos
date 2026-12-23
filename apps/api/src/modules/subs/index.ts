@@ -102,5 +102,29 @@ export const subs: AppModule = {
     admin: (r: Stats) => ({ ownedProducts: r.owned_products, participations: r.participations, totals: totals(r) }) satisfies SubsAdminUser,
   },
   adminUser: async (ctx, userId) => ({ summary: await summaryOf(ctx, userId) }) satisfies SubsAdminDetail,
+  usage: {
+    screens: { '/product': msg('Detalle dunha subscrición'), '/product/new': msg('Nova subscrición'), '/product/edit': msg('Editar subscrición'), '/resumen': msg('Resumo persoal') },
+    actions: {
+      product: { label: msg('Crear unha subscrición'), open: '/product/new', done: ['POST /api/products'] },
+      product_edit: { label: msg('Editar unha subscrición'), open: '/product/edit', done: ['PATCH /api/products/:id'] },
+      product_archive: { label: msg('Arquivar unha subscrición'), open: '/product#archive-dialog', done: ['DELETE /api/products/:id'], undo: ['POST /api/products/:id/unarchive'] },
+      product_admin: { label: msg('Cambiar administradores'), done: ['PATCH /api/products/:id/members/:userId'] },
+      pay: { label: msg('Marcar un pago'), done: ['POST /api/charges/:id/pay', 'POST /api/shares/:id/pay-all'], undo: ['POST /api/charges/:id/unpay'] },
+      advance: { label: msg('Pagar por adiantado'), open: '/product#advance-dialog', done: ['POST /api/shares/:id/advance'] },
+      charges_add: { label: msg('Engadir meses anteriores'), open: '/product#add-charges-dialog', done: ['POST /api/shares/:id/charges'] },
+      charge_edit: { label: msg('Corrixir un cargo'), open: '/product#edit-charge-dialog', done: ['PATCH /api/charges/:id'] },
+      refund: { label: msg('Marcar unha devolución'), open: '/product#refund-dialog', done: ['POST /api/shares/:id/refund'] },
+      vpn_set: {
+        label: msg('Configurar unha VPN'), open: '/product#mv-dialog',
+        done: ['PUT /api/products/:id/members/:userId/vpn', 'PATCH /api/products/:id/members/:userId/vpn'], undo: ['DELETE /api/products/:id/members/:userId/vpn'],
+      },
+      vpn_get: { label: msg('Descargar ou ver a VPN'), done: ['GET /api/products/:id/vpn/config'] },
+    },
+    idle: [{
+      label: msg('Subscricións sen participantes'),
+      sql: `SELECT count(*) AS total, count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM shares s WHERE s.product_id = p.id AND s.end_period IS NULL)) AS n
+            FROM products p WHERE archived_at IS NULL AND (?1, ?2) = (?1, ?2)`,
+    }],
+  },
   cron: subsCron,
 };

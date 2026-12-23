@@ -52,5 +52,25 @@ export const pots: AppModule = {
       'pot_id IN (SELECT pot_id FROM pot_members WHERE user_id = ?1) AND pot_id NOT IN (SELECT pot_id FROM pot_members WHERE user_id != ?1)', userId),
   },
   storage: (user) => `(SELECT coalesce(sum(ticket_bytes), 0) FROM pot_expenses WHERE ticket_by = ${user})`,
+  usage: {
+    screens: { '/botes': msg('Botes') },
+    actions: {
+      pot: { label: msg('Crear un bote'), open: '/botes#create-dialog', done: ['POST /api/pots'], undo: ['DELETE /api/pots/:id'] },
+      pot_invite: { label: msg('Invitar a un bote'), done: ['POST /api/pots/:id/members'] },
+      expense: {
+        label: msg('Engadir ou editar un gasto'), open: '/botes#expense-dialog',
+        done: ['POST /api/pots/:id/expenses', 'PATCH /api/pots/:id/expenses/:expenseId'], undo: ['DELETE /api/pots/:id/expenses/:expenseId'],
+      },
+      ticket: { label: msg('Subir un ticket'), done: ['PUT /api/pots/:id/expenses/:expenseId/ticket'], undo: ['DELETE /api/pots/:id/expenses/:expenseId/ticket'] },
+      ticket_view: { label: msg('Ver un ticket'), done: ['GET /api/pots/:id/expenses/:expenseId/ticket'] },
+      settle: { label: msg('Marcar pagada unha débeda do bote'), done: ['POST /api/pots/:id/settle'] },
+      import: { label: msg('Traer cargos de subscricións'), open: '/botes#import-dialog', done: ['POST /api/pots/:id/import'] },
+    },
+    idle: [{
+      label: msg('Botes sen gastos nos últimos 30 días'),
+      sql: `SELECT count(*) AS total, count(*) FILTER (WHERE created_at < ?1 AND NOT EXISTS (SELECT 1 FROM pot_expenses e WHERE e.pot_id = p.id AND e.created_at >= ?1)) AS n
+            FROM pots p WHERE ?2 = ?2`,
+    }],
+  },
   adminUser: async (ctx, userId) => ({ pots: await potsOf(ctx, userId, false) }) satisfies PotsAdminDetail,
 };

@@ -2,6 +2,7 @@
 // Regla 20: ficha de un usuario para el admin (/usuario?id=N).
 import App from '../layouts/App.astro';
 import Icon from '../core/components/Icon.astro';
+import UsagePanel from '../core/components/UsagePanel.astro';
 import AdminDialogs from '../core/components/AdminDialogs.astro';
 import Meter from '../core/components/Meter.astro';
 import MeetupsPanel from '../modules/meetups/AdminPanel.astro';
@@ -28,6 +29,7 @@ import SubsPanels from '../modules/subs/AdminPanels.astro';
       <button id="tab-cargos" class="tab" type="button" role="tab" aria-controls="panel-cargos" data-tab="cargos">Cargos</button>
       <button id="tab-grupos" class="tab" type="button" role="tab" aria-controls="panel-grupos" data-tab="grupos">Botes e quedadas</button>
       <button id="tab-avisos" class="tab" type="button" role="tab" aria-controls="panel-avisos" data-tab="avisos">Avisos</button>
+      <button id="tab-uso" class="tab" type="button" role="tab" aria-controls="panel-uso" data-tab="uso">Uso</button>
     </div>
 
     <!-- Conta -->
@@ -105,6 +107,8 @@ import SubsPanels from '../modules/subs/AdminPanels.astro';
       <ul id="notification-list" class="list" aria-label="Avisos"></ul>
       <button id="notifications-more" class="btn btn--text" type="button" hidden>Ver máis</button>
     </div>
+
+    <UsagePanel user />
   </section>
 
   <AdminDialogs />

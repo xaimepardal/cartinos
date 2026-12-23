@@ -2,6 +2,7 @@
 import App from '../layouts/App.astro';
 import Meter from '../core/components/Meter.astro';
 import Icon from '../core/components/Icon.astro';
+import UsagePanel from '../core/components/UsagePanel.astro';
 import AdminDialogs from '../core/components/AdminDialogs.astro';
 ---
 
@@ -13,6 +14,7 @@ import AdminDialogs from '../core/components/AdminDialogs.astro';
 
     <div class="tabs" role="tablist" aria-label="Seccións de administración">
       <button id="tab-usuarios" class="tab" type="button" role="tab" aria-controls="panel-usuarios" data-tab="usuarios">Usuarios</button>
+      <button id="tab-uso" class="tab" type="button" role="tab" aria-controls="panel-uso" data-tab="uso">Uso</button>
       <button id="tab-denuncias" class="tab" type="button" role="tab" aria-controls="panel-denuncias" data-tab="denuncias">Denuncias</button>
       <button id="tab-copias" class="tab" type="button" role="tab" aria-controls="panel-copias" data-tab="copias">Copias</button>
       <button id="tab-axustes" class="tab" type="button" role="tab" aria-controls="panel-axustes" data-tab="axustes">Axustes</button>
@@ -41,6 +43,9 @@ import AdminDialogs from '../core/components/AdminDialogs.astro';
       <ul id="user-list" class="list" aria-label="Usuarios" hidden></ul>
       <p id="users-empty" class="body-medium" hidden>Ninguén coincide.</p>
     </div>
+
+    <!-- Uso (regla 41) -->
+    <UsagePanel />
 
     <!-- Denuncias (regla 37) -->
     <div id="panel-denuncias" class="stack" role="tabpanel" aria-labelledby="tab-denuncias" hidden>

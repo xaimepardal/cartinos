@@ -37,7 +37,7 @@ colegas-app/
 
 Dinero siempre en **céntimos (INTEGER)**. Porcentajes en **puntos básicos** (100 % = 10000). Periodo = `'YYYY-MM'`.
 
-El esquema vigente está en `apps/api/migrations/*.sql` (0001–0018) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
+El esquema vigente está en `apps/api/migrations/*.sql` (0001–0020) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
 
 23. **Meses anteriores y correcciones** (propietario y admin): dar de alta cargos sin pagar de meses pasados (rango `from`–`to`, ≤ 36 meses, `to` ≤ mes en curso, `from` como mucho 10 años atrás, importe > 0; los meses que ya existen se omiten) y corregir el importe de un cargo no pagado (0 = condonado). Cada acción genera un único aviso al deudor (`charges_added` con nº de meses y total; `charge_changed`). La sincronización perezosa no rellena huecos hacia atrás, así que estos cargos no interfieren con la regla 5. Los cargos dados de alta o corregidos quedan marcados (`adjusted_at`): editar el producto o su precio no los recalcula (regla 6), y los atrasados no generan aviso de día de pago.
     - **Condonado** (importe 0, sin pagar): no es deuda, no sale entre los pendientes (`unpaid`) ni cuenta en "desde cuándo no paga" (regla 28); sale entre los liquidados (`paid`) con `paidAt` null y sin poder desmarcarse. Sigue sin pagar, así que se puede revertir con otro importe. "Pagar todo" no lo marca.
@@ -81,6 +81,11 @@ El esquema vigente está en `apps/api/migrations/*.sql` (0001–0018) y se descr
 
 40. **Correo a los administradores**: el cron envía a cada admin activo con email cuántas denuncias, cuentas eliminadas y registros nuevos hay desde el último correo, sin datos personales y con un enlace al panel. No cuentan las cuentas que crea un admin. Para no gastar el cupo de los códigos (regla 27) se agrupan: como mucho uno cada 3 h × número de admins. Si falla, se reintenta pasado ese tiempo.
 
+41. **Uso de la app** (migración 0020): se registra qué hace cada usuario y cuándo: pantallas que abre, acciones que empieza, acaba, deshace o le fallan (con el código del error), fallos del navegador, y si entra desde el APK, la web instalada o el navegador. Nunca textos, importes, ids ni a quién busca. Sin terceros y sin guardar nada en el dispositivo.
+    - Lo ve solo el admin: `/admin#uso` (personas activas, embudos, retención por semana de alta, acciones, lo que nadie usa, fallos) y la ficha de cada usuario (todo, en orden). Las páginas del panel no cuentan.
+    - El detalle dura **un año** (`USAGE_RETENTION_DAYS`); los totales por día sin usuario, siempre. Ninguno va en las copias; al restaurar una, el detalle se vacía y los totales se quedan.
+    - Cada uno puede apagarlo en su perfil (`users.usage_off`), y entonces se borra lo suyo, igual que al eliminar la cuenta. Los totales no bajan.
+
 ## Reglas de dominio (cálculo puro en `packages/shared`; cargos, permisos y vistas en `apps/api`)
 
 1. `username`: único, sin distinguir mayúsculas, `^[a-z0-9_.-]{3,24}$`. Es el único dato obligatorio.
@@ -106,7 +111,7 @@ El esquema vigente está en `apps/api/migrations/*.sql` (0001–0018) y se descr
 
 22. **Copias de seguridad** gestionadas desde `/admin`: crear ahora, listar, descargar (`.json.gz`), restaurar (con confirmación escribiendo RESTAURAR), subir un `.json.gz` y restaurarlo, y borrar. Se guardan en **Workers KV** (binding `BACKUPS`, gratis y sin tarjeta). Automática diaria a las 03:00 de Madrid desde el cron; se conservan 14 automáticas, 5 `pre-restore` y hasta 30 manuales, ninguna de más de 30 días. Restaurar crea antes una copia `pre-restore`, reemplaza todas las tablas en un único `batch` (salvo `sessions` y las colas y códigos efímeros, que se vacían) y cierra todas las sesiones. El **email y las passkeys actuales mandan sobre los de la copia**. Solo se restauran copias de migraciones compatibles sin pérdida (`COMPATIBLE_MIGRATIONS` en `backup.ts`: hoy 0003–0013; a las anteriores a 0006 se les crea el tramo de precio inicial de cada producto, las anteriores a 0008 se restauran sin VPN, en las anteriores a 0009 se ignoran las tablas, la columna y los avisos de los grupos retirados y en las anteriores a 0010 los pagados quedan con pagado = importe y saldo 0) y de como mucho **8 M caracteres** descomprimidas (20 MB comprimidas). Las copias **no incluyen imágenes** (avatar y producto) por el límite de CPU; al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo. D1 Time Travel (7 días) queda como red de seguridad por CLI.
 
-Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, "Aviso a todos", filtros y enlace a la ficha de cada uno, regla 20), **Denuncias** (regla 37), **Copias** (regla 22) y **Ajustes** (registro abierto, uso y límites, reglas 21 y 39).
+Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, "Aviso a todos", filtros y enlace a la ficha de cada uno, regla 20), **Uso** (regla 41), **Denuncias** (regla 37), **Copias** (regla 22) y **Ajustes** (registro abierto, uso y límites, reglas 21 y 39).
 
 ## Notificaciones
 
@@ -153,7 +158,7 @@ Los tipos de request/response viven en `packages/shared/src/{core,subs,pots,meet
 | POST | `/me/delete` | `{username}`: elimina la cuenta (regla 34) |
 | GET | `/me` | usuario actual + resumen: total que debo / me deben |
 | GET | `/me/summary` | resumen personal (regla 26) |
-| PATCH | `/me` | `{username}` (regla 1, 409 si existe), `{hidden}` (regla 35) o `{locale}` (regla 38; `null` = automático) |
+| PATCH | `/me` | `{username}` (regla 1, 409 si existe), `{hidden}` (regla 35), `{usage}` (regla 41) o `{locale}` (regla 38; `null` = automático) |
 | GET | `/products/:id/vpn` | metadatos del `.conf` propio, notas y enlaces (regla 29; `no-store`) |
 | GET | `/products/:id/vpn/config` | el `.conf` propio: `text/plain; charset=utf-8`, `Content-Disposition: attachment`, `no-store`; 404 si no hay |
 | GET / PUT / PATCH / DELETE | `/products/:id/members/:userId/vpn` | solo administradores de la suscripción: metadatos, notas y enlaces (nunca el contenido) / sube o sustituye `{fileName, config}` / notas y enlaces `{notes?, links?}` / elimina el `.conf` (regla 29) |
@@ -161,6 +166,8 @@ Los tipos de request/response viven en `packages/shared/src/{core,subs,pots,meet
 | POST | `/me/terms` | `{version}`: acepta las condiciones (regla 37) |
 | GET / POST / DELETE | `/blocks[/:userId]` | personas bloqueadas; se bloquea por `{username}` (regla 37) |
 | POST | `/reports` | `{type, id, reason, details}` (regla 37) |
+| POST | `/usage` | eventos que solo ve el navegador (regla 41) |
+| GET | `/admin/usage`, `/admin/users/:id/usage[/events]` | informe de uso de todos y de una persona (regla 41) |
 | GET / POST | `/admin/reports[/:id/resolve]` | denuncias / `{outcome}` (regla 37) |
 | POST | `/admin/messages` | `{userIds \| 'all', title, body}` → `{sent}`: aviso del admin (regla 30) |
 | PUT / DELETE | `/me/avatar` | sube (cuerpo binario `image/webp`, máx. 100 KB) / elimina |

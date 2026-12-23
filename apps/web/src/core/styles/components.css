@@ -2529,3 +2529,129 @@ html[lang='en'] [data-lang]:not([data-lang='en']) {
 a.list-item__headline {
   color: inherit;
 }
+
+/* ---- Uso (regla 41) ---- */
+
+.usage-stale { opacity: 0.5; }
+
+.usage-scroll { overflow-x: auto; }
+
+.usage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--md-sys-typescale-body-medium);
+}
+
+.usage-table :is(th, td) {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-table tbody tr:last-child > * { border-bottom: 0; }
+.usage-table th { font-weight: inherit; }
+.usage-table :is(th, td):first-child { padding-left: 0; text-align: left; }
+
+.usage-table thead th {
+  font: var(--md-sys-typescale-label-medium);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.usage-table small {
+  display: block;
+  font: var(--md-sys-typescale-body-small);
+  overflow-wrap: anywhere;
+}
+
+.usage-table__bad { color: var(--md-sys-color-error); }
+
+.usage-heat {
+  display: block;
+  padding: 4px;
+  border-radius: var(--md-sys-shape-corner-extra-small);
+  /* Hasta el 45 %: el texto se lee igual en todas las celdas. */
+  background: color-mix(in oklab, var(--md-sys-color-primary) calc(var(--share) * 45%), transparent);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.usage-bars {
+  display: flex;
+  height: 120px;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.usage-bars__slot {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-inline: 1px;
+}
+
+.usage-bars__bar {
+  width: 100%;
+  max-width: 24px;
+  height: calc(var(--share) * 100%);
+  border-radius: 4px 4px 0 0;
+  background: var(--md-sys-color-primary);
+}
+
+.usage-bars__slot:hover { background: var(--md-sys-color-surface-container-highest); }
+
+.usage-bars__axis {
+  display: flex;
+  justify-content: space-between;
+  font: var(--md-sys-typescale-label-medium);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.usage-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.usage-chart summary {
+  font: var(--md-sys-typescale-label-large);
+  color: var(--md-sys-color-primary);
+  cursor: pointer;
+}
+
+.usage-funnel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.usage-funnel__label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font: var(--md-sys-typescale-body-medium);
+}
+
+.usage-funnel__bar { display: block; }
+
+.usage-events {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--md-sys-typescale-body-medium);
+}
+
+.usage-events li {
+  display: flex;
+  gap: 12px;
+  padding: 6px 4px;
+}
+
+.usage-events time {
+  flex: none;
+  color: var(--md-sys-color-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-events__error { color: var(--md-sys-color-error); }

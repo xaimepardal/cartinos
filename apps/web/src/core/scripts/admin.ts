@@ -6,10 +6,11 @@ import { $, formatBytes, handleError, loadMe, setFieldError, toast } from '../li
 import { initTabs } from '../lib/tabs.ts';
 import { initBackups } from './admin-backups.ts';
 import { initReports } from './admin-reports.ts';
+import { initUsage } from './admin-usage.ts';
 import { initUsers } from './admin-users.ts';
 import { tr } from '../i18n.ts';
 
-const TABS = ['usuarios', 'denuncias', 'copias', 'axustes'] as const;
+const TABS = ['usuarios', 'uso', 'denuncias', 'copias', 'axustes'] as const;
 type Tab = (typeof TABS)[number];
 
 const loaded = new Set<Tab>();
@@ -47,6 +48,7 @@ export async function initAdmin(mods: readonly WebModule[], modsAdmin: readonly 
 
 function load(tab: Tab): void {
   if (tab === 'usuarios') initUsers(myId, admin);
+  else if (tab === 'uso') initUsage();
   else if (tab === 'denuncias') initReports(modules);
   else if (tab === 'copias') initBackups();
   else void loadSettings();

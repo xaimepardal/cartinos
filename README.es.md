@@ -20,7 +20,7 @@ La app tiene tres secciones en el menú ☰ (arriba, en pantallas anchas): **Sus
 - **Cuenta**: [entrar](#entrar-y-crear-la-cuenta) · [instalar en el móvil](#instalar-en-el-móvil) · [invitaciones](#invitaciones-y-privacidad) · [avisos y perfil](#avisos-y-perfil) · [almacenamiento](#almacenamiento) · [idiomas](#idiomas) · [sin conexión](#sin-conexión) · [denunciar y bloquear](#denunciar-y-bloquear)
 - **Suscripciones**: [crear](#crear-un-producto-y-repartirlo) · [editar, precio y archivar](#editar-cambiar-el-precio-y-archivar) · [pagos](#pagos-propietario) · [participante](#participante-deuda-y-pagos-por-adelantado) · [meses anteriores](#meses-anteriores-y-correcciones) · [administradores](#administradores-de-la-suscripción) · [VPN](#vpn-wireguard) · [resumen](#resumen-personal)
 - **Grupos**: [quedadas](#quedadas) · [botes](#botes)
-- **Administrador de la app**: [usuarios](#usuarios-admin) · [denuncias, copias y ajustes](#administración-denuncias-copias-y-ajustes) · [límites](#límites)
+- **Administrador de la app**: [usuarios](#usuarios-admin) · [uso](#uso-de-la-app) · [denuncias, copias y ajustes](#administración-denuncias-copias-y-ajustes) · [límites](#límites)
 
 ### Entrar y crear la cuenta
 
@@ -40,6 +40,8 @@ Colegas se instala desde el navegador y queda como una app más:
 Para añadir a alguien a un producto, calendario o bote hay que escribir su **nombre de usuario completo**, y no entra hasta que **acepta** la invitación en Avisos (también puede rechazarla). Mientras, quien invita lo ve como *Pendiente de aceptar* y puede cancelarla; en un producto no se le cobra nada, y si cambia su parte recibe una invitación nueva.
 
 Perfil → Privacidad → **No recibir invitaciones**: no apareces en las búsquedas y nadie puede invitarte. Sigues en lo que ya participas.
+
+Ahí mismo, **Registrar mi uso** permite apagar el [registro de uso](#uso-de-la-app) y borrar lo guardado.
 
 <img src="docs/gifs/invitaciones.gif" width="300" alt="bruno acepta la invitación a Netflix y desactiva las invitaciones en el perfil">
 
@@ -181,6 +183,18 @@ Al tocar un usuario se abre su ficha, con todo lo suyo para verlo y corregirlo:
 Lo único que no ve es el archivo de la VPN.
 
 <img src="docs/gifs/ficha-usuario.gif" width="300" alt="El admin corrige un cargo de carla y abre sus quedadas">
+
+### Uso de la app
+
+`/admin` → **Uso** enseña qué hace la gente en los últimos 7, 30 o 90 días:
+
+- Personas activas, hasta dónde llegan al entrar y al empezar, y cuántas vuelven cada semana.
+- De cada acción, cuántas veces se empieza, se acaba, se deshace o falla y con qué error; en rojo, donde se atascan. También lo que nadie usa.
+- Al tocar una persona, todo lo que hizo, en orden y con la hora.
+
+Se guardan la acción y el momento, nunca textos, importes ni a quién se busca, y todo queda en tu base de datos. El detalle dura un año; los totales sin nombres, siempre.
+
+<img src="docs/gifs/uso.gif" width="300" alt="El admin mira el uso de la app y lo que hizo ana">
 
 ### Administración: denuncias, copias y ajustes
 

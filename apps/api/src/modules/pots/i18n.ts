@@ -71,6 +71,14 @@ export const texts = {
     '{user} ha pasado {n} cargos ({amount}) al bote. En Suscripciones quedan pagados.',
     '{user} moved {n} charges ({amount}) to the pot. They’re now paid in Subscriptions.',
   ],
+  'Crear un bote': ['Crear un bote', 'Create a pot'],
+  'Invitar a un bote': ['Invitar a un bote', 'Invite to a pot'],
+  'Engadir ou editar un gasto': ['Añadir o editar un gasto', 'Add or edit an expense'],
+  'Subir un ticket': ['Subir un ticket', 'Upload a receipt'],
+  'Ver un ticket': ['Ver un ticket', 'View a receipt'],
+  'Marcar pagada unha débeda do bote': ['Marcar pagada una deuda del bote', 'Mark a pot debt as paid'],
+  'Traer cargos de subscricións': ['Traer cargos de suscripciones', 'Bring in subscription charges'],
+  'Botes sen gastos nos últimos 30 días': ['Botes sin gastos en los últimos 30 días', 'Pots with no expenses in the last 30 days'],
 } as const satisfies Texts;
 
 export const msg = messages(texts);

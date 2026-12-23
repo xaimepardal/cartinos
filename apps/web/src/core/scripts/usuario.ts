@@ -12,6 +12,7 @@ import {
   type NotificationListResponse,
 } from '@colegas/shared';
 import { openMessage } from '../lib/admin-message.ts';
+import { initUserUsage } from './admin-usage.ts';
 import { chip, fill, iconButton, lastSeen, line, row, userChips, when } from '../lib/admin-user.ts';
 import { adminApi, adminUserErrorText, ask } from '../lib/admin.ts';
 import { iconSvg } from '../lib/icons.ts';
@@ -35,6 +36,7 @@ const tabs = initTabs({
   active: () => !$('#user').hidden,
   onSelect: (tab) => {
     if (tab === 'avisos') void loadNotifications();
+    if (tab === 'uso') initUserUsage(id);
     for (const p of panels) void p.tabs?.[tab]?.();
   },
 });
