@@ -3,6 +3,7 @@
 import GroupCards from '../../core/components/GroupCards.astro';
 import Icon from '../../core/components/Icon.astro';
 import Members from '../../core/components/Members.astro';
+import SectionCard from '../../core/components/SectionCard.astro';
 import ReportDialog from '../../core/components/ReportDialog.astro';
 ---
 
@@ -54,11 +55,12 @@ import ReportDialog from '../../core/components/ReportDialog.astro';
 
     </div>
     <div class="stack">
-    <h3 class="section-title">Quedadas propostas</h3>
-    <ul id="meetup-list" class="list" aria-label="Quedadas"></ul>
-    <p id="meetups-empty" class="body-medium" hidden>Ningunha. Toca un día do calendario para propoñer unha.</p>
+    <SectionCard icon="event" title="Quedadas propostas" summaryId="meetups-summary">
+      <ul id="meetup-list" class="list" aria-label="Quedadas"></ul>
+      <p id="meetups-empty" class="section-card__empty body-medium" hidden>Ningunha. Toca un día do calendario para propoñer unha.</p>
+    </SectionCard>
 
-    <Members invite>
+    <Members invite card>
       <ul id="member-list" class="list" aria-labelledby="members-title"></ul>
     </Members>
     <div class="row">

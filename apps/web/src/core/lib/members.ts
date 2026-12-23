@@ -18,7 +18,10 @@ add?.addEventListener('click', () => {
 
 /** As invitacións sen aceptar van na lista: cóntanse no título para que se saiba sen abrila. */
 export function setMembersTitle(members: number, invited = 0): void {
-  $('#members-title').textContent = tr('Membros ({n})', { n: members }) + (invited ? ` · ${tr('Invitacións pendentes')}: ${invited}` : '');
+  const pending = invited ? ` · ${tr('Invitacións pendentes')}: ${invited}` : '';
+  const summary = document.querySelector('#members-summary');
+  if (summary) summary.textContent = members + pending;
+  else $('#members-title').textContent = tr('Membros ({n})', { n: members }) + pending;
 }
 
 export function allowInvite(allowed: boolean): void {

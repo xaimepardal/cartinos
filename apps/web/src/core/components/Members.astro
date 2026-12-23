@@ -1,18 +1,21 @@
 ---
-// Lista de membros pregada e, con `invite`, icona que desprega o buscador para invitar. Funciona con lib/members.ts.
+// Lista de membros pregada e, con `invite`, icona que desprega o buscador para invitar. Con `card`, como SectionCard. Funciona con lib/members.ts.
 import Icon from './Icon.astro';
 import UserSearch from './UserSearch.astro';
 interface Props {
   invite?: boolean;
+  card?: boolean;
 }
-const { invite = false } = Astro.props;
+const { invite = false, card = false } = Astro.props;
 ---
 
-<div class="members">
+<div class:list={['members', card && 'card section-card']}>
   <div class="members__header">
     <h3 class="members__heading">
       <button id="members-toggle" class="members__toggle" type="button" aria-expanded="false" aria-controls="members-box">
-        <Icon name="chevronRight" /><span id="members-title">Membros</span>
+        {card
+          ? <><Icon name="groups" /><span id="members-title" class="section-card__title">Membros</span><span id="members-summary" class="section-card__summary"></span><Icon name="chevronRight" /></>
+          : <><Icon name="chevronRight" /><span id="members-title">Membros</span></>}
       </button>
     </h3>
     {invite && (

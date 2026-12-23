@@ -298,6 +298,7 @@ function renderMeetups(): void {
   const upcoming = cal.meetups.filter((m) => m.day >= today());
   $('#meetup-list').replaceChildren(...upcoming.map(meetupItem));
   $('#meetup-list').hidden = upcoming.length === 0;
+  $('#meetups-summary').textContent = upcoming.length ? String(upcoming.length) : '';
   $('#meetups-empty').hidden = upcoming.length > 0;
 }
 

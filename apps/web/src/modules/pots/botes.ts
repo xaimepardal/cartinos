@@ -70,8 +70,11 @@ function render(): void {
     ? tr('Privado: cada un só ve os seus gastos e o que debe ou lle deben.')
     : tr('Público: todos ven todos os gastos e saldos.');
   $('#my-balance').replaceChildren(mine === 0 ? tr('Estás ao día') : h('span', null, mine > 0 ? tr('Débenche ') : tr('Debes '), h('span', { class: mine < 0 ? 'amount-owe' : 'amount-owed' }, formatCents(Math.abs(mine)))));
+  const empty = pot.expenses.length === 0;
+  $('#no-expenses').hidden = !empty;
+  for (const block of ['#my-balance-card', '#add-expense', '#expenses-block']) $(block).hidden = empty;
   renderTransfers();
-  renderBalances();
+  renderBalances(mine);
   renderExpenses();
   renderMembers();
 }
@@ -99,9 +102,11 @@ function renderTransfers(): void {
   $('#transfers-empty').hidden = pot.transfers.length > 0;
 }
 
-function renderBalances(): void {
-  $('#balances-block').hidden = !pot.seesAll;
-  if (!pot.seesAll) return;
+function renderBalances(mine: number): void {
+  const visible = pot.seesAll && pot.expenses.length > 0;
+  $('#balances-block').hidden = !visible;
+  if (!visible) return;
+  $('#balances-summary').replaceChildren(...(isMember() ? [mine === 0 ? tr('En paz') : signed(mine)] : []));
   const byId = new Map(pot.balances.map((b) => [b.userId, b]));
   $('#balance-list').replaceChildren(...people().filter((u) => byId.has(u.id)).map((u) => {
     const b = byId.get(u.id)!;
@@ -153,7 +158,7 @@ function expenseItem(e: Expense): HTMLLIElement {
 
 function renderExpenses(): void {
   $('#expense-list').replaceChildren(...pot.expenses.map(expenseItem));
-  $('#expenses-empty').hidden = pot.expenses.length > 0;
+  $('#expenses-summary').textContent = formatCents(pot.expenses.reduce((total, e) => total + (e.kind === 'expense' ? e.amountCents : 0), 0));
 }
 
 // ---- Diálogo de gasto / ticket ----
@@ -293,7 +298,7 @@ f.ticket.addEventListener('change', () => {
   const file = f.ticket.files?.[0];
   $('#e-ticket-label').textContent = file ? file.name : tr('Ticket (PDF, JPEG ou PNG)');
 });
-$('#add-expense').addEventListener('click', () => void openExpense());
+for (const button of ['#add-expense', '#add-first-expense']) $(button).addEventListener('click', () => void openExpense());
 $('#add-ticket').addEventListener('click', () => void openExpense(undefined, true));
 
 // ---- Débedas de subscrición ----

@@ -4,6 +4,7 @@ import App from '../layouts/App.astro';
 import GroupCards from '../core/components/GroupCards.astro';
 import Icon from '../core/components/Icon.astro';
 import Members from '../core/components/Members.astro';
+import SectionCard from '../core/components/SectionCard.astro';
 import ReportDialog from '../core/components/ReportDialog.astro';
 ---
 
@@ -16,7 +17,14 @@ import ReportDialog from '../core/components/ReportDialog.astro';
 
     <div class="split split--start">
     <div class="stack">
-    <div class="card stack">
+    <div id="no-expenses" class="card empty-state" hidden>
+      <Icon name="receipt" />
+      <p class="headline">Aínda non hai gastos</p>
+      <p class="body-medium">Engade o primeiro e verás aquí quen lle debe a quen.</p>
+      <button id="add-first-expense" class="btn btn--filled" type="button"><Icon name="add" />Engadir gasto</button>
+    </div>
+
+    <div id="my-balance-card" class="card stack">
       <p class="body-medium">O teu saldo</p>
       <p id="my-balance" class="headline"></p>
       <ul id="transfer-list" class="list" aria-label="Pagamentos para cuadrar"></ul>
@@ -29,18 +37,21 @@ import ReportDialog from '../core/components/ReportDialog.astro';
       <button id="import" class="btn btn--outlined" type="button"><Icon name="history" />Engadir débedas de subscrición</button>
     </div>
 
-    <div id="balances-block" class="stack" hidden>
-      <h3 class="section-title">Saldos</h3>
-      <ul id="balance-list" class="list" aria-label="Saldos"></ul>
+    <div id="balances-block" hidden>
+      <SectionCard icon="euro" title="Saldos" summaryId="balances-summary">
+        <ul id="balance-list" class="list" aria-label="Saldos"></ul>
+      </SectionCard>
     </div>
 
     </div>
     <div class="stack">
-    <h3 class="section-title">Gastos</h3>
-    <ul id="expense-list" class="list" aria-label="Gastos"></ul>
-    <p id="expenses-empty" class="body-medium" hidden>Aínda non hai gastos.</p>
+    <div id="expenses-block">
+      <SectionCard icon="receipt" title="Gastos" summaryId="expenses-summary">
+        <ul id="expense-list" class="list" aria-label="Gastos"></ul>
+      </SectionCard>
+    </div>
 
-    <Members invite>
+    <Members invite card>
       <ul id="member-list" class="list" aria-labelledby="members-title"></ul>
     </Members>
     <div class="row" style="flex-wrap: wrap">
