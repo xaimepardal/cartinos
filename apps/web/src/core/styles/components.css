@@ -90,6 +90,7 @@ svg {
 
 .headline {
   font: var(--md-sys-typescale-headline-small);
+  overflow-wrap: anywhere;
 }
 
 .body-medium {
@@ -268,12 +269,38 @@ button.list-item:active {
 .list-item__supporting {
   font: var(--md-sys-typescale-body-medium);
   color: var(--md-sys-color-on-surface-variant);
+  overflow-wrap: anywhere;
 }
 
 .list-item__trailing {
   font: var(--md-sys-typescale-label-medium);
   color: var(--md-sys-color-on-surface-variant);
   flex: none;
+}
+
+/* Fila con botóns: en pantallas estreitas pasan á liña seguinte. */
+.list-item--actions {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.list-item--actions > .list-item__content {
+  flex-basis: 160px;
+}
+
+.list-item--actions .list-item__headline {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.list-item__actions {
+  display: flex;
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.list-item__actions:empty {
+  display: none;
 }
 
 .list-item--settled {
@@ -853,12 +880,18 @@ textarea.text-field__input {
 .share-header {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   padding: 12px 16px;
 }
 
 .share-header .list-item__content {
-  flex: 1;
+  flex: 1 1 72px;
+}
+
+.share-header .list-item__headline {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 /* Pagados de una share (plegable, al final de su lista) */
@@ -1309,21 +1342,6 @@ textarea.text-field__input {
   color: var(--md-sys-color-on-secondary-container);
 }
 
-/* En pantallas estreitas os botóns pasan á liña seguinte. */
-.member-item {
-  flex-wrap: wrap;
-  row-gap: 0;
-}
-
-.member-item > .list-item__content {
-  flex-basis: 120px;
-}
-
-.member-item__actions {
-  display: flex;
-  margin-inline-start: auto;
-}
-
 #vpn {
   scroll-margin-top: 80px;
 }
@@ -1477,6 +1495,17 @@ textarea.text-field__input {
   align-items: flex-end;
 }
 
+/* En móbil, importe e "Marcar todo" van baixo o nome. */
+@media (max-width: 480px) {
+  .share-header__trailing {
+    flex: 1 0 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline-start: 52px;
+  }
+}
+
 .debt-since {
   padding: 4px 16px 8px;
   font: var(--md-sys-typescale-body-medium);
@@ -1536,6 +1565,10 @@ textarea.text-field__input {
   display: grid;
   grid-template-columns: 1.4fr 1fr;
   gap: 8px;
+}
+
+.month-range__row .text-field__select {
+  padding-right: 36px;
 }
 
 /* ---- Historial de precios (regla 25) ---- */
@@ -1698,6 +1731,7 @@ textarea.text-field__input {
   flex: 1;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
   min-height: 152px;
   padding: 20px;
   border-radius: var(--md-sys-shape-corner-extra-large);
@@ -1802,6 +1836,7 @@ textarea.text-field__input {
 }
 
 .product-card__chip {
+  max-width: 100%;
   height: 40px;
   padding-inline: 4px 14px;
   gap: 8px;
@@ -1847,7 +1882,8 @@ fieldset.segmented {
 }
 
 .dialog .segmented label {
-  flex: 1;
+  flex: 1 1 auto;
+  white-space: nowrap;
 }
 
 .choice-chips {
@@ -1958,6 +1994,20 @@ fieldset.segmented {
   letter-spacing: -0.02em;
   line-height: 1;
 }
+@media (max-width: 359px) {
+  .top-app-bar__title {
+    padding-inline: 4px;
+  }
+
+  .top-app-bar .logo {
+    font-size: 1.1rem;
+  }
+
+  .dialog .segmented label {
+    padding-inline: 8px;
+  }
+}
+
 .logo__hand {
   width: 1.1em;
   height: 1.1em;
@@ -2181,6 +2231,10 @@ fieldset.segmented {
 .stack > .segmented {
   align-self: flex-start;
   max-width: 100%;
+}
+
+.meetup-item > .list-item__content {
+  flex-basis: 200px;
 }
 
 .vote-row {

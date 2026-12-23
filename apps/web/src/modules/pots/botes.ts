@@ -89,11 +89,11 @@ function transferItem(t: Transfer): HTMLLIElement {
     await act(() => api('POST', `/pots/${id}/settle`, t));
     toast(tr('Pagamento marcado'));
   });
-  return h('li', { class: 'list-item' },
+  return h('li', { class: 'list-item list-item--actions' },
     h('span', { class: 'list-item__content' },
       h('span', { class: 'list-item__headline' }, text),
       h('span', { class: 'list-item__supporting' }, formatCents(t.amountCents))),
-    btn);
+    btn && h('span', { class: 'list-item__actions' }, btn));
 }
 
 function renderTransfers(): void {
@@ -144,12 +144,12 @@ function expenseItem(e: Expense): HTMLLIElement {
     });
     actions.push(del);
   }
-  return h('li', { class: 'list-item' },
+  return h('li', { class: 'list-item list-item--actions' },
     h('span', { class: 'list-item__content' },
       h('span', { class: 'list-item__headline' }, e.kind === 'transfer' ? tr('Pagamento') : e.title),
       h('span', { class: 'list-item__supporting' }, supporting)),
     h('span', { class: 'list-item__trailing' }, formatCents(e.amountCents)),
-    ...actions);
+    h('span', { class: 'list-item__actions' }, ...actions));
 }
 
 function renderExpenses(): void {
@@ -333,12 +333,12 @@ function renderMembers(): void {
         actions.push(remove);
       }
     }
-    return h('li', { class: 'list-item' },
+    return h('li', { class: 'list-item list-item--actions' },
       userAvatar(m.user, 'avatar--sm'),
       h('span', { class: 'list-item__content' },
         h('span', { class: 'list-item__headline' }, m.user.username),
         m.isAdmin ? h('span', { class: 'list-item__supporting' }, tr('Administrador')) : null),
-      ...actions);
+      h('span', { class: 'list-item__actions' }, ...actions));
   }), ...pot.invited.map((i) => pendingInviteItem(i, load))]);
 }
 

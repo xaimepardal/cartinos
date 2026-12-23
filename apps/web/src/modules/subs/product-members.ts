@@ -52,7 +52,7 @@ export function renderMembers(p: ProductDetail, meId: number, canManage: boolean
     }
     return h(
       'li',
-      { class: 'list-item member-item' },
+      { class: 'list-item list-item--actions' },
       userAvatar(user),
       h(
         'span',
@@ -60,7 +60,7 @@ export function renderMembers(p: ProductDetail, meId: number, canManage: boolean
         h('span', { class: 'list-item__headline' }, user.id === meId ? tr('{user} (ti)', { user: user.username }) : user.username),
         isOwner || isAdmin ? h('span', { class: 'list-item__supporting' }, isOwner ? tr('Creador · administrador') : tr('Administrador')) : null,
       ),
-      h('span', { class: 'member-item__actions' }, ...buttons),
+      h('span', { class: 'list-item__actions' }, ...buttons),
     );
   };
   $('#members').replaceChildren(row(p.owner, true, true), ...p.shares.filter((s) => s.active).map((s) => row(s.user, s.isAdmin, false)));
