@@ -920,10 +920,11 @@ textarea.text-field__input {
   gap: 12px;
   padding: 48px 24px;
   text-align: center;
+  text-wrap: balance;
   color: var(--md-sys-color-on-surface-variant);
 }
 
-.empty-state .icon {
+.empty-state > .icon {
   width: 48px;
   height: 48px;
   color: var(--md-sys-color-primary);

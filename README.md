@@ -160,8 +160,8 @@ Example: bruno and carla have already marked next month; ana marks the 5th and t
 
 Each pot is a **card** showing what you owe or are owed and who's in it: tap one to switch, and the pencil on the selected card renames it. The last one creates a pot, **private** (each person only sees their own expenses and what they owe or are owed) or **public** (everyone sees everything). Whoever creates it is an admin: they manage people and admins, rename it, change its visibility and delete it. The people in it are under **Members** (collapsed; tap to open it); the person icon with a plus opens the search to invite someone.
 
-- **Add expense**: description, amount, date, who paid and a split in **equal shares** (everyone or the people you choose) or **own amounts**. It can be edited or deleted by whoever created it, whoever paid or an admin.
-- **Add receipt**: the same, with a PDF, JPEG or PNG (up to 10 MB; it counts towards your [storage](#storage)). To remove it, edit the expense.
+- **Add expense**: description, amount, date, who paid and a split in **equal shares** (everyone or the people you choose) or **own amounts**. It can be edited or deleted by whoever created it, whoever paid or an admin. You can attach a **receipt** as a PDF, JPEG or PNG (up to 10 MB; it counts towards your [storage](#storage)); to remove it, edit the expense.
+- **Sections**: an empty pot only shows the button to add the first expense. After that, **Balances** (public pots only), **Expenses** and **Members** each get a card, with your balance, the total and the number of people in the header.
 - **Settle up**: at the top, your balance and the minimum payments. *Mark as paid* is available to the payer, the recipient or an admin, and sends a notification. To undo it, delete the payment from the expense list.
 - **Add subscription debts**: brings the unpaid charges from your subscriptions into the pot (they become paid in Subscriptions; if you delete the expense, they become unpaid again).
 - **Leave pot**: only with a zero balance.
