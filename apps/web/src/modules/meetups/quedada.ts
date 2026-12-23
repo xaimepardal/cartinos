@@ -1,5 +1,5 @@
 // Regla 32: un calendario de quedadas. Vistas: todos (ninguén ocupado), filtro por persoas (todas libres) e as miñas marcas.
-import { addMonths, todayOf, type Day, type Period } from '@colegas/shared';
+import { addMonths, todayOf, type Day, type Period, type UserPublic } from '@colegas/shared';
 import {
   availableForAll,
   countDay,
@@ -181,8 +181,8 @@ async function mark(d: Day, brush = radio('brush') as Brush): Promise<void> {
 function renderFilter(): void {
   $('#filter-bar').hidden = mode !== 'filter';
   $('#mine-bar').hidden = mode !== 'mine';
-  const chip = (label: string, pressed: boolean, onClick: () => void) => {
-    const b = h('button', { type: 'button', class: 'chip chip--plain chip--action', 'aria-pressed': String(pressed) }, label);
+  const chip = (label: string, pressed: boolean, onClick: () => void, user?: UserPublic) => {
+    const b = h('button', { type: 'button', class: `chip chip--action${user ? '' : ' chip--plain'}`, 'aria-pressed': String(pressed) }, user && userAvatar(user, 'avatar--xs'), label);
     b.addEventListener('click', onClick);
     return b;
   };
@@ -196,7 +196,7 @@ function renderFilter(): void {
       if (!selected.delete(m.user.id)) selected.add(m.user.id);
       renderFilter();
       renderGrid();
-    })),
+    }, m.user)),
   );
 }
 
