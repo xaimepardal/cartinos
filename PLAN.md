@@ -211,7 +211,7 @@ Páginas Astro estáticas, y los datos se piden por `fetch` desde `<script>` TS:
 Interfaz deliberadamente simple: tres pantallas principales y el perfil.
 
 - `/`: sin sesión, entrar o registrarse. Con sesión:
-  - Productos (propios y en los que participo) en tarjetas (1 columna en móvil, 2 en escritorio; contenedor de hasta 960 px), cada una con imagen grande, nombre, precio y día de pago, y la deuda pendiente destacada:
+  - Productos (propios y en los que participo) en tarjetas (1 columna en móvil, 2 en escritorio y 3 desde 1200 px; contenedor de hasta 960 px, o 1360 px desde 1200), cada una con imagen grande, nombre, precio y día de pago, y la deuda pendiente destacada:
     - Si participo: lo que **debo** yo.
     - Si soy propietario: lo que **me deben**, desglosado por persona (chip con avatar, nombre, importe y meses).
     - Sin deuda: "Ao día".
@@ -231,7 +231,7 @@ Interfaz deliberadamente simple: tres pantallas principales y el perfil.
   - Idioma: automático o uno de los tres (regla 38).
   - Email, passkeys, cerrar sesión (aquí o en los demás dispositivos) y eliminar la cuenta.
 - `/acceso#t=`: enlace del email. `/privacidade` y `/eliminar-conta`: públicas, para Google Play.
-Diseño:
+Diseño (paleta y pautas en DESIGN.md):
 - `styles/tokens.css`: tokens Material You (`--md-sys-color-*`, `--md-sys-shape-corner-*`, `--md-sys-typescale-*`). Paleta derivada de un color semilla con `oklch()` + `color-mix()`; claro/oscuro con `light-dark()` y `color-scheme`.
 - Componentes en CSS puro: botón filled/tonal/text, card, list item, text field outlined, chip, FAB, snackbar, top app bar. Clases semánticas, sin utilidades tipo Tailwind.
 - Mobile-first, sin JS para layout. Accesible (focus visible, contraste AA, `prefers-reduced-motion`).
