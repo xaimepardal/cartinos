@@ -13,7 +13,8 @@ import { MODULES } from '../../modules.ts';
 
 <script>
   import { bindTopics } from '../../core/lib/notification-topics.ts';
-  import { api } from '../../core/lib/ui.ts';
+  import { api, handleError, loadMe } from '../../core/lib/ui.ts';
 
+  loadMe().catch(handleError);
   void bindTopics((method, body) => api(method, '/me/notification-settings', body))();
 </script>
