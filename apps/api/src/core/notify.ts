@@ -2,6 +2,7 @@
 // el envío push va aparte (push.ts), después de la respuesta o desde el cron.
 import { LANGS, type Lang, type Text } from '@colegas/shared';
 import { stmt, type Db, type Stmt } from './d1.ts';
+import type { Registry } from './module.ts';
 
 /** `kind`: los del núcleo o el NotificationKind de cada módulo. `ref`: dato para `where` (`j.value ->> '$.r'`). */
 export type NotificationItem = { userId: number; kind: string; title: Text; body: Text; url: string; ref?: number };
@@ -28,10 +29,11 @@ export const clampNotice = (title: string, body: string) => ({ title: clampText(
 export const isAppPath = (url: unknown): url is string =>
   typeof url === 'string' && /^\/(?![/\\])[A-Za-z0-9/?=&_.-]*(#[A-Za-z0-9_-]*)?$/.test(url);
 
-export type Notifier = { db: Db; now: () => Date; pushPending: boolean };
+export type Notifier = { db: Db; now: () => Date; pushPending: boolean; modules: Registry };
 
 /**
  * Un único INSERT … SELECT FROM json_each con todos los avisos, cada uno en el idioma de quien lo recibe, o null si no hay ninguno. Al actor no se le avisa (null: no hay actor).
+ * Los de un tipo que desactivó (regla 42) quedan en el historial como leídos y sin push.
  * `where` (con parámetros desde ?3) permite que el aviso dependa del estado dentro de la transacción.
  */
 export function notificationsInsert(
@@ -47,15 +49,17 @@ export function notificationsInsert(
       const { title, body } = clampNotice(i.title(lang), i.body(lang));
       return [lang, [title, body]];
     })) as Record<Lang, [string, string]>;
-    return { u: i.userId, k: i.kind, t: texts, l: i.url, r: i.ref };
+    return { u: i.userId, k: i.kind, t: texts, l: i.url, r: i.ref, m: n.modules.topicOf(i.kind) };
   });
   if (rows.length === 0) return null;
   n.pushPending = true;
   return stmt(
     n.db,
-    `INSERT INTO notifications (user_id, kind, title, body, url, created_at)
-     SELECT j.value ->> '$.u', j.value ->> '$.k', j.value ->> ('$.t.' || j.lang || '[0]'), j.value ->> ('$.t.' || j.lang || '[1]'), j.value ->> '$.l', ?2
-     FROM (SELECT value, (SELECT ${LANG_SQL} FROM users u WHERE u.id = value ->> '$.u') AS lang FROM json_each(?1)) j WHERE ${opts.where ?? '1'}`,
+    `INSERT INTO notifications (user_id, kind, title, body, url, created_at, read_at, pushed_at)
+     SELECT j.value ->> '$.u', j.value ->> '$.k', j.value ->> ('$.t.' || j.lang || '[0]'), j.value ->> ('$.t.' || j.lang || '[1]'), j.value ->> '$.l', ?2,
+            iif(j.muted, ?2, NULL), iif(j.muted, ?2, NULL)
+     FROM (SELECT value, (SELECT ${LANG_SQL} FROM users u WHERE u.id = value ->> '$.u') AS lang,
+             EXISTS (SELECT 1 FROM notification_mutes WHERE user_id = value ->> '$.u' AND topic = value ->> '$.m') AS muted FROM json_each(?1)) j WHERE ${opts.where ?? '1'}`,
     JSON.stringify(rows), n.now().toISOString(), ...(opts.params ?? []),
   );
 }

@@ -18,6 +18,7 @@ import { adminApi, adminUserErrorText, ask } from '../lib/admin.ts';
 import { iconSvg } from '../lib/icons.ts';
 import type { ModuleAdmin, WebModule } from '../lib/module.ts';
 import { renderStorage } from '../lib/meter.ts';
+import { bindTopics } from '../lib/notification-topics.ts';
 import { initTabs } from '../lib/tabs.ts';
 import { $, api, h, handleError, HttpError, loadMe, setFieldError, svg, toast, userAvatar } from '../lib/ui.ts';
 import { tr } from '../i18n.ts';
@@ -35,7 +36,10 @@ const tabs = initTabs({
   fallback: 'conta',
   active: () => !$('#user').hidden,
   onSelect: (tab) => {
-    if (tab === 'avisos') void loadNotifications();
+    if (tab === 'avisos') {
+      void loadNotifications();
+      void loadTopics();
+    }
     if (tab === 'uso') initUserUsage(id);
     for (const p of panels) void p.tabs?.[tab]?.();
   },
@@ -255,6 +259,8 @@ function invitationItem(i: AdminInvitation): HTMLLIElement {
     kind?.details ? line(kind.details(i, false)) : null,
   ], iconButton('close', tr('Cancelar a invitación a {name}', { name: i.name }), () => act(() => api('DELETE', `/invitations/${i.id}`), tr('Invitación cancelada'))));
 }
+
+const loadTopics = bindTopics((method, body) => adminApi(method, `/users/${id}/notification-settings`, body));
 
 const notificationList = $('#notification-list');
 const notificationsMore = $<HTMLButtonElement>('#notifications-more');

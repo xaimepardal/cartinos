@@ -53,7 +53,7 @@ test('TABLES y SCHEMA_MIGRATION coinciden con las migraciones', () => {
   const db = new DatabaseSync(':memory:');
   for (const f of files) db.exec(readFileSync(join(MIGRATIONS, f), 'utf8'));
   const all = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[]).map((r) => r.name);
-  assert.deepEqual([...notBackedUp(registry)].sort(), ['login_codes', 'passkey_challenges', 'payment_events', 'sessions', 'usage_days', 'usage_events']);
+  assert.deepEqual([...notBackedUp(registry)].sort(), ['activity_events', 'login_codes', 'passkey_challenges', 'payment_events', 'sessions', 'usage_days', 'usage_events']);
   for (const t of notBackedUp(registry)) assert.ok(all.includes(t), t);
   const excluded: readonly string[] = [...notBackedUp(registry), ...BACKUP_METADATA_TABLES];
   for (const t of BACKUP_METADATA_TABLES) assert.ok(all.includes(t), t);

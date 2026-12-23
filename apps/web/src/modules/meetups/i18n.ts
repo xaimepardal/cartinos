@@ -89,6 +89,16 @@ export const texts = {
   'Mes seguinte': ['Mes siguiente', 'Next month'],
   'Sen quedadas': ['Sin quedadas', 'No meetups'],
   'Calendarios': ['Calendarios', 'Calendars'],
+  'Cando alguén propón unha quedada': ['Cuando alguien propone una quedada', 'When someone proposes a meetup'],
+  'Votos nas quedadas': ['Votos en las quedadas', 'Meetup votes'],
+  'Quen di que si ou que non': ['Quién dice que sí o que no', 'Who says yes or no'],
+  'Días do calendario': ['Días del calendario', 'Calendar days'],
+  'Quen marca días libres ou ocupados': ['Quién marca días libres u ocupados', 'Who marks free or busy days'],
+  'Cambios no calendario': ['Cambios en el calendario', 'Calendar changes'],
+  'Nome, administradores, quedadas borradas e persoas que entran ou saen': [
+    'Nombre, administradores, quedadas borradas y personas que entran o salen',
+    'Name, admins, deleted meetups and people joining or leaving',
+  ],
 } as const satisfies Texts;
 
 export const tr = dictionary(texts);

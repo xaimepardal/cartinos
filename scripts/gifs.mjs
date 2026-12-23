@@ -359,7 +359,7 @@ await scene('resumen', 'ana', async (page) => {
   await scroll(page, 600);
 });
 
-// 8. Avisos y perfil (email, passkeys, sesión, tema).
+// 8. Avisos y perfil (email, passkeys, sesión, configurar notificaciones, tema).
 await scene('avisos-perfil', 'ana', async (page) => {
   await page.ready('/');
   await click(page, '#appbar-notifications');
@@ -370,6 +370,12 @@ await scene('avisos-perfil', 'ana', async (page) => {
   await scroll(page, 2000);
   await page.waitForTimeout(800);
   await scroll(page, -2450);
+  await click(page, 'a[href="/perfil/avisos"]');
+  await page.waitForTimeout(1200);
+  await click(page, '[data-topic=vpn]');
+  await click(page, '[data-topic=meetup_votes]');
+  await scroll(page, 600);
+  await page.waitForTimeout(800);
   await click(page, '#theme-toggle');
   await page.waitForTimeout(1200);
 });

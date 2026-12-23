@@ -1,7 +1,8 @@
-import type { PotsAdminDetail } from '@colegas/shared/pots';
-import { cleanGroups, emptyGroups, groupInvitation, leaveGroups, memberSql, sharedGroupSql } from '../../core/groups.ts';
+import { TOPICS, type PotsAdminDetail } from '@colegas/shared/pots';
+import { cleanGroups, closeGroups, emptyGroups, groupInvitation, leaveGroups, memberSql, sharedGroupSql } from '../../core/groups.ts';
 import { invitedSql } from '../../core/invitations.ts';
 import type { AppModule } from '../../core/module.ts';
+import { potActivity } from './activity.ts';
 import { NO_TICKET, ticketKey } from './files.ts';
 import { POT, potUrl } from './group.ts';
 import { HOLDER, potRoutes, potsOf, releaseCharges, ticketKeys } from './routes.ts';
@@ -23,6 +24,8 @@ export const pots: AppModule = {
     { name: 'pot_splits', cols: ['expense_id', 'user_id', 'amount_cents'], order: 'expense_id, user_id', since: '0012' },
   ],
   invitations: { pot: groupInvitation(POT, (accepted) => (accepted ? msg('Xa participa.') : msg('Non se engadiu.'))) },
+  topics: TOPICS,
+  activity: { [POT.kind]: potActivity },
   related: (a, b) => sharedGroupSql(POT, a, b),
   reports: {
     pot: {
@@ -42,6 +45,7 @@ export const pots: AppModule = {
     },
   },
   account: {
+    close: closeGroups(POT),
     erase: (env, ids) => [
       leaveGroups(env.db, POT, ids),
       ...releaseCharges(env, `pot_id IN ${emptyGroups(POT)}`),

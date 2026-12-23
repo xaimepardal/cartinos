@@ -1,30 +1,29 @@
 // Avisos de pagos agrupados (regla 16). Marcar/desmarcar inserta eventos en `payment_events` dentro del mismo batch
-// del cambio (uno por destinatario: deudor y propietario, salvo el actor). El cron agrupa por (destinatario, actor)
-// y, cuando el último evento del grupo tiene ≥ 5 min, crea los avisos y borra los eventos en un único batch.
+// del cambio (uno por destinatario: deudor, propietario y administradores, salvo el actor). El cron agrupa por (destinatario, actor)
+// y, cuando el último evento del grupo tiene ≥ 10 min, crea los avisos y borra los eventos en un único batch.
 import { type Lang, type Text, capitalize, withYear, listJoin, literal, sentences, monthText, moneyText, monthName, type Period } from '@colegas/shared';
 import { type NotificationKind } from '@colegas/shared/subs';
+import { digestCutoffs } from '../../core/activity.ts';
 import { stmt, type Db, type Stmt } from '../../core/d1.ts';
 import type { ModuleEnv } from '../../core/module.ts';
 import { compact, notificationsInsert, type NotificationItem } from '../../core/notify.ts';
 import { productUrl } from './urls.ts';
 import { msg } from './i18n.ts';
 
-/** Ventana de agrupación: sin cambios del mismo actor hacia el mismo destinatario durante este tiempo, se avisa. */
-export const DIGEST_DELAY_MS = 5 * 60 * 1000;
-/** H10: un grupo se avisa igualmente si su primer evento tiene más de esto, aunque siga habiendo actividad. */
-export const DIGEST_MAX_WAIT_MS = 30 * 60 * 1000;
 /** Productos que se nombran en el cuerpo de un aviso agrupado; el resto, "y N más". */
 const MAX_ITEMS = 4;
 
 /** Regla 31: 'advance'/'unadvance' = meses futuros pagados por adelantado o desmarcados; 'credit' = resto a favor (charge_id 0). */
 export type PaymentAction = 'pay' | 'unpay' | 'advance' | 'unadvance' | 'credit';
 
-/** Destinatarios de los avisos de un pago: deudor y propietario, menos el actor. */
-export const paymentRecipients = (actorId: number, parties: { debtorId: number; ownerId: number }): number[] =>
-  [...new Set([parties.debtorId, parties.ownerId])].filter((u) => u !== actorId);
+/** `admins`: JSON de adminsSql (regla 36). */
+export type Parties = { debtorId: number; ownerId: number; admins: string };
+/** Destinatarios de los avisos de un pago: deudor y quienes administran, menos el actor. */
+export const paymentRecipients = (actorId: number, p: Parties): number[] =>
+  [...new Set([p.debtorId, p.ownerId, ...JSON.parse(p.admins) as number[]])].filter((u) => u !== actorId);
 
 /**
- * INSERT de un evento por cargo y destinatario (deudor y propietario menos el actor), o null si no hay a quién avisar.
+ * INSERT de un evento por cargo y destinatario (paymentRecipients), o null si no hay a quién avisar.
  * Se evalúa dentro del batch, antes del UPDATE, con la misma condición que este: solo cuenta lo que de verdad cambia.
  * Importe: lo que se paga (importe − pagado) o lo que deja de estar pagado a mano (pagado − parte del saldo a favor).
  * `unpay`/`unadvance`: con `anyMarker` false (deudor), solo si la marca es suya.
@@ -34,7 +33,7 @@ export function paymentEventsInsert(
   actorId: number,
   action: 'pay' | 'unpay' | 'unadvance',
   chargeIds: number[],
-  parties: { debtorId: number; ownerId: number },
+  parties: Parties,
   now: Date,
   anyMarker = true,
 ): Stmt | null {
@@ -44,8 +43,8 @@ export function paymentEventsInsert(
   const cond = pay ? 'c.paid_at IS NULL' : 'c.paid_at IS NOT NULL AND c.held_by IS NULL AND (?6 OR c.paid_marked_by = ?1)';
   return stmt(
     db,
-    `INSERT INTO payment_events (recipient_id, actor_id, product_id, charge_id, action, amount_cents, period, created_at)
-     SELECT r.value, ?1, s.product_id, c.id, ?2, ${pay ? 'c.amount_cents - c.paid_cents' : 'c.paid_cents - c.from_credit_cents'}, c.period, ?3
+    `INSERT INTO payment_events (recipient_id, actor_id, product_id, charge_id, action, amount_cents, period, created_at, debtor_id)
+     SELECT r.value, ?1, s.product_id, c.id, ?2, ${pay ? 'c.amount_cents - c.paid_cents' : 'c.paid_cents - c.from_credit_cents'}, c.period, ?3, s.user_id
      FROM json_each(?4) ids JOIN charges c ON c.id = ids.value JOIN shares s ON s.id = c.share_id JOIN json_each(?5) r
      WHERE ${cond}`,
     actorId, action, now.toISOString(), JSON.stringify(chargeIds), JSON.stringify(recipients), ...(pay ? [] : [anyMarker ? 1 : 0]),
@@ -57,23 +56,23 @@ export function paymentEventsInsert(
 export type EventRow = {
   id: number; recipient_id: number; actor_id: number; actor: string; product_id: number; product: string; owner_id: number;
   charge_id: number; action: PaymentAction; amount_cents: number; period: Period;
-  /** null si el cargo ya no existe (un pendiente borrado al editar el producto). */
+  /** null en un evento anterior a la migración 0021 cuyo cargo ya no existe. */
   debtor_id: number | null; debtor: string | null;
 };
 
-/** Eventos de los grupos (destinatario, actor) cuyo último evento tiene ≥ 5 min o el primero > 30 min. Para el batch de lecturas del cron. */
+/** Eventos de los grupos (destinatario, actor) cuyo último evento tiene ≥ 10 min o el primero > 30 min. Para el batch de lecturas del cron. */
 export function digestRead(db: Db, now: Date): Stmt {
   return stmt(
     db,
     `SELECT e.id, e.recipient_id, e.actor_id, a.username AS actor, e.product_id, p.name AS product, p.owner_id,
-            e.charge_id, e.action, e.amount_cents, e.period, s.user_id AS debtor_id, d.username AS debtor
+            e.charge_id, e.action, e.amount_cents, e.period, d.id AS debtor_id, d.username AS debtor
      FROM payment_events e
      JOIN (SELECT recipient_id, actor_id FROM payment_events GROUP BY recipient_id, actor_id HAVING max(created_at) <= ?1 OR min(created_at) < ?2) g
        ON g.recipient_id = e.recipient_id AND g.actor_id = e.actor_id
      JOIN users a ON a.id = e.actor_id JOIN products p ON p.id = e.product_id
-     LEFT JOIN charges c ON c.id = e.charge_id LEFT JOIN shares s ON s.id = c.share_id LEFT JOIN users d ON d.id = s.user_id
+     LEFT JOIN charges c ON c.id = e.charge_id LEFT JOIN shares s ON s.id = c.share_id LEFT JOIN users d ON d.id = coalesce(e.debtor_id, s.user_id)
      ORDER BY e.id`,
-    new Date(now.getTime() - DIGEST_DELAY_MS).toISOString(), new Date(now.getTime() - DIGEST_MAX_WAIT_MS).toISOString(),
+    ...digestCutoffs(now),
   );
 }
 
@@ -87,7 +86,9 @@ export function monthsLabel(periods: Period[], lang: Lang): string {
 }
 
 type Net = EventRow & { sign: 1 | -1 };
-type Credit = Pick<EventRow, 'product_id' | 'product' | 'amount_cents'>;
+type Credit = Pick<EventRow, 'product_id' | 'product' | 'amount_cents' | 'debtor' | 'debtor_id' | 'actor_id'>;
+/** A quien administra se le dice de quién es el pago si no lo hizo el deudor. */
+const isThird = (e: Credit) => e.debtor !== null && e.debtor_id !== e.actor_id;
 
 /** "Netflix (novembro e decembro de 2026), Disney+ de bob (decembro de 2026) e 2 máis". */
 const detailText = (groups: { label: Text; periods: Period[] }[], max = Infinity): Text => (lang) => {
@@ -107,6 +108,7 @@ function advanceNote(list: Net[], credits: Credit[], recipientIsOwner: boolean, 
   const only = products.size === 1 ? [...products.values()][0]! : null;
   const detail = detailText([...Map.groupBy(list, (e) => e.product)].map(([product, g]) => ({ label: literal(product), periods: g.map((e) => e.period) })));
   const n = list.length;
+  const debtors = recipientIsOwner ? [...new Set([...list, ...credits].filter(isThird).map((e) => e.debtor!))] : [];
   if (!pay) {
     return {
       k: 'payment_unmarked', l: url,
@@ -116,7 +118,7 @@ function advanceNote(list: Net[], credits: Credit[], recipientIsOwner: boolean, 
       b: msg('Xa non contan como pagados {total}: {detail}.', { total, detail }),
     };
   }
-  const t = recipientIsOwner
+  const t = debtors.length > 0 ? msg('{actor} rexistrou un pagamento por adiantado de {debtor}', { actor, debtor: (lang) => listJoin(debtors, lang) }) : recipientIsOwner
     ? only === null ? msg('{actor} pagou por adiantado', { actor }) : msg('{actor} pagou por adiantado de {product}', { actor, product: only })
     : only === null ? msg('{actor} rexistrou o teu pagamento por adiantado', { actor })
       : msg('{actor} rexistrou o teu pagamento por adiantado de {product}', { actor, product: only });
@@ -127,12 +129,11 @@ function advanceNote(list: Net[], credits: Credit[], recipientIsOwner: boolean, 
   return { k: 'payment_marked', l: url, t, b };
 }
 
-/** Un aviso para un destinatario con un único papel (propietario o deudor) y un único sentido (marcas o desmarcas). */
+/** Un aviso para un destinatario con un único papel (administra, `recipientIsOwner`, o deudor) y un único sentido (marcas o desmarcas). */
 function note(list: Net[], recipientIsOwner: boolean): Note {
   const pay = list[0]!.sign === 1;
   const actor = list[0]!.actor;
-  // Al propietario se le dice de quién es el pago si el actor no es el deudor (admin, regla 19).
-  const third = (e: Net) => recipientIsOwner && e.debtor !== null && e.debtor_id !== e.actor_id;
+  const third = (e: Net) => recipientIsOwner && isThird(e);
   const total = moneyText(list.reduce((n, e) => n + e.amount_cents, 0));
   const products = new Set(list.map((e) => e.product_id));
   const l = products.size === 1 ? productUrl(list[0]!.product_id) : '/';
@@ -173,7 +174,7 @@ function note(list: Net[], recipientIsOwner: boolean): Note {
 /**
  * Agrupa los eventos leídos por (destinatario, actor). Dentro del grupo, las marcas y desmarcas del mismo cargo se
  * compensan (si todo se anula, el grupo no avisa pero sus eventos se borran igual). Un grupo da como mucho un aviso
- * por papel del destinatario (propietario/deudor) y sentido (marcas/desmarcas); normalmente, uno.
+ * por papel del destinatario (administra/deudor) y sentido (marcas/desmarcas); normalmente, uno.
  */
 export function buildDigests(rows: EventRow[]): Digest[] {
   const out: Digest[] = [];
@@ -189,7 +190,7 @@ export function buildDigests(rows: EventRow[]): Digest[] {
     const byPeriod = (a: Net, b: Net) => a.period.localeCompare(b.period) || a.id - b.id;
     const notes: Note[] = [];
     for (const recipientIsOwner of [true, false]) {
-      const mine = (e: { owner_id: number; recipient_id: number }) => (e.owner_id === e.recipient_id) === recipientIsOwner;
+      const mine = (e: EventRow) => (e.owner_id === e.recipient_id || (e.debtor_id !== null && e.debtor_id !== e.recipient_id)) === recipientIsOwner;
       for (const sign of [1, -1]) {
         const list = net.filter((e) => mine(e) && e.sign === sign && !isAdvance(e));
         if (list.length > 0) notes.push(note(list.sort(byPeriod), recipientIsOwner));

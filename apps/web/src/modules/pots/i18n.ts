@@ -122,6 +122,15 @@ export const texts = {
   'Traer ao bote': ['Traer al bote', 'Bring into the pot'],
   'Pagamentos para cuadrar': ['Pagos para cuadrar', 'Payments to settle up'],
   'Reparto': ['Reparto', 'Split'],
+  'Gastos do bote': ['Gastos del bote', 'Pot expenses'],
+  'Gastos novos, cambiados ou borrados': ['Gastos nuevos, cambiados o borrados', 'New, changed or deleted expenses'],
+  'Pagos do bote': ['Pagos del bote', 'Pot payments'],
+  'Quen marca ou desmarca unha débeda como pagada': ['Quién marca o desmarca una deuda como pagada', 'Who marks or unmarks a debt as paid'],
+  'Cambios no bote': ['Cambios en el bote', 'Pot changes'],
+  'Nome, visibilidade, administradores e persoas que entran ou saen': [
+    'Nombre, visibilidad, administradores y personas que entran o salen',
+    'Name, visibility, admins and people joining or leaving',
+  ],
 } as const satisfies Texts;
 
 export const tr = dictionary(texts);

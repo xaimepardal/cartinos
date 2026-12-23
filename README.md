@@ -47,11 +47,13 @@ In the same place, **Record my usage** lets you turn off [usage recording](#app-
 
 ### Notifications and profile
 
-The bell shows pending invitations and the history: invitations, price changes, payments marked (grouped), months added… With push on (Profile → *Notifications on this device*) they also reach your phone, including the **payment day** reminder. On iPhone you have to [install it](#install-on-your-phone) first.
+The bell shows pending invitations and the history: payment days, invitations and everything the others do in your subscriptions, meetups and pots (payments, expenses, votes, marked days, changes…). Several actions in a row by the same person are grouped into one notification after 10 minutes, and in a private pot you only hear about what involves you. With push on (Profile → *Notifications on this device*) they also reach your phone, including the **payment day** reminder. On iPhone you have to [install it](#install-on-your-phone) first.
+
+In Profile → *Notification settings* you choose, type by type, which ones you get; the ones you turn off still go to the history, without alerting you.
 
 In your profile: photo, username, [storage used](#storage), email, [language](#languages), passkeys, help and support (the email to write to), signing out (here or on your other devices) and **deleting your account**: your data is deleted, your subscriptions are archived and shared payments remain for the others as a deleted user. At the very bottom, the GitHub logo opens this repository and the cup leads to [Ko-fi](https://ko-fi.com/xaimepardal), in case you'd like to buy me a coffee.
 
-<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Notification history, profile and dark theme">
+<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Notification history, profile, notification settings and dark theme">
 
 ### Storage
 

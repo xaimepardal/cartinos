@@ -47,11 +47,13 @@ Ahí mismo, **Registrar mi uso** permite apagar el [registro de uso](#uso-de-la-
 
 ### Avisos y perfil
 
-La campana muestra las invitaciones pendientes y el historial: invitaciones, cambios de precio, pagos marcados (agrupados), meses añadidos… Con push activado (Perfil → *Avisos en este dispositivo*) llegan también al móvil, incluido el aviso del **día de pago**. En iPhone hay que [instalarla](#instalar-en-el-móvil) antes.
+La campana muestra las invitaciones pendientes y el historial: días de pago, invitaciones y todo lo que hacen los demás en tus suscripciones, quedadas y botes (pagos, gastos, votos, días marcados, cambios…). Varias acciones seguidas de la misma persona se juntan en un solo aviso a los 10 minutos, y en un bote privado solo te llega lo que te toca. Con push activado (Perfil → *Avisos en este dispositivo*) llegan también al móvil, incluido el aviso del **día de pago**. En iPhone hay que [instalarla](#instalar-en-el-móvil) antes.
+
+En Perfil → *Configurar notificaciones* eliges, tipo a tipo, cuáles te llegan; los que desactives quedan en el historial, sin avisarte.
 
 En el perfil: foto, nombre de usuario, [almacenamiento usado](#almacenamiento), email, [idioma](#idiomas), passkeys, ayuda y soporte (el email al que escribir), cerrar la sesión (aquí o en los demás dispositivos) y **eliminar la cuenta**: se borran tus datos, se archivan tus suscripciones y los pagos compartidos quedan para los demás como «Usuario eliminado». Abajo del todo, el logo de GitHub abre este repositorio y la taza lleva a [Ko-fi](https://ko-fi.com/xaimepardal), por si quieres invitar a un café.
 
-<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Historial de avisos, perfil y tema oscuro">
+<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Historial de avisos, perfil, configurar notificaciones y tema oscuro">
 
 ### Almacenamiento
 

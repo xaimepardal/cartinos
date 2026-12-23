@@ -3,12 +3,16 @@ import type { AdminUser, AdminUserDetail } from '@colegas/shared';
 import type { IconName } from './icons.ts';
 import type { UserPage } from './admin-user.ts';
 
+export type TopicText = { label: string; hint: string };
+
 export type WebModule = {
   id: string;
   /** Entrada de la navegación principal; `section`: rutas en las que aparece como activa. */
   nav: { href: string; label: string; icon: IconName; section: RegExp };
   /** Por `kind` del aviso. */
   notificationIcons: Record<string, IconName>;
+  /** Tipos de aviso configurables (regla 42), en el orden en que se muestran. */
+  topics: Record<string, TopicText>;
   /** Por `type` de la invitación. */
   invitations: Record<string, {
     /** «invítate …» */

@@ -84,7 +84,7 @@ export function chargeRoutes(router: Router<Ctx>): void {
     const { db } = ctx;
     const now = ctx.now();
     const results = await db.batch(compact([
-      paymentEventsInsert(db, user.id, 'pay', [id!], { debtorId: c.debtor_id, ownerId: c.owner_id }, now),
+      paymentEventsInsert(db, user.id, 'pay', [id!], { debtorId: c.debtor_id, ownerId: c.owner_id, admins: c.admins }, now),
       stmt(db, 'UPDATE charges SET paid_at = ?, paid_marked_by = ?, paid_cents = amount_cents WHERE id = ? AND paid_at IS NULL',
         now.toISOString(), user.id, id!),
       stmt(db, CHARGE_SQL, id!),
@@ -104,7 +104,7 @@ export function chargeRoutes(router: Router<Ctx>): void {
     if (c.held_by !== null) throw held(ctx, c.held_by);
     const { db } = ctx;
     const now = ctx.now();
-    const parties = { debtorId: c.debtor_id, ownerId: c.owner_id };
+    const parties = { debtorId: c.debtor_id, ownerId: c.owner_id, admins: c.admins };
     const cond = 'id = ?1 AND paid_at IS NOT NULL AND held_by IS NULL AND (?2 OR paid_marked_by = ?3)';
     // Regla 31: un mes futuro (pagado por adelantado) desmarcado se borra (no hay cargos futuros sin pagar); la parte
     // pagada con saldo a favor vuelve al saldo. Uno ya vencido queda pendiente con lo que cubrió el saldo.
@@ -141,7 +141,7 @@ export function chargeRoutes(router: Router<Ctx>): void {
     if (unpaid.length === 0) return { json: { paid: 0 } satisfies PayAllResponse };
     const ids = unpaid.map((c) => c.id);
     const results = await db.batch(compact([
-      paymentEventsInsert(db, user.id, 'pay', ids, { debtorId: s.user_id, ownerId: s.owner_id }, now),
+      paymentEventsInsert(db, user.id, 'pay', ids, { debtorId: s.user_id, ownerId: s.owner_id, admins: s.admins }, now),
       stmt(db, `UPDATE charges SET paid_at = ?, paid_marked_by = ?, paid_cents = amount_cents
                 WHERE id IN (SELECT value FROM json_each(?)) AND paid_at IS NULL`,
         now.toISOString(), user.id, JSON.stringify(ids)),
@@ -271,7 +271,7 @@ export function chargeRoutes(router: Router<Ctx>): void {
     if (!plan) throw new HttpError(409, 'nothing_to_pay', msg('Non queda ningún mes por pagar ata ese mes.'));
 
     const ts = now.toISOString();
-    const parties = { debtorId: s.user_id, ownerId: s.owner_id };
+    const parties = { debtorId: s.user_id, ownerId: s.owner_id, admins: s.admins };
     const recipients = JSON.stringify(paymentRecipients(user.id, parties));
     const debtIds = JSON.stringify(plan.debtIds);
     const months = JSON.stringify(plan.months.map((m) => ({ p: m.period, a: m.cents })));
@@ -284,9 +284,9 @@ export function chargeRoutes(router: Router<Ctx>): void {
     try {
       results = await db.batch(compact([
         stmt(db, `SELECT ${byAmount ? credit : '0'} AS credit`, ...(byAmount ? creditArgs : [])),
-        byAmount && stmt(db, `INSERT INTO payment_events (recipient_id, actor_id, product_id, charge_id, action, amount_cents, period, created_at)
-                              SELECT r.value, ?4, ?5, 0, 'credit', ${credit}, ?6, ?7 FROM json_each(?8) r WHERE ${credit} > 0`,
-          ...creditArgs, user.id, s.product_id, current, ts, recipients),
+        byAmount && stmt(db, `INSERT INTO payment_events (recipient_id, actor_id, product_id, charge_id, action, amount_cents, period, created_at, debtor_id)
+                              SELECT r.value, ?4, ?5, 0, 'credit', ${credit}, ?6, ?7, ?9 FROM json_each(?8) r WHERE ${credit} > 0`,
+          ...creditArgs, user.id, s.product_id, current, ts, recipients, s.user_id),
         byAmount && stmt(db, `UPDATE shares SET credit_cents = credit_cents + ${credit} WHERE id = ?4 AND ${credit} > 0`, ...creditArgs, id!),
         paymentEventsInsert(db, user.id, 'pay', plan.debtIds, parties, now),
         plan.debtIds.length > 0 && stmt(db, `UPDATE charges SET paid_at = ?1, paid_marked_by = ?2, paid_cents = amount_cents
@@ -294,11 +294,11 @@ export function chargeRoutes(router: Router<Ctx>): void {
         plan.months.length > 0 && stmt(db, `INSERT INTO charges (share_id, period, amount_cents, paid_cents, paid_at, paid_marked_by)
                                             SELECT ?1, j.value ->> '$.p', j.value ->> '$.a', j.value ->> '$.a', ?2, ?3 FROM json_each(?4) j`,
           id!, ts, user.id, months),
-        plan.months.length > 0 && stmt(db, `INSERT INTO payment_events (recipient_id, actor_id, product_id, charge_id, action, amount_cents, period, created_at)
-                                            SELECT r.value, ?1, ?2, c.id, 'advance', c.paid_cents, c.period, ?3
+        plan.months.length > 0 && stmt(db, `INSERT INTO payment_events (recipient_id, actor_id, product_id, charge_id, action, amount_cents, period, created_at, debtor_id)
+                                            SELECT r.value, ?1, ?2, c.id, 'advance', c.paid_cents, c.period, ?3, ?7
                                             FROM charges c JOIN json_each(?4) r
                                             WHERE c.share_id = ?5 AND c.period IN (SELECT j.value ->> '$.p' FROM json_each(?6) j)`,
-          user.id, s.product_id, ts, recipients, id!, months),
+          user.id, s.product_id, ts, recipients, id!, months, s.user_id),
         // El resto a favor cubre al momento lo que quede pendiente (p. ej. parte de la deuda que no alcanzó a pagar entera).
         byAmount && creditApply(db, [id!], now),
       ]));

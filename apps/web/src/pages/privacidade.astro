@@ -25,7 +25,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>Conta:</strong> nome de usuario, email, claves de acceso (a parte pública das passkeys), o idioma (o que elixes ou o do teu móbil) e, se a pos, a foto.</li>
       <li><strong>O que apuntas na app:</strong> subscricións, partes, débedas e pagos; gastos de botes e os seus tickets; calendarios, días libres ou ocupados, propostas e votos; convites.</li>
       <li><strong>Condicións, bloqueos e denuncias:</strong> cando aceptaches as condicións de uso, a quen bloqueaches e as denuncias que fas ou che fan (unha copia do nome ou título denunciado, o motivo, o que se conta e o resultado).</li>
-      <li><strong>Avisos:</strong> o historial e, se activas os avisos push, o identificador do teu dispositivo.</li>
+      <li><strong>Avisos:</strong> o historial, os tipos que desactivas e, se activas os avisos push, o identificador do teu dispositivo.</li>
       <li><strong>VPN:</strong> se che configuran unha, a configuración, as notas e as ligazóns, cifradas.</li>
       <li><strong>Uso da app:</strong> que pantallas abres, que accións fas, se saen ben ou fallan, e a data e hora; se usas a app de Android, a web instalada ou o navegador, e o tema. Nunca o que escribes, os importes nin a quen buscas.</li>
       <li><strong>Datos técnicos:</strong> sesións abertas (data de uso e navegador), enderezo IP e rexistros das peticións.</li>
@@ -44,7 +44,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
 
     <h2>Quen os ve</h2>
     <ul>
-      <li><strong>Outros membros:</strong> o teu nome de usuario e a foto, e o que compartes con eles. O email non o ven. Nunha subscrición, o propietario e os administradores que se nomeen ven e xestionan o que debe e pagou cada un, e poñen, cambian ou borran a VPN de cada persoa e ven as súas notas e ligazóns; os demais só ven a súa parte. Nun bote privado cada un ve o seu; nun público, todos ven todo. Nun calendario, todos ven os días e os votos.</li>
+      <li><strong>Outros membros:</strong> o teu nome de usuario e a foto, e o que compartes con eles. O email non o ven. Nunha subscrición, o propietario e os administradores que se nomeen ven e xestionan o que debe e pagou cada un, e poñen, cambian ou borran a VPN de cada persoa e ven as súas notas e ligazóns; os demais só ven a súa parte. Nun bote privado cada un ve o seu; nun público, todos ven todo. Nun calendario, todos ven os días e os votos. Cando fas algo que poden ver, chégalles un aviso.</li>
       <li><strong>As denuncias</strong> só as ven os administradores: a quen denuncias non se lle di que fuches ti. A quen bloqueas non se lle avisa.</li>
       <li><strong>O administrador da app:</strong> pode ver e corrixir todo, tamén os emails, os botes privados e o uso que fas da app, agás o ficheiro da VPN doutra persoa, que a app non lle mostra a el nin aos administradores da subscrición. Aínda así, ten a clave de cifrado e podería descifralo.</li>
       <li><strong>Provedores:</strong> Cloudflare (aloxamento, base de datos, ficheiros e copias), Resend (envío de emails) e, se activas os avisos push, o servizo do teu navegador (Google, Apple, Mozilla ou Microsoft), que recibe o contido cifrado.</li>
@@ -115,7 +115,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>Cuenta:</strong> nombre de usuario, email, claves de acceso (la parte pública de las passkeys), el idioma (el que eliges o el de tu móvil) y, si la pones, la foto.</li>
       <li><strong>Lo que apuntas en la app:</strong> suscripciones, partes, deudas y pagos; gastos de botes y sus tickets; calendarios, días libres u ocupados, propuestas y votos; invitaciones.</li>
       <li><strong>Condiciones, bloqueos y denuncias:</strong> cuándo aceptaste las condiciones de uso, a quién has bloqueado y las denuncias que haces o te hacen (una copia del nombre o título denunciado, el motivo, lo que se cuenta y el resultado).</li>
-      <li><strong>Avisos:</strong> el historial y, si activas los avisos push, el identificador de tu dispositivo.</li>
+      <li><strong>Avisos:</strong> el historial, los tipos que desactivas y, si activas los avisos push, el identificador de tu dispositivo.</li>
       <li><strong>VPN:</strong> si te configuran una, la configuración, las notas y los enlaces, cifrados.</li>
       <li><strong>Uso de la app:</strong> qué pantallas abres, qué acciones haces, si salen bien o fallan, y la fecha y hora; si usas la app de Android, la web instalada o el navegador, y el tema. Nunca lo que escribes, los importes ni a quién buscas.</li>
       <li><strong>Datos técnicos:</strong> sesiones abiertas (fecha de uso y navegador), dirección IP y registros de las peticiones.</li>
@@ -134,7 +134,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
 
     <h2>Quién los ve</h2>
     <ul>
-      <li><strong>Otros miembros:</strong> tu nombre de usuario y la foto, y lo que compartes con ellos. El email no lo ven. En una suscripción, el propietario y los administradores que se nombren ven y gestionan lo que debe y pagó cada uno, y ponen, cambian o borran la VPN de cada persona y ven sus notas y enlaces; los demás solo ven su parte. En un bote privado cada uno ve lo suyo; en uno público, todos ven todo. En un calendario, todos ven los días y los votos.</li>
+      <li><strong>Otros miembros:</strong> tu nombre de usuario y la foto, y lo que compartes con ellos. El email no lo ven. En una suscripción, el propietario y los administradores que se nombren ven y gestionan lo que debe y pagó cada uno, y ponen, cambian o borran la VPN de cada persona y ven sus notas y enlaces; los demás solo ven su parte. En un bote privado cada uno ve lo suyo; en uno público, todos ven todo. En un calendario, todos ven los días y los votos. Cuando haces algo que pueden ver, les llega un aviso.</li>
       <li><strong>Las denuncias</strong> solo las ven los administradores: a quien denuncias no se le dice que fuiste tú. A quien bloqueas no se le avisa.</li>
       <li><strong>El administrador de la app:</strong> puede ver y corregir todo, también los emails, los botes privados y el uso que haces de la app, salvo el archivo de la VPN de otra persona, que la app no le muestra a él ni a los administradores de la suscripción. Aun así, tiene la clave de cifrado y podría descifrarlo.</li>
       <li><strong>Proveedores:</strong> Cloudflare (alojamiento, base de datos, archivos y copias), Resend (envío de emails) y, si activas los avisos push, el servicio de tu navegador (Google, Apple, Mozilla o Microsoft), que recibe el contenido cifrado.</li>
@@ -205,7 +205,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>Account:</strong> username, email, sign-in keys (the public part of your passkeys), language (the one you choose or your phone’s) and, if you add one, your photo.</li>
       <li><strong>What you record in the app:</strong> subscriptions, shares, debts and payments; pot expenses and their receipts; calendars, free or busy days, suggestions and votes; invitations.</li>
       <li><strong>Terms, blocks and reports:</strong> when you accepted the terms of use, who you have blocked, and the reports you make or that are made about you (a copy of the reported name or title, the reason, what is described and the outcome).</li>
-      <li><strong>Notifications:</strong> the history and, if you turn on push notifications, your device’s identifier.</li>
+      <li><strong>Notifications:</strong> the history, the types you turn off and, if you turn on push notifications, your device’s identifier.</li>
       <li><strong>VPN:</strong> if one is set up for you, its configuration, notes and links, encrypted.</li>
       <li><strong>App usage:</strong> which screens you open, which actions you take, whether they succeed or fail, and the date and time; whether you use the Android app, the installed web app or the browser, and the theme. Never what you type, any amounts or who you search for.</li>
       <li><strong>Technical data:</strong> open sessions (date of use and browser), IP address and request logs.</li>
@@ -224,7 +224,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
 
     <h2>Who can see it</h2>
     <ul>
-      <li><strong>Other members:</strong> your username and photo, and what you share with them. They don’t see your email. In a subscription, the owner and any admins they appoint see and manage what each person owes and has paid, and they add, change or delete each person’s VPN and see its notes and links; everyone else only sees their own share. In a private pot each person sees their own part; in a public one, everyone sees everything. In a calendar, everyone sees the days and votes.</li>
+      <li><strong>Other members:</strong> your username and photo, and what you share with them. They don’t see your email. In a subscription, the owner and any admins they appoint see and manage what each person owes and has paid, and they add, change or delete each person’s VPN and see its notes and links; everyone else only sees their own share. In a private pot each person sees their own part; in a public one, everyone sees everything. In a calendar, everyone sees the days and votes. When you do something they can see, they get a notification.</li>
       <li><strong>Reports</strong> are only seen by the admins: the person you report isn’t told it was you. The person you block isn’t told.</li>
       <li><strong>The app’s admin:</strong> can see and correct everything, including emails, private pots and how you use the app, except another person’s VPN file, which the app doesn’t show to them or to the subscription’s admins. Even so, they have the encryption key and could decrypt it.</li>
       <li><strong>Providers:</strong> Cloudflare (hosting, database, files and backups), Resend (sending emails) and, if you turn on push notifications, your browser’s service (Google, Apple, Mozilla or Microsoft), which receives the content encrypted.</li>
