@@ -45,11 +45,13 @@ Perfil → Privacidade → **Non recibir invitacións**: non apareces nas buscas
 
 ### Avisos e perfil
 
-A campá mostra as invitacións pendentes e o historial: invitacións, cambios de prezo, pagos marcados (agrupados), meses engadidos… Con push activado (Perfil → *Avisos neste dispositivo*) chegan tamén ao móbil, incluído o aviso do **día de pagamento**. En iPhone hai que [instalala](#instalar-no-móbil) antes.
+A campá mostra as invitacións pendentes e o historial: días de pagamento, invitacións e todo o que fan os demais nas túas subscricións, quedadas e botes (pagos, gastos, votos, días marcados, cambios…). Varias accións seguidas da mesma persoa xúntanse nun só aviso aos 10 minutos, e nun bote privado só che chega o que che toca. Con push activado (Perfil → *Avisos neste dispositivo*) chegan tamén ao móbil, incluído o aviso do **día de pagamento**. En iPhone hai que [instalala](#instalar-no-móbil) antes.
+
+En Perfil → *Configurar notificacións* escolles, tipo a tipo, cales che chegan; os que desactives quedan no historial, sen avisarte.
 
 No perfil: foto, nome de usuario, [almacenamento usado](#almacenamento), email, [idioma](#idiomas), passkeys, axuda e soporte (o email ao que escribir), pechar a sesión (aquí ou nos demais dispositivos) e **eliminar a conta**: bórranse os teus datos, arquívanse as túas subscricións e os pagos compartidos quedan para os demais como «Usuario eliminado». Abaixo de todo, o logo de GitHub abre este repositorio e a cunca leva a [Ko-fi](https://ko-fi.com/xaimepardal), por se queres convidar a un café.
 
-<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Historial de avisos, perfil e tema escuro">
+<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Historial de avisos, perfil, configurar notificacións e tema escuro">
 
 ### Almacenamento
 

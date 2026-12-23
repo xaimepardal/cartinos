@@ -232,7 +232,7 @@ test('bypass: el admin edita un producto ajeno y marca pagos; avisan al propieta
   assert.equal((await ana.get(`/api/products/${p.id}`)).json.name, 'Netflix 4K');
 
   const chargeId = edited.json.shares[0].unpaid[0].id;
-  // Los avisos de pagos salen agrupados desde el cron, 5 min después (regla 16).
+  // Los avisos de pagos salen agrupados desde el cron, 10 min después (regla 16).
   const later = async (iso: string) => {
     env.clock.now = new Date(iso);
     await env.cron();
@@ -241,13 +241,13 @@ test('bypass: el admin edita un producto ajeno y marca pagos; avisan al propieta
   assert.equal(pay.status, 200);
   assert.ok(pay.json.charge.paidAt);
   assert.deepEqual([pay.json.charge.paidBy.username, pay.json.charge.canUnpay], ['root', true]);
-  await later('2026-12-15T12:06:00Z');
+  await later('2026-12-15T12:11:00Z');
   assert.equal((await bob.post(`/api/charges/${chargeId}/unpay`)).status, 403, 'el deudor no desmarca lo que marcó el admin');
   assert.equal((await admin.post(`/api/charges/${chargeId}/unpay`)).status, 200);
-  await later('2026-12-15T12:12:00Z');
+  await later('2026-12-15T12:22:00Z');
   env.clock.now = new Date('2027-01-20T12:00:00Z');
   assert.deepEqual((await admin.post(`/api/shares/${edited.json.shares[0].id}/pay-all`)).json, { paid: 2 });
-  await later('2027-01-20T12:06:00Z');
+  await later('2027-01-20T12:11:00Z');
 
   const anaNotices = await notices(ana);
   assert.ok(anaNotices.some((n) => n.kind === 'share_changed'), 'el propietario sabe que el admin cambió su producto');

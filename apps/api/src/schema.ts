@@ -2,7 +2,7 @@
 import { newHandle } from './core/crypto.ts';
 
 /** Última migración: una copia solo se restaura sobre el mismo esquema (backup.test.ts comprueba que coincide). */
-export const SCHEMA_MIGRATION = '0019';
+export const SCHEMA_MIGRATION = '0021';
 const OLDEST = '0003';
 
 export const isCompatible = (migration: unknown): migration is string =>

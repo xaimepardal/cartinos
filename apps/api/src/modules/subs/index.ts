@@ -1,5 +1,5 @@
 import { comparePeriods, type Period } from '@colegas/shared';
-import { firstPeriod, priceAt, shareAmountCents, type PricePoint, type ProductInvitation, type ShareKind, type SubsAdminDetail, type SubsAdminUser, type SubsMe } from '@colegas/shared/subs';
+import { firstPeriod, priceAt, shareAmountCents, TOPICS, type PricePoint, type ProductInvitation, type ShareKind, type SubsAdminDetail, type SubsAdminUser, type SubsMe } from '@colegas/shared/subs';
 import type { Ctx } from '../../core/context.ts';
 import { stmt } from '../../core/d1.ts';
 import type { Router } from '../../core/http.ts';
@@ -39,6 +39,7 @@ const productInvitation: InvitationTarget<InvitationInfo, { kind: ShareKind; val
      SELECT target_id, user_id, data ->> '$.kind', data ->> '$.value', ?2 FROM invitations WHERE id = ?1
      ON CONFLICT (product_id, user_id) DO UPDATE SET kind = excluded.kind, value = excluded.value, start_period = excluded.start_period, end_period = NULL`,
     inv.id, startOf(p, env.now())),
+  watchers: (p) => [p.owner, ...JSON.parse(p.admins) as number[]],
   manages: (_env, _inv, p, userId) => isProductAdmin({ owner_id: p.owner, admins: p.admins }, userId),
   answer: (accepted) => (accepted ? msg('Xa participa.') : msg('A súa parte segue sendo túa.')),
 };
@@ -75,6 +76,7 @@ export const subs: AppModule = {
   images: [{ table: 'products', data: 'image', mime: 'image_mime', at: 'image_updated_at' }],
   provides: { charges: chargesPort },
   invitations: { product: productInvitation },
+  topics: TOPICS,
   // En un producto solo se ven con el propietario (regla 9), salvo que `a` lo administre (regla 36).
   related: (a, b) => `EXISTS (SELECT 1 FROM products p JOIN shares s ON s.product_id = p.id WHERE (p.owner_id, s.user_id) IN (VALUES (${a}, ${b}), (${b}, ${a})))
     OR EXISTS (SELECT 1 FROM product_admins pa JOIN shares s USING (product_id) WHERE pa.user_id = ${a} AND s.user_id = ${b})`,

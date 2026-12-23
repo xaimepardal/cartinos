@@ -1,6 +1,7 @@
 // Cron Trigger (cada 5 min): el trabajo de cada módulo, limpieza y envío de los push pendientes. Todo es idempotente: varias
 // ejecuciones (o dos a la vez) no duplican nada.
 import { TIME_ZONE } from '@colegas/shared';
+import { activityCron } from './activity.ts';
 import { sessionCutoff } from './auth.ts';
 import { stmt, type Db } from './d1.ts';
 import { CODE_RETENTION_MS } from './email-login.ts';
@@ -50,7 +51,7 @@ export async function runCron(env: ModuleEnv, vapid: Vapid | null, fetchFn: Fetc
   const now = env.now();
   const counts: Record<string, number> = {};
   const errors: unknown[] = [];
-  const jobs = [{ id: 'limits', cron: limitAlerts }, ...env.modules.list];
+  const jobs = [{ id: 'limits', cron: limitAlerts }, { id: 'activity', cron: activityCron }, ...env.modules.list];
   for (const { id, cron } of jobs) {
     try {
       Object.assign(counts, await cron?.(env));

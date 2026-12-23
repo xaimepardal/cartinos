@@ -8,7 +8,7 @@ Una sola aplicación desplegada como **un Worker de Cloudflare**:
 - **API JSON** en `/api/*`, ejecutada por el Worker (`apps/api/src/worker.ts`).
 - **D1** (SQLite gestionado) como base de datos.
 - **Workers KV** para las copias de seguridad.
-- **Cron Trigger** cada 5 minutos para cargos, avisos (incluidos los de pagos agrupados), purgas y copias.
+- **Cron Trigger** cada 5 minutos para cargos, avisos (incluidos los agrupados), purgas y copias.
 - **Web Push** saliente hacia los servicios push de cada navegador.
 
 No hay servidores propios, contenedores ni puertos abiertos en tu red.
@@ -103,7 +103,7 @@ flowchart TB
 ```
 
 - Un módulo solo importa de `core/`, de `contracts/` (solo tipos) y de sí mismo; el núcleo no importa ninguno. Su SQL solo nombra sus tablas y las del núcleo. Lo comprueba `boundaries.test.ts`, que además arranca la app con cada módulo por separado.
-- Cada módulo exporta un `AppModule` (`core/module.ts`) con lo que aporta: rutas, tablas (para las copias), destinos de invitación y de denuncia, cierre y borrado de cuentas, bytes que ocupa cada usuario (`storage`), cron y datos para el panel del admin.
+- Cada módulo exporta un `AppModule` (`core/module.ts`) con lo que aporta: rutas, tablas (para las copias), destinos de invitación y de denuncia, cierre y borrado de cuentas, tipos de aviso (`topics`) y cómo se cuenta su actividad (`activity`), bytes que ocupa cada usuario (`storage`), cron y datos para el panel del admin.
 - **Entre módulos** se habla por puertos (`provides` → `ctx.modules.ports`). Los que escriben devuelven sentencias que van en el `db.batch()` de quien llama, así que la operación es atómica aunque toque dos módulos; con eventos asíncronos un cargo podría quedar pagado sin estar en el bote. Un puerto puede faltar si su módulo no está activo.
 - `ChargesPort`: el bote pide los cargos pendientes (`pending`), los da por pagados (`settle`) y los devuelve (`release`). `charges.held_by` guarda qué módulo asumió el cargo.
 
@@ -167,8 +167,9 @@ Un único cron cada 5 minutos (`*/5 * * * *`, en UTC) que decide qué hacer seg�
 | Correo a los administradores | Con novedades, como mucho cada 3 h por administrador | Denuncias, altas y bajas desde el último correo (regla 40). |
 | Cargos | Siempre | Genera los cargos pendientes de todos los productos. |
 | Avisos de día de pago | A partir de las 08:00 de Madrid | Avisa a cada participante con el cargo del mes sin pagar y lo marca como avisado. |
-| Avisos de pagos | Siempre | Agrupa la cola `payment_events` por destinatario y actor; si el último evento del grupo tiene ≥ 5 min, crea un aviso y borra los eventos (regla 16). |
-| Avisos de pagos (límite) | Siempre | Un grupo cuyo primer evento tiene > 30 min se envía aunque siga habiendo cambios. |
+| Avisos de pagos | Siempre | Agrupa la cola `payment_events` por destinatario y actor; si el último evento del grupo tiene ≥ 10 min, crea un aviso y borra los eventos (regla 16). |
+| Avisos de actividad | Siempre | Lo mismo con `activity_events`, por actor y bote o calendario; como mucho 20 grupos por ejecución (regla 42). |
+| Límite de espera | Siempre | Un grupo cuyo primer evento tiene > 30 min se envía aunque siga habiendo cambios. |
 | Purgas | Primer pase de cada hora (minuto < 5 UTC) | Borra sesiones sin uso en 400 días, códigos de acceso de más de 24 h, avisos leídos de más de 180 días y los que pasen de 500 por usuario. |
 | Push pendientes | Siempre | Libera las reclamaciones de más de 15 min (invocaciones que murieron), envía los avisos nuevos y reintenta los de las últimas 48 h, hasta 40 envíos con 10 s de tiempo máximo cada uno. |
 | Copia automática | En la hora de las 03:00 de Madrid, una al día | Guarda una copia en KV y aplica la retención. Corre en paralelo e independiente del resto: si el envío se cuelga o falla, la copia se hace igual. |

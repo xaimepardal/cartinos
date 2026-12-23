@@ -108,6 +108,14 @@ export type AppNotification = {
 export type NotificationListResponse = { notifications: AppNotification[]; unread: number; hasMore: boolean };
 /** POST /notifications/read → 204 (marca todas como leídas) */
 
+/** Tipos de aviso que cada uno puede desactivar → sus `kind` (regla 42). Los de cada módulo, en su TOPICS. */
+export type Topics = Record<string, readonly string[]>;
+export const CORE_TOPICS = { invitations: ['invitation', 'invitation_accepted', 'invitation_rejected'] } as const satisfies Topics;
+
+/** GET /me/notification-settings: por tipo, si está activado. PUT NotificationTopicRequest → 204. */
+export type NotificationSettings = { topics: Record<string, boolean> };
+export type NotificationTopicRequest = { topic: string; enabled: boolean };
+
 /** Payload JSON que recibe el Service Worker en el evento push. */
 export type PushPayload = { title: string; body: string; url: string; tag: string };
 

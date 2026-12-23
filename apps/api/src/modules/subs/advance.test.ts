@@ -85,7 +85,7 @@ test('por importe: deuda máis antiga, meses completos e o resto a favor, que co
   assert.equal((await andrea.get('/api/me')).json.totals.owesCents, 0);
   assert.deepEqual([(await mine(andrea)).products[0]!.myCreditCents, (await summary(andrea)).items[0]!.creditCents], [100, 100]);
   // Aviso agrupado ao propietario (regla 16): o pago da débeda e, aparte, o adianto co resto a favor.
-  at('2026-12-01T12:06:00Z');
+  at('2026-12-01T12:11:00Z');
   await env.cron();
   assert.deepEqual((await notices(xaime)).filter((x) => x.kind === 'payment_marked').map((x) => [x.title, x.body]).sort(), [
     ['andrea marcou 3 pagamentos', `Total ${eur(1200)}: Spotify (outubro, novembro e decembro de 2026).`],

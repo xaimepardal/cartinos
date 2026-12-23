@@ -28,7 +28,7 @@ async function create(): Promise<CalendarDetail> {
   return (await xaime.get(`/api/calendars/${r.json.id}`)).json;
 }
 
-const notices = async (c: Client) => (await c.get('/api/notifications')).json.notifications as { kind: string; url: string }[];
+const notices = async (c: Client) => ((await c.get('/api/notifications')).json.notifications as { kind: string; url: string }[]).filter((n) => n.kind !== 'invitation_accepted');
 
 test('crear: quen crea é admin, os demais membros', async () => {
   const cal = await create();

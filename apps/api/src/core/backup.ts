@@ -28,7 +28,7 @@ export const BACKUP_VERSION = 1;
 /** Ajustes que no van en la copia ni se tocan al restaurar. */
 export const EPHEMERAL_SETTINGS = ['backups_indexed', ADMIN_MAIL_KEY] as const;
 const EPHEMERAL_SQL = EPHEMERAL_SETTINGS.map((k) => `'${k}'`).join(', ');
-const CORE_EPHEMERAL = ['sessions', 'login_codes', 'passkey_challenges'];
+const CORE_EPHEMERAL = ['sessions', 'login_codes', 'passkey_challenges', 'activity_events'];
 export const notBackedUp = (modules: Registry): string[] => [...modules.list.flatMap((m) => m.ephemeral ?? []), ...CORE_EPHEMERAL];
 /** Tablas de la propia infraestructura de copias: ni van en la copia ni se tocan al restaurar. */
 export const BACKUP_METADATA_TABLES = ['backups'] as const;
@@ -53,6 +53,7 @@ const CORE_TABLES: TableSpec[] = [
   { name: 'settings', cols: ['key', 'value'], where: `key NOT IN (${EPHEMERAL_SQL})` },
   { name: 'push_subscriptions', cols: ['id', 'user_id', 'endpoint', 'p256dh', 'auth', 'created_at'] },
   { name: 'notifications', cols: ['id', 'user_id', 'kind', 'title', 'body', 'url', 'created_at', 'read_at', 'pushed_at'] },
+  { name: 'notification_mutes', cols: ['user_id', 'topic'], order: 'user_id, topic', since: '0021' },
   // Regla 35.
   { name: 'invitations', cols: ['id', 'user_id', 'invited_by', 'kind', 'target_id', 'data', 'created_at'], since: '0014' },
   // Regla 37.

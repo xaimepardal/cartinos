@@ -391,6 +391,23 @@ export const texts = {
   'Participantes': ['Participantes', 'Participants'],
   'Engadir persoa por usuario': ['Añadir persona por usuario', 'Add person by username'],
   'Repartir a partes iguais': ['Repartir a partes iguales', 'Split equally'],
+  'Día de pagamento': ['Día de pago', 'Payment day'],
+  'Cando che toca pagar un mes': ['Cuando te toca pagar un mes', 'When a month’s payment is due'],
+  'Pagos': ['Pagos', 'Payments'],
+  'Quen marca ou desmarca un pago, e devolucións do saldo a favor': [
+    'Quién marca o desmarca un pago, y devoluciones del saldo a favor',
+    'Who marks or unmarks a payment, and credit refunds',
+  ],
+  'Cambios na subscrición': ['Cambios en la suscripción', 'Subscription changes'],
+  'Prezo, a túa parte, cargos, administradores e arquivado': [
+    'Precio, tu parte, cargos, administradores y archivado',
+    'Price, your share, charges, admins and archiving',
+  ],
+  'VPN': ['VPN', 'VPN'],
+  'Cando che poñen, cambian ou quitan a configuración': [
+    'Cuando te ponen, cambian o quitan la configuración',
+    'When your configuration is added, changed or removed',
+  ],
 } as const satisfies Texts;
 
 export const tr = dictionary(texts);

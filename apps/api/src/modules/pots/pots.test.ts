@@ -29,7 +29,13 @@ async function create(visibility: 'private' | 'public' = 'private'): Promise<num
 
 const expense = (c: Client, pot: number, body: object) => c.post(`/api/pots/${pot}/expenses`, { title: 'Cea', day: '2026-12-14', ...body });
 const get = async (c: Client, pot: number): Promise<PotDetail> => (await c.get(`/api/pots/${pot}`)).json;
-const notices = async (c: Client) => (await c.get('/api/notifications')).json.notifications as { kind: string; body: string }[];
+const notices = async (c: Client) => ((await c.get('/api/notifications')).json.notifications as { kind: string; body: string }[]).filter((n) => n.kind !== 'pot_changed');
+
+/** Pasa a xanela de agrupación e avisa. */
+async function digest(): Promise<void> {
+  env.clock.now = new Date(env.clock.now.getTime() + 11 * 60_000);
+  await env.cron();
+}
 
 test('gastos iguais e 1:1, saldos e liquidación mínima (público)', async () => {
   const pot = await create('public');
@@ -40,6 +46,7 @@ test('gastos iguais e 1:1, saldos e liquidación mínima (público)', async () =
   const net = Object.fromEntries(d.balances.map((b) => [b.userId, b.netCents]));
   assert.deepEqual(net, { [ids.xaime]: 6000, [ids.andrea]: 0, [ids.juan]: -6000 });
   assert.deepEqual(d.transfers, [{ from: ids.juan, to: ids.xaime, amountCents: 6000 }]);
+  await digest();
   assert.deepEqual((await notices(juan)).map((n) => n.kind), ['pot_expense', 'pot_expense', 'invitation']);
   assert.match((await notices(juan))[1]!.body, /A túa parte: 30,00/);
 
@@ -47,10 +54,12 @@ test('gastos iguais e 1:1, saldos e liquidación mínima (público)', async () =
   const s = await xaime.post(`/api/pots/${pot}/settle`, { from: ids.juan, to: ids.xaime, amountCents: 6000 });
   assert.equal(s.status, 201);
   assert.equal((await andrea.post(`/api/pots/${pot}/settle`, { from: ids.juan, to: ids.xaime, amountCents: 1 })).status, 403);
+  await digest();
   assert.equal((await notices(juan))[0]!.kind, 'pot_settled');
   assert.deepEqual((await get(juan, pot)).transfers, []);
   // Desmarcalo (o que paga tamén pode) avisa ao outro.
   assert.equal((await juan.del(`/api/pots/${pot}/expenses/${s.json.id}`)).status, 204);
+  await digest();
   assert.equal((await notices(xaime))[0]!.kind, 'pot_unsettled');
 });
 
@@ -138,6 +147,7 @@ test('débedas de subscrición: pásanse ao bote e quedan pagadas; ao borrar vol
   assert.equal((await xaime.post(`/api/pots/${pot}/import`, { chargeIds: [list[0]!.chargeId] })).json.error.code, 'charge_unavailable');
   const d = await get(andrea, pot);
   assert.deepEqual(d.balances, [{ userId: ids.andrea, paidCents: 0, owedCents: 1200, netCents: -1200 }]);
+  await digest();
   assert.match((await notices(andrea))[0]!.body, /3 cargos \(12,00/);
   const product = (await andrea.get(`/api/products/${p.json.id}`)).json;
   const unpaid = (await env.db.prepare('SELECT count(*) AS n FROM charges WHERE paid_at IS NULL').first<{ n: number }>())!.n;

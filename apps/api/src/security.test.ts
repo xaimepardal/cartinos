@@ -11,6 +11,7 @@ import { base64url } from './core/crypto.ts';
 import { generateVapidKeys, isAllowedPushEndpoint, MAX_PLAINTEXT, sendPush } from './core/webpush.ts';
 import { gzip, MAX_JSON_CHARS } from './core/backup.ts';
 import { clampText, isAppPath, MAX_NOTICE_BODY, MAX_NOTICE_TITLE, notificationsInsert } from './core/notify.ts';
+import { createRegistry } from './modules.ts';
 import { MAX_NOTIFICATIONS_PER_USER } from './core/cron.ts';
 
 let vapid: { publicKey: string; privateKey: string };
@@ -133,7 +134,7 @@ test('H3: límite de participantes; textos recortados; un error local de cifrado
   assert.equal((await q(t, 'SELECT count(*) AS n FROM push_subscriptions WHERE user_id = 2'))[0].n, 1);
 
   // notificationsInsert recorta al guardar.
-  const stmt = notificationsInsert({ db: t.db, now: () => new Date(START), pushPending: false }, 1,
+  const stmt = notificationsInsert({ db: t.db, now: () => new Date(START), pushPending: false, modules: createRegistry() }, 1,
     [{ userId: 2, kind: 'share_changed', title: () => 'x'.repeat(500), body: () => 'y'.repeat(500), url: '/' }]);
   await stmt!.run();
   const [row] = await q(t, 'SELECT title, body FROM notifications ORDER BY id DESC LIMIT 1');
@@ -246,7 +247,7 @@ test('H7: url de aviso solo rutas internas: la copia con "/\\evil" se rechaza y 
   }
   assert.equal((await admin.get('/api/me')).status, 200, 'no se ha restaurado nada');
   for (const ok of ['/', '/product?id=1', '/resumen', '/notificaciones', '/perfil#vpn']) assert.ok(isAppPath(ok), ok);
-  assert.throws(() => notificationsInsert({ db: t.db, now: () => new Date(), pushPending: false }, 1,
+  assert.throws(() => notificationsInsert({ db: t.db, now: () => new Date(), pushPending: false, modules: createRegistry() }, 1,
     [{ userId: 2, kind: 'share_changed', title: () => 't', body: () => 'b', url: '/\\evil.example' }]));
   t.close();
 });

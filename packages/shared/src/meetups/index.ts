@@ -112,6 +112,12 @@ export function countDay(idx: MarkIndex, userIds: number[], day: Day): DayCount 
 export const availableForAll = (c: DayCount): boolean => c.busy === 0;
 export const freeForAll = (c: DayCount): boolean => c.busy === 0 && c.unmarked === 0;
 
-export type NotificationKind = 'meetup_proposed';
+export type NotificationKind = 'meetup_proposed' | 'meetup_vote' | 'calendar_marks' | 'calendar_changed';
+export const TOPICS = {
+  meetups: ['meetup_proposed'],
+  meetup_votes: ['meetup_vote'],
+  calendar_days: ['calendar_marks'],
+  calendar_changes: ['calendar_changed'],
+} as const satisfies Record<string, readonly NotificationKind[]>;
 /** GET /admin/users/:id: `isAdmin` es el de ese usuario. */
 export type MeetupsAdminDetail = { calendars: CalendarSummary[] };

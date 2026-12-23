@@ -7,7 +7,7 @@ import { notFound, type Router } from './http.ts';
 import { toPasskey, type PasskeyRow } from './passkeys.ts';
 import { adminUser, userNotFound } from './admin.ts';
 import { adminInvitationsOf } from './invitations.ts';
-import { notificationPage } from './notifications.ts';
+import { notificationPage, notificationSettings, setNotificationTopic } from './notifications.ts';
 import { storageOf } from './storage.ts';
 import { msg } from './i18n.ts';
 
@@ -56,6 +56,19 @@ export function adminUserRoutes(router: Router<Ctx>): void {
     requireAdmin(ctx);
     await requireTarget(ctx, id!);
     return { json: await notificationPage(ctx, id!) };
+  });
+
+  router.add('GET', '/api/admin/users/:id/notification-settings', async (ctx, { id }) => {
+    requireAdmin(ctx);
+    await requireTarget(ctx, id!);
+    return { json: await notificationSettings(ctx, id!) };
+  });
+
+  router.add('PUT', '/api/admin/users/:id/notification-settings', async (ctx, { id }) => {
+    requireAdmin(ctx);
+    await requireTarget(ctx, id!);
+    await setNotificationTopic(ctx, id!);
+    return { status: 204 };
   });
 
   router.add('DELETE', '/api/admin/users/:id/sessions', async (ctx, { id }) => {

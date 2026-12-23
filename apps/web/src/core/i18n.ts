@@ -399,18 +399,18 @@ export const texts = {
     'before signing out or you won’t be able to get back in.',
   ],
   'Queres avisos no móbil?': ['¿Quieres avisos en el móvil?', 'Want notifications on your phone?'],
-  'Avisarémoste cando teñas un pago pendente, cando se marque un pago e cando cambie o prezo dun produto. Normalmente son un ou dous avisos ao mes.': [
-    'Te avisaremos cuando tengas un pago pendiente, cuando se marque un pago y cuando cambie el precio de un producto. Normalmente son uno o dos avisos al mes.',
-    'We’ll let you know when a payment is due, when a payment is marked and when a subscription’s price changes. It’s usually one or two notifications a month.',
+  'Avisarémoste cando teñas un pago pendente e do que fan os demais nas túas subscricións, botes e quedadas. No perfil escolles que avisos che chegan.': [
+    'Te avisaremos cuando tengas un pago pendiente y de lo que hacen los demás en tus suscripciones, botes y quedadas. En el perfil eliges qué avisos te llegan.',
+    'We’ll let you know when a payment is due and what others do in your subscriptions, pots and meetups. You choose which notifications you get in your profile.',
   ],
   'Activar avisos': ['Activar avisos', 'Turn on notifications'],
   'Código de 6 díxitos': ['Código de 6 dígitos', '6-digit code'],
   'Invitacións': ['Invitaciones', 'Invitations'],
   'Cargar máis': ['Cargar más', 'Load more'],
   'Sen avisos': ['Sin avisos', 'No notifications'],
-  'Aquí verás os días de pagamento, os pagamentos marcados, as invitacións e os cambios nos teus produtos.': [
-    'Aquí verás los días de pago, los pagos marcados, las invitaciones y los cambios en tus productos.',
-    'Payment days, marked payments, invitations and changes to your subscriptions will show up here.',
+  'Aquí verás os días de pagamento, as invitacións e o que fan os demais nas túas subscricións, botes e quedadas.': [
+    'Aquí verás los días de pago, las invitaciones y lo que hacen los demás en tus suscripciones, botes y quedadas.',
+    'Payment days, invitations and what others do in your subscriptions, pots and meetups will show up here.',
   ],
   'Foto': ['Foto', 'Photo'],
   'Cambiar a foto': ['Cambiar la foto', 'Change photo'],
@@ -440,10 +440,7 @@ export const texts = {
   ],
   'Bloquear': ['Bloquear', 'Block'],
   'Avisos neste dispositivo': ['Avisos en este dispositivo', 'Notifications on this device'],
-  'Días de pagamento, pagamentos marcados e cambios nos teus produtos.': [
-    'Días de pago, pagos marcados y cambios en tus productos.',
-    'Payment days, marked payments and changes to your subscriptions.',
-  ],
+  'O que pasa nas túas subscricións, botes e quedadas.': ['Lo que pasa en tus suscripciones, botes y quedadas.', 'What happens in your subscriptions, pots and meetups.'],
   'En iPhone e iPad os avisos só funcionan coa app Colegas instalada na pantalla de inicio:': [
     'En iPhone y iPad los avisos solo funcionan con la app Colegas instalada en la pantalla de inicio:',
     'On iPhone and iPad, notifications only work with the Colegas app added to the Home Screen:',
@@ -527,6 +524,18 @@ export const texts = {
   'Persoas': ['Personas', 'People'],
   'Gardar': ['Guardar', 'Save'],
   'Despois poderás engadir a xente.': ['Después podrás añadir a gente.', 'You’ll be able to add people later.'],
+  'Configurar notificacións': ['Configurar notificaciones', 'Notification settings'],
+  'Escolle que avisos che chegan. Os que desactives quedan igualmente no historial, sen avisarte.': [
+    'Elige qué avisos te llegan. Los que desactives quedan igualmente en el historial, sin avisarte.',
+    'Choose which notifications you get. The ones you turn off still go to your history, without alerting you.',
+  ],
+  'Se alguén fai varias cousas seguidas, xúntanse nun só aviso aos 10 minutos.': [
+    'Si alguien hace varias cosas seguidas, se juntan en un solo aviso a los 10 minutos.',
+    'If someone does several things in a row, they’re grouped into one notification after 10 minutes.',
+  ],
+  'Que che inviten, e a resposta de quen invitas': ['Que te inviten, y la respuesta de quien invitas', 'Being invited, and replies from people you invite'],
+  'Avisos que recibe': ['Avisos que recibe', 'Notifications they get'],
+  'Xeral': ['General', 'General'],
 } as const satisfies Texts;
 
 export const tr = dictionary(texts);

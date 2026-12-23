@@ -97,7 +97,7 @@ test('eventos de producto y pago: aviso correcto y nunca al actor; push tras la 
   const unpushed = env.db.prepare('SELECT count(*) AS n FROM notifications WHERE pushed_at IS NULL');
   assert.equal(((await unpushed.first()) as { n: number }).n, 0, 'también las de Juan (sin suscripción)');
 
-  // Pagos: sin aviso inmediato; el cron los agrupa y avisa cuando pasan 5 min (regla 16, payment-events.test.ts).
+  // Pagos: sin aviso inmediato; el cron los agrupa y avisa cuando pasan 10 min (regla 16, payment-events.test.ts).
   const after = async (iso: string) => {
     env.clock.now = new Date(iso);
     await env.cron();
@@ -106,25 +106,25 @@ test('eventos de producto y pago: aviso correcto y nunca al actor; push tras la 
   await andrea.post(`/api/charges/${charge.id}/pay`);
   await andrea.post(`/api/charges/${charge.id}/pay`);
   assert.deepEqual(await kinds(xaime), [], 'sin aviso inmediato');
-  await after('2026-12-01T12:06:00Z');
+  await after('2026-12-01T12:11:00Z');
   const marked = await latest(xaime);
   assert.deepEqual([marked.kind, marked.title, marked.body, marked.url],
     ['payment_marked', 'andrea pagou Spotify', `Marcou como pagado ${eur(200)} de decembro de 2026.`, `/product?id=${p.id}`]);
   assert.equal((await list(xaime)).notifications.length, 1, 'repetir el pago no avisa otra vez');
 
   await xaime.post(`/api/charges/${charge.id}/unpay`);
-  await after('2026-12-01T12:12:00Z');
+  await after('2026-12-01T12:22:00Z');
   const unmarked = await latest(andrea);
   assert.deepEqual([unmarked.kind, unmarked.title, unmarked.body],
     ['payment_unmarked', 'xaime desmarcou un pagamento de Spotify', `Decembro de 2026 (${eur(200)}) volve estar pendente.`]);
   await xaime.post(`/api/charges/${charge.id}/pay`);
-  await after('2026-12-01T12:18:00Z');
+  await after('2026-12-01T12:33:00Z');
   assert.deepEqual([(await latest(andrea)).kind, (await latest(andrea)).title], ['payment_marked', 'xaime confirmou o teu pagamento de Spotify']);
 
   env.clock.now = new Date('2027-02-01T12:00:00Z');
   const juanShare = p.shares.find((s) => s.user.id === ids.juan)!;
   await juan.post(`/api/shares/${juanShare.id}/pay-all`);
-  await after('2027-02-01T12:05:00Z');
+  await after('2027-02-01T12:11:00Z');
   const all = await latest(xaime);
   assert.deepEqual([all.kind, all.title, all.body, all.url],
     ['payment_marked', 'juan marcou 3 pagamentos', `Total ${eur(900)}: Spotify (decembro de 2026, xaneiro e febreiro de 2027).`, `/product?id=${p.id}`]);
@@ -153,7 +153,8 @@ test('eventos de producto y pago: aviso correcto y nunca al actor; push tras la 
   await xaime.saveProduct('PATCH', `/api/products/${p.id}`, {
     name: 'Spotify Duo', monthlyCostCents: 2000, billingDay: 1, shares: [{ userId: ids.andrea, kind: 'fixed', value: 600 }],
   });
-  assert.equal((await list(andrea)).notifications.length, before, 'sin cambios de importe no hay aviso');
+  assert.equal((await list(andrea)).notifications.length, before + 1);
+  assert.deepEqual([(await latest(andrea)).title, (await latest(andrea)).body], ['xaime modificou Spotify Duo', 'Antes chamábase «Spotify».']);
 
   assert.equal((await xaime.del(`/api/products/${p.id}`)).status, 204);
   const archived = await latest(andrea);

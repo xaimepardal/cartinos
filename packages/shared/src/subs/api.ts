@@ -241,7 +241,14 @@ export type SummaryResponse = {
 export type NotificationKind =
   | 'billing_due' | 'payment_marked' | 'payment_confirmed' | 'payment_unmarked' | 'share_added' | 'share_changed' | 'share_removed'
   | 'product_archived' | 'charges_added' | 'charge_changed' | 'product_unarchived' | 'price_changed' | 'vpn_updated' | 'vpn_removed'
-  | 'credit_refunded';
+  | 'credit_refunded' | 'product_changed' | 'product_deleted' | 'product_admin';
+export const TOPICS = {
+  billing: ['billing_due'],
+  payments: ['payment_marked', 'payment_confirmed', 'payment_unmarked', 'credit_refunded'],
+  products: ['share_added', 'share_changed', 'share_removed', 'price_changed', 'charges_added', 'charge_changed', 'product_archived', 'product_unarchived',
+    'product_changed', 'product_deleted', 'product_admin'],
+  vpn: ['vpn_updated', 'vpn_removed'],
+} as const satisfies Record<string, readonly NotificationKind[]>;
 /** GET /me */
 export type SubsMe = { totals: Totals };
 /** GET /admin/users */

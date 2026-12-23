@@ -1,0 +1,31 @@
+---
+// Interruptores de los tipos de aviso (regla 42); los conecta lib/notification-topics.ts.
+import type { CORE_TOPICS } from '@colegas/shared';
+import type { TopicText, WebModule } from '../lib/module.ts';
+import { tr } from '../i18n.ts';
+
+interface Props {
+  modules: readonly WebModule[];
+}
+const { modules } = Astro.props;
+const core = { invitations: { label: tr('Invitacións'), hint: tr('Que che inviten, e a resposta de quen invitas') } } satisfies Record<keyof typeof CORE_TOPICS, TopicText>;
+const groups: { id: string; label: string; topics: Record<string, TopicText> }[] = [
+  { id: 'core', label: tr('Xeral'), topics: core },
+  ...modules.map((m) => ({ id: m.id, label: m.nav.label, topics: m.topics })),
+];
+---
+
+{groups.map((g) => (
+  <section class="card stack" aria-labelledby={`topics-${g.id}`}>
+    <h2 id={`topics-${g.id}`} class="section-title">{g.label}</h2>
+    {Object.entries(g.topics).map(([topic, t]) => (
+      <label class="switch-row">
+        <span class="list-item__content">
+          <span class="list-item__headline">{t.label}</span>
+          <span class="list-item__supporting">{t.hint}</span>
+        </span>
+        <input class="switch" type="checkbox" role="switch" data-topic={topic} disabled />
+      </label>
+    ))}
+  </section>
+))}

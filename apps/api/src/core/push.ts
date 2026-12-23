@@ -99,9 +99,8 @@ export async function deliverPending(
     left -= targets.length;
     if (targets.length === 0) continue;
     const n = group[0]!;
-    const ref = /[?&]id=(\d+)/.exec(n.url)?.[1] ?? String(n.id);
     const text = clampNotice(n.title, n.body);
-    const payload = JSON.stringify({ title: text.title, body: text.body, url: n.url, tag: `${n.kind}-${ref}` } satisfies PushPayload);
+    const payload = JSON.stringify({ title: text.title, body: text.body, url: n.url, tag: `${n.kind}-${n.id}` } satisfies PushPayload);
     tasks.push((async () => {
       const results: PushResult[] = await Promise.all(targets.map(async (s) => {
         if (!isAllowedPushEndpoint(s.endpoint!)) {

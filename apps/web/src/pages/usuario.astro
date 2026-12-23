@@ -4,9 +4,11 @@ import App from '../layouts/App.astro';
 import Icon from '../core/components/Icon.astro';
 import AdminDialogs from '../core/components/AdminDialogs.astro';
 import Meter from '../core/components/Meter.astro';
+import NotificationTopics from '../core/components/NotificationTopics.astro';
 import MeetupsPanel from '../modules/meetups/AdminPanel.astro';
 import PotsPanel from '../modules/pots/AdminPanel.astro';
 import SubsPanels from '../modules/subs/AdminPanels.astro';
+import { MODULES } from '../modules.ts';
 ---
 
 <App title="Usuario" back="/admin">
@@ -101,6 +103,8 @@ import SubsPanels from '../modules/subs/AdminPanels.astro';
     <div id="panel-avisos" class="stack" role="tabpanel" aria-labelledby="tab-avisos" hidden>
       <h3 class="section-title">Invitacións sen responder</h3>
       <ul id="invitation-list" class="list" aria-label="Invitacións"></ul>
+      <h3 class="section-title">Avisos que recibe</h3>
+      <NotificationTopics modules={MODULES} />
       <h3 class="section-title">Historial de avisos</h3>
       <ul id="notification-list" class="list" aria-label="Avisos"></ul>
       <button id="notifications-more" class="btn btn--text" type="button" hidden>Ver máis</button>
