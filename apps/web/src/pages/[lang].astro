@@ -34,6 +34,11 @@ const app = {
   inLanguage: lang,
   applicationCategory: 'FinanceApplication',
   operatingSystem: 'Web, Android, iOS',
+  isAccessibleForFree: true,
+  license: 'https://www.gnu.org/licenses/agpl-3.0.html',
+  sameAs: REPO,
+  screenshot: abs(`/landing/${lang}.webp`),
+  featureList: [t.expenses.heading, t.subs.heading, t.meetups.heading, ...t.more.chips],
   offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' },
 };
 ---

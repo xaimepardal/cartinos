@@ -23,6 +23,8 @@ interface Props {
 const { title, back, noAvatar = false, wide = false, split = false, index = false } = Astro.props;
 // Al compilar (build.format: 'file') la ruta es /index.html, /quedadas.html…; en dev, la pública.
 const path = Astro.url.pathname.replace(/(\/index)?\.html$/, '') || '/';
+/** Nombre del sitio en los buscadores: solo se lee en la raíz del dominio. */
+const SITE = { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Colegas', url: new URL('/', Astro.site).href };
 const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }));
 ---
 
@@ -37,6 +39,7 @@ const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }
     {!index && <meta name="robots" content="noindex" />}
     <!-- La portada en español: es lo que se ve al compartir el dominio, sin JS que elija idioma. -->
     {path === '/' && <Social lang="es" path="/" />}
+    {path === '/' && <script is:inline type="application/ld+json" set:html={JSON.stringify(SITE)} />}
     <meta name="referrer" content="no-referrer" />
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />

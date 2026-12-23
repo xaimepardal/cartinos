@@ -16,6 +16,10 @@ for (const file of globSync('**/*.html', { cwd: dist })) {
 for (const page of ['index', ...LANGS]) {
   for (const tag of ['name="description"', 'property="og:title"', 'property="og:image"']) check(read(page).includes(tag), `${page}: falta ${tag}`);
 }
+for (const [page, type] of [['index', 'WebSite'], ...LANGS.map((l) => [l, 'WebApplication'] as const)] as const) {
+  const json = /<script type="application\/ld\+json">([^]*?)<\/script>/.exec(read(page))?.[1];
+  check(json !== undefined && JSON.parse(json)['@type'] === type, `${page}: falta el JSON-LD ${type}`);
+}
 for (const [page, href] of [['index', '/'], ['product/edit', '/'], ['quedadas', '/quedadas'], ['botes', '/botes']] as const) {
   const current = [...read(page).matchAll(/<a class="app-nav__link" href="([^"]*)" aria-current="page"/g)].map((m) => m[1]);
   if (read(page).includes('app-nav__link')) check(current.join() === href, `${page}: sección activa «${current.join()}» en lugar de «${href}»`);

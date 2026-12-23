@@ -17,7 +17,7 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 const clean = (s: string) => s.replace(/&(#?\w+);/g, (m, e: string) => ENTITIES[e] ?? m).replace(/\s+/g, ' ').trim();
 const inPages = new Set<string>();
 for (const html of read('dist/**/*.html')) {
-  const body = html.replace(/<!--[^]*?-->|<(article)[^>]* data-lang=[^]*?<\/article>|<p[^>]* data-lang-picker[^]*?<\/p>/g, '');
+  const body = html.replace(/<!--[^]*?-->|<script[^]*?<\/script>|<(article)[^>]* data-lang=[^]*?<\/article>|<p[^>]* data-lang-picker[^]*?<\/p>/g, '');
   for (const [, text] of body.matchAll(/>([^<]+)</g)) for (const part of /· Colegas$/.test(text!) ? text!.split(' · ') : [text!]) inPages.add(clean(part));
   for (const [, value] of body.matchAll(/ (?:aria-label|placeholder|title|alt)="([^"]*)"/g)) inPages.add(clean(value!));
 }
