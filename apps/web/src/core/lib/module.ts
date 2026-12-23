@@ -6,7 +6,7 @@ import type { UserPage } from './admin-user.ts';
 export type WebModule = {
   id: string;
   /** Entrada de la navegación principal; `section`: rutas en las que aparece como activa. */
-  nav: { href: string; label: string; icon: IconName; section: RegExp };
+  nav: { href: string; label: string; emoji: string; section: RegExp };
   /** Por `kind` del aviso. */
   notificationIcons: Record<string, IconName>;
   /** Por `type` de la invitación. */

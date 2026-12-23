@@ -5,7 +5,7 @@ import { tr } from './i18n.ts';
 
 export const pots: WebModule = {
   id: 'pots',
-  nav: { href: '/botes', label: tr('Botes'), icon: 'savings', section: /^\/botes(\/|$)/ },
+  nav: { href: '/botes', label: tr('Botes'), emoji: '💰', section: /^\/botes(\/|$)/ },
   notificationIcons: {
     pot_expense: 'savings',
     pot_settled: 'paid',

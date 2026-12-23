@@ -1970,6 +1970,11 @@ fieldset.segmented {
   display: none;
 }
 
+.nav-emoji {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
 .nav-drawer {
   margin: 0;
   width: min(85vw, 320px);
@@ -2041,8 +2046,9 @@ fieldset.segmented {
   }
 
   .app-nav__link {
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    gap: 8px;
     height: 40px;
     padding: 0 16px;
     border-radius: var(--md-sys-shape-corner-full);

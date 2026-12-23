@@ -5,7 +5,7 @@ import { tr } from './i18n.ts';
 
 export const meetups: WebModule = {
   id: 'meetups',
-  nav: { href: '/quedadas', label: tr('Quedadas'), icon: 'groups', section: /^\/quedadas?(\/|$)/ },
+  nav: { href: '/quedadas', label: tr('Quedadas'), emoji: '📅', section: /^\/quedadas?(\/|$)/ },
   notificationIcons: { meetup_proposed: 'event' } satisfies Record<NotificationKind, IconName>,
   invitations: { calendar: { to: tr('ao calendario') } },
   reports: { calendar: tr('Calendario'), meetup: tr('Quedada') },
