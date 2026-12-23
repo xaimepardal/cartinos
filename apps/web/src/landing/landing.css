@@ -2,6 +2,15 @@
 .landing {
   --gutter: max(16px, calc((100vw - 1160px) / 2));
   --radius: 40px;
+  /* El amarillo de la mano del logo y neutros de su mismo tono: el verde queda para la marca y las acciones. */
+  --yellow: #ffdc5d;
+  --green: oklch(from var(--md-ref-seed) 44% c h);
+  --on-yellow: oklch(25% 0.05 95);
+  --yellow-container: light-dark(oklch(95% 0.065 95), oklch(31% 0.055 95));
+  --on-yellow-container: light-dark(var(--on-yellow), oklch(94% 0.05 95));
+  --neutral: light-dark(oklch(94.5% 0.008 95), oklch(23% 0.008 95));
+  --neutral-high: light-dark(oklch(91% 0.012 95), oklch(28% 0.01 95));
+  background: light-dark(oklch(99% 0.004 95), oklch(16% 0.006 95));
 }
 .landing-bar { display: flex; align-items: center; justify-content: space-between; min-height: 72px; padding-inline: calc(var(--gutter) + 8px); }
 .landing main { display: grid; gap: 16px; padding-inline: var(--gutter); }
@@ -16,8 +25,8 @@
   overflow: clip;
   padding: 36px 24px 0;
   border-radius: var(--radius);
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
+  background: var(--yellow-container);
+  color: var(--on-yellow-container);
 }
 .landing-lead { margin-top: 20px; max-width: 42ch; font-size: 1.125rem; line-height: 1.5; }
 .landing-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
@@ -30,14 +39,13 @@
 .landing-shot { position: relative; height: 300px; width: min(100%, 320px); margin-inline: auto; }
 .landing-shot img { width: 100%; height: auto; border-radius: var(--radius); box-shadow: var(--md-sys-elevation-3); transform: rotate(3deg); transform-origin: 50% 60%; }
 .landing-cookie { position: absolute; right: -8px; bottom: 16px; width: 100px; transform: rotate(-10deg); }
-.landing-cookie polygon { fill: var(--md-sys-color-primary); }
+.landing-cookie polygon { fill: var(--green); }
 
 .landing-card { display: flex; flex-direction: column; gap: 12px; padding: 28px 24px; border-radius: var(--radius); }
-.landing-card--expenses { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
-.landing-card--subs { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
-.landing-card--meetups { background: var(--app-color-busy); color: var(--app-color-on-busy); }
-.landing-card--data { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
-.landing-card--more { background: var(--md-sys-color-surface-container); }
+.landing-card--expenses { background: var(--green); color: #fff; }
+.landing-card--subs { background: var(--neutral-high); }
+.landing-card--meetups { background: var(--yellow); color: var(--on-yellow); }
+.landing-card:is(.landing-card--data, .landing-card--more) { background: var(--neutral); }
 .landing-card--more .landing-chips { margin-top: 4px; }
 
 .landing-demo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding-top: 12px; }
@@ -47,7 +55,7 @@
 .landing-week span { display: grid; place-items: center; aspect-ratio: 1; border-radius: 30%; background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); font: var(--md-sys-typescale-label-large); }
 .landing-week [data-state='free'] { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
 .landing-week [data-state='busy'] { background: transparent; color: inherit; }
-.landing-week [data-state='meetup'] { border-radius: 50%; background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); scale: 1.12; }
+.landing-week [data-state='meetup'] { border-radius: 50%; background: var(--green); color: #fff; scale: 1.12; }
 
 .landing-links { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: auto; }
 .landing-links a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: inherit; font: var(--md-sys-typescale-label-large); }
