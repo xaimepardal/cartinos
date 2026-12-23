@@ -1,4 +1,5 @@
 import type { PushPublicKeyResponse, PushSubscriptionInput } from '@colegas/shared';
+import { track } from './track.ts';
 import { api, HttpError } from './ui.ts';
 import { tr } from '../i18n.ts';
 
@@ -52,8 +53,7 @@ export async function fetchPublicKey(): Promise<string | null> {
 
 export type EnableResult = 'enabled' | 'denied' | 'dismissed' | 'unconfigured';
 
-/** Pide permiso y suscribe este dispositivo. Llamar dentro del gesto del usuario (Safari lo exige). */
-export async function enablePush(): Promise<EnableResult> {
+async function subscribe(): Promise<EnableResult> {
   const permission = await Notification.requestPermission();
   if (permission === 'denied') return 'denied';
   if (permission !== 'granted') return 'dismissed';
@@ -71,6 +71,13 @@ export async function enablePush(): Promise<EnableResult> {
     throw err;
   }
   return 'enabled';
+}
+
+/** Pide permiso y suscribe este dispositivo. Llamar dentro del gesto del usuario (Safari lo exige). */
+export async function enablePush(): Promise<EnableResult> {
+  const result = await subscribe();
+  track(`push:${result}`);
+  return result;
 }
 
 /** Da de baja la suscripción de este dispositivo (local y en el servidor). */

@@ -2,11 +2,14 @@
 // Regla 20: ficha de un usuario para el admin (/usuario?id=N).
 import App from '../layouts/App.astro';
 import Icon from '../core/components/Icon.astro';
+import UsagePanel from '../core/components/UsagePanel.astro';
 import AdminDialogs from '../core/components/AdminDialogs.astro';
 import Meter from '../core/components/Meter.astro';
+import NotificationTopics from '../core/components/NotificationTopics.astro';
 import MeetupsPanel from '../modules/meetups/AdminPanel.astro';
 import PotsPanel from '../modules/pots/AdminPanel.astro';
 import SubsPanels from '../modules/subs/AdminPanels.astro';
+import { MODULES } from '../modules.ts';
 ---
 
 <App title="Usuario" back="/admin">
@@ -28,6 +31,7 @@ import SubsPanels from '../modules/subs/AdminPanels.astro';
       <button id="tab-cargos" class="tab" type="button" role="tab" aria-controls="panel-cargos" data-tab="cargos">Cargos</button>
       <button id="tab-grupos" class="tab" type="button" role="tab" aria-controls="panel-grupos" data-tab="grupos">Botes e quedadas</button>
       <button id="tab-avisos" class="tab" type="button" role="tab" aria-controls="panel-avisos" data-tab="avisos">Avisos</button>
+      <button id="tab-uso" class="tab" type="button" role="tab" aria-controls="panel-uso" data-tab="uso">Uso</button>
     </div>
 
     <!-- Conta -->
@@ -101,10 +105,14 @@ import SubsPanels from '../modules/subs/AdminPanels.astro';
     <div id="panel-avisos" class="stack" role="tabpanel" aria-labelledby="tab-avisos" hidden>
       <h3 class="section-title">Invitacións sen responder</h3>
       <ul id="invitation-list" class="list" aria-label="Invitacións"></ul>
+      <h3 class="section-title">Avisos que recibe</h3>
+      <NotificationTopics modules={MODULES} />
       <h3 class="section-title">Historial de avisos</h3>
       <ul id="notification-list" class="list" aria-label="Avisos"></ul>
       <button id="notifications-more" class="btn btn--text" type="button" hidden>Ver máis</button>
     </div>
+
+    <UsagePanel user />
   </section>
 
   <AdminDialogs />

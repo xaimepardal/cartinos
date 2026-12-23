@@ -186,6 +186,11 @@ export function settle(nets: Map<number, number>): Transfer[] {
   return out;
 }
 
-export type NotificationKind = 'pot_expense' | 'pot_settled' | 'pot_unsettled' | 'pot_visibility';
+export type NotificationKind = 'pot_expense' | 'pot_settled' | 'pot_unsettled' | 'pot_visibility' | 'pot_changed';
+export const TOPICS = {
+  pot_expenses: ['pot_expense'],
+  pot_payments: ['pot_settled', 'pot_unsettled'],
+  pot_changes: ['pot_visibility', 'pot_changed'],
+} as const satisfies Record<string, readonly NotificationKind[]>;
 /** GET /admin/users/:id: `isAdmin` y saldo son los de ese usuario. */
 export type PotsAdminDetail = { pots: PotSummary[] };

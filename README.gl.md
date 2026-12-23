@@ -2,7 +2,7 @@
 
 [English](README.md) · [Español](README.es.md) · **Galego**
 
-Gastos recorrentes compartidos (Spotify, Netflix, a luz…): quen paga, canto lle debe cada un e que meses faltan. E **quedadas**: calendarios compartidos para atopar un día libre para todos. E **botes**: gastos dun grupo (viaxes, ceas) e quen lle debe a quen co mínimo de pagamentos. PWA en galego, español e inglés, sen contrasinais: éntrase co email ou cunha passkey.
+Gastos recorrentes compartidos (Disney+, Netflix, Prime Video…): quen paga, canto lle debe cada un e que meses faltan. E **quedadas**: calendarios compartidos para atopar un día libre para todos. E **botes**: gastos dun grupo (viaxes, ceas) e quen lle debe a quen co mínimo de pagamentos. PWA en galego, español e inglés, sen contrasinais: éntrase co email ou cunha passkey.
 
 [![Convídame a un café en Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/xaimepardal)
 
@@ -20,7 +20,7 @@ A app ten tres seccións no menú ☰ (arriba, en pantallas anchas): **Subscrici
 - **Conta**: [entrar](#entrar-e-crear-a-conta) · [instalar no móbil](#instalar-no-móbil) · [invitacións](#invitacións-e-privacidade) · [avisos e perfil](#avisos-e-perfil) · [almacenamento](#almacenamento) · [idiomas](#idiomas) · [sen conexión](#sen-conexión) · [denunciar e bloquear](#denunciar-e-bloquear)
 - **Subscricións**: [crear](#crear-un-produto-e-repartilo) · [editar, prezo e arquivar](#editar-cambiar-o-prezo-e-arquivar) · [pagos](#pagos-propietario) · [participante](#participante-débeda-e-pagos-por-adiantado) · [meses anteriores](#meses-anteriores-e-correccións) · [administradores](#administradores-da-subscrición) · [VPN](#vpn-wireguard) · [resumo](#resumo-persoal)
 - **Grupos**: [quedadas](#quedadas) · [botes](#botes)
-- **Administrador da app**: [usuarios](#usuarios-admin) · [denuncias, copias e axustes](#administración-denuncias-copias-e-axustes) · [límites](#límites)
+- **Administrador da app**: [usuarios](#usuarios-admin) · [uso](#uso-da-app) · [denuncias, copias e axustes](#administración-denuncias-copias-e-axustes) · [límites](#límites)
 
 ### Entrar e crear a conta
 
@@ -41,15 +41,19 @@ Para engadir a alguén a un produto, calendario ou bote hai que escribir o seu *
 
 Perfil → Privacidade → **Non recibir invitacións**: non apareces nas buscas e ninguén pode invitarte. Segues no que xa participas.
 
+Aí mesmo, **Rexistrar o meu uso** permite apagar o [rexistro de uso](#uso-da-app) e borrar o gardado.
+
 <img src="docs/gifs/invitaciones.gif" width="300" alt="bruno acepta a invitación a Netflix e desactiva as invitacións no perfil">
 
 ### Avisos e perfil
 
-A campá mostra as invitacións pendentes e o historial: invitacións, cambios de prezo, pagos marcados (agrupados), meses engadidos… Con push activado (Perfil → *Avisos neste dispositivo*) chegan tamén ao móbil, incluído o aviso do **día de pagamento**. En iPhone hai que [instalala](#instalar-no-móbil) antes.
+A campá mostra as invitacións pendentes e o historial: días de pagamento, invitacións e todo o que fan os demais nas túas subscricións, quedadas e botes (pagos, gastos, votos, días marcados, cambios…). Varias accións seguidas da mesma persoa xúntanse nun só aviso aos 10 minutos, e nun bote privado só che chega o que che toca. Con push activado (Perfil → *Avisos neste dispositivo*) chegan tamén ao móbil, incluído o aviso do **día de pagamento**. En iPhone hai que [instalala](#instalar-no-móbil) antes.
+
+En Perfil → *Configurar notificacións* escolles, tipo a tipo, cales che chegan; os que desactives quedan no historial, sen avisarte.
 
 No perfil: foto, nome de usuario, [almacenamento usado](#almacenamento), email, [idioma](#idiomas), passkeys, axuda e soporte (o email ao que escribir), pechar a sesión (aquí ou nos demais dispositivos) e **eliminar a conta**: bórranse os teus datos, arquívanse as túas subscricións e os pagos compartidos quedan para os demais como «Usuario eliminado». Abaixo de todo, o logo de GitHub abre este repositorio e a cunca leva a [Ko-fi](https://ko-fi.com/xaimepardal), por se queres convidar a un café.
 
-<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Historial de avisos, perfil e tema escuro">
+<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Historial de avisos, perfil, configurar notificacións e tema escuro">
 
 ### Almacenamento
 
@@ -142,6 +146,7 @@ Perfil → **O teu resumo**: por servizo, canto pagaches, canto debes, canto che
 
 Cada calendario é unha **tarxeta** coa súa próxima quedada e quen está: tócaa para cambiar, desliza para ver máis, e a última crea un novo. O lapis da elixida renoméaa. Quen o crea é admin: invita ou quita persoas, nomea outros admins, renomea e borra. Calquera pode saír. Quen forma parte vese en **Membros** (pregado; tócao para abrilo); a icona de persoa cun máis abre o buscador para invitar a alguén.
 
+- **Cambiar de mes**: coas frechas, ou toca o nome do mes para saltar a calquera mes e ano.
 - **Marcar os teus días**: *Marcar os meus* para varios seguidos, ou toca un día. Libre, ocupado ou sen marcar (indiferente).
 - **Todos**: verde se ninguén está ocupado (máis forte se todos están libres), laranxa se alguén o está.
 - **Filtrar**: os días dunha persoa, ou os libres para todas as que escollas.
@@ -180,6 +185,18 @@ Ao tocar un usuario ábrese a súa ficha, con todo o seu para velo e corrixilo:
 O único que non ve é o ficheiro da VPN.
 
 <img src="docs/gifs/ficha-usuario.gif" width="300" alt="O admin corrixe un cargo de carla e abre as súas quedadas">
+
+### Uso da app
+
+`/admin` → **Uso** ensina que fai a xente nos últimos 7, 30 ou 90 días:
+
+- Persoas activas, ata onde chegan ao entrar e ao empezar, e cantas volven cada semana.
+- De cada acción, cantas veces se empeza, se acaba, se desfai ou falla e con que erro; en vermello, onde se atascan. Tamén o que ninguén usa.
+- Ao tocar unha persoa, todo o que fixo, en orde e coa hora.
+
+Gárdanse a acción e o momento, nunca textos, importes nin a quen se busca, e todo queda na túa base de datos. O detalle dura un ano; os totais sen nomes, sempre.
+
+<img src="docs/gifs/uso.gif" width="300" alt="O admin mira o uso da app e o que fixo ana">
 
 ### Administración: denuncias, copias e axustes
 

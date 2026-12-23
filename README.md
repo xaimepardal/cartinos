@@ -2,7 +2,7 @@
 
 **English** · [Español](README.es.md) · [Galego](README.gl.md)
 
-Shared recurring expenses (Spotify, Netflix, electricity…): who pays, how much each person owes and which months are missing. Plus **meetups**: shared calendars to find a day when everyone is free. Plus **pots**: a group's expenses (trips, dinners) and who owes whom, with as few payments as possible. A PWA in Galician, Spanish and English, with no passwords: you sign in with your email or a passkey.
+Shared recurring expenses (Disney+, Netflix, Prime Video…): who pays, how much each person owes and which months are missing. Plus **meetups**: shared calendars to find a day when everyone is free. Plus **pots**: a group's expenses (trips, dinners) and who owes whom, with as few payments as possible. A PWA in Galician, Spanish and English, with no passwords: you sign in with your email or a passkey.
 
 [![Buy me a coffee on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/xaimepardal)
 
@@ -20,7 +20,7 @@ The app has three sections in the ☰ menu (at the top on wide screens): **Subsc
 - **Account**: [sign in](#sign-in-and-create-an-account) · [install on your phone](#install-on-your-phone) · [invitations](#invitations-and-privacy) · [notifications and profile](#notifications-and-profile) · [storage](#storage) · [languages](#languages) · [offline](#offline) · [report and block](#report-and-block)
 - **Subscriptions**: [create](#create-a-subscription-and-split-it) · [edit, price and archive](#edit-change-the-price-and-archive) · [payments](#payments-owner) · [participant](#participant-debt-and-advance-payments) · [previous months](#previous-months-and-corrections) · [admins](#subscription-admins) · [VPN](#wireguard-vpn) · [summary](#personal-summary)
 - **Groups**: [meetups](#meetups) · [pots](#pots)
-- **App admin**: [users](#users-admin) · [reports, backups and settings](#administration-reports-backups-and-settings) · [limits](#limits)
+- **App admin**: [users](#users-admin) · [usage](#app-usage) · [reports, backups and settings](#administration-reports-backups-and-settings) · [limits](#limits)
 
 ### Sign in and create an account
 
@@ -41,15 +41,19 @@ To add someone to a subscription, calendar or pot you have to type their **full 
 
 Profile → Privacy → **Don't receive invitations**: you don't show up in searches and no one can invite you. You stay in whatever you already take part in.
 
+In the same place, **Record my usage** lets you turn off [usage recording](#app-usage) and delete what was stored.
+
 <img src="docs/gifs/invitaciones.gif" width="300" alt="bruno accepts the invitation to Netflix and turns off invitations in the profile">
 
 ### Notifications and profile
 
-The bell shows pending invitations and the history: invitations, price changes, payments marked (grouped), months added… With push on (Profile → *Notifications on this device*) they also reach your phone, including the **payment day** reminder. On iPhone you have to [install it](#install-on-your-phone) first.
+The bell shows pending invitations and the history: payment days, invitations and everything the others do in your subscriptions, meetups and pots (payments, expenses, votes, marked days, changes…). Several actions in a row by the same person are grouped into one notification after 10 minutes, and in a private pot you only hear about what involves you. With push on (Profile → *Notifications on this device*) they also reach your phone, including the **payment day** reminder. On iPhone you have to [install it](#install-on-your-phone) first.
+
+In Profile → *Notification settings* you choose, type by type, which ones you get; the ones you turn off still go to the history, without alerting you.
 
 In your profile: photo, username, [storage used](#storage), email, [language](#languages), passkeys, help and support (the email to write to), signing out (here or on your other devices) and **deleting your account**: your data is deleted, your subscriptions are archived and shared payments remain for the others as a deleted user. At the very bottom, the GitHub logo opens this repository and the cup leads to [Ko-fi](https://ko-fi.com/xaimepardal), in case you'd like to buy me a coffee.
 
-<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Notification history, profile and dark theme">
+<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Notification history, profile, notification settings and dark theme">
 
 ### Storage
 
@@ -142,6 +146,7 @@ Profile → **Your summary**: for each service, how much you've paid, how much y
 
 Each calendar is a **card** showing its next meetup and who's in it: tap one to switch, swipe to see more, and the last one creates a new calendar. The pencil on the selected card renames it. Whoever creates it is an admin: they invite or remove people, appoint other admins, rename it and delete it. Anyone can leave. The people in it are under **Members** (collapsed; tap to open it); the person icon with a plus opens the search to invite someone.
 
+- **Change month**: the arrows, or tap the month name to jump to any month and year.
 - **Mark your days**: *Mark mine* for several in a row, or tap a day. Free, busy or unmarked (no preference).
 - **Everyone**: green if no one is busy (stronger if everyone is free), orange if someone is.
 - **Filter**: one person's days, or the days when everyone you choose is free.
@@ -180,6 +185,18 @@ Tapping a user opens their page, with everything of theirs to view and correct:
 The only thing the admin can't see is the VPN file.
 
 <img src="docs/gifs/ficha-usuario.gif" width="300" alt="The admin corrects one of carla's charges and opens their meetups">
+
+### App usage
+
+`/admin` → **Usage** shows what people have done in the last 7, 30 or 90 days:
+
+- Active people, how far they get when signing in and getting started, and how many come back each week.
+- For each action, how often it's started, finished, undone or fails, and with which error; places where people get stuck are in red. Also what nobody uses.
+- Tap a person to see everything they did, in order and with the time.
+
+Only the action and the moment are stored, never text, amounts or who was searched for, and it all stays in your database. The detail is kept for one year; totals without names, forever.
+
+<img src="docs/gifs/uso.gif" width="300" alt="The admin looks at the app's usage and what ana did">
 
 ### Administration: reports, backups and settings
 

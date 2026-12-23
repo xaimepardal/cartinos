@@ -105,12 +105,12 @@ sequenceDiagram
   A->>D: batch[INSERT payment_events (→ propietario) WHERE paid_at IS NULL,<br/>UPDATE charges SET paid_at, paid_marked_by … WHERE paid_at IS NULL,<br/>SELECT cargo + quién lo marcó]
   A-->>Q: 200 {charge: {…, paidBy, canUnpay}}
   Note over Q,D: más marcas/desmarcas de Andrea → más eventos en la cola
-  C->>D: grupos (destinatario, actor) con el último evento ≥ 5 min
+  C->>D: grupos (destinatario, actor) con el último evento ≥ 10 min
   C->>D: batch[INSERT avisos (normalmente 1 por grupo, uno por sentido si hay marcas y desmarcas), DELETE sus eventos]<br/>(solo si el grupo sigue intacto)
-  C--)O: push "andrea ha marcado 3 pagos" · "Total 12,00 €: Netflix (noviembre y diciembre 2026), Spotify (diciembre 2026)."
+  C--)O: push "andrea ha marcado 3 pagos" · "Total 12,00 €: Netflix (noviembre y diciembre 2026), Disney+ (diciembre 2026)."
 ```
 
-- Los eventos van al **deudor y al propietario, salvo al que actúa** (un admin ajeno avisa a los dos). `pay-all` mete un evento por cargo.
+- Los eventos van al **deudor, al propietario y a los administradores de la suscripción, salvo al que actúa**. `pay-all` mete un evento por cargo.
 - **Desmarcar** (`unpay`, con confirmación en la web): el propietario y el admin siempre; el deudor solo los pagos que marcó él (`paid_marked_by`), si no 403. El `UPDATE` y el evento llevan la misma condición, por si otro lo vuelve a marcar entre medias.
 - En el cron, dentro de un grupo, un `pay` y un `unpay` del mismo cargo se anulan; si todo se anula, no hay aviso (los eventos se borran igual). `payment_marked` para marcas y `payment_unmarked` para desmarcas; con un solo pago el texto nombra producto, mes e importe, con varios da el nº y el total. `url`: el producto si es uno solo, o `/`.
 - El detalle del producto (`GET /products/:id`) trae en cada share los 12 últimos pagados (`paid`), con `paidBy` y `canUnpay`, en una sola consulta más (`row_number() OVER (PARTITION BY share_id)`).
@@ -159,8 +159,8 @@ flowchart TD
   S --> H8{hora Madrid ≥ 8?}
   H8 -- sí --> BD[cargos del último día de pago<br/>sin pagar ni avisar →<br/>INSERT billing_due + notified_at<br/>en un 2.º batch]
   H8 -- no --> PE
-  BD --> PE{¿grupos de payment_events<br/>con el último evento ≥ 5 min?}
-  PE -- sí --> PG[agrupar por destinatario y actor,<br/>anular pay+unpay del mismo cargo →<br/>INSERT avisos + DELETE eventos<br/>mismo batch, si el grupo sigue intacto]
+  BD --> PE{¿grupos de payment_events o activity_events<br/>con el último evento ≥ 10 min?}
+  PE -- sí --> PG[agrupar los de un mismo actor,<br/>anular lo que se deshizo →<br/>INSERT avisos + DELETE eventos<br/>mismo batch, si el grupo sigue intacto]
   PE -- no --> PU
   PG --> PZ{¿primer pase de la hora?}
   PZ -- sí --> PR[purgas: sesiones sin uso 400 días, códigos de acceso,<br/>avisos leídos de más de 180 días,<br/>más de 500 avisos por usuario]
@@ -176,7 +176,7 @@ flowchart TD
   BK --> F2
 ```
 
-La copia automática va en paralelo e independiente (`Promise.allSettled`): si el envío push se cuelga o falla, la copia se hace igual, y la ejecución se marca como fallida si falla cualquiera de las dos. Los avisos de pagos de un grupo salen cuando pasan 5 min sin cambios o, como mucho, 30 min después del primer evento.
+La copia automática va en paralelo e independiente (`Promise.allSettled`): si el envío push se cuelga o falla, la copia se hace igual, y la ejecución se marca como fallida si falla cualquiera de las dos. Los avisos de un grupo salen cuando pasan 10 min sin cambios o, como mucho, 30 min después del primer evento.
 
 Doce ejecuciones por hora no duplican nada: los cargos usan `INSERT OR IGNORE`, el día de pago `notified_at`, los avisos de pagos borran sus eventos en el mismo batch (y no hacen nada si otra ejecución ya los consumió), el push reclama con un token y la copia automática solo se crea si no hay una `auto` de hoy.
 
@@ -193,12 +193,12 @@ sequenceDiagram
   participant K as KV BACKUPS
   AD->>UI: Crear copia
   UI->>A: POST /admin/backups
-  A->>D: SELECT de cada tabla (salvo sessions, payment_events e imágenes)
+  A->>D: SELECT de cada tabla (salvo sessions, payment_events, activity_events e imágenes)
   A->>A: JSON → gzip (CompressionStream)
   A->>K: put(id, gz, metadata{kind, fecha, tamaño, filas})
   AD->>UI: Restaurar (escribe RESTAURAR)
   UI->>A: POST /admin/backups/:id/restore
-  A->>K: get(id) → gunzip (máx. 8 M caracteres) → validar formato, versión y migración (0003–0018,<br/>las anteriores a 0006 reciben el tramo de precio inicial de cada producto, las anteriores a 0008 sin VPN,<br/>las anteriores a 0009 sin tablas, columna ni avisos de grupos)
+  A->>K: get(id) → gunzip (máx. 8 M caracteres) → validar formato, versión y migración (0003–0021,<br/>las anteriores a 0006 reciben el tramo de precio inicial de cada producto, las anteriores a 0008 sin VPN,<br/>las anteriores a 0009 sin tablas, columna ni avisos de grupos)
   A->>K: copia pre-restore del estado actual
   A->>D: batch único: borrar sesiones y colas → apartar imágenes y credenciales actuales →<br/>borrar tablas → insertar filas → reponer lo apartado → reaplicar cuentas eliminadas
   A-->>UI: 204 + Set-Cookie que caduca la sesión → todos vuelven a entrar

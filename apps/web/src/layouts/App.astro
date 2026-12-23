@@ -14,8 +14,10 @@ interface Props {
   noAvatar?: boolean;
   /** Contenedor ancho (la rejilla de tarjetas de la home en escritorio). */
   wide?: boolean;
+  /** Dos columnas (.split) en pantallas de ordenador. */
+  split?: boolean;
 }
-const { title, back, noAvatar = false, wide = false } = Astro.props;
+const { title, back, noAvatar = false, wide = false, split = false } = Astro.props;
 const path = Astro.url.pathname;
 const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }));
 ---
@@ -64,6 +66,7 @@ const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }
           <nav id="app-nav" class="app-nav" aria-label="Secciones" hidden>
             {NAV.map((n) => (
               <a class="app-nav__link" href={n.href} aria-current={n.active ? 'page' : undefined}>
+                <Icon name={n.icon} />
                 {n.label}
               </a>
             ))}
@@ -102,13 +105,14 @@ const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }
         </dialog>
       )
     }
-    <main class:list={['page', { 'page--wide': wide }]}>
+    <main class:list={['page', { 'page--wide': wide, 'page--split': split }]}>
       <slot />
     </main>
     <div id="snackbar" class="snackbar" role="status" aria-live="polite"></div>
     <script>
       import '../core/scripts/sw-register.ts';
       import '../core/scripts/offline.ts';
+      import '../core/scripts/usage.ts';
       import '../core/scripts/theme.ts';
       import '../core/scripts/nav.ts';
       // Con sus diccionarios: traducen la navegación y las páginas.

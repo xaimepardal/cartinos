@@ -73,16 +73,18 @@ export async function adminInvitationsOf(ctx: Ctx, userId: number): Promise<Admi
 
 const invitationNotFound = () => notFound(msg('Esta invitación xa non está dispoñible.'));
 
-/** Aviso a quen invitou, só se a invitación segue aí ao executarse o batch. */
+/** Aviso a quen invitou (e, se acepta, a `watchers`), só se a invitación segue aí ao executarse o batch. */
 function answerNotice(ctx: Ctx, { inv, target, info }: Loaded, accepted: boolean): Stmt | null {
   if (!target.answer) return null;
   const user = ctx.user!;
-  return notificationsInsert(ctx, user.id, [{
-    userId: inv.invitedBy, kind: accepted ? 'invitation_accepted' : 'invitation_rejected', url: target.url(inv.targetId),
+  const to = new Set([inv.invitedBy, ...(accepted ? target.watchers?.(info) ?? [] : [])]);
+  const { answer } = target;
+  return notificationsInsert(ctx, user.id, [...to].map((userId) => ({
+    userId, kind: accepted ? 'invitation_accepted' : 'invitation_rejected', url: target.url(inv.targetId),
     title: accepted ? msg('{user} aceptou a invitación a {name}', { user: user.username, name: info.name })
       : msg('{user} rexeitou a invitación a {name}', { user: user.username, name: info.name }),
-    body: target.answer(accepted),
-  }], { where: 'EXISTS (SELECT 1 FROM invitations WHERE id = ?3)', params: [inv.id] });
+    body: answer(accepted),
+  })), { where: 'EXISTS (SELECT 1 FROM invitations WHERE id = ?3)', params: [inv.id] });
 }
 
 export function invitationRoutes(router: Router<Ctx>): void {
@@ -97,7 +99,7 @@ export function invitationRoutes(router: Router<Ctx>): void {
     const { db } = ctx;
     const [l] = await load(db, ctx.modules, 'i.id = ? AND i.user_id = ?', id!, user.id);
     if (!l) throw invitationNotFound();
-    const results = await db.batch(compact([l.target.join(ctx, l.inv, l.info), answerNotice(ctx, l, true), stmt(db, 'DELETE FROM invitations WHERE id = ?', id!)]));
+    const results = await db.batch(compact([l.target.join(ctx, l.inv, l.info), answerNotice(ctx, l, true), l.target.joined?.(ctx, l.inv, user.username), stmt(db, 'DELETE FROM invitations WHERE id = ?', id!)]));
     if (results.at(-1)!.meta.changes === 0) throw invitationNotFound();
     return { json: { url: l.target.url(l.inv.targetId) } satisfies AcceptInvitationResponse };
   });

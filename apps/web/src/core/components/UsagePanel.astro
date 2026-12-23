@@ -1,0 +1,80 @@
+---
+// Regla 41: pestaña Uso, de toda la app o (user) de una persona. La rellena scripts/admin-usage.ts.
+interface Props { user?: boolean }
+const { user = false } = Astro.props;
+---
+
+<div id="panel-uso" class="stack usage" role="tabpanel" aria-labelledby="tab-uso" hidden>
+  <div id="usage-days" class="chips" role="group" aria-label="Período">
+    <button class="chip chip--plain chip--action" type="button" data-days="7">7 días</button>
+    <button class="chip chip--plain chip--action" type="button" data-days="30">30 días</button>
+    <button class="chip chip--plain chip--action" type="button" data-days="90">90 días</button>
+  </div>
+  <p id="usage-loading" class="loading">Cargando…</p>
+  <p id="usage-off" class="notice" hidden>Ten apagado o rexistro de uso no seu perfil.</p>
+
+  <div id="usage-report" class="stack" hidden>
+    <section class="card stack" aria-labelledby="usage-active-title">
+      <h3 id="usage-active-title" class="section-title">{user ? 'Actividade' : 'Persoas activas'}</h3>
+      <dl id="usage-stats" class="summary-totals__grid"></dl>
+      {!user && <div id="usage-daily" class="usage-chart"></div>}
+    </section>
+
+    {!user && (
+      <section class="card stack" aria-labelledby="usage-funnels-title">
+        <h3 id="usage-funnels-title" class="section-title">Ata onde chegan</h3>
+        <div id="usage-funnels" class="stack"></div>
+      </section>
+      <section class="card stack" aria-labelledby="usage-cohorts-title">
+        <h3 id="usage-cohorts-title" class="section-title">Cantos volven</h3>
+        <p class="body-medium">Por semana de alta: que parte entrou cada semana despois.</p>
+        <div id="usage-cohorts" class="usage-scroll"></div>
+      </section>
+    )}
+
+    <section class="card stack" aria-labelledby="usage-actions-title">
+      <h3 id="usage-actions-title" class="section-title">Que fan</h3>
+      <p class="body-medium">En vermello, o que se empeza e non se acaba ou dá erros.</p>
+      <div id="usage-actions" class="usage-scroll"></div>
+      <h4 class="section-title">Sen usar</h4>
+      <p id="usage-unused" class="body-medium"></p>
+    </section>
+
+    <section class="card stack" aria-labelledby="usage-screens-title">
+      <h3 id="usage-screens-title" class="section-title">Pantallas</h3>
+      <div id="usage-screens" class="usage-scroll"></div>
+    </section>
+
+    <section class="card stack" aria-labelledby="usage-issues-title">
+      <h3 id="usage-issues-title" class="section-title">Fallos no navegador</h3>
+      <div id="usage-issues" class="usage-scroll"></div>
+    </section>
+
+    {!user && (
+      <section class="card stack" aria-labelledby="usage-idle-title">
+        <h3 id="usage-idle-title" class="section-title">Creado e sen usar</h3>
+        <div id="usage-idle" class="usage-scroll"></div>
+      </section>
+      <section class="card stack" aria-labelledby="usage-devices-title">
+        <h3 id="usage-devices-title" class="section-title">Como a usan</h3>
+        <div id="usage-devices" class="usage-scroll"></div>
+      </section>
+      <section class="stack" aria-labelledby="usage-people-title">
+        <h3 id="usage-people-title" class="section-title">Persoas</h3>
+        <ul id="usage-people" class="list" aria-label="Persoas"></ul>
+      </section>
+      <section class="card stack" aria-labelledby="usage-months-title">
+        <h3 id="usage-months-title" class="section-title">Mes a mes</h3>
+        <p class="body-medium">Dende o principio, sen saber de quen é. Persoas: media ao día.</p>
+        <div id="usage-months" class="usage-scroll"></div>
+      </section>
+    )}
+  </div>
+
+  {user && (
+    <h3 class="section-title">Todo o que fixo</h3>
+    <p class="body-medium">Gárdase un ano.</p>
+    <div id="usage-events" class="stack"></div>
+    <button id="usage-more" class="btn btn--text" type="button" hidden>Ver máis</button>
+  )}
+</div>

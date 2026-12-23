@@ -1,6 +1,6 @@
-import type { AppNotification, NotificationListResponse, PushPublicKeyResponse, Text } from '@colegas/shared';
+import type { AppNotification, NotificationListResponse, NotificationSettings, PushPublicKeyResponse, Text } from '@colegas/shared';
 import { requireUser, type Ctx } from './context.ts';
-import { stmt } from './d1.ts';
+import { all, run, stmt } from './d1.ts';
 import { HttpError, readJson, type Router } from './http.ts';
 import { MAX_SUBSCRIPTIONS } from './push.ts';
 import { b64uDecode, isAllowedPushEndpoint } from './webpush.ts';
@@ -67,8 +67,28 @@ export async function notificationPage(ctx: Ctx, userId: number): Promise<Notifi
   };
 }
 
+/** Regla 42: qué tipos de aviso recibe `userId`. */
+export async function notificationSettings({ db, modules }: Ctx, userId: number): Promise<NotificationSettings> {
+  const muted = new Set((await all<{ topic: string }>(db, 'SELECT topic FROM notification_mutes WHERE user_id = ?', userId)).map((r) => r.topic));
+  return { topics: Object.fromEntries(modules.topics.map((t) => [t, !muted.has(t)])) };
+}
+
+export async function setNotificationTopic(ctx: Ctx, userId: number): Promise<void> {
+  const { topic, enabled } = await readJson(ctx.req);
+  if (typeof topic !== 'string' || !ctx.modules.topics.includes(topic)) throw new HttpError(400, 'invalid_topic', msg('Tipo de aviso non válido.'), 'topic');
+  if (typeof enabled !== 'boolean') throw new HttpError(400, 'invalid_enabled', msg('Agardábase true ou false.'), 'enabled');
+  await run(ctx.db, enabled ? 'DELETE FROM notification_mutes WHERE user_id = ? AND topic = ?' : 'INSERT OR IGNORE INTO notification_mutes (user_id, topic) VALUES (?, ?)', userId, topic);
+}
+
 export function notificationRoutes(router: Router<Ctx>): void {
   router.add('GET', '/api/notifications', async (ctx) => ({ json: await notificationPage(ctx, requireUser(ctx).id) }));
+
+  router.add('GET', '/api/me/notification-settings', async (ctx) => ({ json: await notificationSettings(ctx, requireUser(ctx).id) }));
+
+  router.add('PUT', '/api/me/notification-settings', async (ctx) => {
+    await setNotificationTopic(ctx, requireUser(ctx).id);
+    return { status: 204 };
+  });
 
   router.add('POST', '/api/notifications/read', async (ctx) => {
     const user = requireUser(ctx);

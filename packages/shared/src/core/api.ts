@@ -68,10 +68,10 @@ export type LoginResponse = { user: UserPublic };
 export type DeleteAccountRequest = { username: string };
 
 /** GET /me → 200 | 401. `locale`: idioma elegido en el perfil; null, el del dispositivo (regla 38). Cada módulo puede añadir campos suyos (p. ej. SubsMe). */
-export type MeResponse = { user: UserPublic; unreadNotifications: number; isAdmin: boolean; hasEmail: boolean; termsAccepted: boolean; hidden: boolean; locale: Lang | null };
+export type MeResponse = { user: UserPublic; unreadNotifications: number; isAdmin: boolean; hasEmail: boolean; termsAccepted: boolean; hidden: boolean; locale: Lang | null; usage: boolean };
 
-/** PATCH /me → 200 | 409 username_taken. `hidden`: no sale en las búsquedas ni se le puede invitar (regla 35). */
-export type UpdateMeRequest = { username?: string; hidden?: boolean; locale?: Lang | null };
+/** PATCH /me → 200 | 409 username_taken. `hidden`: no sale en las búsquedas ni se le puede invitar (regla 35). `usage`: se registra su uso; al apagarlo se borra (regla 41). */
+export type UpdateMeRequest = { username?: string; hidden?: boolean; usage?: boolean; locale?: Lang | null };
 export type UpdateMeResponse = { user: UserPublic };
 
 /** PUT /me/avatar (body binario image/webp, máx. 100 KB) → UpdateMeResponse. DELETE /me/avatar → UpdateMeResponse. */
@@ -107,6 +107,14 @@ export type AppNotification = {
 /** GET /notifications?before=<id> → 30 por página, de más reciente a más antigua. */
 export type NotificationListResponse = { notifications: AppNotification[]; unread: number; hasMore: boolean };
 /** POST /notifications/read → 204 (marca todas como leídas) */
+
+/** Tipos de aviso que cada uno puede desactivar → sus `kind` (regla 42). Los de cada módulo, en su TOPICS. */
+export type Topics = Record<string, readonly string[]>;
+export const CORE_TOPICS = { invitations: ['invitation', 'invitation_accepted', 'invitation_rejected'] } as const satisfies Topics;
+
+/** GET /me/notification-settings: por tipo, si está activado. PUT NotificationTopicRequest → 204. */
+export type NotificationSettings = { topics: Record<string, boolean> };
+export type NotificationTopicRequest = { topic: string; enabled: boolean };
 
 /** Payload JSON que recibe el Service Worker en el evento push. */
 export type PushPayload = { title: string; body: string; url: string; tag: string };

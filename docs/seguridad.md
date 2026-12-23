@@ -136,13 +136,14 @@ Para POST, PUT, PATCH y DELETE:
   - un error local (por ejemplo, al cifrar) cuenta como fallo y **no** borra la suscripción;
   - una invocación que muere a medias deja avisos reclamados (`claim:…`), que se liberan pasados 15 min.
 - **Usuarios desactivados:** no reciben push, aunque quede alguna fila.
+- **A quién llegan:** los de actividad, solo a quien ya puede ver ese cambio en la app; en un bote privado, a quien participa en el gasto o el pago (regla 42).
 - **Contenido de los avisos:** nombres de producto, usernames e importes. Ningún aviso incluye códigos ni enlaces de acceso.
 - **En el navegador:** el Service Worker (`notificationclick`) y `/notificaciones` solo navegan a rutas del propio origen. Rechazan `//` y `/\`, y comprueban el origen de la URL resuelta.
 
 ## Copias de seguridad
 
 - **Contenido:**
-  - toda la BD salvo `sessions`, `payment_events` (cola efímera de avisos) y las imágenes;
+  - toda la BD salvo `sessions`, `payment_events` y `activity_events` (colas efímeras de avisos) y las imágenes;
   - incluye los emails y las claves públicas de las passkeys, y las configuraciones VPN **cifradas**.
 - **Credenciales al restaurar:** mandan el email y las passkeys actuales; quien eliminó su cuenta sigue eliminado.
 - **Almacenamiento:** KV, dentro de la cuenta de Cloudflare. Un `.json.gz` descargado hay que tratarlo como dato sensible.

@@ -7,13 +7,15 @@ import Members from '../core/components/Members.astro';
 import ReportDialog from '../core/components/ReportDialog.astro';
 ---
 
-<App title="Botes">
+<App title="Botes" split>
   <p id="loading" class="loading">Cargando…</p>
 
   <section id="pot" class="stack" hidden aria-label="Bote">
     <GroupCards label="Botes" addLabel="Novo bote" addClass="new-pot" />
     <p id="visibility-note" class="body-medium"></p>
 
+    <div class="split split--start">
+    <div class="stack">
     <div class="card stack">
       <p class="body-medium">O teu saldo</p>
       <p id="my-balance" class="headline"></p>
@@ -31,6 +33,8 @@ import ReportDialog from '../core/components/ReportDialog.astro';
       <ul id="balance-list" class="list" aria-label="Saldos"></ul>
     </div>
 
+    </div>
+    <div class="stack">
     <h3 class="section-title">Gastos</h3>
     <ul id="expense-list" class="list" aria-label="Gastos"></ul>
     <p id="expenses-empty" class="body-medium" hidden>Aínda non hai gastos.</p>
@@ -43,6 +47,8 @@ import ReportDialog from '../core/components/ReportDialog.astro';
       <button id="leave" class="btn btn--text btn--danger" type="button">Saír do bote</button>
       <button id="delete" class="btn btn--text btn--danger" type="button" hidden>Borrar o bote</button>
       <button id="report" class="btn btn--text" type="button" hidden>Denunciar o bote</button>
+    </div>
+    </div>
     </div>
   </section>
 

@@ -15,7 +15,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
 
   <article class="prose" data-lang="gl">
     <h1 class="headline">Política de privacidade de Colegas</h1>
-    <p>Última actualización: 22 de decembro de 2026</p>
+    <p>Última actualización: 23 de decembro de 2026</p>
 
     <h2>Quen é o responsable</h2>
     <p>{controller ?? '(sen configurar)'}, España. Contacto: <a href={`mailto:${email}`}>{email ?? '(sen configurar)'}</a>.</p>
@@ -25,8 +25,9 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>Conta:</strong> nome de usuario, email, claves de acceso (a parte pública das passkeys), o idioma (o que elixes ou o do teu móbil) e, se a pos, a foto.</li>
       <li><strong>O que apuntas na app:</strong> subscricións, partes, débedas e pagos; gastos de botes e os seus tickets; calendarios, días libres ou ocupados, propostas e votos; convites.</li>
       <li><strong>Condicións, bloqueos e denuncias:</strong> cando aceptaches as condicións de uso, a quen bloqueaches e as denuncias que fas ou che fan (unha copia do nome ou título denunciado, o motivo, o que se conta e o resultado).</li>
-      <li><strong>Avisos:</strong> o historial e, se activas os avisos push, o identificador do teu dispositivo.</li>
+      <li><strong>Avisos:</strong> o historial, os tipos que desactivas e, se activas os avisos push, o identificador do teu dispositivo.</li>
       <li><strong>VPN:</strong> se che configuran unha, a configuración, as notas e as ligazóns, cifradas.</li>
+      <li><strong>Uso da app:</strong> que pantallas abres, que accións fas, se saen ben ou fallan, e a data e hora; se usas a app de Android, a web instalada ou o navegador, e o tema. Nunca o que escribes, os importes nin a quen buscas.</li>
       <li><strong>Datos técnicos:</strong> sesións abertas (data de uso e navegador), enderezo IP e rexistros das peticións.</li>
     </ul>
     <p>Danos estes datos ti, ou outros membros cando te inclúen nun gasto, nunha subscrición ou nun calendario. Os pagos só se anotan: a app non move cartos nin pide datos bancarios. Non subas tickets con datos que non queiras compartir.</p>
@@ -36,21 +37,22 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>Prestar o servizo</strong> (conta, gastos, calendarios, avisos dentro da app, emails de acceso, condicións de uso e bloqueos): execución do contrato contigo. Sen nome de usuario e email non podes ter conta.</li>
       <li><strong>Avisos push:</strong> o teu consentimento, que podes retirar no perfil.</li>
       <li><strong>Seguridade, copias e resolución de fallos:</strong> interese lexítimo en protexer o servizo.</li>
+      <li><strong>Uso da app:</strong> interese lexítimo en saber que funciona, que falla e que non se usa, para melloralo. Podes opoñerte cando queiras: apágao no perfil, en Privacidade, e bórrase o gardado.</li>
       <li><strong>Denuncias:</strong> interese lexítimo en protexer a quen usa a app e obrigas legais sobre contido ilícito.</li>
     </ul>
-    <p>Non hai publicidade, analítica, elaboración de perfís nin decisións automatizadas, e non vendemos datos.</p>
+    <p>Non hai publicidade, analítica doutras empresas nin decisións automatizadas, e non vendemos datos.</p>
 
     <h2>Quen os ve</h2>
     <ul>
-      <li><strong>Outros membros:</strong> o teu nome de usuario e a foto, e o que compartes con eles. O email non o ven. Nunha subscrición, o propietario e os administradores que se nomeen ven e xestionan o que debe e pagou cada un, e poñen, cambian ou borran a VPN de cada persoa e ven as súas notas e ligazóns; os demais só ven a súa parte. Nun bote privado cada un ve o seu; nun público, todos ven todo. Nun calendario, todos ven os días e os votos.</li>
+      <li><strong>Outros membros:</strong> o teu nome de usuario e a foto, e o que compartes con eles. O email non o ven. Nunha subscrición, o propietario e os administradores que se nomeen ven e xestionan o que debe e pagou cada un, e poñen, cambian ou borran a VPN de cada persoa e ven as súas notas e ligazóns; os demais só ven a súa parte. Nun bote privado cada un ve o seu; nun público, todos ven todo. Nun calendario, todos ven os días e os votos. Cando fas algo que poden ver, chégalles un aviso.</li>
       <li><strong>As denuncias</strong> só as ven os administradores: a quen denuncias non se lle di que fuches ti. A quen bloqueas non se lle avisa.</li>
-      <li><strong>O administrador da app:</strong> pode ver e corrixir todo, tamén os emails e os botes privados, agás o ficheiro da VPN doutra persoa, que a app non lle mostra a el nin aos administradores da subscrición. Aínda así, ten a clave de cifrado e podería descifralo.</li>
+      <li><strong>O administrador da app:</strong> pode ver e corrixir todo, tamén os emails, os botes privados e o uso que fas da app, agás o ficheiro da VPN doutra persoa, que a app non lle mostra a el nin aos administradores da subscrición. Aínda así, ten a clave de cifrado e podería descifralo.</li>
       <li><strong>Provedores:</strong> Cloudflare (aloxamento, base de datos, ficheiros e copias), Resend (envío de emails) e, se activas os avisos push, o servizo do teu navegador (Google, Apple, Mozilla ou Microsoft), que recibe o contido cifrado.</li>
     </ul>
     <h2>Onde están os datos</h2>
     <p>Servizos de Cloudflare que <strong>almacenan os datos na UE</strong>:</p>
     <ul>
-      <li><strong>D1:</strong> a base de datos (conta, gastos, calendarios e avisos).</li>
+      <li><strong>D1:</strong> a base de datos (conta, gastos, calendarios, avisos e uso da app).</li>
       <li><strong>R2:</strong> as fotos de perfil e os tickets.</li>
       <li><strong>KV:</strong> as copias de seguridade e o rexistro de contas eliminadas. Pode haber copias temporais en caché fóra da UE.</li>
     </ul>
@@ -72,12 +74,13 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>Avisos:</strong> os lidos, 180 días; como máximo, os 500 máis recentes.</li>
       <li><strong>Bloqueos:</strong> ata que os quitas ou un dos dous elimina a conta.</li>
       <li><strong>Denuncias:</strong> ata revisalas e 180 días máis.</li>
+      <li><strong>Uso da app:</strong> un ano, ou ata que o apagas ou eliminas a conta. Non vai nas copias de seguridade. Os totais de cada día, sen nomes, consérvanse sen límite.</li>
       <li><strong>Rexistros técnicos:</strong> 7 días como máximo.</li>
       <li><strong>Copias de seguridade:</strong> 30 días como máximo.</li>
     </ul>
 
     <h2>Eliminar a conta</h2>
-    <p>Podes facelo ti no perfil ou seguindo <a href="/eliminar-conta">estas instrucións</a>. É inmediato: bórranse o email, o nome, a foto, as claves de acceso, as sesións, os avisos, a VPN, os teus días e votos, os bloqueos, as denuncias que fixeches, as que hai sobre a túa conta, e os calendarios e botes nos que estabas só. As denuncias sobre contido teu que segue á vista doutros mantéñense ata cumprir o seu prazo.</p>
+    <p>Podes facelo ti no perfil ou seguindo <a href="/eliminar-conta">estas instrucións</a>. É inmediato: bórranse o email, o nome, a foto, as claves de acceso, as sesións, os avisos, a VPN, os teus días e votos, o rexistro de uso, os bloqueos, as denuncias que fixeches, as que hai sobre a túa conta, e os calendarios e botes nos que estabas só. As denuncias sobre contido teu que segue á vista doutros mantéñense ata cumprir o seu prazo.</p>
     <p>Para non descadrar as contas dos demais, consérvanse sen o teu nome («Usuario eliminado») as subscricións, os cargos, os pagos, os gastos, os tickets compartidos e as quedadas que propuxeches. Os avisos que xa recibiron outros poden seguir mencionándote ata que se borren.</p>
     <p>Os teus datos seguen ademais nas copias de seguridade de toda a aplicación durante 30 días como máximo. Se nese prazo hai que restaurar unha, a túa conta vólvese eliminar: para iso gardamos eses 30 días só o seu identificador interno e a data de alta.</p>
 
@@ -102,7 +105,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
 
   <article class="prose" lang="es" data-lang="es">
     <h1 class="headline">Política de privacidad de Colegas</h1>
-    <p>Última actualización: 22 de diciembre de 2026</p>
+    <p>Última actualización: 23 de diciembre de 2026</p>
 
     <h2>Quién es el responsable</h2>
     <p>{controller ?? '(sin configurar)'}, España. Contacto: <a href={`mailto:${email}`}>{email ?? '(sin configurar)'}</a>.</p>
@@ -112,8 +115,9 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>Cuenta:</strong> nombre de usuario, email, claves de acceso (la parte pública de las passkeys), el idioma (el que eliges o el de tu móvil) y, si la pones, la foto.</li>
       <li><strong>Lo que apuntas en la app:</strong> suscripciones, partes, deudas y pagos; gastos de botes y sus tickets; calendarios, días libres u ocupados, propuestas y votos; invitaciones.</li>
       <li><strong>Condiciones, bloqueos y denuncias:</strong> cuándo aceptaste las condiciones de uso, a quién has bloqueado y las denuncias que haces o te hacen (una copia del nombre o título denunciado, el motivo, lo que se cuenta y el resultado).</li>
-      <li><strong>Avisos:</strong> el historial y, si activas los avisos push, el identificador de tu dispositivo.</li>
+      <li><strong>Avisos:</strong> el historial, los tipos que desactivas y, si activas los avisos push, el identificador de tu dispositivo.</li>
       <li><strong>VPN:</strong> si te configuran una, la configuración, las notas y los enlaces, cifrados.</li>
+      <li><strong>Uso de la app:</strong> qué pantallas abres, qué acciones haces, si salen bien o fallan, y la fecha y hora; si usas la app de Android, la web instalada o el navegador, y el tema. Nunca lo que escribes, los importes ni a quién buscas.</li>
       <li><strong>Datos técnicos:</strong> sesiones abiertas (fecha de uso y navegador), dirección IP y registros de las peticiones.</li>
     </ul>
     <p>Estos datos nos los das tú, u otros miembros cuando te incluyen en un gasto, una suscripción o un calendario. Los pagos solo se anotan: la app no mueve dinero ni pide datos bancarios. No subas tickets con datos que no quieras compartir.</p>
@@ -123,21 +127,22 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>Prestar el servicio</strong> (cuenta, gastos, calendarios, avisos dentro de la app, emails de acceso, condiciones de uso y bloqueos): ejecución del contrato contigo. Sin nombre de usuario y email no puedes tener cuenta.</li>
       <li><strong>Avisos push:</strong> tu consentimiento, que puedes retirar en el perfil.</li>
       <li><strong>Seguridad, copias y resolución de fallos:</strong> interés legítimo en proteger el servicio.</li>
+      <li><strong>Uso de la app:</strong> interés legítimo en saber qué funciona, qué falla y qué no se usa, para mejorarlo. Puedes oponerte cuando quieras: apágalo en el perfil, en Privacidad, y se borra lo guardado.</li>
       <li><strong>Denuncias:</strong> interés legítimo en proteger a quien usa la app y obligaciones legales sobre contenido ilícito.</li>
     </ul>
-    <p>No hay publicidad, analítica, elaboración de perfiles ni decisiones automatizadas, y no vendemos datos.</p>
+    <p>No hay publicidad, analítica de otras empresas ni decisiones automatizadas, y no vendemos datos.</p>
 
     <h2>Quién los ve</h2>
     <ul>
-      <li><strong>Otros miembros:</strong> tu nombre de usuario y la foto, y lo que compartes con ellos. El email no lo ven. En una suscripción, el propietario y los administradores que se nombren ven y gestionan lo que debe y pagó cada uno, y ponen, cambian o borran la VPN de cada persona y ven sus notas y enlaces; los demás solo ven su parte. En un bote privado cada uno ve lo suyo; en uno público, todos ven todo. En un calendario, todos ven los días y los votos.</li>
+      <li><strong>Otros miembros:</strong> tu nombre de usuario y la foto, y lo que compartes con ellos. El email no lo ven. En una suscripción, el propietario y los administradores que se nombren ven y gestionan lo que debe y pagó cada uno, y ponen, cambian o borran la VPN de cada persona y ven sus notas y enlaces; los demás solo ven su parte. En un bote privado cada uno ve lo suyo; en uno público, todos ven todo. En un calendario, todos ven los días y los votos. Cuando haces algo que pueden ver, les llega un aviso.</li>
       <li><strong>Las denuncias</strong> solo las ven los administradores: a quien denuncias no se le dice que fuiste tú. A quien bloqueas no se le avisa.</li>
-      <li><strong>El administrador de la app:</strong> puede ver y corregir todo, también los emails y los botes privados, salvo el archivo de la VPN de otra persona, que la app no le muestra a él ni a los administradores de la suscripción. Aun así, tiene la clave de cifrado y podría descifrarlo.</li>
+      <li><strong>El administrador de la app:</strong> puede ver y corregir todo, también los emails, los botes privados y el uso que haces de la app, salvo el archivo de la VPN de otra persona, que la app no le muestra a él ni a los administradores de la suscripción. Aun así, tiene la clave de cifrado y podría descifrarlo.</li>
       <li><strong>Proveedores:</strong> Cloudflare (alojamiento, base de datos, archivos y copias), Resend (envío de emails) y, si activas los avisos push, el servicio de tu navegador (Google, Apple, Mozilla o Microsoft), que recibe el contenido cifrado.</li>
     </ul>
     <h2>Dónde están los datos</h2>
     <p>Servicios de Cloudflare que <strong>almacenan los datos en la UE</strong>:</p>
     <ul>
-      <li><strong>D1:</strong> la base de datos (cuenta, gastos, calendarios y avisos).</li>
+      <li><strong>D1:</strong> la base de datos (cuenta, gastos, calendarios, avisos y uso de la app).</li>
       <li><strong>R2:</strong> las fotos de perfil y los tickets.</li>
       <li><strong>KV:</strong> las copias de seguridad y el registro de cuentas eliminadas. Puede haber copias temporales en caché fuera de la UE.</li>
     </ul>
@@ -159,12 +164,13 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>Avisos:</strong> los leídos, 180 días; como máximo, los 500 más recientes.</li>
       <li><strong>Bloqueos:</strong> hasta que los quitas o uno de los dos elimina la cuenta.</li>
       <li><strong>Denuncias:</strong> hasta revisarlas y 180 días más.</li>
+      <li><strong>Uso de la app:</strong> un año, o hasta que lo apagas o eliminas la cuenta. No va en las copias de seguridad. Los totales de cada día, sin nombres, se conservan sin límite.</li>
       <li><strong>Registros técnicos:</strong> 7 días como máximo.</li>
       <li><strong>Copias de seguridad:</strong> 30 días como máximo.</li>
     </ul>
 
     <h2>Eliminar la cuenta</h2>
-    <p>Puedes hacerlo tú en el perfil o siguiendo <a href="/eliminar-conta">estas instrucciones</a>. Es inmediato: se borran el email, el nombre, la foto, las claves de acceso, las sesiones, los avisos, la VPN, tus días y votos, los bloqueos, las denuncias que hiciste, las que hay sobre tu cuenta, y los calendarios y botes en los que estabas solo. Las denuncias sobre contenido tuyo que sigue a la vista de otros se mantienen hasta cumplir su plazo.</p>
+    <p>Puedes hacerlo tú en el perfil o siguiendo <a href="/eliminar-conta">estas instrucciones</a>. Es inmediato: se borran el email, el nombre, la foto, las claves de acceso, las sesiones, los avisos, la VPN, tus días y votos, el registro de uso, los bloqueos, las denuncias que hiciste, las que hay sobre tu cuenta, y los calendarios y botes en los que estabas solo. Las denuncias sobre contenido tuyo que sigue a la vista de otros se mantienen hasta cumplir su plazo.</p>
     <p>Para no descuadrar las cuentas de los demás, se conservan sin tu nombre («Usuario eliminado») las suscripciones, los cargos, los pagos, los gastos, los tickets compartidos y las quedadas que propusiste. Los avisos que ya recibieron otros pueden seguir mencionándote hasta que se borren.</p>
     <p>Tus datos siguen además en las copias de seguridad de toda la aplicación durante 30 días como máximo. Si en ese plazo hay que restaurar una, tu cuenta se vuelve a eliminar: para eso guardamos esos 30 días solo su identificador interno y la fecha de alta.</p>
 
@@ -189,7 +195,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
 
   <article class="prose" lang="en" data-lang="en">
     <h1 class="headline">Colegas privacy policy</h1>
-    <p>Last updated: 22 December 2026</p>
+    <p>Last updated: 23 December 2026</p>
 
     <h2>Who is responsible</h2>
     <p>{controller ?? '(not set)'}, Spain. Contact: <a href={`mailto:${email}`}>{email ?? '(not set)'}</a>.</p>
@@ -199,8 +205,9 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>Account:</strong> username, email, sign-in keys (the public part of your passkeys), language (the one you choose or your phone’s) and, if you add one, your photo.</li>
       <li><strong>What you record in the app:</strong> subscriptions, shares, debts and payments; pot expenses and their receipts; calendars, free or busy days, suggestions and votes; invitations.</li>
       <li><strong>Terms, blocks and reports:</strong> when you accepted the terms of use, who you have blocked, and the reports you make or that are made about you (a copy of the reported name or title, the reason, what is described and the outcome).</li>
-      <li><strong>Notifications:</strong> the history and, if you turn on push notifications, your device’s identifier.</li>
+      <li><strong>Notifications:</strong> the history, the types you turn off and, if you turn on push notifications, your device’s identifier.</li>
       <li><strong>VPN:</strong> if one is set up for you, its configuration, notes and links, encrypted.</li>
+      <li><strong>App usage:</strong> which screens you open, which actions you take, whether they succeed or fail, and the date and time; whether you use the Android app, the installed web app or the browser, and the theme. Never what you type, any amounts or who you search for.</li>
       <li><strong>Technical data:</strong> open sessions (date of use and browser), IP address and request logs.</li>
     </ul>
     <p>This data comes from you, or from other members when they include you in an expense, a subscription or a calendar. Payments are only recorded: the app doesn’t move money or ask for bank details. Don’t upload receipts with data you don’t want to share.</p>
@@ -210,21 +217,22 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>Providing the service</strong> (account, expenses, calendars, in-app notifications, sign-in emails, terms of use and blocks): performance of our contract with you. You can’t have an account without a username and an email.</li>
       <li><strong>Push notifications:</strong> your consent, which you can withdraw in your profile.</li>
       <li><strong>Security, backups and troubleshooting:</strong> our legitimate interest in protecting the service.</li>
+      <li><strong>App usage:</strong> our legitimate interest in knowing what works, what fails and what isn’t used, so we can improve it. You can object at any time: turn it off in your profile, under Privacy, and what was stored is deleted.</li>
       <li><strong>Reports:</strong> our legitimate interest in protecting the people who use the app, and legal obligations on illegal content.</li>
     </ul>
-    <p>There is no advertising, analytics, profiling or automated decision-making, and we don’t sell data.</p>
+    <p>There is no advertising, third-party analytics or automated decision-making, and we don’t sell data.</p>
 
     <h2>Who can see it</h2>
     <ul>
-      <li><strong>Other members:</strong> your username and photo, and what you share with them. They don’t see your email. In a subscription, the owner and any admins they appoint see and manage what each person owes and has paid, and they add, change or delete each person’s VPN and see its notes and links; everyone else only sees their own share. In a private pot each person sees their own part; in a public one, everyone sees everything. In a calendar, everyone sees the days and votes.</li>
+      <li><strong>Other members:</strong> your username and photo, and what you share with them. They don’t see your email. In a subscription, the owner and any admins they appoint see and manage what each person owes and has paid, and they add, change or delete each person’s VPN and see its notes and links; everyone else only sees their own share. In a private pot each person sees their own part; in a public one, everyone sees everything. In a calendar, everyone sees the days and votes. When you do something they can see, they get a notification.</li>
       <li><strong>Reports</strong> are only seen by the admins: the person you report isn’t told it was you. The person you block isn’t told.</li>
-      <li><strong>The app’s admin:</strong> can see and correct everything, including emails and private pots, except another person’s VPN file, which the app doesn’t show to them or to the subscription’s admins. Even so, they have the encryption key and could decrypt it.</li>
+      <li><strong>The app’s admin:</strong> can see and correct everything, including emails, private pots and how you use the app, except another person’s VPN file, which the app doesn’t show to them or to the subscription’s admins. Even so, they have the encryption key and could decrypt it.</li>
       <li><strong>Providers:</strong> Cloudflare (hosting, database, files and backups), Resend (sending emails) and, if you turn on push notifications, your browser’s service (Google, Apple, Mozilla or Microsoft), which receives the content encrypted.</li>
     </ul>
     <h2>Where the data is</h2>
     <p>Cloudflare services that <strong>store the data in the EU</strong>:</p>
     <ul>
-      <li><strong>D1:</strong> the database (account, expenses, calendars and notifications).</li>
+      <li><strong>D1:</strong> the database (account, expenses, calendars, notifications and app usage).</li>
       <li><strong>R2:</strong> profile photos and receipts.</li>
       <li><strong>KV:</strong> the backups and the record of deleted accounts. There may be temporary cached copies outside the EU.</li>
     </ul>
@@ -246,12 +254,13 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
       <li><strong>Notifications:</strong> read ones, 180 days; at most, the 500 most recent.</li>
       <li><strong>Blocks:</strong> until you remove them or either of you deletes the account.</li>
       <li><strong>Reports:</strong> until they are reviewed, plus 180 days.</li>
+      <li><strong>App usage:</strong> one year, or until you turn it off or delete your account. It isn’t included in backups. Daily totals, without names, are kept indefinitely.</li>
       <li><strong>Technical logs:</strong> 7 days at most.</li>
       <li><strong>Backups:</strong> 30 days at most.</li>
     </ul>
 
     <h2>Deleting your account</h2>
-    <p>You can do it yourself in your profile or by following <a href="/eliminar-conta">these instructions</a>. It’s immediate: we delete your email, name, photo, sign-in keys, sessions, notifications, VPN, your days and votes, your blocks, the reports you made, the ones about your account, and the calendars and pots where you were the only member. Reports about content of yours that others can still see are kept until their period ends.</p>
+    <p>You can do it yourself in your profile or by following <a href="/eliminar-conta">these instructions</a>. It’s immediate: we delete your email, name, photo, sign-in keys, sessions, notifications, VPN, your days and votes, your usage record, your blocks, the reports you made, the ones about your account, and the calendars and pots where you were the only member. Reports about content of yours that others can still see are kept until their period ends.</p>
     <p>So that other people’s accounts still add up, we keep the following without your name (“Usuario eliminado”, deleted user): subscriptions, charges, payments, expenses, shared receipts and the meetups you suggested. Notifications that others have already received may still mention you until they are deleted.</p>
     <p>Your data also stays in the backups of the whole application for 30 days at most. If one has to be restored in that period, your account is deleted again: for that purpose we keep only its internal identifier and sign-up date for those 30 days.</p>
 

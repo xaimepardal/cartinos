@@ -1,6 +1,6 @@
 # Colegas — Plan de implementación
 
-Gastos recurrentes compartidos. Un usuario crea un producto (p. ej. Spotify 10 €/mes), asigna a otros usuarios una parte (importe fijo o %) y la app acumula cada mes lo que cada uno debe hasta que se marca como pagado.
+Gastos recurrentes compartidos. Un usuario crea un producto (p. ej. Disney+ 10 €/mes), asigna a otros usuarios una parte (importe fijo o %) y la app acumula cada mes lo que cada uno debe hasta que se marca como pagado.
 
 Repo: `xaimepardal/colegas-app`.
 
@@ -37,7 +37,7 @@ colegas-app/
 
 Dinero siempre en **céntimos (INTEGER)**. Porcentajes en **puntos básicos** (100 % = 10000). Periodo = `'YYYY-MM'`.
 
-El esquema vigente está en `apps/api/migrations/*.sql` (0001–0018) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
+El esquema vigente está en `apps/api/migrations/*.sql` (0001–0021) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
 
 23. **Meses anteriores y correcciones** (propietario y admin): dar de alta cargos sin pagar de meses pasados (rango `from`–`to`, ≤ 36 meses, `to` ≤ mes en curso, `from` como mucho 10 años atrás, importe > 0; los meses que ya existen se omiten) y corregir el importe de un cargo no pagado (0 = condonado). Cada acción genera un único aviso al deudor (`charges_added` con nº de meses y total; `charge_changed`). La sincronización perezosa no rellena huecos hacia atrás, así que estos cargos no interfieren con la regla 5. Los cargos dados de alta o corregidos quedan marcados (`adjusted_at`): editar el producto o su precio no los recalcula (regla 6), y los atrasados no generan aviso de día de pago.
     - **Condonado** (importe 0, sin pagar): no es deuda, no sale entre los pendientes (`unpaid`) ni cuenta en "desde cuándo no paga" (regla 28); sale entre los liquidados (`paid`) con `paidAt` null y sin poder desmarcarse. Sigue sin pagar, así que se puede revertir con otro importe. "Pagar todo" no lo marca.
@@ -73,13 +73,25 @@ El esquema vigente está en `apps/api/migrations/*.sql` (0001–0018) y se descr
 
 37. **Condiciones de uso, denuncias y bloqueos** (migración 0016). Condiciones en `/condicions`: se aceptan al registrarse (`TERMS_VERSION`; subirla obliga a todos a aceptarlas otra vez, igual que en las cuentas creadas por el admin). Sin aceptarlas se puede leer, salir y eliminar la cuenta; el resto de escrituras da 403 `terms_required`.
     - **Denunciar**: personas y contenido ajeno (productos, calendarios, quedadas, botes y gastos) que uno puede ver; lo que no ve da 404. Una denuncia abierta por persona y contenido, 20 al día. Llega a los admins de la app (`/admin#denuncias`), que la descartan, retiran el contenido (cambia el texto por "Contido retirado" y borra imagen o ticket, sin tocar importes ni votos) o la dan por resuelta con otras medidas. Quien denuncia recibe el resultado; a la otra persona nunca se le dice quién fue. Las revisadas se borran a los 180 días.
-    - **Bloquear**: ninguno de los dos encuentra ni invita al otro, y se borran las invitaciones pendientes entre ellos. No se avisa. Lo que ya comparten sigue igual, salvo que no llega aviso de las quedadas que proponga la persona bloqueada.
+    - **Bloquear**: ninguno de los dos encuentra ni invita al otro, y se borran las invitaciones pendientes entre ellos. No se avisa. Lo que ya comparten sigue igual, salvo que no llega aviso de lo que haga la persona bloqueada en los calendarios.
 
 38. **Idiomas** (migración 0018): gallego, español e inglés. Manda el elegido en el perfil (`users.locale`); si es automático, el primero de los tres que tenga el dispositivo, e inglés si no tiene ninguno. Los avisos, el push y los emails van en el idioma de quien los recibe: el elegido o, si no, el último visto en su dispositivo (`users.locale_seen`). Los avisos se guardan ya traducidos: cambiar de idioma no cambia los antiguos. No se traduce lo que escriben las personas, incluidos los avisos del administrador.
 
 39. **Almacenamiento** (migración 0019): cada usuario puede ocupar **128 MB** entre su foto, las imágenes de los productos que creó y los tickets que subió, aunque el gasto sea de otro o ya no esté en el bote. Lo que no cabe da 413 `storage_full`. Entre todos, como mucho **9 GB** (margen sobre los 10 GB gratis de R2): 413 `app_storage_full`. Al llegar al 90 % del total, o del máximo de usuarios (regla 21), el cron avisa a los administradores (`limit_near`), una vez hasta que baje del 80 % o cambie el límite. El admin cambia ambos (`DEFAULT_LIMITS` en `packages/shared` son los valores por defecto). El uso se ve en `/perfil` y en la ficha del admin.
 
 40. **Correo a los administradores**: el cron envía a cada admin activo con email cuántas denuncias, cuentas eliminadas y registros nuevos hay desde el último correo, sin datos personales y con un enlace al panel. No cuentan las cuentas que crea un admin. Para no gastar el cupo de los códigos (regla 27) se agrupan: como mucho uno cada 3 h × número de admins. Si falla, se reintenta pasado ese tiempo.
+
+41. **Uso de la app** (migración 0020): se registra qué hace cada usuario y cuándo: pantallas que abre, acciones que empieza, acaba, deshace o le fallan (con el código del error), fallos del navegador, y si entra desde el APK, la web instalada o el navegador. Nunca textos, importes, ids ni a quién busca. Sin terceros y sin guardar nada en el dispositivo.
+    - Lo ve solo el admin: `/admin#uso` (personas activas, embudos, retención por semana de alta, acciones, lo que nadie usa, fallos) y la ficha de cada usuario (todo, en orden). Las páginas del panel no cuentan.
+    - El detalle dura **un año** (`USAGE_RETENTION_DAYS`); los totales por día sin usuario, siempre. Ninguno va en las copias; al restaurar una, el detalle se vacía y los totales se quedan.
+    - Cada uno puede apagarlo en su perfil (`users.usage_off`), y entonces se borra lo suyo, igual que al eliminar la cuenta. Los totales no bajan.
+
+42. **Avisos de actividad** (migración 0021): cada acción en un grupo avisa a los demás miembros que pueden verla.
+    - **Agrupados**: cada cambio inserta un evento en `activity_events` en su mismo batch. El cron junta los de una misma persona en un mismo bote o calendario cuando lleva 10 min sin más cambios (o 30 min desde el primero): *"andrea marcou 10 días libres e 2 ocupados no calendario «Festa»"*. Lo que se deshace dentro de la ventana no avisa.
+    - **Calendarios**: días marcados (`calendar_marks`), votos (`meetup_vote`) y nombre, administradores, altas y bajas y quedadas borradas (`calendar_changed`).
+    - **Botes**: gastos (`pot_expense`), deudas marcadas o desmarcadas (`pot_settled`, `pot_unsettled`) y nombre, administradores, altas y bajas (`pot_changed`). En uno privado, los gastos y pagos solo llegan a quien participa en ellos (regla 33).
+    - **Al momento**: quedada propuesta, invitaciones, cambio de visibilidad de un bote, quitar a alguien y borrar un bote o calendario.
+    - **Configurar notificaciones** (`/perfil/avisos`, y el admin en la ficha): cada uno desactiva los tipos que no quiere (`TOPICS` de cada módulo; `notification_mutes`). Los desactivados quedan en el historial ya leídos y sin push. Los del admin, denuncias y límites no se pueden desactivar.
 
 ## Reglas de dominio (cálculo puro en `packages/shared`; cargos, permisos y vistas en `apps/api`)
 
@@ -106,7 +118,7 @@ El esquema vigente está en `apps/api/migrations/*.sql` (0001–0018) y se descr
 
 22. **Copias de seguridad** gestionadas desde `/admin`: crear ahora, listar, descargar (`.json.gz`), restaurar (con confirmación escribiendo RESTAURAR), subir un `.json.gz` y restaurarlo, y borrar. Se guardan en **Workers KV** (binding `BACKUPS`, gratis y sin tarjeta). Automática diaria a las 03:00 de Madrid desde el cron; se conservan 14 automáticas, 5 `pre-restore` y hasta 30 manuales, ninguna de más de 30 días. Restaurar crea antes una copia `pre-restore`, reemplaza todas las tablas en un único `batch` (salvo `sessions` y las colas y códigos efímeros, que se vacían) y cierra todas las sesiones. El **email y las passkeys actuales mandan sobre los de la copia**. Solo se restauran copias de migraciones compatibles sin pérdida (`COMPATIBLE_MIGRATIONS` en `backup.ts`: hoy 0003–0013; a las anteriores a 0006 se les crea el tramo de precio inicial de cada producto, las anteriores a 0008 se restauran sin VPN, en las anteriores a 0009 se ignoran las tablas, la columna y los avisos de los grupos retirados y en las anteriores a 0010 los pagados quedan con pagado = importe y saldo 0) y de como mucho **8 M caracteres** descomprimidas (20 MB comprimidas). Las copias **no incluyen imágenes** (avatar y producto) por el límite de CPU; al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo. D1 Time Travel (7 días) queda como red de seguridad por CLI.
 
-Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, "Aviso a todos", filtros y enlace a la ficha de cada uno, regla 20), **Denuncias** (regla 37), **Copias** (regla 22) y **Ajustes** (registro abierto, uso y límites, reglas 21 y 39).
+Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, "Aviso a todos", filtros y enlace a la ficha de cada uno, regla 20), **Uso** (regla 41), **Denuncias** (regla 37), **Copias** (regla 22) y **Ajustes** (registro abierto, uso y límites, reglas 21 y 39).
 
 ## Notificaciones
 
@@ -114,9 +126,11 @@ Web Push estándar (VAPID + cifrado `aes128gcm`, RFC 8291/8292) implementado con
 
 15. **Día de pago** (cron cada 5 min, desde las 08:00 de Madrid): a cada participante con el cargo del mes sin pagar, p. ej. título *"Hoy se paga Netflix"* y cuerpo *"Envíale 4,00 € a xaime. Además debes 8,00 € de meses anteriores (total 12,00 €)."* (la segunda frase solo si hay deuda previa). Marca `charges.notified_at` para no repetir. El cron también genera los cargos (`readSync` + `syncWrites`). Un mes pagado por adelantado no avisa salvo que tenga diferencia por subida de precio (regla 31): entonces avisa de esa diferencia.
 16. **Por cada cambio**:
-    - **Pagos marcados o desmarcados**, también los adelantos (regla 31) → al deudor y al propietario (salvo al que actúa). **Agrupados**: se acumulan y se envían cuando pasan 5 min sin más cambios del mismo actor hacia el mismo destinatario (o, como mucho, 30 min después del primer evento del grupo aunque siga habiendo cambios), en un solo aviso con el nº de pagos y el total (p. ej. *"andrea ha marcado 3 pagos"* — *"Total 12,00 €: Netflix (noviembre y diciembre 2026), Spotify (diciembre 2026)."*). Marcar y desmarcar el mismo cargo dentro de la ventana se anulan. Cron cada 5 min.
-    - Te invitan a un producto, calendario o bote (`invitation`); aceptan o rechazan tu invitación a un producto o bote (`invitation_accepted`, `invitation_rejected`).
+    - **Pagos marcados o desmarcados**, también los adelantos (regla 31) → al deudor, al propietario y a los administradores de la suscripción (salvo al que actúa). **Agrupados**: se acumulan y se envían cuando pasan 10 min sin más cambios del mismo actor hacia el mismo destinatario (o, como mucho, 30 min después del primer evento del grupo aunque siga habiendo cambios), en un solo aviso con el nº de pagos y el total (p. ej. *"andrea ha marcado 3 pagos"* — *"Total 12,00 €: Netflix (noviembre y diciembre 2026), Disney+ (diciembre 2026)."*). Marcar y desmarcar el mismo cargo dentro de la ventana se anulan. Cron cada 5 min.
+    - Te invitan a un producto, calendario o bote (`invitation`); aceptan o rechazan tu invitación (`invitation_accepted`, `invitation_rejected`); en un producto, la aceptación llega también a su propietario y administradores.
     - Cambia tu parte o el precio (`price_changed`, solo si cambia tu parte, con el mes y la nueva parte), te quitan, se archiva o se desarchiva, se dan de alta meses atrasados o se corrige un cargo tuyo → al participante afectado.
+    - Cambia el nombre o el día de pago (`product_changed`), se borra (`product_deleted`) o te nombran o retiran como administrador (`product_admin`) → a los afectados.
+    - Actividad en botes y calendarios → regla 42.
     - Cambia tu VPN (`.conf`, notas o enlaces) → a ti (regla 29). Aviso libre del admin → a quien elija (regla 30).
 17. Solo se envía a servicios push permitidos (FCM, Mozilla, Apple, Windows; https:443, sin IP literal): en el alta, 400 `invalid_endpoint`. Si el servicio push responde 404/410, se borra esa suscripción; un 3xx (no se siguen redirecciones) o un error local (p. ej. al cifrar) no la borran. Tiempo máximo por envío: 10 s. Un endpoint que ya es de otro usuario solo cambia de dueño si coinciden sus claves (si no, 409 `subscription_conflict`).
     - **Diagnóstico**: cada envío deja en el log `push {notifications, sent, gone, failed, retry, fetches}` (y un aviso si faltan las claves VAPID). `/admin` muestra por usuario el chip "Push · N" o "Sen push" (`AdminUser.pushDevices`). Si al abrir Perfil el servidor rechaza (4xx) la suscripción guardada en el navegador, se da de baja, el interruptor se desactiva y se explica por qué.
@@ -126,7 +140,7 @@ Frontend:
 - **PWA**: `manifest.webmanifest` (`display: standalone`, iconos 192/512 y maskable, `theme_color`), `apple-touch-icon` y metas de iOS. En iOS, push solo funciona con la app añadida a la pantalla de inicio: `/perfil` lo detecta (`navigator.standalone`) y muestra cómo hacerlo.
 - **Service Worker** (`/sw.js`, compilado desde TS): recibe `push`, muestra la notificación y al pulsarla abre su `url`. Sin caché offline: al abrir una página sin conexión muestra «Necesitas internet» con un botón de reintentar.
 - `/perfil`: interruptor "Avisos en este dispositivo" (pide permiso, suscribe/desuscribe).
-- **Oferta de avisos al entrar** (home): si el dispositivo admite push, no tiene suscripción y no los bloqueó, un modal explica qué se avisa (pagos pendentes, pagos marcados, cambios de prezo; 1–2 ao mes). «Activar avisos» pide el permiso en ese mismo clic y suscribe; «Agora non» no vuelve a preguntar en ese dispositivo en 30 días (`localStorage`). En iOS solo en la app instalada.
+- **Oferta de avisos al entrar** (home): si el dispositivo admite push, no tiene suscripción y no los bloqueó, un modal explica qué se avisa (pagos pendentes e actividade dos demais). «Activar avisos» pide el permiso en ese mismo clic y suscribe; «Agora non» no vuelve a preguntar en ese dispositivo en 30 días (`localStorage`). En iOS solo en la app instalada.
 - Campana en la top app bar con contador de no leídas → `/notificaciones`: historial, de más reciente a más antiguo; al abrirlo se marcan como leídas.
 - Formulario de producto: campo **día de pago** (1–31).
 
@@ -153,7 +167,7 @@ Los tipos de request/response viven en `packages/shared/src/{core,subs,pots,meet
 | POST | `/me/delete` | `{username}`: elimina la cuenta (regla 34) |
 | GET | `/me` | usuario actual + resumen: total que debo / me deben |
 | GET | `/me/summary` | resumen personal (regla 26) |
-| PATCH | `/me` | `{username}` (regla 1, 409 si existe), `{hidden}` (regla 35) o `{locale}` (regla 38; `null` = automático) |
+| PATCH | `/me` | `{username}` (regla 1, 409 si existe), `{hidden}` (regla 35), `{usage}` (regla 41) o `{locale}` (regla 38; `null` = automático) |
 | GET | `/products/:id/vpn` | metadatos del `.conf` propio, notas y enlaces (regla 29; `no-store`) |
 | GET | `/products/:id/vpn/config` | el `.conf` propio: `text/plain; charset=utf-8`, `Content-Disposition: attachment`, `no-store`; 404 si no hay |
 | GET / PUT / PATCH / DELETE | `/products/:id/members/:userId/vpn` | solo administradores de la suscripción: metadatos, notas y enlaces (nunca el contenido) / sube o sustituye `{fileName, config}` / notas y enlaces `{notes?, links?}` / elimina el `.conf` (regla 29) |
@@ -161,6 +175,8 @@ Los tipos de request/response viven en `packages/shared/src/{core,subs,pots,meet
 | POST | `/me/terms` | `{version}`: acepta las condiciones (regla 37) |
 | GET / POST / DELETE | `/blocks[/:userId]` | personas bloqueadas; se bloquea por `{username}` (regla 37) |
 | POST | `/reports` | `{type, id, reason, details}` (regla 37) |
+| POST | `/usage` | eventos que solo ve el navegador (regla 41) |
+| GET | `/admin/usage`, `/admin/users/:id/usage[/events]` | informe de uso de todos y de una persona (regla 41) |
 | GET / POST | `/admin/reports[/:id/resolve]` | denuncias / `{outcome}` (regla 37) |
 | POST | `/admin/messages` | `{userIds \| 'all', title, body}` → `{sent}`: aviso del admin (regla 30) |
 | PUT / DELETE | `/me/avatar` | sube (cuerpo binario `image/webp`, máx. 100 KB) / elimina |
@@ -180,6 +196,7 @@ Los tipos de request/response viven en `packages/shared/src/{core,subs,pots,meet
 | POST / DELETE | `/push/subscriptions` | alta `{endpoint, keys:{p256dh, auth}}` (400 `invalid_endpoint` si el servicio no está permitido, 409 `subscription_conflict` si el endpoint es de otro usuario con otras claves) / baja `{endpoint}` |
 | GET | `/notifications?before=` | historial paginado (30) + `unread` |
 | POST | `/notifications/read` | marca todas como leídas |
+| GET / PUT | `/me/notification-settings` | tipos de aviso activados / `{topic, enabled}` (regla 42; el admin, en `/admin/users/:id/notification-settings`) |
 | GET | `/health` · `/settings/public` | comprobación de vida · si se admiten cuentas nuevas (sin sesión) |
 | — | `/admin/*` | administración y copias de seguridad: ver `packages/shared/src/core/api.ts` (secciones Administración y Copias) |
 
@@ -240,7 +257,7 @@ Cada fase termina con `npm run check` (type-check + tests) en verde y un PR pequ
 - **B, páginas**: todas las vistas consumiendo el contrato (con mocks si la API aún no está lista).
 
 **F3. Integración (1 agente)**
-- Flujo completo: Xaime crea Spotify 10 €, Andrea 2 €, Juan 3 €; avanzar el reloj (inyectar `now`) 3 meses; Andrea debe 6 €; paga; queda 0. Test de ese flujo en `node --test`.
+- Flujo completo: Xaime crea Disney+ 10 €, Andrea 2 €, Juan 3 €; avanzar el reloj (inyectar `now`) 3 meses; Andrea debe 6 €; paga; queda 0. Test de ese flujo en `node --test`.
 
 **F4. Despliegue** ✅ Cloudflare Workers + D1 (ver docs/cloudflare.md).
 
@@ -265,12 +282,12 @@ Cada fase termina con `npm run check` (type-check + tests) en verde y un PR pequ
 - Comentarios solo donde la intención no sea obvia. Sin documentación extra salvo este plan, el README y `docs/`.
 - Commits pequeños, Conventional Commits.
 
-32. **Quedadas** (migración 0011, `/quedadas`, abre el primero; tarjetas para cambiar, con la próxima quedada y los miembros, y + para crear): calendarios compartidos entre usuarios existentes, que entran por invitación (regla 35). Quien crea uno es admin; los admins (≥ 1 siempre, 409 `last_admin`) invitan/quitan personas, nombran admins, renombran, borran el calendario y cualquier propuesta. Cada miembro marca sus días como libre u ocupado (sin fila = indiferente), solo desde hoy y hasta 2 años. Vista por defecto: días que nadie marcó ocupado (más fuerte si todos libre); filtro por personas: los de una persona, o los libres para todas las elegidas. Cualquier miembro propone una quedada en un día (vota Sí automáticamente) y los demás votan Sí/No; la borra quien la propuso o un admin. Solo se avisa (push + historial) al invitar y al proponer (`meetup_proposed`). Quitar a alguien borra sus marcas y votos; si sale el último, se borra el calendario. Semana de luns a domingo, grilla propia sin librerías. Navegación Subscricións/Quedadas en la barra superior (≥ 720 px) o en un cajón lateral. El admin de la app abre cualquiera (regla 19), aunque en su lista solo ve los suyos.
+32. **Quedadas** (migración 0011, `/quedadas`, abre el primero; tarjetas para cambiar, con la próxima quedada y los miembros, y + para crear): calendarios compartidos entre usuarios existentes, que entran por invitación (regla 35). Quien crea uno es admin; los admins (≥ 1 siempre, 409 `last_admin`) invitan/quitan personas, nombran admins, renombran, borran el calendario y cualquier propuesta. Cada miembro marca sus días como libre u ocupado (sin fila = indiferente), solo desde hoy y hasta 2 años. Vista por defecto: días que nadie marcó ocupado (más fuerte si todos libre); filtro por personas: los de una persona, o los libres para todas las elegidas. Cualquier miembro propone una quedada en un día (vota Sí automáticamente) y los demás votan Sí/No; la borra quien la propuso o un admin. Proponer avisa al momento (`meetup_proposed`); el resto, regla 42. Quitar a alguien borra sus marcas y votos; si sale el último, se borra el calendario. Semana de luns a domingo, grilla propia sin librerías. Navegación Subscricións/Quedadas en la barra superior (≥ 720 px) o en un cajón lateral. El admin de la app abre cualquiera (regla 19), aunque en su lista solo ve los suyos.
 
 33. **Botes** (migración 0012, `/botes`, misma navegación que Quedadas, con tu saldo en cada tarjeta): gastos compartidos entre usuarios existentes, que entran por invitación (regla 35). Quien crea uno es admin (≥ 1 siempre); los admins gestionan personas, nombre, visibilidad y borrado. Al crear se elige **privado** (cada uno solo ve los gastos en los que paga, participa o que creó, su saldo y sus transferencias; quien solo participa ve su parte) o **público** (todo); cambiarla avisa a todos (`pot_visibility`). El **admin de la app** es admin de todos los botes y lo ve todo.
-    - **Gasto**: concepto, importe total, fecha, quién pagó y reparto **a partes iguales** (todos o los elegidos; los céntimos sobrantes, de uno en uno por id) o **cada uno lo suyo** (importes que suman el total). 1:1 = un único beneficiario. Lo editan o borran quien lo creó, quien pagó o un admin. Avisa (`pot_expense`) al que pagó y a los participantes.
+    - **Gasto**: concepto, importe total, fecha, quién pagó y reparto **a partes iguales** (todos o los elegidos; los céntimos sobrantes, de uno en uno por id) o **cada uno lo suyo** (importes que suman el total). 1:1 = un único beneficiario. Lo editan o borran quien lo creó, quien pagó o un admin. Avisos: regla 42.
     - **Ticket** (opcional, en el propio gasto): PDF, JPEG o PNG (por los bytes de cabecera, ≤ 10 MB; las imágenes grandes se reducen a JPEG en el navegador) en R2 (`tickets/<id>`). Lo ve quien ve el gasto; los PDF se descargan.
-    - **Saldos y liquidación**: neto = pagado − consumido. Transferencias mínimas: exacto (máximo nº de subgrupos que suman 0, DP sobre subconjuntos) hasta 14 saldos no nulos; por encima, voraz. **Marcar pagado** lo hace el que paga, el que cobra o un admin: crea un movimiento `transfer` y avisa a la otra parte (`pot_settled`); borrarlo avisa igual (`pot_unsettled`).
+    - **Saldos y liquidación**: neto = pagado − consumido. Transferencias mínimas: exacto (máximo nº de subgrupos que suman 0, DP sobre subconjuntos) hasta 14 saldos no nulos; por encima, voraz. **Marcar pagado** lo hace el que paga, el que cobra o un admin: crea un movimiento `transfer`, que se puede borrar.
     - **Deudas de subscripción**: el propietario trae al bote cargos vencidos sin pagar de sus productos cuyo deudor es miembro. Cada uno es un gasto 1:1 ligado al cargo (`charge_id`), que queda pagado en Subscricións y no se puede desmarcar allí (409 `held`); borrar el gasto o el bote lo devuelve a pendiente.
     - Nadie sale (ni es quitado) con saldo ≠ 0 (409 `has_balance`). Si sale el último, se borra el bote.
 

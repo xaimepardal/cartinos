@@ -2,7 +2,7 @@
 
 [English](README.md) · **Español** · [Galego](README.gl.md)
 
-Gastos recurrentes compartidos (Spotify, Netflix, la luz…): quién paga, cuánto le debe cada uno y qué meses faltan. Y **quedadas**: calendarios compartidos para encontrar un día libre para todos. Y **botes**: gastos de un grupo (viajes, cenas) y quién le debe a quién con el mínimo de pagos. PWA en gallego, español e inglés, sin contraseñas: se entra con el email o con una passkey.
+Gastos recurrentes compartidos (Disney+, Netflix, Prime Video…): quién paga, cuánto le debe cada uno y qué meses faltan. Y **quedadas**: calendarios compartidos para encontrar un día libre para todos. Y **botes**: gastos de un grupo (viajes, cenas) y quién le debe a quién con el mínimo de pagos. PWA en gallego, español e inglés, sin contraseñas: se entra con el email o con una passkey.
 
 [![Invítame a un café en Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/xaimepardal)
 
@@ -20,7 +20,7 @@ La app tiene tres secciones en el menú ☰ (arriba, en pantallas anchas): **Sus
 - **Cuenta**: [entrar](#entrar-y-crear-la-cuenta) · [instalar en el móvil](#instalar-en-el-móvil) · [invitaciones](#invitaciones-y-privacidad) · [avisos y perfil](#avisos-y-perfil) · [almacenamiento](#almacenamiento) · [idiomas](#idiomas) · [sin conexión](#sin-conexión) · [denunciar y bloquear](#denunciar-y-bloquear)
 - **Suscripciones**: [crear](#crear-un-producto-y-repartirlo) · [editar, precio y archivar](#editar-cambiar-el-precio-y-archivar) · [pagos](#pagos-propietario) · [participante](#participante-deuda-y-pagos-por-adelantado) · [meses anteriores](#meses-anteriores-y-correcciones) · [administradores](#administradores-de-la-suscripción) · [VPN](#vpn-wireguard) · [resumen](#resumen-personal)
 - **Grupos**: [quedadas](#quedadas) · [botes](#botes)
-- **Administrador de la app**: [usuarios](#usuarios-admin) · [denuncias, copias y ajustes](#administración-denuncias-copias-y-ajustes) · [límites](#límites)
+- **Administrador de la app**: [usuarios](#usuarios-admin) · [uso](#uso-de-la-app) · [denuncias, copias y ajustes](#administración-denuncias-copias-y-ajustes) · [límites](#límites)
 
 ### Entrar y crear la cuenta
 
@@ -41,15 +41,19 @@ Para añadir a alguien a un producto, calendario o bote hay que escribir su **no
 
 Perfil → Privacidad → **No recibir invitaciones**: no apareces en las búsquedas y nadie puede invitarte. Sigues en lo que ya participas.
 
+Ahí mismo, **Registrar mi uso** permite apagar el [registro de uso](#uso-de-la-app) y borrar lo guardado.
+
 <img src="docs/gifs/invitaciones.gif" width="300" alt="bruno acepta la invitación a Netflix y desactiva las invitaciones en el perfil">
 
 ### Avisos y perfil
 
-La campana muestra las invitaciones pendientes y el historial: invitaciones, cambios de precio, pagos marcados (agrupados), meses añadidos… Con push activado (Perfil → *Avisos en este dispositivo*) llegan también al móvil, incluido el aviso del **día de pago**. En iPhone hay que [instalarla](#instalar-en-el-móvil) antes.
+La campana muestra las invitaciones pendientes y el historial: días de pago, invitaciones y todo lo que hacen los demás en tus suscripciones, quedadas y botes (pagos, gastos, votos, días marcados, cambios…). Varias acciones seguidas de la misma persona se juntan en un solo aviso a los 10 minutos, y en un bote privado solo te llega lo que te toca. Con push activado (Perfil → *Avisos en este dispositivo*) llegan también al móvil, incluido el aviso del **día de pago**. En iPhone hay que [instalarla](#instalar-en-el-móvil) antes.
+
+En Perfil → *Configurar notificaciones* eliges, tipo a tipo, cuáles te llegan; los que desactives quedan en el historial, sin avisarte.
 
 En el perfil: foto, nombre de usuario, [almacenamiento usado](#almacenamiento), email, [idioma](#idiomas), passkeys, ayuda y soporte (el email al que escribir), cerrar la sesión (aquí o en los demás dispositivos) y **eliminar la cuenta**: se borran tus datos, se archivan tus suscripciones y los pagos compartidos quedan para los demás como «Usuario eliminado». Abajo del todo, el logo de GitHub abre este repositorio y la taza lleva a [Ko-fi](https://ko-fi.com/xaimepardal), por si quieres invitar a un café.
 
-<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Historial de avisos, perfil y tema oscuro">
+<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Historial de avisos, perfil, configurar notificaciones y tema oscuro">
 
 ### Almacenamiento
 
@@ -142,6 +146,7 @@ Perfil → **Tu resumen**: por servicio, cuánto has pagado, cuánto debes, cuá
 
 Cada calendario es una **tarjeta** con su próxima quedada y quién está: tócala para cambiar, desliza para ver más, y la última crea uno nuevo. El lápiz de la elegida la renombra. Quien lo crea es admin: invita o quita personas, nombra otros admins, renombra y borra. Cualquiera puede salir. Quién forma parte se ve en **Miembros** (plegado; tócalo para abrirlo); el icono de persona con un más abre el buscador para invitar a alguien.
 
+- **Cambiar de mes**: con las flechas, o toca el nombre del mes para saltar a cualquier mes y año.
 - **Marcar tus días**: *Marcar los míos* para varios seguidos, o toca un día. Libre, ocupado o sin marcar (indiferente).
 - **Todos**: verde si nadie está ocupado (más fuerte si todos están libres), naranja si alguien lo está.
 - **Filtrar**: los días de una persona, o los libres para todas las que elijas.
@@ -180,6 +185,18 @@ Al tocar un usuario se abre su ficha, con todo lo suyo para verlo y corregirlo:
 Lo único que no ve es el archivo de la VPN.
 
 <img src="docs/gifs/ficha-usuario.gif" width="300" alt="El admin corrige un cargo de carla y abre sus quedadas">
+
+### Uso de la app
+
+`/admin` → **Uso** enseña qué hace la gente en los últimos 7, 30 o 90 días:
+
+- Personas activas, hasta dónde llegan al entrar y al empezar, y cuántas vuelven cada semana.
+- De cada acción, cuántas veces se empieza, se acaba, se deshace o falla y con qué error; en rojo, donde se atascan. También lo que nadie usa.
+- Al tocar una persona, todo lo que hizo, en orden y con la hora.
+
+Se guardan la acción y el momento, nunca textos, importes ni a quién se busca, y todo queda en tu base de datos. El detalle dura un año; los totales sin nombres, siempre.
+
+<img src="docs/gifs/uso.gif" width="300" alt="El admin mira el uso de la app y lo que hizo ana">
 
 ### Administración: denuncias, copias y ajustes
 

@@ -1,6 +1,6 @@
 // Contrato de un módulo con el núcleo. Un módulo solo importa de core/ y contracts/, y su SQL solo nombra sus tablas y las del núcleo
 // (boundaries.test.ts).
-import type { Text } from '@colegas/shared';
+import { CORE_TOPICS, type Text, type Topics } from '@colegas/shared';
 import type { Ports } from '../contracts/index.ts';
 import type { Ctx } from './context.ts';
 import type { Db, Stmt } from './d1.ts';
@@ -43,6 +43,10 @@ export type InvitationTarget<I extends { name: string } = any, D = any> = {
   manages: (env: ModuleEnv, inv: InvitationRow<D>, info: I, userId: number) => boolean | Promise<boolean>;
   /** Cuerpo del aviso a quien invitó; sin él no se le avisa. */
   answer?: (accepted: boolean) => Text;
+  /** A quién más se avisa de que alguien aceptó. */
+  watchers?: (info: I) => number[];
+  /** Escritura adicional al aceptar, antes de borrar la invitación. */
+  joined?: (env: ModuleEnv, inv: InvitationRow<D>, username: string) => Stmt;
 };
 
 export type ReportTarget = {
@@ -55,6 +59,16 @@ export type ReportTarget = {
   url: (id: number) => string;
   /** SQL del id que recibe `url`, por `r.target_id`, si no es el propio contenido. */
   urlId?: string;
+};
+
+export type ActivityEvent = { id: number; verb: string; ref: number | null; data: any };
+export type ActivityInfo = { name: string; members: number[] };
+/** Actividad de un tipo de grupo (regla 42). */
+export type ActivitySource<I extends ActivityInfo = any> = {
+  /** SELECT de un json_object con `name` y `members`, por `a.target_id` y `a.actor_id`. Sin fila no se avisa. */
+  info: string;
+  /** Los cambios seguidos de `actor` → avisos. `info.members` no lo incluye. */
+  digest: (group: { targetId: number; actor: { id: number; username: string }; info: I; events: ActivityEvent[] }) => NotificationItem[];
 };
 
 export type AccountHooks = {
@@ -93,6 +107,10 @@ export interface AppModule {
   provides?: Partial<Ports>;
   /** Por `invitations.kind`. */
   invitations?: Record<string, InvitationTarget>;
+  /** Tipos de aviso que se pueden desactivar, con los `kind` de cada uno (regla 42). */
+  topics?: Topics;
+  /** Por `activity_events.scope`. */
+  activity?: Record<string, ActivitySource>;
   /** Por `reports.type`. */
   reports?: Record<string, ReportTarget>;
   /** Condición SQL: los usuarios `a` y `b` se ven en este módulo (regla 37). */
@@ -101,11 +119,28 @@ export interface AppModule {
   /** Expresión SQL con los bytes de ficheros que tiene aquí el usuario `user` (regla 39). */
   storage?: (user: string) => string;
   userStats?: UserStats;
+  usage?: UsageSpec;
   /** Lo que añade a la ficha del admin (GET /admin/users/:id). */
   adminUser?: (ctx: Ctx, userId: number) => Promise<object>;
   /** Cada 5 min, aislado de los demás. Devuelve contadores para el log. */
   cron?: (env: ModuleEnv) => Promise<Record<string, number>>;
 }
+
+/** Lo que se mide de una acción (regla 41). Rutas como 'POST /api/pots'. */
+export type UsageActionSpec = {
+  label: Text;
+  /** Dónde empieza: ruta de la API, pantalla ('/product/new') o diálogo ('/botes#create-dialog'). */
+  open?: string;
+  done: readonly string[];
+  undo?: readonly string[];
+};
+export type UsageSpec = {
+  /** Por ruta de la web. */
+  screens: Record<string, Text>;
+  actions: Record<string, UsageActionSpec>;
+  /** SELECT de `total` y `n` (los que nadie usa). ?1: hace 30 días; ?2: hace 7. */
+  idle?: { label: Text; sql: string }[];
+};
 
 /** Historia del esquema (schema.ts), para restaurar copias antiguas. */
 export type Schema = {
@@ -133,6 +168,10 @@ export class Registry {
   readonly tables: readonly TableSpec[];
   readonly invitations: Record<string, InvitationTarget>;
   readonly reports: Record<string, ReportTarget>;
+  readonly activity: Record<string, ActivitySource>;
+  /** Tipos de aviso que se pueden desactivar. */
+  readonly topics: readonly string[];
+  readonly #topicOf: Record<string, string>;
   readonly #names: Record<string, Text>;
 
   constructor(list: readonly AppModule[], schema: Schema) {
@@ -142,7 +181,16 @@ export class Registry {
     this.ports = merge<unknown>('puerto', list.map((m) => m.provides ?? {})) as Partial<Ports>;
     this.tables = Object.values(merge('tabla', list.flatMap((m) => m.tables).map((t) => ({ [t.name]: t }))));
     this.invitations = merge('invitación', list.map((m) => m.invitations ?? {}));
+    this.activity = merge('actividad', list.map((m) => m.activity ?? {}));
+    const topics = merge<readonly string[]>('tipo de aviso', [CORE_TOPICS, ...list.map((m) => m.topics ?? {})]);
+    this.topics = Object.keys(topics);
+    this.#topicOf = merge('aviso', Object.entries(topics).map(([topic, kinds]) => Object.fromEntries(kinds.map((k) => [k, topic]))));
     this.reports = merge('denuncia', list.map((m) => m.reports ?? {}));
+  }
+
+  /** null: ese aviso no se puede desactivar. */
+  topicOf(kind: string): string | null {
+    return this.#topicOf[kind] ?? null;
   }
 
   nameOf(id: string): Text {

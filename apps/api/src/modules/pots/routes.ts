@@ -1,6 +1,6 @@
 // Regla 33: botes. Só os membros (e o admin da app, que pode todo) ven un bote; 404 para o resto. Nun bote privado cada
 // un só ve os gastos nos que paga ou participa, o seu saldo e as súas transferencias. Os saldos calcúlanse ao ler.
-import { type Text, sentences, moneyText, addDays, isDay, monthLabel, todayOf } from '@colegas/shared';
+import { type Text, moneyText, addDays, isDay, monthLabel, todayOf } from '@colegas/shared';
 import {
   MAX_EXPENSE_CENTS,
   MAX_EXPENSE_TITLE,
@@ -21,12 +21,14 @@ import {
 import { requireUser, type Ctx } from '../../core/context.ts';
 import { all, first, run, stmt, type Stmt } from '../../core/d1.ts';
 import { readFile, removeFiles, requireFiles, versionedReply } from '../../core/files.ts';
-import { deleteGroup, inviteToGroup, parseName, pendingStatement, peopleSql, toPending, toPeople } from '../../core/groups.ts';
+import { activityInsert } from '../../core/activity.ts';
+import { deletedText, deleteGroup, goneNotice, groupMembers, inviteToGroup, parseName, peopleSql, pendingStatement, removedText, toPending, toPeople } from '../../core/groups.ts';
 import { forbidden, HttpError, isConstraintViolation, notFound, readJson, type Router } from '../../core/http.ts';
 import type { ModuleEnv } from '../../core/module.ts';
 import { toUserPublic, type UserRow } from '../../core/model.ts';
 import { storageFits, storageFull } from '../../core/storage.ts';
-import { compact, notificationsInsert, type NotificationItem } from '../../core/notify.ts';
+import { compact, notificationsInsert } from '../../core/notify.ts';
+import { expenseData, type ExpenseData, type PaymentData } from './activity.ts';
 import { NO_TICKET, readTicket, ticketKey } from './files.ts';
 import { POT, potUrl } from './group.ts';
 import { msg } from './i18n.ts';
@@ -64,6 +66,23 @@ type ExpenseRow = {
 const EXPENSE_SQL = `SELECT e.id, e.kind, e.title, e.day, e.amount_cents, e.paid_by, e.created_by, e.charge_id, e.ticket_type, e.ticket_bytes, e.ticket_by,
   (SELECT json_group_array(json_object('userId', user_id, 'amountCents', amount_cents)) FROM pot_splits s WHERE s.expense_id = e.id) AS splits
   FROM pot_expenses e`;
+
+const activity = (ctx: Ctx, targetId: number, verb: string, data: object, ref?: number | string) =>
+  activityInsert(ctx, ctx.user!.id, { scope: POT.kind, targetId, verb, data, ...(ref === undefined ? {} : { ref }) });
+/** O recén inserido no batch. */
+const LAST_EXPENSE = '(SELECT max(id) FROM pot_expenses)';
+const rowData = (a: Access, r: ExpenseRow, splits: Split[]): ExpenseData =>
+  expenseData(a.visibility === 'public', { title: r.title, amountCents: r.amount_cents, paidBy: r.paid_by, createdBy: r.created_by, splits });
+const namesOf = async (ctx: Ctx, ...ids: number[]): Promise<string[]> => {
+  const names = new Map((await all<{ id: number; username: string }>(ctx.db, 'SELECT id, username FROM users WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(ids)))
+    .map((u) => [u.id, u.username]));
+  return ids.map((id) => names.get(id) ?? '?');
+};
+
+const paymentData = async (ctx: Ctx, a: Access, from: number, to: number, cents: number): Promise<PaymentData> => {
+  const [fromName, toName] = await namesOf(ctx, from, to) as [string, string];
+  return { from, to, fromName, toName, cents, open: a.visibility === 'public' };
+};
 
 const parseSplits = (r: ExpenseRow): Split[] => JSON.parse(r.splits);
 const involves = (r: ExpenseRow, splits: Split[], userId: number) =>
@@ -121,9 +140,7 @@ async function loadExpense(ctx: Ctx, a: Access, expenseId: number, userId: numbe
   return { row, splits };
 }
 
-async function memberIds(ctx: Ctx, potId: number): Promise<Set<number>> {
-  return new Set((await all<{ user_id: number }>(ctx.db, 'SELECT user_id FROM pot_members WHERE pot_id = ?', potId)).map((r) => r.user_id));
-}
+const memberIds = async (ctx: Ctx, potId: number): Promise<Set<number>> => new Set(await groupMembers(ctx.db, POT, potId));
 
 const isId = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0;
 const isCents = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0 && (v as number) <= MAX_EXPENSE_CENTS;
@@ -233,6 +250,7 @@ export function potRoutes(router: Router<Ctx>): void {
     const members = changed ? [...await memberIds(ctx, id!)] : [];
     await db.batch(compact([
       stmt(db, 'UPDATE pots SET name = coalesce(?, name), visibility = coalesce(?, visibility) WHERE id = ?', name ?? null, visibility ?? null, id!),
+      name !== undefined && name !== a.name && activity(ctx, id!, 'renamed', { from: a.name }),
       changed && notificationsInsert(ctx, user.id, members.map((u) => ({
         userId: u, kind: 'pot_visibility', 
         title: visibility === 'public' ? msg('O bote «{name}» agora é público', { name: name ?? a.name }) : msg('O bote «{name}» agora é privado', { name: name ?? a.name }),
@@ -244,12 +262,14 @@ export function potRoutes(router: Router<Ctx>): void {
 
   router.add('DELETE', '/api/pots/:id', async (ctx, { id }) => {
     const user = requireUser(ctx);
-    await requirePotAdmin(ctx, id!, user.id);
+    const { name } = await requirePotAdmin(ctx, id!, user.id);
     const keys = await ticketKeys(ctx, 'pot_id = ?', id!);
-    await ctx.db.batch([
+    const members = await groupMembers(ctx.db, POT, id!);
+    await ctx.db.batch(compact([
       ...releaseCharges(ctx, 'pot_id = ?', id!),
       ...deleteGroup(ctx.db, POT, id!),
-    ]);
+      goneNotice(ctx, POT, members, name, deletedText(user.username)),
+    ]));
     await removeFiles(ctx, keys);
     return { status: 204 };
   });
@@ -269,30 +289,33 @@ export function potRoutes(router: Router<Ctx>): void {
     const body = await readJson(ctx.req);
     if (typeof body.isAdmin !== 'boolean') throw bad('invalid_admin', msg('isAdmin debe ser true ou false.'), 'isAdmin');
     await requirePotAdmin(ctx, id!, user.id);
+    const before = await first<{ is_admin: number; username: string }>(ctx.db,
+      'SELECT m.is_admin, u.username FROM pot_members m JOIN users u ON u.id = m.user_id WHERE m.pot_id = ? AND m.user_id = ?', id!, userId!);
     const r = await stmt(ctx.db,
       `UPDATE pot_members SET is_admin = ?3 WHERE pot_id = ?1 AND user_id = ?2
          AND (?3 = 1 OR EXISTS (SELECT 1 FROM pot_members o WHERE o.pot_id = ?1 AND o.user_id != ?2 AND o.is_admin = 1))`,
       id!, userId!, Number(body.isAdmin)).run();
     if (r.meta.changes === 0) {
-      if (!(await memberIds(ctx, id!)).has(userId!)) throw notFound(msg('Non é membro do bote.'));
+      if (!before) throw notFound(msg('Non é membro do bote.'));
       throw new HttpError(409, 'last_admin', msg('Ten que quedar polo menos un administrador.'));
     }
+    if (before && (before.is_admin === 1) !== body.isAdmin) await activity(ctx, id!, 'admin', { who: before.username, on: body.isAdmin }, userId!).run();
     return { json: await detail(ctx, id!, user.id) };
   });
 
   router.add('DELETE', '/api/pots/:id/members/:userId', async (ctx, { id, userId }) => {
     const user = requireUser(ctx);
-    if (userId === user.id) await access(ctx, id!, user.id);
-    else await requirePotAdmin(ctx, id!, user.id);
+    const self = userId === user.id;
+    const { name } = self ? await access(ctx, id!, user.id) : await requirePotAdmin(ctx, id!, user.id);
     const { db } = ctx;
     const [target, counts, balance] = await db.batch([
-      stmt(db, 'SELECT is_admin FROM pot_members WHERE pot_id = ? AND user_id = ?', id!, userId!),
+      stmt(db, 'SELECT m.is_admin, u.username FROM pot_members m JOIN users u ON u.id = m.user_id WHERE m.pot_id = ? AND m.user_id = ?', id!, userId!),
       stmt(db, 'SELECT sum(is_admin) AS n, count(*) AS total FROM pot_members WHERE pot_id = ?', id!),
       stmt(db, `SELECT coalesce((SELECT sum(amount_cents) FROM pot_expenses WHERE pot_id = ?1 AND paid_by = ?2), 0)
         - coalesce((SELECT sum(s.amount_cents) FROM pot_splits s JOIN pot_expenses e ON e.id = s.expense_id WHERE e.pot_id = ?1 AND s.user_id = ?2), 0) AS net`,
         id!, userId!),
     ]);
-    const t = target!.results[0] as { is_admin: number } | undefined;
+    const t = target!.results[0] as { is_admin: number; username: string } | undefined;
     if (!t) throw notFound(msg('Non é membro do bote.'));
     const c = counts!.results[0] as { n: number; total: number };
     if ((balance!.results[0] as { net: number }).net !== 0) {
@@ -300,15 +323,20 @@ export function potRoutes(router: Router<Ctx>): void {
     }
     if (c.total === 1) {
       const keys = await ticketKeys(ctx, 'pot_id = ?', id!);
-      await db.batch([
+      await db.batch(compact([
         ...releaseCharges(ctx, 'pot_id = ?', id!),
         ...deleteGroup(db, POT, id!),
-      ]);
+        goneNotice(ctx, POT, [userId!], name, removedText(user.username)),
+      ]));
       await removeFiles(ctx, keys);
       return { status: 204 };
     }
     if (t.is_admin && c.n === 1) throw new HttpError(409, 'last_admin', msg('Ten que quedar polo menos un administrador: nomea outro antes.'));
-    await stmt(db, 'DELETE FROM pot_members WHERE pot_id = ? AND user_id = ?', id!, userId!).run();
+    await db.batch(compact([
+      stmt(db, 'DELETE FROM pot_members WHERE pot_id = ? AND user_id = ?', id!, userId!),
+      self ? activity(ctx, id!, 'left', {}) : activity(ctx, id!, 'removed', { who: t.username }),
+      goneNotice(ctx, POT, [userId!], name, removedText(user.username)),
+    ]));
     return { status: 204 };
   });
 
@@ -320,23 +348,12 @@ export function potRoutes(router: Router<Ctx>): void {
     const a = await access(ctx, id!, user.id);
     const e = parseExpense(ctx, body, await memberIds(ctx, id!));
     const { db } = ctx;
-    const notices: NotificationItem[] = [...new Set([e.paidBy, ...e.splits.map((s) => s.userId)])].map((u) => {
-      const mine = e.splits.find((s) => s.userId === u)?.amountCents ?? 0;
-      return {
-        userId: u, kind: 'pot_expense', title: msg('Novo gasto en «{name}»', { name: a.name }),
-        body: sentences(
-          msg('{user} apuntou «{title}» ({amount}).', { user: user.username, title: e.title, amount: moneyText(e.amountCents) }),
-          mine > 0 && msg('A túa parte: {amount}.', { amount: moneyText(mine) }),
-        ),
-        url: potUrl(id!),
-      };
-    });
-    const [ins] = await db.batch(compact([
+    const [ins] = await db.batch([
       stmt(db, `INSERT INTO pot_expenses (pot_id, kind, title, day, amount_cents, paid_by, created_by, created_at)
                 VALUES (?, 'expense', ?, ?, ?, ?, ?, ?) RETURNING id`, id!, e.title, e.day, e.amountCents, e.paidBy, user.id, ctx.now().toISOString()),
-      splitsInsert(ctx, '(SELECT max(id) FROM pot_expenses)', e.splits),
-      notificationsInsert(ctx, user.id, notices),
-    ]));
+      splitsInsert(ctx, LAST_EXPENSE, e.splits),
+      activity(ctx, id!, 'add', expenseData(a.visibility === 'public', { ...e, createdBy: user.id }), LAST_EXPENSE),
+    ]);
     const expenseId = (ins!.results[0] as { id: number }).id;
     return { status: 201, json: toExpense(a, (await loadExpense(ctx, a, expenseId, user.id)).row, user.id) };
   });
@@ -350,11 +367,17 @@ export function potRoutes(router: Router<Ctx>): void {
     if (row.kind !== 'expense' || row.charge_id !== null) throw new HttpError(409, 'not_editable', msg('Este movemento non se pode editar: bórrao.'));
     const e = parseExpense(ctx, body, await memberIds(ctx, id!));
     const { db } = ctx;
-    await db.batch([
+    const after = expenseData(a.visibility === 'public', { ...e, createdBy: row.created_by });
+    const ids = (splits: Split[]) => splits.map((s) => s.userId);
+    const same = (x: Split[], y: Split[]) => x.length === y.length && x.every((s) => y.some((o) => o.userId === s.userId && o.amountCents === s.amountCents));
+    const edited = e.title !== row.title || e.day !== row.day || e.amountCents !== row.amount_cents || e.paidBy !== row.paid_by || !same(e.splits, splits);
+    const out = [row.paid_by, ...ids(splits)].filter((u) => !after.by.includes(u) && !ids(e.splits).includes(u));
+    await db.batch(compact([
       stmt(db, 'UPDATE pot_expenses SET title = ?, day = ?, amount_cents = ?, paid_by = ? WHERE id = ?', e.title, e.day, e.amountCents, e.paidBy, expenseId!),
       stmt(db, 'DELETE FROM pot_splits WHERE expense_id = ?', expenseId!),
       splitsInsert(ctx, String(expenseId!), e.splits),
-    ]);
+      edited && activity(ctx, id!, 'edit', { ...after, was: row.title, out }, expenseId!),
+    ]));
     return { json: toExpense(a, (await loadExpense(ctx, a, expenseId!, user.id)).row, user.id) };
   });
 
@@ -367,10 +390,8 @@ export function potRoutes(router: Router<Ctx>): void {
     const to = splits[0]?.userId;
     await db.batch(compact([
       ...releaseCharges(ctx, 'id = ?', expenseId!),
-      row.kind === 'transfer' && to !== undefined && notificationsInsert(ctx, user.id, [row.paid_by, to].map((u) => ({
-        userId: u, kind: 'pot_unsettled', title: msg('Pagamento desmarcado en «{name}»', { name: a.name }),
-        body: msg('{user} desmarcou o pagamento de {amount}.', { user: user.username, amount: moneyText(row.amount_cents) }), url: potUrl(id!),
-      }))),
+      row.kind === 'expense' ? activity(ctx, id!, 'delete', rowData(a, row, splits), expenseId!)
+        : to !== undefined && activity(ctx, id!, 'unsettle', await paymentData(ctx, a, row.paid_by, to, row.amount_cents), expenseId!),
       stmt(db, 'DELETE FROM pot_expenses WHERE id = ?', expenseId!),
     ]));
     if (row.ticket_type) await removeFiles(ctx, [ticketKey(expenseId!)]);
@@ -398,6 +419,7 @@ export function potRoutes(router: Router<Ctx>): void {
         row.ticket_type, row.ticket_bytes, row.ticket_by, expenseId!);
       throw err;
     }
+    await activity(ctx, id!, 'ticket', rowData(a, row, splits), expenseId!).run();
     return { json: toExpense(a, { ...row, ticket_type: type }, user.id) };
   }, { accept: TICKET_TYPES });
 
@@ -419,7 +441,10 @@ export function potRoutes(router: Router<Ctx>): void {
     const a = await access(ctx, id!, user.id);
     const { row, splits } = await loadExpense(ctx, a, expenseId!, user.id);
     if (!canEdit(a, row, splits, user.id)) throw forbidden(msg('Non podes cambiar o ticket deste gasto.'));
-    await stmt(ctx.db, `UPDATE pot_expenses SET ${NO_TICKET} WHERE id = ?`, expenseId!).run();
+    await ctx.db.batch(compact([
+      stmt(ctx.db, `UPDATE pot_expenses SET ${NO_TICKET} WHERE id = ?`, expenseId!),
+      row.ticket_type !== null && activity(ctx, id!, 'unticket', rowData(a, row, splits), expenseId!),
+    ]));
     await removeFiles(ctx, [ticketKey(expenseId!)]);
     return { status: 204 };
   });
@@ -437,17 +462,13 @@ export function potRoutes(router: Router<Ctx>): void {
     // Márcao quen paga ou quen cobra (ou un admin); avísase sempre ao outro.
     if (user.id !== from && user.id !== to && !a.isAdmin) throw forbidden(msg('Só quen paga ou quen cobra pode marcalo.'));
     const { db } = ctx;
-    const names = await all<{ id: number; username: string }>(db, 'SELECT id, username FROM users WHERE id IN (?, ?)', from, to);
-    const nameOf = (u: number) => names.find((n) => n.id === u)?.username ?? '?';
-    const [ins] = await db.batch(compact([
+    const payment = await paymentData(ctx, a, from, to, amountCents);
+    const [ins] = await db.batch([
       stmt(db, `INSERT INTO pot_expenses (pot_id, kind, title, day, amount_cents, paid_by, created_by, created_at)
                 VALUES (?, 'transfer', ?, ?, ?, ?, ?, ?) RETURNING id`, id!, msg('Pagamento')(ctx.lang), todayOf(ctx.now()), amountCents, from, user.id, ctx.now().toISOString()),
-      splitsInsert(ctx, '(SELECT max(id) FROM pot_expenses)', [{ userId: to, amountCents }]),
-      notificationsInsert(ctx, user.id, [from, to].map((u) => ({
-        userId: u, kind: 'pot_settled', title: msg('Pagamento en «{name}»', { name: a.name }),
-        body: msg('{user} marcou que {from} lle pagou {amount} a {to}.', { user: user.username, from: nameOf(from), amount: moneyText(amountCents), to: nameOf(to) }), url: potUrl(id!),
-      }))),
-    ]));
+      splitsInsert(ctx, LAST_EXPENSE, [{ userId: to, amountCents }]),
+      activity(ctx, id!, 'settle', payment, LAST_EXPENSE),
+    ]);
     const expenseId = (ins!.results[0] as { id: number }).id;
     return { status: 201, json: toExpense(a, (await loadExpense(ctx, a, expenseId, user.id)).row, user.id) };
   });
@@ -488,25 +509,16 @@ export function potRoutes(router: Router<Ctx>): void {
     const today = todayOf(now);
     const writes: Stmt[] = [];
     for (const c of picked) {
+      const title = `${c.product} · ${monthLabel(c.period, ctx.lang)}`;
       writes.push(
         stmt(db, `INSERT INTO pot_expenses (pot_id, kind, title, day, amount_cents, paid_by, created_by, created_at, charge_id)
-                  VALUES (?, 'expense', ?, ?, ?, ?, ?, ?, ?)`, id!, `${c.product} · ${monthLabel(c.period, ctx.lang)}`, today, c.amountCents, user.id, user.id, now.toISOString(), c.chargeId),
-        splitsInsert(ctx, '(SELECT max(id) FROM pot_expenses)', [{ userId: c.debtor, amountCents: c.amountCents }]),
+                  VALUES (?, 'expense', ?, ?, ?, ?, ?, ?, ?)`, id!, title, today, c.amountCents, user.id, user.id, now.toISOString(), c.chargeId),
+        splitsInsert(ctx, LAST_EXPENSE, [{ userId: c.debtor, amountCents: c.amountCents }]),
+        activity(ctx, id!, 'add', { ...expenseData(a.visibility === 'public', { title, amountCents: c.amountCents, paidBy: user.id, createdBy: user.id,
+          splits: [{ userId: c.debtor, amountCents: c.amountCents }] }), charge: true } satisfies ExpenseData, LAST_EXPENSE),
       );
     }
     writes.push(...ctx.modules.ports.charges!.settle(ctx, HOLDER, user.id, picked.map((c) => ({ id: c.chargeId, amountCents: c.amountCents }))));
-    const byDebtor = new Map<number, { n: number; total: number }>();
-    for (const c of picked) {
-      const d = byDebtor.get(c.debtor) ?? { n: 0, total: 0 };
-      byDebtor.set(c.debtor, { n: d.n + 1, total: d.total + c.amountCents });
-    }
-    const notices = notificationsInsert(ctx, user.id, [...byDebtor].map(([u, d]) => ({
-      userId: u, kind: 'pot_expense', title: msg('Débedas de subscrición en «{name}»', { name: a.name }),
-      
-      body: d.n === 1 ? msg('{user} pasou 1 cargo ({amount}) ao bote. En Subscricións queda pagado.', { user: user.username, amount: moneyText(d.total) })
-        : msg('{user} pasou {n} cargos ({amount}) ao bote. En Subscricións quedan pagados.', { user: user.username, n: d.n, amount: moneyText(d.total) }), url: potUrl(id!),
-    })));
-    if (notices) writes.push(notices);
     try {
       await db.batch(writes);
     } catch (err) {

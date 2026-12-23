@@ -1,0 +1,20 @@
+---
+import App from '../../layouts/App.astro';
+import NotificationTopics from '../../core/components/NotificationTopics.astro';
+import { MODULES } from '../../modules.ts';
+---
+
+<App title="Configurar notificacións" back="/perfil">
+  <h2 class="headline">Configurar notificacións</h2>
+  <p class="body-medium">Escolle que avisos che chegan. Os que desactives quedan igualmente no historial, sen avisarte.</p>
+  <NotificationTopics modules={MODULES} />
+  <p class="body-medium">Se alguén fai varias cousas seguidas, xúntanse nun só aviso aos 10 minutos.</p>
+</App>
+
+<script>
+  import { bindTopics } from '../../core/lib/notification-topics.ts';
+  import { api, handleError, loadMe } from '../../core/lib/ui.ts';
+
+  loadMe().catch(handleError);
+  void bindTopics((method, body) => api(method, '/me/notification-settings', body))();
+</script>

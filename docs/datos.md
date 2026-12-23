@@ -12,6 +12,8 @@ erDiagram
   users ||--o{ notifications : "recibe"
   users ||--o{ push_subscriptions : "dispositivos"
   users ||--o{ payment_events : "recibe / provoca"
+  users ||--o{ activity_events : "provoca"
+  users ||--o{ notification_mutes : "desactiva"
   users |o--o{ charges : "marca pagado"
   products ||--o{ payment_events : ""
   products ||--o{ shares : "se reparte en"
@@ -107,12 +109,27 @@ erDiagram
     int id PK
     int recipient_id FK
     int actor_id FK
+    int debtor_id FK "nullable"
     int product_id FK
     int charge_id "sin FK"
     text action "pay | unpay | advance | unadvance | credit"
     int amount_cents
     text period
     text created_at
+  }
+  activity_events {
+    int id PK
+    int actor_id FK
+    text scope "pot | calendar"
+    int target_id "sin FK"
+    text verb
+    int ref "quedada o gasto (nullable)"
+    text data "JSON"
+    text created_at
+  }
+  notification_mutes {
+    int user_id PK, FK
+    text topic PK
   }
   product_admins {
     int product_id PK, FK
@@ -146,7 +163,7 @@ Regla 31 (migración 0010): `charges.paid_cents` es lo pagado y `amount_cents` l
 
 `product_vpns` (regla 29, migración 0015) guarda por persona y suscripción el `.conf` de WireGuard y las notas y enlaces de sus administradores, todo cifrado con la subclave HKDF `colegas/vpn/enc` (formato `iv | tag | ct`). Las cuatro columnas del `.conf` son todas nulas o ninguna, y la fila existe solo si hay `.conf` o extras (CHECK). Va en las copias (cifrada). `product_admins` (regla 36) no incluye al propietario, que es administrador siempre. `reports.target_id` apunta a la tabla que diga `type`, sin FK, y `label` guarda el texto denunciado: la denuncia sobrevive a su borrado. Los avisos del admin (regla 30) son filas de `notifications` con `kind = 'admin_message'`.
 
-`payment_events` es la cola de avisos de pagos agrupados (regla 16): cada marca/desmarca inserta una fila por cargo y destinatario en el mismo batch, y el cron las convierte en avisos y las borra. `charge_id` no tiene FK para que el aviso no se pierda si un cargo pendiente se borra al editar el producto; el evento ya guarda importe y mes. No va en las copias de seguridad (como `sessions`) y se vacía al restaurar.
+`payment_events` es la cola de avisos de pagos agrupados (regla 16): cada marca/desmarca inserta una fila por cargo y destinatario en el mismo batch, y el cron las convierte en avisos y las borra. `charge_id` no tiene FK para que el aviso no se pierda si un cargo pendiente se borra al editar el producto; el evento ya guarda importe y mes. No va en las copias de seguridad (como `sessions`) y se vacía al restaurar. `activity_events` hace lo mismo con la actividad de botes y calendarios (regla 42). `notification_mutes` (los tipos de aviso desactivados) sí va en las copias.
 
 Fuera de D1:
 
@@ -180,6 +197,8 @@ Fuera de D1:
 | `0017_modules.sql` | `charges.held_by` (módulo que asumió la deuda); `invitations` y `reports` admiten destinos de cualquier módulo |
 | `0018_locale.sql` | `users.locale` y `users.locale_seen` (regla 38) |
 | `0019_storage.sql` | `users.avatar_bytes`, `pot_expenses.ticket_bytes` y `ticket_by` (regla 39); los tickets anteriores cuentan 0 |
+| `0020_usage.sql` | `usage_events` (cada acción, por usuario), `usage_days` (sus totales diarios, para los informes), `usage_totals` (totales sin usuario) y `users.usage_off` (regla 41) |
+| `0021_activity.sql` | `activity_events`, `notification_mutes` y `payment_events.debtor_id` (regla 42) |
 
 Las copias de 0003–0005 se restauran sin pérdida: a cada producto se le crea su tramo inicial, como hace la migración. Las de 0003–0014 se restauran sin administradores nombrados ni VPN (la VPN por usuario se descarta). Las de 0003–0015, sin bloqueos ni denuncias, y hay que volver a aceptar las condiciones. En las de 0003–0008 se ignoran las tablas `groups` y `group_members`, la columna `products.group_id` y los avisos de grupo (lo mismo que borra 0009). En las de 0003–0009 los cargos pagados quedan con `paid_cents = amount_cents` y el saldo a 0 (como 0010). En las de 0003–0012 se ignoran las claves de acceso y se conservan el email y las passkeys actuales.
 

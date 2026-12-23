@@ -17,7 +17,7 @@ import {
   type ShareKind,
 } from '@colegas/shared/subs';
 import { requireUser, type Ctx } from '../../core/context.ts';
-import { first, stmt, type Stmt } from '../../core/d1.ts';
+import { all, first, stmt, type Stmt } from '../../core/d1.ts';
 import { badRequest, forbidden, HttpError, notFound, readJson, type Reply, type Router } from '../../core/http.ts';
 import { imageReply, readWebp, WEBP, type ImageRow } from '../../core/images.ts';
 import { requireStorage } from '../../core/storage.ts';
@@ -267,6 +267,16 @@ async function updateStatements(ctx: Ctx, owner: UserRow, p: ProductRow & { pric
       ),
     });
   }
+  // Lo que ven todos los participantes; el precio y las partes, arriba, solo a quien le afectan (regla 9).
+  const visibleChanges = [
+    input.name !== p.name && msg('Antes chamábase «{name}».', { name: p.name }),
+    input.billingDay !== p.billing_day && msg('Agora págase o día {day} (antes o {before}).', { day: input.billingDay, before: p.billing_day }),
+  ].filter((t) => t !== false);
+  if (visibleChanges.length > 0) {
+    notices.push(...input.shares.filter((s) => existing.get(s.userId)?.end_period === null).map((s) => ({
+      userId: s.userId, kind: 'product_changed', url, title: msg('{user} modificou {name}', { user: owner.username, name: input.name }), body: sentences(...visibleChanges),
+    })));
+  }
   if (owner.id !== p.owner_id) {
     notices.push({
       userId: p.owner_id, kind: 'share_changed', url,
@@ -427,13 +437,19 @@ export function productRoutes(router: Router<Ctx>): void {
     // Regla 31: tampoco si queda saldo a favor por devolver a algún participante.
     const refund = `EXISTS (SELECT 1 FROM shares s WHERE s.product_id = ?1 AND ${creditSql('s')} > 0)`;
     const { db } = ctx;
+    const people = await all<{ user_id: number }>(db, 'SELECT user_id FROM shares WHERE product_id = ?1 AND end_period IS NULL UNION SELECT owner_id FROM products WHERE id = ?1', p.id);
+    const gone = 'NOT EXISTS (SELECT 1 FROM products WHERE id = ?3)';
     // Todo depende del DELETE del producto (misma condición dentro de la transacción). Shares, cargos, tramos de precio,
     // pausas y eventos de pagos se borran en cascada (FK ON DELETE CASCADE); los avisos que apuntan al producto, aquí.
-    const [deleted] = await db.batch([
+    const [deleted] = await db.batch(compact([
       stmt(db, `DELETE FROM products WHERE id = ?1 AND archived_at IS NOT NULL AND NOT ${debt} AND NOT ${refund}`, p.id),
       invitationsDelete(db, 'product', '(SELECT ?1 WHERE NOT EXISTS (SELECT 1 FROM products WHERE id = ?1))', p.id),
       stmt(db, 'DELETE FROM notifications WHERE url = ?2 AND NOT EXISTS (SELECT 1 FROM products WHERE id = ?1)', p.id, productUrl(p.id)),
-    ]);
+      notificationsInsert(ctx, user.id, people.map((r) => ({
+        userId: r.user_id, kind: 'product_deleted', url: '/', title: msg('{user} eliminou {name}', { user: user.username, name: p.name }),
+        body: msg('Bórrase tamén o seu historial.'),
+      })), { where: gone, params: [p.id] }),
+    ]));
     if (deleted!.meta.changes === 0) {
       const still = await first<{ archived: number; debt: number; refund: number }>(
         db, `SELECT archived_at IS NOT NULL AS archived, ${debt} AS debt, ${refund} AS refund FROM products WHERE id = ?1`, p.id);
@@ -460,7 +476,14 @@ export function productRoutes(router: Router<Ctx>): void {
                   SELECT product_id, user_id, ?3 FROM shares WHERE product_id = ?1 AND user_id = ?2 AND end_period IS NULL`,
         p.id, userId!, ctx.now().toISOString())
       : stmt(db, 'DELETE FROM product_admins WHERE product_id = ? AND user_id = ?', p.id, userId!);
-    return detailReply(await detailView(db, user.id, p.id, ctx.now(), [write], ctx.isAdmin));
+    // Va antes del cambio: solo avisa si de verdad cambia.
+    const notice = notificationsInsert(ctx, user.id, [{
+      userId: userId!, kind: 'product_admin', url: productUrl(p.id),
+      title: isAdmin ? msg('{user} nomeoute administrador de {name}', { user: user.username, name: p.name })
+        : msg('{user} quitouche a administración de {name}', { user: user.username, name: p.name }),
+      body: isAdmin ? msg('Podes editala e ver o que debe cada un.') : msg('Segues participando como antes.'),
+    }], { where: `${isAdmin ? 'NOT ' : ''}EXISTS (SELECT 1 FROM product_admins WHERE product_id = ?3 AND user_id = ?4)`, params: [p.id, userId!] });
+    return detailReply(await detailView(db, user.id, p.id, ctx.now(), compact([notice, write]), ctx.isAdmin));
   });
 
   router.add('GET', '/api/products/:id/image', async (ctx, { id }) => {

@@ -1,10 +1,12 @@
 // Regla 32: un calendario de quedadas. Vistas: todos (ninguén ocupado), filtro por persoas (todas libres) e as miñas marcas.
-import { addMonths, todayOf, type Day, type Period, type UserPublic } from '@colegas/shared';
+import { addMonths, periodOf, periodRange, todayOf, type Day, type Period, type UserPublic } from '@colegas/shared';
 import {
   availableForAll,
   countDay,
   freeForAll,
   indexMarks,
+  MAX_MONTH,
+  MIN_MONTH,
   monthGrid,
   type CalendarDetail,
   type CalendarListResponse,
@@ -15,7 +17,7 @@ import {
 } from '@colegas/shared/meetups';
 import { iconSvg } from '../../core/lib/icons.ts';
 import { pendingInviteItem } from '../../core/lib/invitations.ts';
-import { $, api, confirmDialog, h, handleError, loadMe, monthLabel, shortDay, svg, toast, userAvatar } from '../../core/lib/ui.ts';
+import { $, api, confirmDialog, h, handleError, loadMe, monthLabel, monthName, shortDay, svg, toast, userAvatar } from '../../core/lib/ui.ts';
 import { cardPeople, renderGroupCards } from '../../core/lib/group-cards.ts';
 import { allowInvite, closeMembers, setMembersTitle } from '../../core/lib/members.ts';
 import { flagButton, flagPerson, initReports, openReport } from '../../core/lib/moderation.ts';
@@ -123,6 +125,8 @@ function dayState(d: Day): { cls: string | null; text: string } {
 
 function renderGrid(): void {
   $('#month-label').textContent = monthLabel(cal.month);
+  $<HTMLButtonElement>('#prev-month').disabled = cal.month <= MIN_MONTH;
+  $<HTMLButtonElement>('#next-month').disabled = cal.month >= MAX_MONTH;
   const meetupDays = new Set(cal.meetups.map((m) => m.day));
   const t = today();
   const cells: HTMLElement[] = weekdays.map((w) => h('span', { class: 'cal-grid__weekday', 'aria-hidden': 'true' }, w.slice(0, 2)));
@@ -281,13 +285,13 @@ function meetupItem(m: Meetup): HTMLLIElement {
       handleError(err);
     }
   });
-  return h('li', { class: 'list-item list-item--actions meetup-item' },
-    h('span', { class: 'list-item__content' },
-      h('span', { class: 'list-item__headline' }, m.title),
-      h('span', { class: 'list-item__supporting' }, tr('{day} · propúxoa {name}', { day: dayLabel(m.day), name: nameOf(m.proposedBy) })),
-      h('span', { class: 'list-item__supporting' }, tr('Si: {yes} · Non: {no}', { yes: names(m.yes), no: names(m.no) })),
-      h('span', { class: 'vote-row' }, vote('yes', tr('Si')), vote('no', tr('Non')))),
-    h('span', { class: 'list-item__actions' }, m.proposedBy === me || !isMember(me) ? null : flagButton({ type: 'meetup', id: m.id, name: m.title, person: cal.members.find((x) => x.user.id === m.proposedBy)?.user ?? null }), del));
+  return h('li', { class: 'list-item entry' },
+    h('span', { class: 'list-item__headline' }, m.title),
+    h('span', { class: 'list-item__supporting' }, tr('{day} · propúxoa {name}', { day: dayLabel(m.day), name: nameOf(m.proposedBy) })),
+    h('span', { class: 'list-item__supporting' }, tr('Si: {yes} · Non: {no}', { yes: names(m.yes), no: names(m.no) })),
+    h('span', { class: 'entry__foot' },
+      h('span', { class: 'vote-row' }, vote('yes', tr('Si')), vote('no', tr('Non'))),
+      h('span', { class: 'list-item__actions' }, m.proposedBy === me || !isMember(me) ? null : flagButton({ type: 'meetup', id: m.id, name: m.title, person: cal.members.find((x) => x.user.id === m.proposedBy)?.user ?? null }), del)));
 }
 
 function renderMeetups(): void {
@@ -352,6 +356,44 @@ for (const input of document.querySelectorAll<HTMLInputElement>('input[name=mode
 }
 $('#prev-month').addEventListener('click', () => ((month = addMonths(cal.month, -1)), reload()));
 $('#next-month').addEventListener('click', () => ((month = addMonths(cal.month, 1)), reload()));
+
+const monthDialog = $<HTMLDialogElement>('#month-dialog');
+const yearSelect = $<HTMLSelectElement>('#year-select');
+const [minYear, maxYear] = [MIN_MONTH, MAX_MONTH].map((p) => Number(p.slice(0, 4))) as [number, number];
+yearSelect.replaceChildren(...Array.from({ length: maxYear - minYear + 1 }, (_, i) => h('option', null, String(minYear + i))));
+
+function goTo(p: Period): void {
+  monthDialog.close();
+  month = p;
+  void reload();
+}
+
+function renderMonths(): void {
+  const year = yearSelect.value;
+  const current = periodOf(new Date());
+  $<HTMLButtonElement>('#prev-year').disabled = Number(year) <= minYear;
+  $<HTMLButtonElement>('#next-year').disabled = Number(year) >= maxYear;
+  $('#month-grid').replaceChildren(...periodRange(`${year}-01`, `${year}-12`).map((p) => {
+    const b = h('button', { type: 'button', class: 'month-grid__month', 'aria-label': monthLabel(p), 'aria-pressed': String(p === cal.month) }, monthName(p).slice(0, 3));
+    b.classList.toggle('month-grid__month--current', p === current);
+    b.addEventListener('click', () => goTo(p));
+    return b;
+  }));
+}
+
+const shiftYear = (n: number) => {
+  yearSelect.value = String(Number(yearSelect.value) + n);
+  renderMonths();
+};
+$('#month-open').addEventListener('click', () => {
+  yearSelect.value = cal.month.slice(0, 4);
+  renderMonths();
+  monthDialog.showModal();
+});
+yearSelect.addEventListener('change', renderMonths);
+$('#prev-year').addEventListener('click', () => shiftYear(-1));
+$('#next-year').addEventListener('click', () => shiftYear(1));
+$('#this-month').addEventListener('click', () => goTo(periodOf(new Date())));
 
 async function rename(): Promise<void> {
   const input = $<HTMLInputElement>('#rename-input');
