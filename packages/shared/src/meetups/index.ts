@@ -15,6 +15,10 @@ export const MAX_MARK_DAYS = 62;
 /** Marcas e propostas: dende hoxe ata este número de días. */
 export const MAX_DAYS_AHEAD = 730;
 
+/** Meses que se poden abrir no calendario. */
+export const MIN_MONTH: Period = '2000-01';
+export const MAX_MONTH: Period = '2100-12';
+
 export const WEEKDAYS: Record<Lang, readonly string[]> = {
   gl: ['Luns', 'Martes', 'Mércores', 'Xoves', 'Venres', 'Sábado', 'Domingo'],
   es: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'],

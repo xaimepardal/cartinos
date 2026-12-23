@@ -146,6 +146,7 @@ Profile → **Your summary**: for each service, how much you've paid, how much y
 
 Each calendar is a **card** showing its next meetup and who's in it: tap one to switch, swipe to see more, and the last one creates a new calendar. The pencil on the selected card renames it. Whoever creates it is an admin: they invite or remove people, appoint other admins, rename it and delete it. Anyone can leave. The people in it are under **Members** (collapsed; tap to open it); the person icon with a plus opens the search to invite someone.
 
+- **Change month**: the arrows, or tap the month name to jump to any month and year.
 - **Mark your days**: *Mark mine* for several in a row, or tap a day. Free, busy or unmarked (no preference).
 - **Everyone**: green if no one is busy (stronger if everyone is free), orange if someone is.
 - **Filter**: one person's days, or the days when everyone you choose is free.

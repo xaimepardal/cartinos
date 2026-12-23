@@ -209,6 +209,8 @@ export const texts = {
   'Buscar unha persoa': ['Buscar a una persona', 'Search for a person'],
   'Aceptar unha invitación': ['Aceptar una invitación', 'Accept an invitation'],
   'Rexeitar ou cancelar unha invitación': ['Rechazar o cancelar una invitación', 'Decline or cancel an invitation'],
+  'Configurar notificacións': ['Configurar notificaciones', 'Notification settings'],
+  'Escoller que avisos recibe': ['Elegir qué avisos recibe', 'Choosing notifications'],
   'Poñer foto': ['Poner foto', 'Add a photo'],
   'Cambiar o email': ['Cambiar el email', 'Change email'],
   'Bloquear a alguén': ['Bloquear a alguien', 'Block someone'],

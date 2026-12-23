@@ -14,8 +14,10 @@ interface Props {
   noAvatar?: boolean;
   /** Contenedor ancho (la rejilla de tarjetas de la home en escritorio). */
   wide?: boolean;
+  /** Dos columnas (.split) en pantallas de ordenador. */
+  split?: boolean;
 }
-const { title, back, noAvatar = false, wide = false } = Astro.props;
+const { title, back, noAvatar = false, wide = false, split = false } = Astro.props;
 const path = Astro.url.pathname;
 const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }));
 ---
@@ -103,7 +105,7 @@ const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }
         </dialog>
       )
     }
-    <main class:list={['page', { 'page--wide': wide }]}>
+    <main class:list={['page', { 'page--wide': wide, 'page--split': split }]}>
       <slot />
     </main>
     <div id="snackbar" class="snackbar" role="status" aria-live="polite"></div>

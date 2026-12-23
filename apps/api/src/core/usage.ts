@@ -17,6 +17,7 @@ const CORE: UsageSpec = {
     '/': msg('Inicio'),
     '/notificaciones': msg('Avisos'),
     '/perfil': msg('Perfil'),
+    '/perfil/avisos': msg('Configurar notificacións'),
   },
   actions: {
     code: { label: msg('Pedir o código de acceso'), done: ['POST /api/auth/email/start'] },
@@ -31,6 +32,7 @@ const CORE: UsageSpec = {
     search: { label: msg('Buscar unha persoa'), done: ['GET /api/users'] },
     accept: { label: msg('Aceptar unha invitación'), done: ['POST /api/invitations/:id/accept'] },
     reject: { label: msg('Rexeitar ou cancelar unha invitación'), done: ['DELETE /api/invitations/:id'] },
+    topics: { label: msg('Escoller que avisos recibe'), done: ['PUT /api/me/notification-settings'] },
     photo: { label: msg('Poñer foto'), done: ['PUT /api/me/avatar'], undo: ['DELETE /api/me/avatar'] },
     email: { label: msg('Cambiar o email'), open: 'POST /api/me/email/start', done: ['POST /api/me/email/verify'] },
     block: { label: msg('Bloquear a alguén'), done: ['POST /api/blocks'], undo: ['DELETE /api/blocks/:userId'] },

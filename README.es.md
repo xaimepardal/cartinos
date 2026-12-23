@@ -146,6 +146,7 @@ Perfil → **Tu resumen**: por servicio, cuánto has pagado, cuánto debes, cuá
 
 Cada calendario es una **tarjeta** con su próxima quedada y quién está: tócala para cambiar, desliza para ver más, y la última crea uno nuevo. El lápiz de la elegida la renombra. Quien lo crea es admin: invita o quita personas, nombra otros admins, renombra y borra. Cualquiera puede salir. Quién forma parte se ve en **Miembros** (plegado; tócalo para abrirlo); el icono de persona con un más abre el buscador para invitar a alguien.
 
+- **Cambiar de mes**: con las flechas, o toca el nombre del mes para saltar a cualquier mes y año.
 - **Marcar tus días**: *Marcar los míos* para varios seguidos, o toca un día. Libre, ocupado o sin marcar (indiferente).
 - **Todos**: verde si nadie está ocupado (más fuerte si todos están libres), naranja si alguien lo está.
 - **Filtrar**: los días de una persona, o los libres para todas las que elijas.
