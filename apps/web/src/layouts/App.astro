@@ -21,7 +21,8 @@ interface Props {
   split?: boolean;
 }
 const { title, back, noAvatar = false, wide = false, split = false, index = false } = Astro.props;
-const path = Astro.url.pathname;
+// Al compilar (build.format: 'file') la ruta es /index.html, /quedadas.html…; en dev, la pública.
+const path = Astro.url.pathname.replace(/(\/index)?\.html$/, '') || '/';
 const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }));
 ---
 
