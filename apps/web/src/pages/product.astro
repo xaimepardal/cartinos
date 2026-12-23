@@ -1,6 +1,7 @@
 ---
 import App from '../layouts/App.astro';
 import Icon from '../core/components/Icon.astro';
+import Members from '../core/components/Members.astro';
 import ReportDialog from '../core/components/ReportDialog.astro';
 import ArchivedDialogs from '../modules/subs/ArchivedDialogs.astro';
 ---
@@ -89,9 +90,10 @@ import ArchivedDialogs from '../modules/subs/ArchivedDialogs.astro';
     </div>
 
     <section id="members-section" class="stack" aria-labelledby="members-title" hidden>
-      <h3 id="members-title" class="section-title">Administradores e VPN</h3>
-      <p class="body-medium">Os administradores editan a subscrición, xestionan os pagos e poñen a VPN de cada persoa.</p>
-      <ul id="members" class="list" aria-labelledby="members-title"></ul>
+      <Members>
+        <p class="body-medium">Os administradores editan a subscrición, xestionan os pagos e poñen a VPN de cada persoa.</p>
+        <ul id="members" class="list" aria-labelledby="members-title"></ul>
+      </Members>
     </section>
 
     <section id="prices-section" class="stack" aria-labelledby="prices-title" hidden>

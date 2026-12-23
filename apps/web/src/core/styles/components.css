@@ -895,6 +895,19 @@ textarea.text-field__input {
   transform: rotate(90deg);
 }
 
+.members > summary {
+  padding-inline: 4px;
+  border-radius: 8px;
+}
+
+.members[open] > summary {
+  margin-bottom: 4px;
+}
+
+.members > .body-medium {
+  padding: 0 4px 12px;
+}
+
 .paid-history__list {
   margin: 0;
   padding: 0;

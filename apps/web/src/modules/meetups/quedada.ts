@@ -16,6 +16,7 @@ import {
 import { iconSvg } from '../../core/lib/icons.ts';
 import { pendingInviteItem } from '../../core/lib/invitations.ts';
 import { $, api, confirmDialog, h, handleError, loadMe, monthLabel, svg, toast, userAvatar } from '../../core/lib/ui.ts';
+import { closeMembers, setMembersTitle } from '../../core/lib/members.ts';
 import { flagButton, flagPerson, initReports, openReport } from '../../core/lib/moderation.ts';
 import { attachUserSearch } from '../../core/lib/user-search.ts';
 import { dayLabel, weekdays } from './calendar.ts';
@@ -291,6 +292,7 @@ function renderMeetups(): void {
 // ---- Persoas ----
 
 function renderMembers(): void {
+  setMembersTitle(cal.members.length, cal.invited.length);
   $('#member-list').replaceChildren(...[...cal.members.map((m) => {
     const actions: HTMLElement[] = m.user.id === me || !isMember(me) ? [] : [flagPerson(m.user)];
     if (cal.isAdmin) {
@@ -401,6 +403,7 @@ function renderSelect(): void {
 /** Cambia de calendario (mes en curso e sen filtro). */
 async function show(calendarId: number, as = me): Promise<void> {
   id = calendarId;
+  closeMembers();
   month = undefined;
   actor = as;
   selected.clear();

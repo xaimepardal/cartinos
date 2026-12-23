@@ -2,6 +2,7 @@
 // Regla 33: botes (/botes?id=N, a URL dos avisos).
 import App from '../layouts/App.astro';
 import Icon from '../core/components/Icon.astro';
+import Members from '../core/components/Members.astro';
 import ReportDialog from '../core/components/ReportDialog.astro';
 import UserSearch from '../core/components/UserSearch.astro';
 ---
@@ -42,8 +43,9 @@ import UserSearch from '../core/components/UserSearch.astro';
     <ul id="expense-list" class="list" aria-label="Gastos"></ul>
     <p id="expenses-empty" class="body-medium" hidden>Aínda non hai gastos.</p>
 
-    <h3 class="section-title">Persoas</h3>
-    <ul id="member-list" class="list" aria-label="Persoas"></ul>
+    <Members>
+      <ul id="member-list" class="list" aria-labelledby="members-title"></ul>
+    </Members>
     <div id="add-member" class="stack" hidden>
       <UserSearch label="Engadir persoa" />
     </div>

@@ -525,6 +525,9 @@ export const texts = {
   'Renomear': ['Renombrar', 'Rename'],
   'Engadir persoa': ['Añadir persona', 'Add person'],
   'Persoas': ['Personas', 'People'],
+  'Membros': ['Miembros', 'Members'],
+  'Membros ({n})': ['Miembros ({n})', 'Members ({n})'],
+  'Invitacións pendentes': ['Invitaciones pendientes', 'Pending invitations'],
   'Gardar': ['Guardar', 'Save'],
   'Despois poderás engadir a xente.': ['Después podrás añadir a gente.', 'You’ll be able to add people later.'],
 } as const satisfies Texts;

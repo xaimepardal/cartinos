@@ -462,6 +462,7 @@ let vpnProduct;
   await scene('administradores', 'ana', async (page) => {
     await page.ready(vpnProduct);
     await scroll(page, 500);
+    await click(page, '#members-box > summary');
     await click(page, '#members li:nth-child(2) >> text=Facer admin');
     await page.waitForTimeout(1200);
     await click(page, '#members li:nth-child(2) >> text=VPN');

@@ -14,6 +14,7 @@ import {
 import { iconSvg } from '../../core/lib/icons.ts';
 import { pendingInviteItem } from '../../core/lib/invitations.ts';
 import { $, api, confirmDialog, formatCents, h, handleError, hundredthsToInput, loadMe, monthLabel, setFieldError, svg, toast, userAvatar } from '../../core/lib/ui.ts';
+import { closeMembers, setMembersTitle } from '../../core/lib/members.ts';
 import { flagButton, flagPerson, initReports, openReport } from '../../core/lib/moderation.ts';
 import { lang } from '../../core/lib/lang.ts';
 import { attachUserSearch } from '../../core/lib/user-search.ts';
@@ -319,6 +320,7 @@ $('#import').addEventListener('click', async () => {
 // ---- Persoas ----
 
 function renderMembers(): void {
+  setMembersTitle(pot.members.length, pot.invited.length);
   $('#member-list').replaceChildren(...[...pot.members.map((m) => {
     const actions: HTMLElement[] = m.user.id === me || !isMember() ? [] : [flagPerson(m.user)];
     if (pot.isAdmin) {
@@ -400,6 +402,7 @@ function renderSelect(): void {
 
 async function show(potId: number): Promise<void> {
   id = potId;
+  closeMembers();
   history.replaceState(null, '', `/botes?id=${id}`);
   await load();
 }
