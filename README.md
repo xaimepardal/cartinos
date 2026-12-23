@@ -20,7 +20,7 @@ The app has three sections in the ☰ menu (at the top on wide screens): **Subsc
 - **Account**: [sign in](#sign-in-and-create-an-account) · [install on your phone](#install-on-your-phone) · [invitations](#invitations-and-privacy) · [notifications and profile](#notifications-and-profile) · [storage](#storage) · [languages](#languages) · [offline](#offline) · [report and block](#report-and-block)
 - **Subscriptions**: [create](#create-a-subscription-and-split-it) · [edit, price and archive](#edit-change-the-price-and-archive) · [payments](#payments-owner) · [participant](#participant-debt-and-advance-payments) · [previous months](#previous-months-and-corrections) · [admins](#subscription-admins) · [VPN](#wireguard-vpn) · [summary](#personal-summary)
 - **Groups**: [meetups](#meetups) · [pots](#pots)
-- **App admin**: [users](#users-admin) · [usage](#app-usage) · [reports, backups and settings](#administration-reports-backups-and-settings) · [limits](#limits)
+- **App admin**: [users](#users-admin) · [announce a version](#announce-a-version) · [usage](#app-usage) · [reports, backups and settings](#administration-reports-backups-and-settings) · [limits](#limits)
 
 ### Sign in and create an account
 
@@ -191,6 +191,30 @@ Tapping a user opens their page, with everything of theirs to view and correct:
 The only thing the admin can't see is the VPN file.
 
 <img src="docs/gifs/ficha-usuario.gif" width="300" alt="The admin corrects one of carla's charges and opens their meetups">
+
+### Announce a version
+
+`/admin` → **Users** → *Announce version* shows the latest [GitHub release](https://github.com/xaimepardal/colegas-app/releases) exactly as people will see it. Once you confirm, each user sees what’s new once, when they open the app. Deploy before announcing.
+
+The text is written in the release, with one section per language (without sections, everyone sees the same text):
+
+```markdown
+## Galego
+### Botes
+- **Tickets con IA:** fai unha foto e énchense os produtos e os prezos.
+
+## Español
+### Botes
+- **Tickets con IA:** haz una foto y se rellenan los productos y los precios.
+
+## English
+### Pots
+- **AI receipts:** take a photo and the items and prices fill in.
+```
+
+Headings, lists, bold, code and links are supported. If you fix it on GitHub later, open *Announce version* again → *Update text*; people who already saw it won’t see it again.
+
+<img src="docs/gifs/novidades.gif" width="300" alt="The admin announces a version and sees the what’s new dialog">
 
 ### App usage
 

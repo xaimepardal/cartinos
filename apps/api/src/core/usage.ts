@@ -36,6 +36,7 @@ const CORE: UsageSpec = {
     photo: { label: msg('Poñer foto'), done: ['PUT /api/me/avatar'], undo: ['DELETE /api/me/avatar'] },
     email: { label: msg('Cambiar o email'), open: 'POST /api/me/email/start', done: ['POST /api/me/email/verify'] },
     block: { label: msg('Bloquear a alguén'), done: ['POST /api/blocks'], undo: ['DELETE /api/blocks/:userId'] },
+    release: { label: msg('Ver as novidades'), open: '/#release-dialog', done: ['POST /api/me/release'] },
     report: { label: msg('Denunciar'), done: ['POST /api/reports'] },
   },
   idle: [{

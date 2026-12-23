@@ -49,7 +49,7 @@ const PREFIX = 'backup:';
 
 /** Tablas en orden de inserción (padres antes que hijos); se borran en orden inverso. Columnas BLOB aparte. */
 const CORE_TABLES: TableSpec[] = [
-  { name: 'users', cols: ['id', 'username', 'handle', 'created_at', 'is_admin', 'disabled_at', 'email', 'deleted_at', 'hidden', 'terms_version', 'terms_accepted_at', 'locale', 'locale_seen', 'usage_off'] },
+  { name: 'users', cols: ['id', 'username', 'handle', 'created_at', 'is_admin', 'disabled_at', 'email', 'deleted_at', 'hidden', 'terms_version', 'terms_accepted_at', 'locale', 'locale_seen', 'usage_off', 'release_seen'] },
   { name: 'passkeys', cols: ['id', 'user_id', 'credential_id', 'public_key', 'alg', 'name', 'created_at', 'last_used_at'], blobs: ['public_key'], since: '0013' },
   { name: 'settings', cols: ['key', 'value'], where: `key NOT IN (${EPHEMERAL_SQL})` },
   { name: 'push_subscriptions', cols: ['id', 'user_id', 'endpoint', 'p256dh', 'auth', 'created_at'] },

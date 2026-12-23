@@ -38,6 +38,7 @@ export type TestOptions = {
   pushFetch?: FetchFn;
   pushTimeoutMs?: number;
   mailFetch?: FetchFn;
+  githubFetch?: FetchFn;
   modules?: readonly AppModule[];
 };
 
@@ -53,6 +54,7 @@ export function startTestApp(start = '2026-12-15T12:00:00Z', rateLimit = 1000, o
       mails.push(await req.json() as TestMail);
       return Response.json({ id: 'x' });
     }),
+    ...(opts.githubFetch ? { githubFetch: opts.githubFetch } : {}),
     ...(opts.modules ? { modules: opts.modules } : {}),
     ...(opts.pushFetch ? { pushFetch: opts.pushFetch } : {}),
     ...(opts.pushTimeoutMs ? { pushTimeoutMs: opts.pushTimeoutMs } : {}),

@@ -67,8 +67,8 @@ export type LoginResponse = { user: UserPublic };
 /** POST /me/delete → 204. 400 name_mismatch; 409 last_admin (regla 34). */
 export type DeleteAccountRequest = { username: string };
 
-/** GET /me → 200 | 401. `locale`: idioma elegido en el perfil; null, el del dispositivo (regla 38). Cada módulo puede añadir campos suyos (p. ej. SubsMe). */
-export type MeResponse = { user: UserPublic; unreadNotifications: number; isAdmin: boolean; hasEmail: boolean; termsAccepted: boolean; hidden: boolean; locale: Lang | null; usage: boolean };
+/** GET /me → 200 | 401. `locale`: idioma elegido en el perfil; null, el del dispositivo (regla 38). `newRelease`: hay novedades sin ver (regla 44). Cada módulo puede añadir campos suyos (p. ej. SubsMe). */
+export type MeResponse = { user: UserPublic; unreadNotifications: number; isAdmin: boolean; hasEmail: boolean; termsAccepted: boolean; hidden: boolean; locale: Lang | null; usage: boolean; newRelease: boolean };
 
 /** PATCH /me → 200 | 409 username_taken. `hidden`: no sale en las búsquedas ni se le puede invitar (regla 35). `usage`: se registra su uso; al apagarlo se borra (regla 41). */
 export type UpdateMeRequest = { username?: string; hidden?: boolean; usage?: boolean; locale?: Lang | null };

@@ -703,5 +703,18 @@ await scene('uso', 'ana', async (page) => {
   await page.waitForTimeout(1200);
 });
 
+// 17. Novidades: ao final, porque o modal sairía no inicio das demais escenas.
+await scene('novidades', 'ana', async (page) => {
+  await page.ready('/admin');
+  await click(page, '#announce-open');
+  await page.waitForTimeout(1800);
+  await click(page, '#announce-submit');
+  await page.waitForTimeout(1500);
+  await click(page, '.top-app-bar__brand');
+  await page.locator('#release-dialog[open]').waitFor();
+  await page.waitForTimeout(2500);
+  await click(page, '#release-dialog button');
+});
+
 await browser.close();
 rmSync(tmp, { recursive: true, force: true });

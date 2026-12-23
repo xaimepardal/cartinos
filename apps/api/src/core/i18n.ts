@@ -250,6 +250,14 @@ export const texts = {
   'Fixo: {what}': ['Hizo: {what}', 'Did: {what}'],
   'Non puido: {what} ({code})': ['No pudo: {what} ({code})', 'Couldn’t: {what} ({code})'],
   'Agardábase un número.': ['Se esperaba un número.', 'Expected a number.'],
+  'GitHub non responde ou limitou as consultas. Téntao de novo nuns minutos.': [
+    'GitHub no responde o ha limitado las consultas. Inténtalo de nuevo en unos minutos.',
+    'GitHub isn’t responding or has limited requests. Try again in a few minutes.',
+  ],
+  'Non hai ningunha versión publicada en GitHub.': ['No hay ninguna versión publicada en GitHub.', 'There’s no version published on GitHub.'],
+  'O texto da versión supera os {n} caracteres.': ['El texto de la versión supera los {n} caracteres.', 'The version’s text is longer than {n} characters.'],
+  'O texto cambiou en GitHub. Revísao antes de anuncialo.': ['El texto ha cambiado en GitHub. Revísalo antes de anunciarlo.', 'The text changed on GitHub. Review it before announcing it.'],
+  'Ver as novidades': ['Ver las novedades', 'See what’s new'],
 } as const satisfies Texts;
 
 export const msg = messages(texts);

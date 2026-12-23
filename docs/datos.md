@@ -39,6 +39,7 @@ erDiagram
     text deleted_at "regla 34"
     text locale "gl | es | en; null = automático (regla 38)"
     text locale_seen "último idioma del dispositivo"
+    text release_seen "última versión vista (regla 44)"
   }
   sessions {
     text token_hash PK "SHA-256 del token de la cookie"
@@ -200,6 +201,7 @@ Fuera de D1:
 | `0020_usage.sql` | `usage_events` (cada acción, por usuario), `usage_days` (sus totales diarios, para los informes), `usage_totals` (totales sin usuario) y `users.usage_off` (regla 41) |
 | `0021_activity.sql` | `activity_events`, `notification_mutes` y `payment_events.debtor_id` (regla 42) |
 | `0022_ticket_items.sql` | `pot_items`, `pot_item_claims`, `pot_expenses.settles_id` y `ai_usage` (regla 43) |
+| `0023_release_seen.sql` | `users.release_seen` (regla 44) |
 
 ### Copias antiguas
 

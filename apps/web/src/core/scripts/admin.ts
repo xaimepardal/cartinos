@@ -3,6 +3,7 @@ import { adminApi } from '../lib/admin.ts';
 import type { ModuleAdmin, WebModule } from '../lib/module.ts';
 import { renderMeter } from '../lib/meter.ts';
 import { $, formatBytes, handleError, loadMe, setFieldError, toast } from '../lib/ui.ts';
+import './admin-release.ts';
 import { initTabs } from '../lib/tabs.ts';
 import { initBackups } from './admin-backups.ts';
 import { initReports } from './admin-reports.ts';

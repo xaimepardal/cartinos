@@ -608,6 +608,30 @@ export const texts = {
   'Que che inviten, e a resposta de quen invitas': ['Que te inviten, y la respuesta de quien invitas', 'Being invited, and replies from people you invite'],
   'Avisos que recibe': ['Avisos que recibe', 'Notifications they get'],
   'Xeral': ['General', 'General'],
+  'Novidades da versión {version}': ['Novedades de la versión {version}', 'What’s new in version {version}'],
+  'Entendido': ['Entendido', 'Got it'],
+  'Anunciar versión': ['Anunciar versión', 'Announce version'],
+  'Anunciar': ['Anunciar', 'Announce'],
+  'Actualizar o texto': ['Actualizar el texto', 'Update text'],
+  'Volver cargar': ['Volver a cargar', 'Reload'],
+  'Editar en GitHub': ['Editar en GitHub', 'Edit on GitHub'],
+  'Vista previa': ['Vista previa', 'Preview'],
+  'Aínda non a anunciaches. Cada usuario verá isto unha vez, ao entrar.': [
+    'Aún no la has anunciado. Cada usuario verá esto una vez, al entrar.',
+    'You haven’t announced it yet. Each user will see this once, when they open the app.',
+  ],
+  'Xa está anunciada, pero o texto cambiou en GitHub. Quen xa a viu non a verá outra vez.': [
+    'Ya está anunciada, pero el texto ha cambiado en GitHub. Quien ya la vio no la verá otra vez.',
+    'It’s already announced, but the text changed on GitHub. People who’ve already seen it won’t see it again.',
+  ],
+  'Xa está anunciada con este texto.': ['Ya está anunciada con este texto.', 'It’s already announced with this text.'],
+  'Non ten apartados por idioma: todos verán o mesmo texto.': [
+    'No tiene apartados por idioma: todos verán el mismo texto.',
+    'It has no language sections: everyone will see the same text.',
+  ],
+  'Falta o apartado de: {langs}.': ['Falta el apartado de: {langs}.', 'Missing section for: {langs}.'],
+  'Texto actualizado': ['Texto actualizado', 'Text updated'],
+  'Versión anunciada': ['Versión anunciada', 'Version announced'],
 } as const satisfies Texts;
 
 export const tr = dictionary(texts);

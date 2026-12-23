@@ -53,7 +53,7 @@ Reparto de peticiones (`wrangler.jsonc` → `assets.run_worker_first: ["/api/*"]
 | Entorno | Puerto | Proceso | Notas |
 |---|---|---|---|
 | Producción | 443 (HTTPS) | Edge de Cloudflare | TLS gestionado por Cloudflare. HTTP se redirige a HTTPS. |
-| Producción, saliente | 443 | Worker → servicios push y Resend | `fetch` a la URL de cada suscripción y a la API de Resend. |
+| Producción, saliente | 443 | Worker → servicios push, Resend y GitHub | `fetch` a la URL de cada suscripción, a la API de Resend y, al anunciar una versión, a la de GitHub (sin token). |
 | Desarrollo | 4321 | `astro dev` | Web con recarga en caliente; proxy de `/api` → 8787 (conserva `Host`). |
 | Desarrollo | 8787 | `wrangler dev` | Worker + D1 y KV locales (`apps/api/.wrangler/`). Sirve también `dist` si existe. |
 

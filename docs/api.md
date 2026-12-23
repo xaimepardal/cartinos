@@ -22,6 +22,7 @@ JSON con prefijo `/api`. Los cuerpos y respuestas están tipados, con sus errore
 | GET / POST | `/notifications?before=` · `/notifications/read` | Historial paginado / marca todas como leídas |
 | GET | `/push/public-key` | Clave pública VAPID |
 | POST / DELETE | `/push/subscriptions` | Alta y baja de un dispositivo (regla 17) |
+| GET / POST | `/release` · `/me/release` | Novedades anunciadas · las marca como vistas (regla 44) |
 | POST | `/usage` | Eventos que solo ve el navegador (regla 41) |
 | GET | `/health` · `/settings/public` | Comprobación de vida · si se admiten cuentas nuevas |
 
@@ -81,6 +82,7 @@ Solo administradores de la app, con prefijo `/admin`.
 | DELETE | `/users/:id/{sessions,passkeys,push,notifications}/:itemId` | Borra una sesión, passkey, dispositivo o aviso |
 | GET | `/usage`, `/users/:id/usage[/events]` | Uso de la app y de una persona (regla 41) |
 | POST | `/messages` | Aviso a una lista o a todos (regla 30) |
+| GET / POST | `/release` | Última release de GitHub / la anuncia (regla 44) |
 | GET / POST | `/reports`, `/reports/:id/resolve` | Denuncias / las resuelve |
 | GET / PATCH | `/settings` | Registro abierto y límites (reglas 21, 39 y 43) |
 | GET / POST / DELETE | `/backups[/:id]`, `/backups/:id/download` · `/restore`, `/backups/restore-upload` | Copias de seguridad (regla 22) |
