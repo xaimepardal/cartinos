@@ -87,6 +87,7 @@ export const texts = {
   'Marcar como': ['Marcar como', 'Mark as'],
   'Mes anterior': ['Mes anterior', 'Previous month'],
   'Mes seguinte': ['Mes siguiente', 'Next month'],
+  'Sen quedadas': ['Sin quedadas', 'No meetups'],
   'Calendarios': ['Calendarios', 'Calendars'],
 } as const satisfies Texts;
 

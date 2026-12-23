@@ -1,5 +1,5 @@
-// Regla 33: botes. Lista (despregable + crear), saldo, pagamentos para cuadrar, gastos, tickets e débedas de subscrición.
-import { monthNameOf, parseEuros, todayOf, type UserPublic } from '@colegas/shared';
+// Regla 33: botes. Lista (tarxetas + crear), saldo, pagamentos para cuadrar, gastos, tickets e débedas de subscrición.
+import { parseEuros, todayOf, type UserPublic } from '@colegas/shared';
 import {
   MAX_TICKET_BYTES,
   splitEqual,
@@ -13,7 +13,8 @@ import {
 } from '@colegas/shared/pots';
 import { iconSvg } from '../../core/lib/icons.ts';
 import { pendingInviteItem } from '../../core/lib/invitations.ts';
-import { $, api, confirmDialog, formatCents, h, handleError, hundredthsToInput, loadMe, monthLabel, setFieldError, svg, toast, userAvatar } from '../../core/lib/ui.ts';
+import { $, api, confirmDialog, formatCents, h, handleError, hundredthsToInput, loadMe, monthLabel, setFieldError, shortDay, svg, toast, userAvatar } from '../../core/lib/ui.ts';
+import { cardPeople, renderGroupCards } from '../../core/lib/group-cards.ts';
 import { allowInvite, closeMembers, setMembersTitle } from '../../core/lib/members.ts';
 import { flagButton, flagPerson, initReports, openReport } from '../../core/lib/moderation.ts';
 import { lang } from '../../core/lib/lang.ts';
@@ -24,30 +25,24 @@ let id = 0;
 let me = 0;
 let pots: PotSummary[] = [];
 let pot: PotDetail;
-const select = $<HTMLSelectElement>('#pot-select');
 
 const people = (): UserPublic[] => [...pot.members.map((m) => m.user), ...pot.others];
 /** O admin da app pode abrir botes alleos: aí non denuncia, xestiona. */
 const isMember = () => pot.members.some((m) => m.user.id === me);
 const nameOf = (userId: number) => (userId === me ? tr('ti') : people().find((u) => u.id === userId)?.username ?? tr('alguén'));
-/** "21/12" (en inglés, "21 Dec") e o ano se non é o actual. */
-const shortDay = (d: string) => {
-  const [year, month, day] = d.split('-') as [string, string, string];
-  const parts = [day, lang === 'en' ? monthNameOf(Number(month), lang).slice(0, 3) : month, ...(year === todayOf(new Date()).slice(0, 4) ? [] : [year])];
-  return parts.join(lang === 'en' ? ' ' : '/');
-};
 const signed = (cents: number) => h('span', { class: cents < 0 ? 'amount-owe' : cents > 0 ? 'amount-owed' : '' }, formatCents(cents));
 
 async function load(): Promise<void> {
-  pot = await api<PotDetail>('GET', `/pots/${id}`);
+  const loaded = await api<PotDetail>('GET', `/pots/${id}`);
+  if (loaded.id !== id) return; // Xa se escolleu outro.
+  pot = loaded;
   render();
 }
 
 async function act(fn: () => Promise<unknown>): Promise<void> {
   try {
     await fn();
-    await Promise.all([load(), loadList()]);
-    renderSelect();
+    await load();
   } catch (err) {
     handleError(err);
   }
@@ -60,8 +55,11 @@ function ask(title: string, body: string): Promise<boolean> {
 }
 
 function render(): void {
-  renderSelect();
-  $('#rename').hidden = !pot.isAdmin;
+  const mine = pot.balances.find((b) => b.userId === me)?.netCents ?? 0;
+  pots = pots.map((p) => (p.id === id
+    ? { ...p, name: pot.name, visibility: pot.visibility, isAdmin: pot.isAdmin, members: pot.members.length, people: cardPeople(pot.members, me), isMember: isMember(), balanceCents: mine }
+    : p));
+  renderCards();
   $('#delete').hidden = !pot.isAdmin;
   allowInvite(pot.isAdmin);
   $('#report').hidden = pot.isAdmin;
@@ -71,7 +69,6 @@ function render(): void {
   $('#visibility-note').textContent = pot.visibility === 'private'
     ? tr('Privado: cada un só ve os seus gastos e o que debe ou lle deben.')
     : tr('Público: todos ven todos os gastos e saldos.');
-  const mine = pot.balances.find((b) => b.userId === me)?.netCents ?? 0;
   $('#my-balance').replaceChildren(mine === 0 ? tr('Estás ao día') : h('span', null, mine > 0 ? tr('Débenche ') : tr('Debes '), h('span', { class: mine < 0 ? 'amount-owe' : 'amount-owed' }, formatCents(Math.abs(mine)))));
   renderTransfers();
   renderBalances();
@@ -355,11 +352,11 @@ attachUserSearch({
   }),
 });
 
-$('#rename').addEventListener('click', async () => {
+async function rename(): Promise<void> {
   const input = $<HTMLInputElement>('#rename-input');
   input.value = pot.name;
   if (await confirmDialog($<HTMLDialogElement>('#rename-dialog'))) await act(() => api('PATCH', `/pots/${id}`, { name: input.value.trim() }));
-});
+}
 
 $('#toggle-visibility').addEventListener('click', async () => {
   const next = pot.visibility === 'private' ? 'public' : 'private';
@@ -396,19 +393,23 @@ async function loadList(): Promise<void> {
   pots = (await api<PotListResponse>('GET', '/pots')).pots;
 }
 
-function renderSelect(): void {
-  select.replaceChildren(...pots.map((p) => h('option', { value: String(p.id) }, p.name)));
-  select.value = String(id);
+function renderCards(): void {
+  renderGroupCards(pots.map((p) => ({
+    id: p.id, name: p.name, people: p.people, members: p.members, canRename: p.isAdmin,
+    ...(!p.isMember ? { line: p.visibility === 'private' ? tr('Privado') : tr('Público') }
+      : p.balanceCents === 0 ? { line: tr('Estás ao día') }
+        : p.balanceCents > 0 ? { line: tr('Débenche ') + formatCents(p.balanceCents), tone: 'owed' }
+          : { line: tr('Debes ') + formatCents(-p.balanceCents), tone: 'owe' }),
+  })), id, (potId) => void show(potId).catch(handleError), () => void rename());
 }
 
 async function show(potId: number): Promise<void> {
   id = potId;
   closeMembers();
+  renderCards();
   history.replaceState(null, '', `/botes?id=${id}`);
   await load();
 }
-
-select.addEventListener('change', () => void show(Number(select.value)).catch(handleError));
 
 for (const btn of document.querySelectorAll('.new-pot')) {
   btn.addEventListener('click', async () => {

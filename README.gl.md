@@ -140,7 +140,7 @@ Perfil → **O teu resumo**: por servizo, canto pagaches, canto debes, canto che
 
 ### Quedadas
 
-O despregable cambia de calendario e o **+** crea un. Quen o crea é admin: invita ou quita persoas, nomea outros admins, renomea e borra. Calquera pode saír. Quen forma parte vese en **Membros** (pregado; tócao para abrilo); a icona de persoa cun máis abre o buscador para invitar a alguén.
+Cada calendario é unha **tarxeta** coa súa próxima quedada e quen está: tócaa para cambiar, desliza para ver máis, e a última crea un novo. O lapis da elixida renoméaa. Quen o crea é admin: invita ou quita persoas, nomea outros admins, renomea e borra. Calquera pode saír. Quen forma parte vese en **Membros** (pregado; tócao para abrilo); a icona de persoa cun máis abre o buscador para invitar a alguén.
 
 - **Marcar os teus días**: *Marcar os meus* para varios seguidos, ou toca un día. Libre, ocupado ou sen marcar (indiferente).
 - **Todos**: verde se ninguén está ocupado (máis forte se todos están libres), laranxa se alguén o está.
@@ -153,7 +153,7 @@ Exemplo: bruno e carla xa marcaron o mes seguinte; ana marca o 5 e o 18 en *Marc
 
 ### Botes
 
-O **+** crea un bote, **privado** (cada un só ve os seus gastos e o que debe ou lle deben) ou **público** (todos ven todo). Quen o crea é admin: xestiona as persoas e os admins, renomea, cambia a visibilidade e borra. Quen forma parte vese en **Membros** (pregado; tócao para abrilo); a icona de persoa cun máis abre o buscador para invitar a alguén.
+Cada bote é unha **tarxeta** co que debes ou che deben e quen está: tócaa para cambiar, e o lapis da elixida renoméaa. A última crea un bote, **privado** (cada un só ve os seus gastos e o que debe ou lle deben) ou **público** (todos ven todo). Quen o crea é admin: xestiona as persoas e os admins, renomea, cambia a visibilidade e borra. Quen forma parte vese en **Membros** (pregado; tócao para abrilo); a icona de persoa cun máis abre o buscador para invitar a alguén.
 
 - **Engadir gasto**: concepto, importe, data, quen pagou e reparto a **partes iguais** (todos ou os que escollas) ou **cada un o seu**. Edítao ou bórrao quen o creou, quen pagou ou un admin.
 - **Engadir ticket**: o mesmo, con PDF, JPEG ou PNG (ata 10 MB; contan no teu [almacenamento](#almacenamento)). Para quitalo, edita o gasto.

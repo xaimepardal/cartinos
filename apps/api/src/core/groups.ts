@@ -1,5 +1,5 @@
 // Grupos con miembros y administradores (calendarios, botes): invitar, borrar y sacar cuentas eliminadas.
-import { MAX_NAME_LENGTH, type PendingInvite, type Text } from '@colegas/shared';
+import { MAX_NAME_LENGTH, type PendingInvite, type Text, type UserPublic } from '@colegas/shared';
 import type { Ctx } from './context.ts';
 import { first, stmt, type Db, type Stmt } from './d1.ts';
 import { HttpError, isUniqueViolation } from './http.ts';
@@ -32,6 +32,13 @@ export function parseName(v: unknown): string {
 export const memberSql = (g: Group, id: string) => `EXISTS (SELECT 1 FROM ${g.members} m WHERE m.${g.key} = ${id} AND m.user_id = ?1)`;
 export const sharedGroupSql = (g: Group, a: string, b: string) =>
   `EXISTS (SELECT 1 FROM ${g.members} a JOIN ${g.members} b USING (${g.key}) WHERE a.user_id = ${a} AND b.user_id = ${b})`;
+
+/** Primeros miembros del grupo cuyo id es la expresión `id`, en JSON; ?1 (quien consulta) va al final. */
+export const peopleSql = (g: Group, id: string) =>
+  `(SELECT json_group_array(json_object('id', id, 'username', username, 'avatar_updated_at', avatar_updated_at)) FROM (
+     SELECT u.id, u.username, u.avatar_updated_at FROM ${g.members} m JOIN users u ON u.id = m.user_id
+     WHERE m.${g.key} = ${id} ORDER BY u.id = ?1, m.is_admin DESC, u.username LIMIT 3))`;
+export const toPeople = (json: string): UserPublic[] => (JSON.parse(json) as UserRow[]).map(toUserPublic);
 
 export const pendingStatement = (db: Db, g: Group, id: number): Stmt =>
   stmt(db, `SELECT i.id AS invitation_id, u.id, u.username, u.avatar_updated_at FROM invitations i JOIN users u ON u.id = i.user_id

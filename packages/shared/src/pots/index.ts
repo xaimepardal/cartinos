@@ -21,6 +21,10 @@ export type PotSummary = {
   visibility: PotVisibility;
   isAdmin: boolean;
   members: number;
+  /** Os primeiros, para os avatares; quen consulta vai ao final. */
+  people: UserPublic[];
+  /** false: bote alleo que abre o admin da app. */
+  isMember: boolean;
   /** O meu saldo neto: > 0 débenme, < 0 debo. */
   balanceCents: number;
 };

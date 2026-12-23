@@ -494,6 +494,9 @@ await scene('vpn', 'bruno', async (page) => {
   const ana = await browser.newContext({ storageState: sessions.ana });
   const cal = await api(ana, 'POST', '/api/calendars', { name: 'Cea do grupo' });
   for (const username of ['bruno', 'carla']) await api(ana, 'POST', `/api/calendars/${cal.id}/members`, { username });
+  const other = await api(ana, 'POST', '/api/calendars', { name: 'Baloncesto' });
+  await api(ana, 'POST', `/api/calendars/${other.id}/members`, { username: 'bruno' });
+  await api(ana, 'POST', `/api/calendars/${other.id}/meetups`, { day: days(9)[0], title: 'Adestramento' });
   await acceptAll('bruno', 'carla');
   await ana.close();
   for (const [user, free, busy] of [['bruno', [3, 4, 5, 10, 11, 12, 17, 18], [6, 13]], ['carla', [4, 5, 11, 12, 18, 19], [3, 10, 17]]]) {
@@ -506,6 +509,8 @@ await scene('vpn', 'bruno', async (page) => {
 const day = (n) => `#grid button.cal-day:not(.cal-day--other):text-is("${n}")`;
 await scene('quedadas', 'ana', async (page) => {
   await page.ready('/quedadas');
+  await click(page, '.group-card:has-text("Cea do grupo") button');
+  await page.waitForTimeout(800);
   await click(page, '#next-month');
   await click(page, 'label:has-text("Marcar os meus")');
   for (const n of [5, 18]) await click(page, day(n));
@@ -524,7 +529,13 @@ await scene('quedadas', 'ana', async (page) => {
   const ana = await browser.newContext({ storageState: sessions.ana });
   const pot = await api(ana, 'POST', '/api/pots', { name: 'Fin de semana en Ons', visibility: 'public' });
   for (const username of ['bruno', 'carla']) await api(ana, 'POST', `/api/pots/${pot.id}/members`, { username });
+  const flat = await api(ana, 'POST', '/api/pots', { name: 'Piso', visibility: 'public' });
+  await api(ana, 'POST', `/api/pots/${flat.id}/members`, { username: 'bruno' });
   await acceptAll('bruno', 'carla');
+  await api(ana, 'POST', `/api/pots/${flat.id}/expenses`, {
+    title: 'Compra', day: new Date().toISOString().slice(0, 10), amountCents: 6240, paidBy: ids.ana,
+    split: { mode: 'equal', userIds: [ids.ana, ids.bruno] },
+  });
   await ana.close();
   const bruno = await browser.newContext({ storageState: sessions.bruno });
   await api(bruno, 'POST', `/api/pots/${pot.id}/expenses`, {
@@ -536,6 +547,10 @@ await scene('quedadas', 'ana', async (page) => {
 await scene('botes', 'ana', async (page) => {
   await page.ready('/botes');
   await page.waitForTimeout(800);
+  for (const name of ['Piso', 'Fin de semana']) {
+    await click(page, `.group-card:has-text("${name}") button`);
+    await page.waitForTimeout(800);
+  }
   await click(page, '#add-expense');
   await type(page, '#e-title', 'Cea no porto');
   await type(page, '#e-amount', '96');

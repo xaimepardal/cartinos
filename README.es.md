@@ -140,7 +140,7 @@ Perfil → **Tu resumen**: por servicio, cuánto has pagado, cuánto debes, cuá
 
 ### Quedadas
 
-El desplegable cambia de calendario y el **+** crea uno. Quien lo crea es admin: invita o quita personas, nombra otros admins, renombra y borra. Cualquiera puede salir. Quién forma parte se ve en **Miembros** (plegado; tócalo para abrirlo); el icono de persona con un más abre el buscador para invitar a alguien.
+Cada calendario es una **tarjeta** con su próxima quedada y quién está: tócala para cambiar, desliza para ver más, y la última crea uno nuevo. El lápiz de la elegida la renombra. Quien lo crea es admin: invita o quita personas, nombra otros admins, renombra y borra. Cualquiera puede salir. Quién forma parte se ve en **Miembros** (plegado; tócalo para abrirlo); el icono de persona con un más abre el buscador para invitar a alguien.
 
 - **Marcar tus días**: *Marcar los míos* para varios seguidos, o toca un día. Libre, ocupado o sin marcar (indiferente).
 - **Todos**: verde si nadie está ocupado (más fuerte si todos están libres), naranja si alguien lo está.
@@ -153,7 +153,7 @@ Ejemplo: bruno y carla ya han marcado el mes siguiente; ana marca el 5 y el 18 e
 
 ### Botes
 
-El **+** crea un bote, **privado** (cada uno solo ve sus gastos y lo que debe o le deben) o **público** (todos ven todo). Quien lo crea es admin: gestiona las personas y los admins, renombra, cambia la visibilidad y borra. Quién forma parte se ve en **Miembros** (plegado; tócalo para abrirlo); el icono de persona con un más abre el buscador para invitar a alguien.
+Cada bote es una **tarjeta** con lo que debes o te deben y quién está: tócala para cambiar, y el lápiz de la elegida la renombra. La última crea un bote, **privado** (cada uno solo ve sus gastos y lo que debe o le deben) o **público** (todos ven todo). Quien lo crea es admin: gestiona las personas y los admins, renombra, cambia la visibilidad y borra. Quién forma parte se ve en **Miembros** (plegado; tócalo para abrirlo); el icono de persona con un más abre el buscador para invitar a alguien.
 
 - **Añadir gasto**: concepto, importe, fecha, quién pagó y reparto a **partes iguales** (todos o los que elijas) o **cada uno lo suyo**. Lo edita o lo borra quien lo creó, quien pagó o un admin.
 - **Añadir ticket**: lo mismo, con PDF, JPEG o PNG (hasta 10 MB; cuentan en tu [almacenamiento](#almacenamiento)). Para quitarlo, edita el gasto.

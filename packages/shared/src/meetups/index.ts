@@ -26,6 +26,8 @@ export type CalendarSummary = {
   name: string;
   isAdmin: boolean;
   members: number;
+  /** Os primeiros, para os avatares; quen consulta vai ao final. */
+  people: UserPublic[];
   /** Próxima quedada proposta (hoxe ou despois). */
   nextMeetup: { day: Day; title: string } | null;
 };

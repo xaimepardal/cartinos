@@ -83,7 +83,9 @@ test('privado: cada un só ve o seu; o admin da app ve e pode todo', async () =>
   assert.equal(r.seesAll, true);
   assert.equal(r.isAdmin, true);
   assert.equal(r.expenses.length, 2);
-  assert.equal((await root.get('/api/pots')).json.pots.length, 1);
+  const people = async (c: Client) => (await c.get('/api/pots')).json.pots.map((p: any) => [p.isMember, p.members, p.people.map((u: any) => u.id)]);
+  assert.deepEqual(await people(root), [[false, 3, [ids.xaime, ids.andrea, ids.juan]]]);
+  assert.deepEqual(await people(xaime), [[true, 3, [ids.andrea, ids.juan, ids.xaime]]], 'quen consulta, ao final');
   assert.equal((await root.patch(`/api/pots/${pot}/members/${ids.andrea}`, { isAdmin: true })).status, 200);
   assert.equal((await root.del(`/api/pots/${pot}/expenses/${cena.id}`)).status, 204);
 

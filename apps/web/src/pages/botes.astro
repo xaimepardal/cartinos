@@ -1,6 +1,7 @@
 ---
 // Regla 33: botes (/botes?id=N, a URL dos avisos).
 import App from '../layouts/App.astro';
+import GroupCards from '../core/components/GroupCards.astro';
 import Icon from '../core/components/Icon.astro';
 import Members from '../core/components/Members.astro';
 import ReportDialog from '../core/components/ReportDialog.astro';
@@ -10,14 +11,7 @@ import ReportDialog from '../core/components/ReportDialog.astro';
   <p id="loading" class="loading">Cargando…</p>
 
   <section id="pot" class="stack" hidden aria-label="Bote">
-    <div class="row">
-      <div class="text-field" style="flex: 1">
-        <select id="pot-select" class="text-field__input text-field__select" aria-labelledby="pot-select-label"></select>
-        <label id="pot-select-label" class="text-field__label" for="pot-select">Bote</label>
-      </div>
-      <button id="rename" class="icon-button" type="button" aria-label="Renomear" hidden><Icon name="edit" /></button>
-      <button class="icon-button new-pot" type="button" aria-label="Novo bote"><Icon name="add" /></button>
-    </div>
+    <GroupCards label="Botes" addLabel="Novo bote" addClass="new-pot" />
     <p id="visibility-note" class="body-medium"></p>
 
     <div class="card stack">

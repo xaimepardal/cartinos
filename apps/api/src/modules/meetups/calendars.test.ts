@@ -34,7 +34,9 @@ test('crear: quen crea é admin, os demais membros', async () => {
   const cal = await create();
   assert.equal(cal.isAdmin, true);
   assert.deepEqual(cal.members.map((m) => [m.user.username, m.isAdmin]), [['xaime', true], ['andrea', false]]);
-  assert.equal((await andrea.get('/api/calendars')).json.calendars[0].isAdmin, false);
+  const [summary] = (await andrea.get('/api/calendars')).json.calendars;
+  assert.equal(summary.isAdmin, false);
+  assert.deepEqual(summary.people.map((u: { id: number }) => u.id), [ids.xaime, ids.andrea]);
   // Quen non é membro non o ve.
   assert.equal((await juan.get(`/api/calendars/${cal.id}`)).status, 404);
   assert.equal((await juan.get('/api/calendars')).json.calendars.length, 0);

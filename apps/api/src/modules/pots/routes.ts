@@ -21,7 +21,7 @@ import {
 import { requireUser, type Ctx } from '../../core/context.ts';
 import { all, first, run, stmt, type Stmt } from '../../core/d1.ts';
 import { readFile, removeFiles, requireFiles, versionedReply } from '../../core/files.ts';
-import { deleteGroup, inviteToGroup, parseName, pendingStatement, toPending } from '../../core/groups.ts';
+import { deleteGroup, inviteToGroup, parseName, pendingStatement, peopleSql, toPending, toPeople } from '../../core/groups.ts';
 import { forbidden, HttpError, isConstraintViolation, notFound, readJson, type Router } from '../../core/http.ts';
 import type { ModuleEnv } from '../../core/module.ts';
 import { toUserPublic, type UserRow } from '../../core/model.ts';
@@ -179,16 +179,18 @@ export const ticketKeys = async (env: ModuleEnv, where: string, ...params: unkno
 
 /** Botes de `userId`; con `seesAll`, tamén o resto e como admin de todos (o admin da app). */
 export async function potsOf(ctx: Ctx, userId: number, seesAll: boolean): Promise<PotSummary[]> {
-  const rows = await all<{ id: number; name: string; visibility: PotVisibility; is_admin: number | null; members: number; balance: number }>(ctx.db,
+  const rows = await all<{ id: number; name: string; visibility: PotVisibility; is_admin: number | null; members: number; people: string; balance: number }>(ctx.db,
     `SELECT p.id, p.name, p.visibility, m.is_admin,
             (SELECT count(*) FROM pot_members x WHERE x.pot_id = p.id) AS members,
+            ${peopleSql(POT, 'p.id')} AS people,
             coalesce((SELECT sum(amount_cents) FROM pot_expenses e WHERE e.pot_id = p.id AND e.paid_by = ?1), 0)
               - coalesce((SELECT sum(s.amount_cents) FROM pot_splits s JOIN pot_expenses e ON e.id = s.expense_id WHERE e.pot_id = p.id AND s.user_id = ?1), 0) AS balance
      FROM pots p LEFT JOIN pot_members m ON m.pot_id = p.id AND m.user_id = ?1
      WHERE m.user_id IS NOT NULL OR ?2 ORDER BY m.user_id IS NULL, p.name COLLATE NOCASE, p.id`,
     userId, seesAll ? 1 : 0);
   return rows.map((r) => ({
-    id: r.id, name: r.name, visibility: r.visibility, isAdmin: r.is_admin === 1 || seesAll, members: r.members, balanceCents: r.balance,
+    id: r.id, name: r.name, visibility: r.visibility, isAdmin: r.is_admin === 1 || seesAll, members: r.members,
+    people: toPeople(r.people), isMember: r.is_admin !== null, balanceCents: r.balance,
   }));
 }
 

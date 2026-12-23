@@ -1,5 +1,6 @@
 ---
 // Regla 32: vista de Quedadas (/quedadas e /quedada?id=N, a URL dos avisos).
+import GroupCards from '../../core/components/GroupCards.astro';
 import Icon from '../../core/components/Icon.astro';
 import Members from '../../core/components/Members.astro';
 import ReportDialog from '../../core/components/ReportDialog.astro';
@@ -8,14 +9,7 @@ import ReportDialog from '../../core/components/ReportDialog.astro';
   <p id="loading" class="loading">Cargando…</p>
 
   <section id="calendar" class="stack" hidden aria-label="Calendario">
-    <div class="row">
-      <div class="text-field" style="flex: 1">
-        <select id="calendar-select" class="text-field__input text-field__select" aria-labelledby="calendar-select-label"></select>
-        <label id="calendar-select-label" class="text-field__label" for="calendar-select">Calendario</label>
-      </div>
-      <button id="rename" class="icon-button" type="button" aria-label="Renomear" hidden><Icon name="edit" /></button>
-      <button class="icon-button new-calendar" type="button" aria-label="Novo calendario"><Icon name="add" /></button>
-    </div>
+    <GroupCards label="Calendarios" addLabel="Novo calendario" addClass="new-calendar" />
 
     <div id="actor-bar" class="stack" hidden>
       <div class="text-field">

@@ -18,7 +18,7 @@ import { all, first, stmt } from '../../core/d1.ts';
 import { forbidden, HttpError, notFound, readJson, type Router } from '../../core/http.ts';
 import { toUserPublic, type UserRow } from '../../core/model.ts';
 import { compact, notificationsInsert } from '../../core/notify.ts';
-import { deleteGroup, inviteToGroup, parseName, pendingStatement, toPending } from '../../core/groups.ts';
+import { deleteGroup, inviteToGroup, parseName, pendingStatement, peopleSql, toPending, toPeople } from '../../core/groups.ts';
 import { CALENDAR, calendarUrl } from './group.ts';
 import { msg } from './i18n.ts';
 
@@ -115,13 +115,14 @@ const adminCount = (ctx: Ctx, id: number) =>
   first<{ n: number; total: number }>(ctx.db, 'SELECT sum(is_admin) AS n, count(*) AS total FROM calendar_members WHERE calendar_id = ?', id);
 
 export async function calendarsOf(ctx: Ctx, userId: number): Promise<CalendarSummary[]> {
-  const rows = await all<{ id: number; name: string; is_admin: number; members: number; next: string | null }>(ctx.db,
+  const rows = await all<{ id: number; name: string; is_admin: number; members: number; people: string; next: string | null }>(ctx.db,
     `SELECT c.id, c.name, m.is_admin,
             (SELECT count(*) FROM calendar_members x WHERE x.calendar_id = c.id) AS members,
+            ${peopleSql(CALENDAR, 'c.id')} AS people,
             (SELECT json_object('day', day, 'title', title) FROM meetups WHERE calendar_id = c.id AND day >= ?2 ORDER BY day, id LIMIT 1) AS next
      FROM calendar_members m JOIN calendars c ON c.id = m.calendar_id WHERE m.user_id = ?1 ORDER BY c.name COLLATE NOCASE, c.id`,
     userId, todayOf(ctx.now()));
-  return rows.map((r) => ({ id: r.id, name: r.name, isAdmin: r.is_admin === 1, members: r.members, nextMeetup: r.next ? JSON.parse(r.next) : null }));
+  return rows.map((r) => ({ id: r.id, name: r.name, isAdmin: r.is_admin === 1, members: r.members, people: toPeople(r.people), nextMeetup: r.next ? JSON.parse(r.next) : null }));
 }
 
 export function calendarRoutes(router: Router<Ctx>): void {
