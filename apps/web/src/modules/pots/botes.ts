@@ -2,6 +2,7 @@
 import { parseEuros, todayOf, type UserPublic } from '@colegas/shared';
 import {
   MAX_TICKET_BYTES,
+  claimedShare,
   splitEqual,
   type Expense,
   type ExpenseRequest,
@@ -19,6 +20,7 @@ import { allowInvite, closeMembers, setMembersTitle } from '../../core/lib/membe
 import { flagButton, flagPerson, initReports, openReport } from '../../core/lib/moderation.ts';
 import { lang } from '../../core/lib/lang.ts';
 import { attachUserSearch } from '../../core/lib/user-search.ts';
+import { chooseItems, hasItems, itemsTotal, offerReading, paidBy, readItems, readTicket, setItems, unclaimed } from './ticket.ts';
 import { tr } from './i18n.ts';
 
 let id = 0;
@@ -122,9 +124,10 @@ function renderBalances(mine: number): void {
 // ---- Gastos ----
 
 function expenseItem(e: Expense): HTMLLIElement {
-  const mine = e.splits.find((s) => s.userId === me)?.amountCents ?? 0;
+  const mine = e.items ? claimedShare(e.items, me) : e.splits.find((s) => s.userId === me)?.amountCents ?? 0;
+  const settled = e.settlesId === null ? undefined : pot.expenses.find((x) => x.id === e.settlesId);
   const supporting = e.kind === 'transfer'
-    ? `${shortDay(e.day)} · ${nameOf(e.paidBy)} → ${nameOf(e.splits[0]?.userId ?? 0)}`
+    ? `${shortDay(e.day)} · ${nameOf(e.paidBy)} → ${nameOf(e.splits[0]?.userId ?? 0)}${settled ? ` · ${settled.title}` : ''}`
     : `${shortDay(e.day)} · ${e.paidBy === me ? tr('pagaches ti') : tr('pagou {name}', { name: nameOf(e.paidBy) })}${mine > 0 ? ` · ${tr('a túa parte {amount}', { amount: formatCents(mine) })}` : ''}`;
   const actions: HTMLElement[] = [];
   if (e.kind === 'expense' && e.createdBy !== me && isMember()) {
@@ -142,7 +145,8 @@ function expenseItem(e: Expense): HTMLLIElement {
   if (e.canEdit) {
     const del = h('button', { type: 'button', class: 'icon-button', 'aria-label': tr('Borrar {title}', { title: e.title }) }, svg(iconSvg('delete')));
     del.addEventListener('click', async () => {
-      const extra = e.chargeId !== null ? ` ${tr('O cargo volve quedar pendente en Subscricións.')}` : e.kind === 'transfer' ? ` ${tr('Avisarase á outra persoa.')}` : '';
+      const extra = e.chargeId !== null ? ` ${tr('O cargo volve quedar pendente en Subscricións.')}` : e.kind === 'transfer' ? ` ${tr('Avisarase á outra persoa.')}`
+        : e.payments.length > 0 ? ` ${tr('O que xa se marcou como pagado segue contando no saldo.')}` : '';
       if (await ask(tr('Borrar «{title}»?', { title: e.title }), `${formatCents(e.amountCents)}.${extra}`)) await act(() => api('DELETE', `/pots/${id}/expenses/${e.id}`));
     });
     actions.push(del);
@@ -153,7 +157,27 @@ function expenseItem(e: Expense): HTMLLIElement {
       h('span', { class: 'list-item__trailing' }, formatCents(e.amountCents))),
     h('span', { class: 'entry__foot' },
       h('span', { class: 'list-item__supporting' }, supporting),
-      h('span', { class: 'list-item__actions' }, ...actions)));
+      h('span', { class: 'list-item__actions' }, ...actions)),
+    e.items && claimsRow(e));
+}
+
+/** Gasto por produtos: escoller o meu e o que queda sen dono. */
+function claimsRow(e: Expense): HTMLElement {
+  const left = unclaimed(e);
+  const mine = claimedShare(e.items!, me);
+  const due = mine - paidBy(e, me);
+  const state = mine === 0 || e.paidBy === me ? '' : due <= 0 ? tr('A túa parte está pagada') : tr('Debes {amount}', { amount: formatCents(due) });
+  const button = h('button', { type: 'button', class: `btn ${mine === 0 && left > 0 ? 'btn--tonal' : 'btn--outlined'}` }, mine === 0 ? tr('Escoller o meu') : tr('Cambiar o meu'));
+  button.addEventListener('click', async () => {
+    const body = await chooseItems(e, me, people());
+    if (!body) return;
+    await act(async () => {
+      await api('PUT', `/pots/${id}/expenses/${e.id}/claims`, body);
+      toast(body.payCents ? tr('Pagamento marcado') : tr('Gardado'));
+    });
+  });
+  return h('div', { class: 'claims-row' }, isMember() ? button : null,
+    h('span', { class: 'list-item__supporting' }, [state, left > 0 ? tr('Quedan {amount} sen escoller', { amount: formatCents(left) }) : tr('Todo escollido')].filter(Boolean).join(' · ')));
 }
 
 function renderExpenses(): void {
@@ -173,12 +197,19 @@ const f = {
   removeTicket: $<HTMLInputElement>('#e-ticket-remove'),
   all: $<HTMLInputElement>('#e-all'),
 };
-const splitMode = () => ($<HTMLInputElement>('input[name=split]:checked').value as 'equal' | 'amounts');
+const splitMode = () => ($<HTMLInputElement>('input[name=split]:checked').value as 'equal' | 'amounts' | 'items');
+
+function showSplitMode(): void {
+  const mode = splitMode();
+  $('#equal-block').hidden = mode !== 'equal';
+  $('#amounts-block').hidden = mode !== 'amounts';
+  $('#items-block').hidden = mode !== 'items' && !hasItems();
+  $('#split-hint').textContent = mode === 'items' ? tr('Cadaquén escolle o seu despois de gardar. Os do bote verán quen escolleu cada cousa.')
+    : hasItems() ? tr('Con este reparto os produtos só serven para comprobar o total.') : '';
+}
 
 function renderSplitBlocks(selected: Set<number>, amounts: Map<number, number>): void {
   const members = pot.members.map((m) => m.user);
-  $('#equal-block').hidden = splitMode() !== 'equal';
-  $('#amounts-block').hidden = splitMode() !== 'amounts';
   $('#e-people').hidden = f.all.checked;
   $('#e-people').replaceChildren(...members.map((u) => h('label', { class: 'checkbox-row' },
     h('input', { class: 'checkbox', type: 'checkbox', value: String(u.id), checked: selected.has(u.id) }),
@@ -196,12 +227,20 @@ function renderSplitBlocks(selected: Set<number>, amounts: Map<number, number>):
 
 /** Corpo do gasto ou unha mensaxe de erro. */
 function readForm(): ExpenseRequest | string {
-  const amountCents = parseEuros(f.amount.value);
+  const mode = splitMode();
+  const amountCents = mode === 'items' && !f.amount.value.trim() ? itemsTotal() : parseEuros(f.amount.value);
   if (!f.title.value.trim()) return tr('Pon un concepto.');
   if (amountCents === null || amountCents <= 0) return tr('Importe total non válido.');
   if (!f.day.value) return tr('Pon a data.');
   const base = { title: f.title.value.trim(), day: f.day.value, amountCents, paidBy: Number(f.payer.value) };
-  if (splitMode() === 'equal') {
+  if (mode === 'items') {
+    const items = readItems();
+    if (typeof items === 'string') return items;
+    const sum = items.reduce((t, i) => t + i.amountCents, 0);
+    if (sum !== amountCents) return tr('Os produtos suman {sum} e o total é {total}.', { sum: formatCents(sum), total: formatCents(amountCents) });
+    return { ...base, split: { mode: 'items', items } };
+  }
+  if (mode === 'equal') {
     const userIds = f.all.checked
       ? pot.members.map((m) => m.user.id)
       : [...document.querySelectorAll<HTMLInputElement>('#e-people input:checked')].map((i) => Number(i.value));
@@ -248,16 +287,19 @@ async function openExpense(existing?: Expense): Promise<void> {
   f.ticket.value = '';
   f.removeTicket.checked = false;
   $('#e-ticket-remove-row').hidden = !existing?.ticket;
-  $('#e-ticket-label').textContent = existing?.ticket ? tr('Cambiar o ticket') : tr('Engadir ticket (opcional)');
+  $('#e-ticket-label').textContent = existing?.ticket ? tr('Cambiar o ticket') : tr('Subir ticket (opcional)');
+  void offerReading(undefined);
   $('#e-error').textContent = '';
   const memberIds = pot.members.map((m) => m.user.id);
   const splitIds = new Set(existing?.splits.map((s) => s.userId) ?? memberIds);
   const amounts = new Map(existing?.splits.map((s) => [s.userId, s.amountCents]) ?? []);
   // Iguais se o reparto coincide co de partes iguais entre eses.
-  const equal = !existing || JSON.stringify(splitEqual(existing.amountCents, [...splitIds])) === JSON.stringify([...existing.splits].sort((a, b) => a.userId - b.userId));
-  $<HTMLInputElement>(`input[name=split][value=${equal ? 'equal' : 'amounts'}]`).checked = true;
-  f.all.checked = memberIds.every((u) => splitIds.has(u));
+  const equal = !existing?.items && (!existing || JSON.stringify(splitEqual(existing.amountCents, [...splitIds])) === JSON.stringify([...existing.splits].sort((a, b) => a.userId - b.userId)));
+  $<HTMLInputElement>(`input[name=split][value=${existing?.items ? 'items' : equal ? 'equal' : 'amounts'}]`).checked = true;
+  f.all.checked = Boolean(existing?.items) || memberIds.every((u) => splitIds.has(u));
+  setItems(existing?.items ?? []);
   renderSplitBlocks(splitIds, amounts);
+  showSplitMode();
   for (const input of [f.title, f.amount]) setFieldError(input, null);
 
   for (;;) {
@@ -265,6 +307,8 @@ async function openExpense(existing?: Expense): Promise<void> {
     const body = readForm();
     if (typeof body === 'string') {
       $('#e-error').textContent = body;
+      // O diálogo volve abrirse desde arriba e o erro queda ao final.
+      requestAnimationFrame(() => $('#e-error').scrollIntoView({ block: 'center' }));
       continue;
     }
     try {
@@ -287,15 +331,25 @@ async function openExpense(existing?: Expense): Promise<void> {
 }
 
 for (const input of document.querySelectorAll<HTMLInputElement>('input[name=split]')) {
-  input.addEventListener('change', () => {
-    $('#equal-block').hidden = splitMode() !== 'equal';
-    $('#amounts-block').hidden = splitMode() !== 'amounts';
-  });
+  input.addEventListener('change', showSplitMode);
 }
 f.all.addEventListener('change', () => ($('#e-people').hidden = f.all.checked));
 f.ticket.addEventListener('change', () => {
   const file = f.ticket.files?.[0];
-  $('#e-ticket-label').textContent = file ? file.name : tr('Engadir ticket (opcional)');
+  $('#e-ticket-label').textContent = file ? file.name : tr('Subir ticket (opcional)');
+  void offerReading(file);
+});
+$('#e-read').addEventListener('click', async () => {
+  const file = f.ticket.files?.[0];
+  const reading = file && await readTicket(id, file);
+  // Mentres lía puido pechar o diálogo ou cambiar de foto.
+  if (!reading || !dialog.open || f.ticket.files?.[0] !== file) return;
+  if (!f.title.value.trim()) f.title.value = reading.title;
+  if (reading.day) f.day.value = reading.day;
+  f.amount.value = hundredthsToInput(reading.totalCents);
+  setItems(reading.items);
+  if (reading.items.length > 0) $<HTMLInputElement>('input[name=split][value=items]').checked = true;
+  showSplitMode();
 });
 for (const button of ['#add-expense', '#add-first-expense']) $(button).addEventListener('click', () => void openExpense());
 

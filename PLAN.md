@@ -37,7 +37,7 @@ colegas-app/
 
 Dinero siempre en **céntimos (INTEGER)**. Porcentajes en **puntos básicos** (100 % = 10000). Periodo = `'YYYY-MM'`.
 
-El esquema vigente está en `apps/api/migrations/*.sql` (0001–0021) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
+El esquema vigente está en `apps/api/migrations/*.sql` (0001–0022) y se describe, con diagramas, en [docs/datos.md](docs/datos.md).
 
 23. **Meses anteriores y correcciones** (propietario y admin): dar de alta cargos sin pagar de meses pasados (rango `from`–`to`, ≤ 36 meses, `to` ≤ mes en curso, `from` como mucho 10 años atrás, importe > 0; los meses que ya existen se omiten) y corregir el importe de un cargo no pagado (0 = condonado). Cada acción genera un único aviso al deudor (`charges_added` con nº de meses y total; `charge_changed`). La sincronización perezosa no rellena huecos hacia atrás, así que estos cargos no interfieren con la regla 5. Los cargos dados de alta o corregidos quedan marcados (`adjusted_at`): editar el producto o su precio no los recalcula (regla 6), y los atrasados no generan aviso de día de pago.
     - **Condonado** (importe 0, sin pagar): no es deuda, no sale entre los pendientes (`unpaid`) ni cuenta en "desde cuándo no paga" (regla 28); sale entre los liquidados (`paid`) con `paidAt` null y sin poder desmarcarse. Sigue sin pagar, así que se puede revertir con otro importe. "Pagar todo" no lo marca.
@@ -93,6 +93,12 @@ El esquema vigente está en `apps/api/migrations/*.sql` (0001–0021) y se descr
     - **Al momento**: quedada propuesta, invitaciones, cambio de visibilidad de un bote, quitar a alguien y borrar un bote o calendario.
     - **Configurar notificaciones** (`/perfil/avisos`, y el admin en la ficha): cada uno desactiva los tipos que no quiere (`TOPICS` de cada módulo; `notification_mutes`). Los desactivados quedan en el historial ya leídos y sin push. Los del admin, denuncias y límites no se pueden desactivar.
 
+43. **Tickets por productos** (migración 0022): un gasto puede llevar una lista de productos que suman el total (`pot_items`), y cada miembro del bote elige los suyos (`pot_item_claims`); uno elegido por varios se divide entre ellos (céntimos sobrantes, por id). Lo que nadie elige cuenta en la parte de quien pagó, así los saldos siempre cuadran. `pot_splits` se recalcula en el mismo batch de cada cambio.
+    - Lo ven todos los miembros, también en un bote privado (si no, nadie podría elegir), con quién eligió cada cosa; los pagos siguen siendo privados. Cada uno elige solo lo suyo y puede cambiarlo.
+    - Al elegir: **va al bote** (queda en su saldo) o **ya lo pagué** (crea además un `transfer` a quien pagó por lo que le falte de su parte, ligado con `settles_id`). Si después cambia el reparto, la diferencia queda en el saldo. Borrar el gasto conserva los pagos.
+    - **Lectura con IA**: el navegador reduce la foto (JPEG, lado ≤ 2000 px) y el Worker la pasa a Gemma 4 en Workers AI. No se guarda nada: el usuario revisa productos, precios y total, y al guardar valen las reglas de siempre. Solo fotos, no PDF.
+    - **Límites** (ajustables en `/admin`, por día UTC como la cuota de Cloudflare; 0 = desactivado): 5 lecturas por usuario y 100 en total. Al llegar al total, o si Cloudflare dice que no queda cuota (se recuerda hasta el día siguiente), se avisa de que está desactivada temporalmente por los límites de uso; el gasto se puede escribir a mano. Los fallos de Cloudflare no cuentan.
+
 ## Reglas de dominio (cálculo puro en `packages/shared`; cargos, permisos y vistas en `apps/api`)
 
 1. `username`: único, sin distinguir mayúsculas, `^[a-z0-9_.-]{3,24}$`. Es el único dato obligatorio.
@@ -118,7 +124,7 @@ El esquema vigente está en `apps/api/migrations/*.sql` (0001–0021) y se descr
 
 22. **Copias de seguridad** gestionadas desde `/admin`: crear ahora, listar, descargar (`.json.gz`), restaurar (con confirmación escribiendo RESTAURAR), subir un `.json.gz` y restaurarlo, y borrar. Se guardan en **Workers KV** (binding `BACKUPS`, gratis y sin tarjeta). Automática diaria a las 03:00 de Madrid desde el cron; se conservan 14 automáticas, 5 `pre-restore` y hasta 30 manuales, ninguna de más de 30 días. Restaurar crea antes una copia `pre-restore`, reemplaza todas las tablas en un único `batch` (salvo `sessions` y las colas y códigos efímeros, que se vacían) y cierra todas las sesiones. El **email y las passkeys actuales mandan sobre los de la copia**. Solo se restauran copias de migraciones compatibles sin pérdida (`COMPATIBLE_MIGRATIONS` en `backup.ts`: hoy 0003–0013; a las anteriores a 0006 se les crea el tramo de precio inicial de cada producto, las anteriores a 0008 se restauran sin VPN, en las anteriores a 0009 se ignoran las tablas, la columna y los avisos de los grupos retirados y en las anteriores a 0010 los pagados quedan con pagado = importe y saldo 0) y de como mucho **8 M caracteres** descomprimidas (20 MB comprimidas). Las copias **no incluyen imágenes** (avatar y producto) por el límite de CPU; al restaurar se conservan las imágenes actuales de los usuarios y productos que sigan existiendo. D1 Time Travel (7 días) queda como red de seguridad por CLI.
 
-Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, "Aviso a todos", filtros y enlace a la ficha de cada uno, regla 20), **Uso** (regla 41), **Denuncias** (regla 37), **Copias** (regla 22) y **Ajustes** (registro abierto, uso y límites, reglas 21 y 39).
+Frontend: `/admin` (enlace solo visible para admins en el menú del perfil) con pestañas **Usuarios** (buscador, crear, "Aviso a todos", filtros y enlace a la ficha de cada uno, regla 20), **Uso** (regla 41), **Denuncias** (regla 37), **Copias** (regla 22) y **Ajustes** (registro abierto, uso y límites, reglas 21, 39 y 43).
 
 ## Notificaciones
 
@@ -285,6 +291,7 @@ Cada fase termina con `npm run check` (type-check + tests) en verde y un PR pequ
 
 33. **Botes** (migración 0012, `/botes`, misma navegación que Quedadas, con tu saldo en cada tarjeta): gastos compartidos entre usuarios existentes, que entran por invitación (regla 35). Quien crea uno es admin (≥ 1 siempre); los admins gestionan personas, nombre, visibilidad y borrado. Al crear se elige **privado** (cada uno solo ve los gastos en los que paga, participa o que creó, su saldo y sus transferencias; quien solo participa ve su parte) o **público** (todo); cambiarla avisa a todos (`pot_visibility`). El **admin de la app** es admin de todos los botes y lo ve todo.
     - **Gasto**: concepto, importe total, fecha, quién pagó y reparto **a partes iguales** (todos o los elegidos; los céntimos sobrantes, de uno en uno por id) o **cada uno lo suyo** (importes que suman el total). 1:1 = un único beneficiario. Lo editan o borran quien lo creó, quien pagó o un admin. Avisos: regla 42.
+    - **Por productos**: cada miembro elige lo suyo (regla 43).
     - **Ticket** (opcional, en el propio gasto): PDF, JPEG o PNG (por los bytes de cabecera, ≤ 10 MB; las imágenes grandes se reducen a JPEG en el navegador) en R2 (`tickets/<id>`). Lo ve quien ve el gasto; los PDF se descargan.
     - **Saldos y liquidación**: neto = pagado − consumido. Transferencias mínimas: exacto (máximo nº de subgrupos que suman 0, DP sobre subconjuntos) hasta 14 saldos no nulos; por encima, voraz. **Marcar pagado** lo hace el que paga, el que cobra o un admin: crea un movimiento `transfer`, que se puede borrar.
     - **Deudas de subscripción**: el propietario trae al bote cargos vencidos sin pagar de sus productos cuyo deudor es miembro. Cada uno es un gasto 1:1 ligado al cargo (`charge_id`), que queda pagado en Subscricións y no se puede desmarcar allí (409 `held`); borrar el gasto o el bote lo devuelve a pendiente.

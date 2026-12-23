@@ -6,6 +6,7 @@ import { msg } from './i18n.ts';
 
 const LIMIT_KEYS: Record<keyof AppLimits, string> = {
   maxUsers: 'max_users', userStorageBytes: 'user_storage_bytes', totalStorageBytes: 'total_storage_bytes',
+  ticketsPerUser: 'tickets_per_user', ticketsPerDay: 'tickets_per_day',
 };
 export const LIMITS = Object.keys(LIMIT_KEYS) as (keyof AppLimits)[];
 

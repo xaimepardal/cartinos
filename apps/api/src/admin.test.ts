@@ -81,7 +81,7 @@ test('registro cerrado: 403 registration_closed; el admin sigue creando cuentas'
 test('máximo de usuarios: 403 users_full, las cuentas que hay siguen entrando y al liberar un sitio se reabre', async () => {
   const anon = env.client();
   const defaults = (await admin.get('/api/admin/settings')).json;
-  assert.deepEqual(defaults, { openRegistration: true, ...DEFAULT_LIMITS, usage: { users: 3, storageBytes: 0 } });
+  assert.deepEqual(defaults, { openRegistration: true, ...DEFAULT_LIMITS, usage: { users: 3, storageBytes: 0, ticketsToday: 0 } });
   const { ticket } = (await anon.verifyEmail('nuevo@example.com')).json;
   assert.equal((await admin.patch('/api/admin/settings', { maxUsers: 3 })).json.maxUsers, 3);
   assert.deepEqual((await anon.get('/api/settings/public')).json, { openRegistration: false, usersFull: true });

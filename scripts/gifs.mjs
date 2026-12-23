@@ -570,6 +570,40 @@ await scene('botes', 'ana', async (page) => {
   await scroll(page, 500);
 });
 
+// Ticket por produtos: bruno sobe a foto, repasa o que leu a IA (a de mentira de dev-mail.ts) e ana escolle o seu.
+const PHOTO = join(tmp, 'ticket.png');
+{
+  const page = await browser.newPage({ viewport: { width: 380, height: 560 } });
+  await page.setContent(`<pre style="font: 18px monospace; padding: 24px">TABERNA DO PORTO\n\nPolbo á feira        16,50\nPementos de Padrón    8,00\nCroquetas             9,00\n3 Cervexa             7,50\nTarta de Santiago     6,00\n\nTOTAL                47,00</pre>`);
+  await page.screenshot({ path: PHOTO });
+  await page.close();
+}
+/** Dous usuarios nunha soa escena: o segundo entra cambiando as cookies. */
+await scene('ticket', 'bruno', async (page) => {
+  await page.ready('/botes');
+  await click(page, '.group-card:has-text("Fin de semana") button');
+  await click(page, '#add-expense');
+  await page.locator('#e-ticket').setInputFiles(PHOTO);
+  await page.waitForTimeout(900);
+  await click(page, '#e-read');
+  await page.waitForSelector('#e-items > li');
+  await page.waitForTimeout(1200);
+  await click(page, '.item-row__split');
+  await page.locator('#e-items-sum').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1200);
+  await click(page, '#expense-dialog button[value=confirm]');
+  await page.waitForTimeout(1500);
+  await page.context().clearCookies();
+  await page.context().addCookies(sessions.ana.cookies);
+  await page.goto(`${BASE}/botes`);
+  await click(page, '.group-card:has-text("Fin de semana") button');
+  await click(page, '.claims-row button');
+  for (const i of [1, 4]) await click(page, `#claims-list li:nth-child(${i}) label`);
+  await page.waitForTimeout(800);
+  await click(page, '#claims-pay');
+  await page.waitForTimeout(1500);
+});
+
 // 13. Ficha de usuario: ana, admin da app, ve todo o de carla e corrixe un cargo e un día das quedadas.
 {
   const ana = await browser.newContext({ storageState: sessions.ana });
@@ -629,7 +663,7 @@ await scene('denuncias', 'carla', async (page) => {
 await scene('limites', 'ana', async (page) => {
   await page.ready('/admin#axustes');
   await scroll(page, 250);
-  for (const [input, value] of [['#max-users', '100'], ['#user-storage', '256']]) {
+  for (const [input, value] of [['#max-users', '100'], ['#user-storage', '256'], ['#tickets-per-day', '50']]) {
     await click(page, input);
     await page.locator(input).selectText();
     await page.locator(input).pressSequentially(value, { delay: 70 });

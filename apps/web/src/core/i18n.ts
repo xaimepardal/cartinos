@@ -514,6 +514,18 @@ export const texts = {
     'Si lo bajas, quien ya lo supere conserva lo suyo pero no puede subir más.',
     'If you lower it, anyone already over it keeps their files but can’t upload more.',
   ],
+  'Escribe un número enteiro.': ['Escribe un número entero.', 'Enter a whole number.'],
+  'Tickets lidos con IA hoxe': ['Tickets leídos con IA hoy', 'Receipts read with AI today'],
+  'Tickets ao día en toda a app': ['Tickets al día en toda la app', 'Receipts per day, whole app'],
+  'Ao chegar, a lectura desactívase ata o día seguinte (00:00 UTC). Con 0 queda desactivada. Cloudflare ten ademais o seu propio límite gratis.': [
+    'Al llegar, la lectura se desactiva hasta el día siguiente (00:00 UTC). Con 0 queda desactivada. Cloudflare tiene además su propio límite gratis.',
+    'Once reached, reading is turned off until the next day (00:00 UTC). 0 turns it off. Cloudflare also has its own free limit.',
+  ],
+  'Tickets ao día por usuario': ['Tickets al día por usuario', 'Receipts per day per user'],
+  'Quen chegue ao máximo pode seguir escribindo os gastos á man.': [
+    'Quien llegue al máximo puede seguir escribiendo los gastos a mano.',
+    'Anyone who reaches the maximum can still enter expenses by hand.',
+  ],
   'Escribe un número enteiro maior ca 0.': ['Escribe un número entero mayor que 0.', 'Enter a whole number greater than 0.'],
   'Límites gardados': ['Límites guardados', 'Limits saved'],
   'Datos do usuario': ['Datos del usuario', 'User details'],

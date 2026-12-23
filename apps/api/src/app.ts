@@ -1,6 +1,7 @@
 import { deriveKeys, parseSecret, type Keys } from './core/crypto.ts';
 import { errorReply, HttpError, mediaType, Router, toResponse, type Reply } from './core/http.ts';
 import { authRoutes, loadSession, RateLimiter } from './core/auth.ts';
+import { aiRunner } from './core/ai.ts';
 import { emailRoutes } from './core/email-login.ts';
 import { mailAdmins } from './core/admin-mail.ts';
 import { mailer } from './core/mail.ts';
@@ -132,7 +133,7 @@ export function createApp(opts: AppOptions = {}) {
         checkCsrf(request, url, match.accept);
         const ctx: Ctx = {
           db: env.DB, modules, keys: await keysFor(env.COLEGAS_SECRET), now, limiter, req: request, url, user: null, isAdmin: false, hasEmail: false, termsAccepted: false, sessionHash: null, renewCookie: null, lang,
-          pushPending: false, usage: [], vapid: () => loadVapid(env), backups: env.BACKUPS ?? null, files: env.FILES ?? null,
+          pushPending: false, usage: [], vapid: () => loadVapid(env), backups: env.BACKUPS ?? null, files: env.FILES ?? null, ai: aiRunner(env),
           sendMail: mailer(env, mailFetch),
         };
         Object.assign(ctx, await loadSession(env.DB, now(), request));

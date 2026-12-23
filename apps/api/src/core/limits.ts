@@ -7,11 +7,12 @@ import { compact, notificationsInsert } from './notify.ts';
 import { LIMITS, limitSql, putSetting, SWITCH_SQL, USERS_SQL } from './settings.ts';
 import { totalStorageSql } from './storage.ts';
 
-export async function readSettings({ db, modules }: Pick<ModuleEnv, 'db' | 'modules'>): Promise<AdminSettingsResponse> {
-  const { open, users, storage, ...limits } = (await first<AppLimits & { open: number; users: number; storage: number }>(db,
+export async function readSettings({ db, modules, now }: Pick<ModuleEnv, 'db' | 'modules' | 'now'>): Promise<AdminSettingsResponse> {
+  const { open, users, storage, tickets, ...limits } = (await first<AppLimits & { open: number; users: number; storage: number; tickets: number }>(db,
     `SELECT ${SWITCH_SQL} AS open, ${USERS_SQL} AS users, ${totalStorageSql(modules)} AS storage,
-            ${LIMITS.map((l) => `${limitSql(l)} AS ${l}`).join(', ')}`))!;
-  return { openRegistration: open === 1, ...limits, usage: { users, storageBytes: storage } };
+            (SELECT coalesce(sum(n), 0) FROM ai_usage WHERE day = ?) AS tickets,
+            ${LIMITS.map((l) => `${limitSql(l)} AS ${l}`).join(', ')}`, now().toISOString().slice(0, 10)))!;
+  return { openRegistration: open === 1, ...limits, usage: { users, storageBytes: storage, ticketsToday: tickets } };
 }
 
 const ALERT_AT = 0.9;

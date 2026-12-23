@@ -102,6 +102,7 @@ npm run admin -- enable <username>
 - Cron Triggers: 5 por cuenta en el plan gratuito; Colegas usa 1.
 - Imágenes: WebP de 256 px, máx. 100 KB. Las de producto en D1; los avatares en R2 (los antiguos de D1 los mueve el cron, 10 por ejecución).
 - R2 (`FILES`): 10 GB, 1 M escrituras y 10 M lecturas/mes, salida gratis. Avatares y tickets de botes (≤ 10 MB) con el tope total de `/admin` → Ajustes (9 GB, regla 39). Lo que haya en otros buckets de la cuenta también gasta los 10 GB. No van en las copias.
+- Workers AI (`AI`): 10 000 neuronas/día gratis (00:00 UTC); en Workers Free, al agotarlas falla (no cobra). Lee tickets con `@cf/google/gemma-4-26b-a4b-it` (regla 43); el gasto de cada lectura sale en el log como `ia ticket`. En local, `wrangler dev --local` y la respuesta fija de `scripts/dev-mail.ts`.
 - KV: 1 000 escrituras/día y 1 GB. Las copias usan unas pocas al día.
 - Copias y CPU: crear o restaurar se hace en una sola invocación. Las copias no incluyen imágenes (al restaurar se conservan las actuales), que era lo que más CPU consumía. Aun así, con muchos miles de filas podría superarse el límite de 10 ms (error 1102). La restauración es atómica, así que no cambia nada si falla. En ese caso usa Time Travel, `wrangler d1 export` o el plan de pago (30 s de CPU).
 

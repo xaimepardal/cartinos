@@ -4,7 +4,7 @@
 set -u
 cd "$(dirname "$0")/../.."
 state=$(mktemp -d)
-setsid npx wrangler dev --config apps/api/wrangler.jsonc --port 18787 --persist-to "$state" \
+setsid npx wrangler dev --local --config apps/api/wrangler.jsonc --port 18787 --persist-to "$state" \
   --var COLEGAS_SECRET:"$(openssl rand -hex 32)" > "$state/wrangler.log" 2>&1 &
 pid=$!
 for _ in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:18787/api/health && break; sleep 1; done

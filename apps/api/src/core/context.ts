@@ -10,6 +10,7 @@ import type { FileStore } from './files.ts';
 import type { SendMail } from './mail.ts';
 import type { UsageHit } from './usage.ts';
 import type { Registry } from './module.ts';
+import type { AiRunner } from './ai.ts';
 import { msg } from './i18n.ts';
 
 /** Bindings que necesita la app (worker.ts los tipa con D1Database/Fetcher). */
@@ -27,6 +28,9 @@ export type AppEnv = {
   BACKUPS?: Kv;
   /** R2: avatares e tickets. */
   FILES?: FileStore;
+  /** Workers AI (regla 43) y su sustituto local. */
+  AI?: AiRunner;
+  AI_URL?: string;
   /** Emails de acceso (regla 27): clave de Resend (secret), remitente (var) y URL alternativa (solo local). */
   RESEND_API_KEY?: string;
   MAIL_FROM?: string;
@@ -65,6 +69,7 @@ export type Ctx = {
   /** KV de copias (null si no hay binding). */
   backups: Kv | null;
   files: FileStore | null;
+  ai: AiRunner | null;
   sendMail: SendMail;
   /** Claves VAPID, o null si no hay push configurado. */
   vapid: () => Promise<Vapid | null>;

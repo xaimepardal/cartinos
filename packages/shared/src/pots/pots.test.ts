@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EXACT_SETTLE_MAX, netBalances, settle, splitEqual, type Transfer } from './index.ts';
+import { claimedShare, EXACT_SETTLE_MAX, netBalances, scaleItems, settle, splitEqual, type Transfer } from './index.ts';
 
 const apply = (nets: Map<number, number>, ts: Transfer[]) => {
   const left = new Map(nets);
@@ -48,4 +48,13 @@ test('settle: aleatorio, cadra sempre e nunca pasa de n − 1', () => {
     assert.ok(apply(nets, ts));
     assert.ok(ts.length <= Math.max(0, vals.filter((v) => v !== 0).length - 1));
   }
+});
+
+test('produtos: axustar a diferenza cadra sempre e ningún queda a cero', () => {
+  for (const [amounts, total] of [[[1000, 500, 250], 1801], [[1, 1, 9998], 5000], [[3333, 3333, 3333], 10000], [[1, 5000], 2]] as [number[], number][]) {
+    const out = scaleItems(amounts, total);
+    assert.equal(out.reduce((a, b) => a + b, 0), total, JSON.stringify(out));
+    assert.ok(out.every((c) => c >= 1), JSON.stringify(out));
+  }
+  assert.equal(claimedShare([{ amountCents: 1001, claimedBy: [2, 1] }, { amountCents: 300, claimedBy: [] }], 1), 501);
 });

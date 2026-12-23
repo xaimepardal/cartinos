@@ -96,6 +96,18 @@ import ReportDialog from '../core/components/ReportDialog.astro';
   <dialog id="expense-dialog" class="dialog dialog--wide" aria-labelledby="expense-title">
     <form method="dialog" novalidate class="stack">
       <h2 id="expense-title" class="dialog__title">Gasto</h2>
+      <div id="e-ticket-field" class="stack">
+        <label class="btn btn--outlined" for="e-ticket"><Icon name="upload" /><span id="e-ticket-label">Subir ticket (opcional)</span></label>
+        <input id="e-ticket" class="visually-hidden" type="file" accept="application/pdf,image/jpeg,image/png" />
+        <div id="e-read-block" class="stack" hidden>
+          <button id="e-read" class="btn btn--tonal btn--block" type="button"><Icon name="receipt" />Ler os prezos con IA</button>
+          <p id="e-read-note" class="body-medium" role="status"></p>
+        </div>
+        <label id="e-ticket-remove-row" class="checkbox-row" hidden>
+          <input id="e-ticket-remove" class="checkbox" type="checkbox" />
+          <span>Quitar o ticket</span>
+        </label>
+      </div>
       <div class="text-field">
         <input id="e-title" class="text-field__input" placeholder=" " maxlength="80" autocomplete="off" />
         <label class="text-field__label" for="e-title">Concepto</label>
@@ -117,18 +129,12 @@ import ReportDialog from '../core/components/ReportDialog.astro';
         <select id="e-payer" class="text-field__input text-field__select"></select>
         <label class="text-field__label" for="e-payer">Pagou</label>
       </div>
-      <div id="e-ticket-field" class="stack">
-        <label class="btn btn--outlined" for="e-ticket"><Icon name="upload" /><span id="e-ticket-label">Engadir ticket (opcional)</span></label>
-        <input id="e-ticket" class="visually-hidden" type="file" accept="application/pdf,image/jpeg,image/png" />
-        <label id="e-ticket-remove-row" class="checkbox-row" hidden>
-          <input id="e-ticket-remove" class="checkbox" type="checkbox" />
-          <span>Quitar o ticket</span>
-        </label>
-      </div>
       <div class="segmented" role="radiogroup" aria-label="Reparto">
-        <label><input type="radio" name="split" value="equal" checked />Partes iguais</label>
-        <label><input type="radio" name="split" value="amounts" />Cada un o seu</label>
+        <label><input type="radio" name="split" value="equal" checked />Iguais</label>
+        <label><input type="radio" name="split" value="amounts" />Importes</label>
+        <label><input type="radio" name="split" value="items" />Por produtos</label>
       </div>
+      <p id="split-hint" class="body-medium split-hint"></p>
       <div id="equal-block" class="stack">
         <label class="switch-row">
           <span class="list-item__content"><span class="list-item__headline">Todos os do bote</span></span>
@@ -137,10 +143,35 @@ import ReportDialog from '../core/components/ReportDialog.astro';
         <div id="e-people" class="stack" hidden></div>
       </div>
       <div id="amounts-block" class="stack" hidden></div>
+      <div id="items-block" class="stack" hidden>
+        <ul id="e-items" class="item-list" aria-label="Produtos do ticket"></ul>
+        <button id="e-items-add" class="btn btn--text" type="button"><Icon name="add" />Engadir produto</button>
+        <p id="e-items-sum" class="body-medium" role="status"></p>
+        <div id="e-items-fix" class="row" style="flex-wrap: wrap" hidden>
+          <button id="e-items-scale" class="btn btn--outlined" type="button">Repartir a diferenza</button>
+          <button id="e-items-total" class="btn btn--outlined" type="button">Usar a suma como total</button>
+        </div>
+      </div>
       <p id="e-error" class="error-text" role="alert"></p>
       <div class="dialog__actions">
         <button class="btn btn--text" value="cancel">Cancelar</button>
         <button class="btn btn--text" value="confirm">Gardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="claims-dialog" class="dialog dialog--wide" aria-labelledby="claims-title">
+    <form method="dialog" class="stack">
+      <h2 id="claims-title" class="dialog__title"></h2>
+      <p id="claims-payer" class="body-medium"></p>
+      <ul id="claims-list" class="item-list" aria-label="Produtos do ticket"></ul>
+      <p id="claims-left" class="body-medium"></p>
+      <div class="claims-total">
+        <p><span>A túa parte</span><strong id="claims-share"></strong></p>
+        <p id="claims-paid" class="body-medium"></p>
+        <button id="claims-pay" class="btn btn--filled btn--block" value="pay"></button>
+        <button id="claims-save" class="btn btn--tonal btn--block" value="save"></button>
+        <button class="btn btn--text btn--block" value="cancel">Cancelar</button>
       </div>
     </form>
   </dialog>

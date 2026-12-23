@@ -91,8 +91,8 @@ export async function readBody(req: Request, limit: number, tooLarge: HttpError)
   return out;
 }
 
-export async function readJson(req: Request): Promise<Record<string, unknown>> {
-  const buf = await readBody(req, MAX_JSON_BYTES, new HttpError(413, 'body_too_large', msg('Corpo demasiado grande.')));
+export async function readJson(req: Request, limit = MAX_JSON_BYTES): Promise<Record<string, unknown>> {
+  const buf = await readBody(req, limit, new HttpError(413, 'body_too_large', msg('Corpo demasiado grande.')));
   if (buf.length === 0) return {};
   try {
     const value: unknown = JSON.parse(new TextDecoder().decode(buf));

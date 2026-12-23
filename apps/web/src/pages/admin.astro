@@ -113,6 +113,25 @@ import AdminDialogs from '../core/components/AdminDialogs.astro';
           <div class="row row--end"><button class="btn btn--filled" type="submit" disabled>Gardar</button></div>
         </form>
       </section>
+
+      <!-- Regla 43 -->
+      <section class="card stack" aria-labelledby="limit-tickets-title">
+        <h3 id="limit-tickets-title" class="section-title">Tickets lidos con IA hoxe</h3>
+        <Meter id="tickets-bar" label="Tickets lidos con IA hoxe" />
+        <form class="limits-form stack" novalidate>
+          <div class="text-field">
+            <input id="tickets-per-day" name="ticketsPerDay" class="text-field__input" type="number" inputmode="numeric" min="0" step="1" placeholder=" " autocomplete="off" />
+            <label class="text-field__label" for="tickets-per-day">Tickets ao día en toda a app</label>
+            <span class="text-field__supporting">Ao chegar, a lectura desactívase ata o día seguinte (00:00 UTC). Con 0 queda desactivada. Cloudflare ten ademais o seu propio límite gratis.</span>
+          </div>
+          <div class="text-field">
+            <input id="tickets-per-user" name="ticketsPerUser" class="text-field__input" type="number" inputmode="numeric" min="0" step="1" placeholder=" " autocomplete="off" />
+            <label class="text-field__label" for="tickets-per-user">Tickets ao día por usuario</label>
+            <span class="text-field__supporting">Quen chegue ao máximo pode seguir escribindo os gastos á man.</span>
+          </div>
+          <div class="row row--end"><button class="btn btn--filled" type="submit" disabled>Gardar</button></div>
+        </form>
+      </section>
     </div>
   </section>
 

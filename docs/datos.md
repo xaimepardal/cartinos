@@ -199,6 +199,7 @@ Fuera de D1:
 | `0019_storage.sql` | `users.avatar_bytes`, `pot_expenses.ticket_bytes` y `ticket_by` (regla 39); los tickets anteriores cuentan 0 |
 | `0020_usage.sql` | `usage_events` (cada acción, por usuario), `usage_days` (sus totales diarios, para los informes), `usage_totals` (totales sin usuario) y `users.usage_off` (regla 41) |
 | `0021_activity.sql` | `activity_events`, `notification_mutes` y `payment_events.debtor_id` (regla 42) |
+| `0022_ticket_items.sql` | `pot_items`, `pot_item_claims`, `pot_expenses.settles_id` y `ai_usage` (regla 43) |
 
 Las copias de 0003–0005 se restauran sin pérdida: a cada producto se le crea su tramo inicial, como hace la migración. Las de 0003–0014 se restauran sin administradores nombrados ni VPN (la VPN por usuario se descarta). Las de 0003–0015, sin bloqueos ni denuncias, y hay que volver a aceptar las condiciones. En las de 0003–0008 se ignoran las tablas `groups` y `group_members`, la columna `products.group_id` y los avisos de grupo (lo mismo que borra 0009). En las de 0003–0009 los cargos pagados quedan con `paid_cents = amount_cents` y el saldo a 0 (como 0010). En las de 0003–0012 se ignoran las claves de acceso y se conservan el email y las passkeys actuales.
 

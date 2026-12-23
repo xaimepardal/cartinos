@@ -157,7 +157,7 @@ export function moderationRoutes(router: Router<Ctx>): void {
       ? await all<{ id: number; reporter_id: number }>(db, 'SELECT id, reporter_id FROM reports WHERE type = ? AND target_id = ? AND resolved_at IS NULL', r.type, r.target_id)
       : [r];
     await db.batch(compact([
-      remove && stmt(db, target!.remove, msg('Contido retirado')(ctx.lang), r.target_id),
+      ...(remove ? [target!.remove].flat().map((sql) => stmt(db, sql, msg('Contido retirado')(ctx.lang), r.target_id)) : []),
       stmt(db, 'UPDATE reports SET resolved_at = ?, resolved_by = ?, outcome = ? WHERE resolved_at IS NULL AND id IN (SELECT value FROM json_each(?))',
         ctx.now().toISOString(), admin.id, outcome, JSON.stringify(same.map((s) => s.id))),
       notificationsInsert(ctx, admin.id, [

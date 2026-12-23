@@ -56,7 +56,7 @@ Reparto de peticiones (`wrangler.jsonc` → `assets.run_worker_first: ["/api/*"]
 | Desarrollo | 4321 | `astro dev` | Web con recarga en caliente; proxy de `/api` → 8787 (conserva `Host`). |
 | Desarrollo | 8787 | `wrangler dev` | Worker + D1 y KV locales (`apps/api/.wrangler/`). Sirve también `dist` si existe. |
 
-En desarrollo se abre **:4321**. Para probar como en producción (un solo origen, Service Worker incluido): `npm run build` y `wrangler dev` en :8787.
+En desarrollo se abre **:4321**. Para probar como en producción (un solo origen, Service Worker incluido): `npm run build` y `wrangler dev --local` en :8787.
 
 ## Estructura del repositorio
 

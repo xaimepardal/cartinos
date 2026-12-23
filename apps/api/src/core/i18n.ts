@@ -18,6 +18,19 @@ export const texts = {
     'Colegas ha llegado al máximo de usuarios y de momento no admite cuentas nuevas. Inténtalo más adelante.',
     'Colegas has reached its maximum number of users and isn’t taking new accounts for now. Try again later.',
   ],
+  'Escribe un número enteiro.': ['Escribe un número entero.', 'Enter a whole number.'],
+  'A lectura de tickets está desactivada temporalmente polos límites de uso da app. Podes escribir o gasto á man.': [
+    'La lectura de tickets está desactivada temporalmente por los límites de uso de la app. Puedes escribir el gasto a mano.',
+    'Receipt reading is temporarily turned off because of the app’s usage limits. You can enter the expense by hand.',
+  ],
+  'Xa liches {n} tickets hoxe, o máximo por persoa. Podes escribir o gasto á man.': [
+    'Ya has leído {n} tickets hoy, el máximo por persona. Puedes escribir el gasto a mano.',
+    'You’ve already read {n} receipts today, the maximum per person. You can enter the expense by hand.',
+  ],
+  'Agora non se puido ler o ticket. Téntao de novo nun momento.': [
+    'Ahora no se ha podido leer el ticket. Inténtalo de nuevo en un momento.',
+    'The receipt couldn’t be read right now. Try again in a moment.',
+  ],
   'Escribe un número enteiro maior ca 0.': ['Escribe un número entero mayor que 0.', 'Enter a whole number greater than 0.'],
   'Colegas achégase ao máximo de usuarios': ['Colegas se acerca al máximo de usuarios', 'Colegas is close to its maximum number of users'],
   'Hai {used} de {limit}. Podes cambiar o límite en Axustes.': [

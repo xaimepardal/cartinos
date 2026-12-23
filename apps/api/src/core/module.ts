@@ -52,8 +52,8 @@ export type InvitationTarget<I extends { name: string } = any, D = any> = {
 export type ReportTarget = {
   /** SELECT `author` y `label` del contenido ?2, solo si lo ve ?1. */
   find: string;
-  /** UPDATE que cambia el texto por ?1 y quita los ficheros del contenido ?2, sin tocar importes. */
-  remove: string;
+  /** UPDATE que cambian el texto por ?1 y quitan los ficheros del contenido ?2, sin tocar importes. */
+  remove: string | string[];
   /** Claves de R2 que se borran al retirarlo. */
   files?: (id: number) => string[];
   url: (id: number) => string;

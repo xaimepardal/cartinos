@@ -17,13 +17,17 @@ export type ExpenseData = {
   open: boolean;
   /** Al editar: el título que veía quien ya no participa. */
   was?: string;
+  /** Se reparte por productos: lo ven todos. */
+  items?: boolean;
   /** Pasado desde Subscricións. */
   charge?: boolean;
 };
+/** Lo que `actor` eligió en un ticket: su parte antes y ahora, y lo que marcó como pagado a `payer`. */
+export type ClaimData = Omit<ExpenseData, 'was'> & { mine: number; was: number; paid: number; payer: number };
 export type PaymentData = { from: number; to: number; fromName: string; toName: string; cents: number; open: boolean };
 
-export const expenseData = (open: boolean, e: { title: string; amountCents: number; paidBy: number; createdBy: number; splits: Split[] }): ExpenseData =>
-  ({ title: e.title, cents: e.amountCents, by: [e.paidBy, e.createdBy], splits: e.splits, open });
+export const expenseData = (open: boolean, e: { title: string; amountCents: number; paidBy: number; createdBy: number; splits: Split[]; byItems?: boolean }): ExpenseData =>
+  ({ title: e.title, cents: e.amountCents, by: [e.paidBy, e.createdBy], splits: e.splits, open, ...(e.byItems ? { items: true } : {}) });
 
 type Info = ActivityInfo & { visibility: 'private' | 'public' };
 const MAX_ITEMS = 4;
@@ -38,7 +42,7 @@ type Change = { verb: 'add' | 'edit' | 'delete' | 'ticket' | 'unticket' | 'out';
 
 /** Lo que cambió un gasto a ojos de `userId`; null si no lo ve o quedó en nada. */
 function changeFor(list: ActivityEvent[], userId: number, isPublic: boolean): Change | null {
-  const sees = (d: ExpenseData) => (d.open && isPublic) || d.by.includes(userId) || d.splits.some((s) => s.userId === userId);
+  const sees = (d: ExpenseData) => d.items || (d.open && isPublic) || d.by.includes(userId) || d.splits.some((s) => s.userId === userId);
   const last = list.at(-1)!;
   const d = last.data as ExpenseData;
   const added = list[0]!.verb === 'add';
@@ -57,7 +61,8 @@ function changeText({ verb, d }: Change, user: string, userId: number): Text {
   const what = { user, title: d.title };
   const amount = moneyText(d.cents);
   switch (verb) {
-    case 'add': return sentences(msg('{user} apuntou «{title}» ({amount}).', { ...what, amount }), mineText(shareOf(d, userId)));
+    case 'add': if (d.items) return msg('{user} subiu o ticket «{title}» ({amount}). Escolle o que é teu.', { ...what, amount });
+      return sentences(msg('{user} apuntou «{title}» ({amount}).', { ...what, amount }), mineText(shareOf(d, userId)));
     case 'edit': return sentences(msg('{user} cambiou «{title}» ({amount}).', { ...what, amount }), mineText(shareOf(d, userId)));
     case 'delete': return msg('{user} borrou «{title}» ({amount}).', { ...what, amount });
     case 'ticket': return msg('{user} engadiu o ticket de «{title}».', what);
@@ -118,6 +123,23 @@ function paymentsNotice(list: ActivityEvent[], user: string, name: string): { ki
   };
 }
 
+/** Lo elegido en un ticket. Si `userId` puede ver el pago, va en el mismo aviso. */
+function claimNotice(list: ActivityEvent[], user: string, name: string, userId: number, isPublic: boolean): { kind: string; title: Text; body: Text } | null {
+  const first = list[0]!.data as ClaimData;
+  const last = list.at(-1)!.data as ClaimData;
+  const paid = last.payer === userId || (last.open && isPublic) ? list.reduce((n, e) => n + (e.data as ClaimData).paid, 0) : 0;
+  if (paid === 0 && first.was === last.mine) return null;
+  const what = { user, title: last.title };
+  return {
+    kind: paid > 0 ? 'pot_settled' : 'pot_expense',
+    title: msg('Ticket «{title}» en «{name}»', { title: last.title, name }),
+    body: sentences(
+      last.mine === 0 ? msg('{user} xa non ten nada en «{title}».', what) : msg('{user} escolleu o seu en «{title}»: {amount}.', { ...what, amount: moneyText(last.mine) }),
+      paid > 0 && msg('Marcou {amount} como pagado.', { amount: moneyText(paid) }),
+    ),
+  };
+}
+
 const EXPENSE_VERBS = new Set(['add', 'edit', 'delete', 'ticket', 'unticket']);
 
 export const potActivity: ActivitySource<Info> = {
@@ -128,6 +150,8 @@ export const potActivity: ActivitySource<Info> = {
     const user = actor.username;
     const isPublic = info.visibility === 'public';
     const expenses = [...Map.groupBy(events.filter((e) => EXPENSE_VERBS.has(e.verb)), (e) => e.ref).values()];
+    const deleted = new Set(events.filter((e) => e.verb === 'delete').map((e) => e.ref));
+    const claims = [...Map.groupBy(events.filter((e) => e.verb === 'claim' && !deleted.has(e.ref)), (e) => e.ref).values()];
     // Marcar y desmarcar el mismo pago se anulan.
     const payments = [...Map.groupBy(events.filter((e) => e.verb === 'settle' || e.verb === 'unsettle'), (e) => e.ref).values()]
       .flatMap((list) => (list.length === 1 ? list : []));
@@ -138,6 +162,10 @@ export const potActivity: ActivitySource<Info> = {
       const others = changes.filter((c) => !charges.includes(c));
       if (charges.length > 0) items.push({ userId, kind: 'pot_expense', url, ...chargesNotice(charges, user, info.name) });
       if (others.length > 0) items.push({ userId, kind: 'pot_expense', url, ...expensesNotice(others, user, info.name, userId) });
+      for (const list of claims) {
+        const notice = claimNotice(list, user, info.name, userId, isPublic);
+        if (notice) items.push({ userId, url, ...notice });
+      }
       const paid = payments.filter(({ data: p }) => (p.open && isPublic) || p.from === userId || p.to === userId);
       if (paid.length > 0) items.push({ userId, url, ...paymentsNotice(paid, user, info.name) });
     }

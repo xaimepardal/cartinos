@@ -160,11 +160,16 @@ Exemplo: bruno e carla xa marcaron o mes seguinte; ana marca o 5 e o 18 en *Marc
 
 Cada bote é unha **tarxeta** co que debes ou che deben e quen está: tócaa para cambiar, e o lapis da elixida renoméaa. A última crea un bote, **privado** (cada un só ve os seus gastos e o que debe ou lle deben) ou **público** (todos ven todo). Quen o crea é admin: xestiona as persoas e os admins, renomea, cambia a visibilidade e borra. Quen forma parte vese en **Membros** (pregado; tócao para abrilo); a icona de persoa cun máis abre o buscador para invitar a alguén.
 
-- **Engadir gasto**: concepto, importe, data, quen pagou e reparto a **partes iguais** (todos ou os que escollas) ou **cada un o seu**. Edítao ou bórrao quen o creou, quen pagou ou un admin. Podes achegar o **ticket** en PDF, JPEG ou PNG (ata 10 MB; conta no teu [almacenamento](#almacenamento)); para quitalo, edita o gasto.
+- **Engadir gasto**: concepto, importe, data, quen pagou e reparto a **partes iguais** (todos ou os que escollas), por **importes** ou **por produtos**. Edítao ou bórrao quen o creou, quen pagou ou un admin. Podes achegar o **ticket** en PDF, JPEG ou PNG (ata 10 MB; conta no teu [almacenamento](#almacenamento)); para quitalo, edita o gasto.
+- **Ticket por produtos**: en *Engadir gasto*, sube a foto e preme *Ler os prezos con IA*. Revisa os produtos, os prezos e o total (podes corrixir, quitar ou engadir, e *Separar en 3* unha liña como «3 × Cervexa») e garda. Despois cadaquén preme *Escoller o meu* e marca os seus produtos; o que marcan varios divídese entre eles. **Xa llo paguei** deixa a túa parte saldada con quen pagou; **É meu, vai ao bote** súmaa ao teu saldo. O que ninguén escolle segue a nome de quen pagou. Nun bote privado, estes tickets venos todos, con quen escolleu cada cousa. Os produtos tamén se poden escribir á man.
 - **Seccións**: un bote baleiro só amosa o botón para engadir o primeiro gasto. Despois, **Saldos** (só nos botes públicos), **Gastos** e **Membros** van cada un na súa tarxeta, co teu saldo, o total e o número de persoas na cabeceira.
 - **Cadrar contas**: arriba, o teu saldo e os pagamentos mínimos. *Marcar pagado* pódeo facer quen paga, quen cobra ou un admin, e avísase. Para desfacelo, borra o pagamento da lista de gastos.
 - **Engadir débedas de subscrición**: trae ao bote os cargos sen pagar dos teus produtos (en Subscricións quedan pagados; se borras o gasto, volven quedar pendentes).
 - **Saír do bote**: só co saldo a cero.
+
+Exemplo: bruno sube o ticket da cea, revisa o que leu a IA e garda; ana escolle o seu e márcao como pagado.
+
+<img src="docs/gifs/ticket.gif" width="300" alt="Ler un ticket con IA e escoller o teu">
 
 Exemplo: bruno apuntou a gasolina; ana engade a cea a partes iguais e marca o que lle paga carla.
 
@@ -218,6 +223,7 @@ Cando hai denuncias, contas eliminadas ou rexistros novos, cada administrador re
 - **Máximo de usuarios** (64): ao chegar, ninguén máis pode rexistrarse. As contas que xa existen seguen entrando e os administradores poden crear máis.
 - **Espazo total** (9 GB, por debaixo dos 10 GB gratis de Cloudflare): ao encherse, ninguén pode subir ficheiros.
 - **Espazo por usuario** (128 MB).
+- **Tickets lidos con IA** ao día: en toda a app (100) e por usuario (5). Con 0 queda desactivado. Ao chegar, ou se se esgota a cota diaria gratis de Cloudflare, a app avisa de que a lectura está desactivada temporalmente e o gasto escríbese á man.
 
 Os administradores reciben un aviso cando os usuarios ou o espazo total chegan ao 90 %.
 
@@ -339,7 +345,7 @@ Abre http://localhost:4321 e rexístrate: es o admin. Para probar como outra per
 | Ter débedas sen esperar meses | No detalle → *Engadir meses anteriores* |
 | Executar o cron (cargos, avisos, copia) | `curl http://localhost:8787/cdn-cgi/local/scheduled` |
 | Probar os avisos push | `npm run vapid`, pega as claves en `apps/api/.dev.vars` e reinicia; activa os avisos no perfil (push funciona en `localhost`) |
-| Probar como en produción (service worker e `_headers`, un só porto) | `npm run build && npx wrangler dev --infer-origin-from-routes=false --config apps/api/wrangler.jsonc` → :8787 |
+| Probar como en produción (service worker e `_headers`, un só porto) | `npm run build && npx wrangler dev --local --infer-origin-from-routes=false --config apps/api/wrangler.jsonc` → :8787 |
 | Empezar de cero | `rm -rf apps/api/.wrangler/state` |
 | Non enviar telemetría de wrangler | `export WRANGLER_SEND_METRICS=false` |
 

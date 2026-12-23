@@ -179,15 +179,18 @@ export type AdminUserDetail = {
 /** GET /admin/users/:id/notifications?before= → NotificationListResponse */
 /** DELETE /admin/users/:id/sessions (todas menos la del propio admin) y /admin/users/:id/{sessions,passkeys,push,notifications}/:itemId → 204 */
 
-/** Límites de la app (reglas 21 y 39): enteros positivos, ajustables por el admin. */
-export type AppLimits = { maxUsers: number; userStorageBytes: number; totalStorageBytes: number };
+/** Límites de la app (reglas 21, 39 y 43): enteros positivos, ajustables por el admin. Los de tickets leídos con IA al día admiten 0 (desactivado). */
+export type AppLimits = { maxUsers: number; userStorageBytes: number; totalStorageBytes: number; ticketsPerUser: number; ticketsPerDay: number };
 /** Rigen mientras el admin no los cambie. El total deja margen con los 10 GB gratis de R2. */
-export const DEFAULT_LIMITS: AppLimits = { maxUsers: 64, userStorageBytes: 128 * 1024 ** 2, totalStorageBytes: 9 * 1024 ** 3 };
+export const DEFAULT_LIMITS: AppLimits = { maxUsers: 64, userStorageBytes: 128 * 1024 ** 2, totalStorageBytes: 9 * 1024 ** 3, ticketsPerUser: 5, ticketsPerDay: 100 };
+export const minLimit = (limit: keyof AppLimits): number => (limit === 'ticketsPerUser' || limit === 'ticketsPerDay' ? 0 : 1);
+/** Lecturas con IA que le quedan hoy a quien pregunta. `off`: límite de la app, cuota de Cloudflare o desactivado. */
+export type AiQuota = { state: 'ok' | 'user_limit' | 'off'; left: number; perUser: number };
 
 /** Con el registro cerrado o al llegar a `maxUsers`, solo el admin crea cuentas. */
 export type AdminSettings = { openRegistration: boolean } & AppLimits;
-/** GET/PATCH /admin/settings (AdminSettingsUpdate; 400 invalid_limit). `usage`: cuentas no eliminadas y bytes de todos. */
-export type AdminSettingsResponse = AdminSettings & { usage: { users: number; storageBytes: number } };
+/** GET/PATCH /admin/settings (AdminSettingsUpdate; 400 invalid_limit). `usage`: cuentas no eliminadas, bytes de todos y tickets leídos hoy. */
+export type AdminSettingsResponse = AdminSettings & { usage: { users: number; storageBytes: number; ticketsToday: number } };
 export type AdminSettingsUpdate = Partial<AdminSettings>;
 /**
  * GET /settings/public (sin sesión). `openRegistration`: si ahora se puede crear cuenta; `usersFull`: no, por el máximo de usuarios.
