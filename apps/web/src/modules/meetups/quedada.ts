@@ -271,13 +271,13 @@ function meetupItem(m: Meetup): HTMLLIElement {
       handleError(err);
     }
   });
-  return h('li', { class: 'list-item list-item--actions meetup-item' },
-    h('span', { class: 'list-item__content' },
-      h('span', { class: 'list-item__headline' }, m.title),
-      h('span', { class: 'list-item__supporting' }, tr('{day} · propúxoa {name}', { day: dayLabel(m.day), name: nameOf(m.proposedBy) })),
-      h('span', { class: 'list-item__supporting' }, tr('Si: {yes} · Non: {no}', { yes: names(m.yes), no: names(m.no) })),
-      h('span', { class: 'vote-row' }, vote('yes', tr('Si')), vote('no', tr('Non')))),
-    h('span', { class: 'list-item__actions' }, m.proposedBy === me || !isMember(me) ? null : flagButton({ type: 'meetup', id: m.id, name: m.title, person: cal.members.find((x) => x.user.id === m.proposedBy)?.user ?? null }), del));
+  return h('li', { class: 'list-item entry' },
+    h('span', { class: 'list-item__headline' }, m.title),
+    h('span', { class: 'list-item__supporting' }, tr('{day} · propúxoa {name}', { day: dayLabel(m.day), name: nameOf(m.proposedBy) })),
+    h('span', { class: 'list-item__supporting' }, tr('Si: {yes} · Non: {no}', { yes: names(m.yes), no: names(m.no) })),
+    h('span', { class: 'entry__foot' },
+      h('span', { class: 'vote-row' }, vote('yes', tr('Si')), vote('no', tr('Non'))),
+      h('span', { class: 'list-item__actions' }, m.proposedBy === me || !isMember(me) ? null : flagButton({ type: 'meetup', id: m.id, name: m.title, person: cal.members.find((x) => x.user.id === m.proposedBy)?.user ?? null }), del)));
 }
 
 function renderMeetups(): void {

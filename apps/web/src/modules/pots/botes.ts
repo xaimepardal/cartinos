@@ -144,12 +144,13 @@ function expenseItem(e: Expense): HTMLLIElement {
     });
     actions.push(del);
   }
-  return h('li', { class: 'list-item list-item--actions' },
-    h('span', { class: 'list-item__content' },
+  return h('li', { class: 'list-item entry' },
+    h('span', { class: 'entry__head' },
       h('span', { class: 'list-item__headline' }, e.kind === 'transfer' ? tr('Pagamento') : e.title),
-      h('span', { class: 'list-item__supporting' }, supporting)),
-    h('span', { class: 'list-item__trailing' }, formatCents(e.amountCents)),
-    h('span', { class: 'list-item__actions' }, ...actions));
+      h('span', { class: 'list-item__trailing' }, formatCents(e.amountCents))),
+    h('span', { class: 'entry__foot' },
+      h('span', { class: 'list-item__supporting' }, supporting),
+      h('span', { class: 'list-item__actions' }, ...actions)));
 }
 
 function renderExpenses(): void {

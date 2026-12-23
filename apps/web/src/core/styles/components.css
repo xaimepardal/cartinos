@@ -303,6 +303,51 @@ button.list-item:active {
   display: none;
 }
 
+.list-item__actions .icon-button {
+  width: 32px;
+  height: 40px;
+}
+
+.list-item__actions .icon-button .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* Quedadas e gastos: título completo arriba e botóns na esquina inferior. */
+.entry {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.entry .list-item__headline {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.entry__head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.entry__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 8px;
+}
+
+.entry__foot > .list-item__supporting {
+  flex: 1 1 140px;
+}
+
+.entry__foot > .list-item__actions {
+  margin: 0 -7px -8px auto;
+}
+
 .list-item--settled {
   opacity: 0.62;
 }
@@ -2233,15 +2278,19 @@ fieldset.segmented {
   max-width: 100%;
 }
 
-.meetup-item > .list-item__content {
-  flex-basis: 200px;
-}
-
 .vote-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.entry .vote-row {
+  margin-top: 6px;
+}
+
+.entry .vote-row .btn {
+  padding-inline: 16px;
 }
 
 .btn[aria-pressed='true'] {
