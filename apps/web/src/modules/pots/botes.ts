@@ -243,7 +243,7 @@ async function openExpense(existing?: Expense): Promise<void> {
   f.ticket.value = '';
   f.removeTicket.checked = false;
   $('#e-ticket-remove-row').hidden = !existing?.ticket;
-  $('#e-ticket-label').textContent = existing?.ticket ? tr('Cambiar o ticket') : tr('Ticket opcional (PDF, JPEG ou PNG)');
+  $('#e-ticket-label').textContent = existing?.ticket ? tr('Cambiar o ticket') : tr('Engadir ticket (opcional)');
   $('#e-error').textContent = '';
   const memberIds = pot.members.map((m) => m.user.id);
   const splitIds = new Set(existing?.splits.map((s) => s.userId) ?? memberIds);
@@ -290,7 +290,7 @@ for (const input of document.querySelectorAll<HTMLInputElement>('input[name=spli
 f.all.addEventListener('change', () => ($('#e-people').hidden = f.all.checked));
 f.ticket.addEventListener('change', () => {
   const file = f.ticket.files?.[0];
-  $('#e-ticket-label').textContent = file ? file.name : tr('Ticket opcional (PDF, JPEG ou PNG)');
+  $('#e-ticket-label').textContent = file ? file.name : tr('Engadir ticket (opcional)');
 });
 $('#add-expense').addEventListener('click', () => void openExpense());
 
