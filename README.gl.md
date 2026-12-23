@@ -155,8 +155,7 @@ Exemplo: bruno e carla xa marcaron o mes seguinte; ana marca o 5 e o 18 en *Marc
 
 Cada bote é unha **tarxeta** co que debes ou che deben e quen está: tócaa para cambiar, e o lapis da elixida renoméaa. A última crea un bote, **privado** (cada un só ve os seus gastos e o que debe ou lle deben) ou **público** (todos ven todo). Quen o crea é admin: xestiona as persoas e os admins, renomea, cambia a visibilidade e borra. Quen forma parte vese en **Membros** (pregado; tócao para abrilo); a icona de persoa cun máis abre o buscador para invitar a alguén.
 
-- **Engadir gasto**: concepto, importe, data, quen pagou e reparto a **partes iguais** (todos ou os que escollas) ou **cada un o seu**. Edítao ou bórrao quen o creou, quen pagou ou un admin.
-- **Engadir ticket**: o mesmo, con PDF, JPEG ou PNG (ata 10 MB; contan no teu [almacenamento](#almacenamento)). Para quitalo, edita o gasto.
+- **Engadir gasto**: concepto, importe, data, quen pagou e reparto a **partes iguais** (todos ou os que escollas) ou **cada un o seu**. Edítao ou bórrao quen o creou, quen pagou ou un admin. Podes achegar o **ticket** en PDF, JPEG ou PNG (ata 10 MB; conta no teu [almacenamento](#almacenamento)); para quitalo, edita o gasto.
 - **Cadrar contas**: arriba, o teu saldo e os pagamentos mínimos. *Marcar pagado* pódeo facer quen paga, quen cobra ou un admin, e avísase. Para desfacelo, borra o pagamento da lista de gastos.
 - **Engadir débedas de subscrición**: trae ao bote os cargos sen pagar dos teus produtos (en Subscricións quedan pagados; se borras o gasto, volven quedar pendentes).
 - **Saír do bote**: só co saldo a cero.

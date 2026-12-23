@@ -155,7 +155,7 @@ function renderExpenses(): void {
   $('#expenses-empty').hidden = pot.expenses.length > 0;
 }
 
-// ---- Diálogo de gasto / ticket ----
+// ---- Diálogo de gasto ----
 
 const dialog = $<HTMLDialogElement>('#expense-dialog');
 const f = {
@@ -232,8 +232,8 @@ async function prepareTicket(file: File): Promise<Blob> {
   return blob;
 }
 
-async function openExpense(existing?: Expense, ticketFirst = false): Promise<void> {
-  $('#expense-title').textContent = existing ? tr('Editar gasto') : ticketFirst ? tr('Engadir ticket') : tr('Novo gasto');
+async function openExpense(existing?: Expense): Promise<void> {
+  $('#expense-title').textContent = existing ? tr('Editar gasto') : tr('Engadir gasto');
   f.title.value = existing?.title ?? '';
   f.amount.value = existing ? hundredthsToInput(existing.amountCents) : '';
   f.day.value = existing?.day ?? todayOf(new Date());
@@ -242,7 +242,7 @@ async function openExpense(existing?: Expense, ticketFirst = false): Promise<voi
   f.ticket.value = '';
   f.removeTicket.checked = false;
   $('#e-ticket-remove-row').hidden = !existing?.ticket;
-  $('#e-ticket-label').textContent = existing?.ticket ? tr('Cambiar o ticket') : tr('Ticket (PDF, JPEG ou PNG)');
+  $('#e-ticket-label').textContent = existing?.ticket ? tr('Cambiar o ticket') : tr('Ticket opcional (PDF, JPEG ou PNG)');
   $('#e-error').textContent = '';
   const memberIds = pot.members.map((m) => m.user.id);
   const splitIds = new Set(existing?.splits.map((s) => s.userId) ?? memberIds);
@@ -257,9 +257,8 @@ async function openExpense(existing?: Expense, ticketFirst = false): Promise<voi
   for (;;) {
     if (!(await confirmDialog(dialog))) return;
     const body = readForm();
-    const needsTicket = ticketFirst && !f.ticket.files?.length;
-    if (typeof body === 'string' || needsTicket) {
-      $('#e-error').textContent = typeof body === 'string' ? body : tr('Escolle o ficheiro do ticket.');
+    if (typeof body === 'string') {
+      $('#e-error').textContent = body;
       continue;
     }
     try {
@@ -290,10 +289,9 @@ for (const input of document.querySelectorAll<HTMLInputElement>('input[name=spli
 f.all.addEventListener('change', () => ($('#e-people').hidden = f.all.checked));
 f.ticket.addEventListener('change', () => {
   const file = f.ticket.files?.[0];
-  $('#e-ticket-label').textContent = file ? file.name : tr('Ticket (PDF, JPEG ou PNG)');
+  $('#e-ticket-label').textContent = file ? file.name : tr('Ticket opcional (PDF, JPEG ou PNG)');
 });
 $('#add-expense').addEventListener('click', () => void openExpense());
-$('#add-ticket').addEventListener('click', () => void openExpense(undefined, true));
 
 // ---- Débedas de subscrición ----
 

@@ -155,8 +155,7 @@ Ejemplo: bruno y carla ya han marcado el mes siguiente; ana marca el 5 y el 18 e
 
 Cada bote es una **tarjeta** con lo que debes o te deben y quién está: tócala para cambiar, y el lápiz de la elegida la renombra. La última crea un bote, **privado** (cada uno solo ve sus gastos y lo que debe o le deben) o **público** (todos ven todo). Quien lo crea es admin: gestiona las personas y los admins, renombra, cambia la visibilidad y borra. Quién forma parte se ve en **Miembros** (plegado; tócalo para abrirlo); el icono de persona con un más abre el buscador para invitar a alguien.
 
-- **Añadir gasto**: concepto, importe, fecha, quién pagó y reparto a **partes iguales** (todos o los que elijas) o **cada uno lo suyo**. Lo edita o lo borra quien lo creó, quien pagó o un admin.
-- **Añadir ticket**: lo mismo, con PDF, JPEG o PNG (hasta 10 MB; cuentan en tu [almacenamiento](#almacenamiento)). Para quitarlo, edita el gasto.
+- **Añadir gasto**: concepto, importe, fecha, quién pagó y reparto a **partes iguales** (todos o los que elijas) o **cada uno lo suyo**. Lo edita o lo borra quien lo creó, quien pagó o un admin. Puedes adjuntar el **ticket** en PDF, JPEG o PNG (hasta 10 MB; cuenta en tu [almacenamiento](#almacenamiento)); para quitarlo, edita el gasto.
 - **Cuadrar cuentas**: arriba, tu saldo y los pagos mínimos. *Marcar pagado* lo puede hacer quien paga, quien cobra o un admin, y se avisa. Para deshacerlo, borra el pago de la lista de gastos.
 - **Añadir deudas de suscripción**: trae al bote los cargos sin pagar de tus productos (en Suscripciones quedan pagados; si borras el gasto, vuelven a quedar pendientes).
 - **Salir del bote**: solo con el saldo a cero.
