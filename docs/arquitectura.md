@@ -46,6 +46,7 @@ Reparto de peticiones (`wrangler.jsonc` → `assets.run_worker_first: ["/api/*"]
 |---|---|
 | `/api/*` | Worker (router propio) |
 | Cualquier otra con archivo en `dist` | Static Assets, sin ejecutar el Worker (`/perfil` → `perfil.html`) |
+| `/es`, `/gl`, `/en` | Portada pública estática (`pages/[lang].astro`). `/` es la app: en el navegador y sin sesión redirige a la portada, salvo con `?entrar` |
 | Otra sin archivo | Worker → delega en `ASSETS` → 404 |
 
 ## Puertos y red

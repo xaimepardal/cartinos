@@ -134,7 +134,7 @@ async function restoreFrom(source: string, request: () => Promise<void>): Promis
   try {
     await request();
     // La restauración cierra todas las sesiones, también la nuestra.
-    location.replace('/');
+    location.replace('/?entrar');
   } catch (err) {
     for (const b of document.querySelectorAll<HTMLButtonElement>('#panel-copias button')) b.disabled = false;
     if (err instanceof HttpError && err.code === 'incompatible_backup') toast(tr('A copia non é compatible con esta versión'));

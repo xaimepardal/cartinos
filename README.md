@@ -24,7 +24,7 @@ The app has three sections in the ☰ menu (at the top on wide screens): **Subsc
 
 ### Sign in and create an account
 
-Enter your email and you get a **6-digit code** and a **link** (on Android it opens the app). The first time, you choose a username and accept the [terms of use](https://colegasapp.com/condicions). You can then create a **passkey** to sign in with your fingerprint, face or PIN. You stay signed in until you sign out. The code lasts 10 minutes. Anyone can sign up and only manages their own things; **the first user is the admin**.
+[colegasapp.com](https://colegasapp.com) explains what the app does; **Sign in** or **Create an account** takes you to the form (the installed app opens it directly). Enter your email and you get a **6-digit code** and a **link** (on Android it opens the app). The first time, you choose a username and accept the [terms of use](https://colegasapp.com/condicions). You can then create a **passkey** to sign in with your fingerprint, face or PIN. You stay signed in until you sign out. The code lasts 10 minutes. Anyone can sign up and only manages their own things; **the first user is the admin**.
 
 <img src="docs/gifs/primer-acceso.gif" width="300" alt="Signing up with the code received by email">
 
@@ -271,7 +271,7 @@ npx wrangler kv namespace create BACKUPS_EU --jurisdiction=eu   # → kv_namespa
 npx wrangler r2 bucket create colegas-app-files-eu --jurisdiction=eu
 ```
 
-**2. Your own configuration**, also in `apps/api/wrangler.jsonc`: `routes` and `APP_ORIGIN` (your domain), `MAIL_FROM` (a sender on the domain verified in Resend) and `VAPID_PUBLIC_KEY` (the one from `npm run vapid`, or empty for no push).
+**2. Your own configuration**, also in `apps/api/wrangler.jsonc`: `routes` and `APP_ORIGIN` (your domain, also `site` in `apps/web/astro.config.mjs`), `MAIL_FROM` (a sender on the domain verified in Resend) and `VAPID_PUBLIC_KEY` (the one from `npm run vapid`, or empty for no push).
 
 **3. Secrets, privacy controller, tables and deployment**:
 
@@ -418,6 +418,7 @@ Branch from `main` and open a pull request. CI runs `npm run check`, the build a
 rm -rf apps/api/.wrangler/state && npm run dev
 npm i --no-save playwright && npx playwright install chromium
 node scripts/gifs.mjs              # all of them; or just some: node scripts/gifs.mjs pagos vpn
+node scripts/landing.mjs           # landing page images (apps/web/public/landing), also with an empty database
 ```
 
 ## License

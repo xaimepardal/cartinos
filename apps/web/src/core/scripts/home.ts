@@ -17,6 +17,7 @@ import { takeInvite } from '../lib/invite-link-pending.ts';
 import { maybeAskPush } from './push-prompt.ts';
 import { showRelease } from './release-prompt.ts';
 import { $, api, handleError, HttpError, setAppBarMe, setFieldError, toast } from '../lib/ui.ts';
+import { lang } from '../lib/lang.ts';
 import { tr } from '../i18n.ts';
 
 const loading = $('#loading');
@@ -76,6 +77,8 @@ function askTerms(): Promise<void> {
 async function showLogin(): Promise<void> {
   const ticket = takeTicket();
   if (ticket) return showRegister(ticket);
+  // En el navegador, primero la portada, que enlaza aquí con ?entrar. La app instalada (PWA, TWA) entra directa.
+  if (!new URLSearchParams(location.search).has('entrar') && matchMedia('(display-mode: browser)').matches) return location.replace(`/${lang}`);
   // Si falla, se muestra el formulario igualmente: el servidor decide.
   const settings = await api<PublicSettings>('GET', '/settings/public').catch(() => null);
   const closed = $('#login-closed');

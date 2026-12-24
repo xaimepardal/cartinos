@@ -136,7 +136,8 @@ async function scroll(page, dy) {
   if (!res.ticket) throw new Error('La BD local no está vacía: para `npm run dev`, rm -rf apps/api/.wrangler y vuelve a arrancar.');
 }
 await scene('primer-acceso', null, async (page) => {
-  await page.ready('/');
+  await page.ready('/gl');
+  await click(page, '.landing-actions .btn--filled');
   await type(page, '#email', 'ana@example.com');
   await click(page, '#email-submit');
   await page.waitForSelector('#email-code:not([hidden])');

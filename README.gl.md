@@ -24,7 +24,7 @@ A app ten tres seccións no menú ☰ (arriba, en pantallas anchas): **Subscrici
 
 ### Entrar e crear a conta
 
-Escribes o teu email e chega un **código de 6 cifras** e unha **ligazón** (en Android abre a app). Se é a primeira vez, escolles o nome de usuario e aceptas as [condicións de uso](https://colegasapp.com/condicions). Despois podes crear unha **passkey** para entrar coa pegada, a cara ou o PIN. A sesión queda aberta ata que a peches. O código vale 10 minutos. Calquera pode rexistrarse e só xestiona o seu; **o primeiro usuario é o administrador**.
+[colegasapp.com](https://colegasapp.com) explica que fai a app; **Entrar** ou **Crear unha conta** leva ao formulario (a app instalada ábreo directamente). Escribes o teu email e chega un **código de 6 cifras** e unha **ligazón** (en Android abre a app). Se é a primeira vez, escolles o nome de usuario e aceptas as [condicións de uso](https://colegasapp.com/condicions). Despois podes crear unha **passkey** para entrar coa pegada, a cara ou o PIN. A sesión queda aberta ata que a peches. O código vale 10 minutos. Calquera pode rexistrarse e só xestiona o seu; **o primeiro usuario é o administrador**.
 
 <img src="docs/gifs/primer-acceso.gif" width="300" alt="Rexistro co código recibido por email">
 
@@ -271,7 +271,7 @@ npx wrangler kv namespace create BACKUPS_EU --jurisdiction=eu   # → kv_namespa
 npx wrangler r2 bucket create colegas-app-files-eu --jurisdiction=eu
 ```
 
-**2. Configuración propia**, tamén en `apps/api/wrangler.jsonc`: `routes` e `APP_ORIGIN` (o teu dominio), `MAIL_FROM` (remitente do dominio verificado en Resend) e `VAPID_PUBLIC_KEY` (a de `npm run vapid`, ou baleira para non ter push).
+**2. Configuración propia**, tamén en `apps/api/wrangler.jsonc`: `routes` e `APP_ORIGIN` (o teu dominio, tamén `site` en `apps/web/astro.config.mjs`), `MAIL_FROM` (remitente do dominio verificado en Resend) e `VAPID_PUBLIC_KEY` (a de `npm run vapid`, ou baleira para non ter push).
 
 **3. Segredos, responsable da privacidade, táboas e despregue**:
 
@@ -418,6 +418,7 @@ Grávaos [`scripts/gifs.mjs`](scripts/gifs.mjs) con Playwright contra `npm run d
 rm -rf apps/api/.wrangler/state && npm run dev
 npm i --no-save playwright && npx playwright install chromium
 node scripts/gifs.mjs              # todos; ou só algúns: node scripts/gifs.mjs pagos vpn
+node scripts/landing.mjs           # imaxes da portada (apps/web/public/landing), tamén coa BD baleira
 ```
 
 ## Licenza

@@ -42,3 +42,4 @@ El color de los avatares sin foto sale de `--avatar-hue`.
 - Secciones en `SectionCard` (icono, título y resumen), no con títulos sueltos. Sin datos, un solo mensaje con su botón.
 - Para cambiar de grupo, tarjetas deslizables en vez de desplegables.
 - Las personas, con su foto además del nombre. Las listas de miembros, plegadas.
+- La portada pública (`landing.css`) es más expresiva: títulos grandes en negrita, superficies de color con esquinas de 28 a 40 px y textos con humor. Amarillo de la mano y neutros en las superficies; el verde, solo en una tarjeta y en las acciones.
