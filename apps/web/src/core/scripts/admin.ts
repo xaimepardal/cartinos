@@ -1,8 +1,9 @@
-import { isPositiveInt, type AdminSettingsResponse, type AdminSettingsUpdate, type AppLimits } from '@colegas/shared';
+import { minLimit, type AdminSettingsResponse, type AdminSettingsUpdate, type AppLimits } from '@colegas/shared';
 import { adminApi } from '../lib/admin.ts';
 import type { ModuleAdmin, WebModule } from '../lib/module.ts';
 import { renderMeter } from '../lib/meter.ts';
 import { $, formatBytes, handleError, loadMe, setFieldError, toast } from '../lib/ui.ts';
+import './admin-release.ts';
 import { initTabs } from '../lib/tabs.ts';
 import { initBackups } from './admin-backups.ts';
 import { initReports } from './admin-reports.ts';
@@ -59,19 +60,21 @@ function load(tab: Tab): void {
 const openReg = $<HTMLInputElement>('#open-registration');
 const limitForms = [...document.querySelectorAll<HTMLFormElement>('.limits-form')];
 /** Unidad en la que se escribe cada límite. */
-const UNIT: Record<keyof AppLimits, number> = { maxUsers: 1, userStorageBytes: 1024 ** 2, totalStorageBytes: 1024 ** 3 };
+const UNIT: Record<keyof AppLimits, number> = { maxUsers: 1, userStorageBytes: 1024 ** 2, totalStorageBytes: 1024 ** 3, ticketsPerUser: 1, ticketsPerDay: 1 };
 let current: AdminSettingsResponse;
 
 const limitInputs = (form: HTMLFormElement) => [...form.querySelectorAll('input')];
 const unitOf = (input: HTMLInputElement) => UNIT[input.name as keyof AppLimits];
 const shownLimit = (input: HTMLInputElement) => String(current[input.name as keyof AppLimits] / unitOf(input));
-const validLimit = (input: HTMLInputElement) => isPositiveInt(input.valueAsNumber * unitOf(input));
+const min = (input: HTMLInputElement) => minLimit(input.name as keyof AppLimits);
+const validLimit = (input: HTMLInputElement) => Number.isSafeInteger(input.valueAsNumber * unitOf(input)) && input.valueAsNumber >= min(input);
 
 function showSettings(s: AdminSettingsResponse): void {
   current = s;
   openReg.checked = s.openRegistration;
   renderMeter('users-bar', s.usage.users, s.maxUsers);
   renderMeter('total-storage-bar', s.usage.storageBytes, s.totalStorageBytes, formatBytes);
+  renderMeter('tickets-bar', s.usage.ticketsToday, s.ticketsPerDay);
 }
 
 async function loadSettings(): Promise<void> {
@@ -106,7 +109,7 @@ for (const form of limitForms) {
   const changed = () => inputs.filter((i) => i.value !== shownLimit(i));
   form.addEventListener('input', (e) => {
     const input = e.target as HTMLInputElement;
-    setFieldError(input, validLimit(input) ? null : tr('Escribe un número enteiro maior ca 0.'));
+    setFieldError(input, validLimit(input) ? null : min(input) === 0 ? tr('Escribe un número enteiro.') : tr('Escribe un número enteiro maior ca 0.'));
     submit.disabled = current === undefined || changed().length === 0 || !inputs.every(validLimit);
   });
   form.addEventListener('submit', async (e) => {

@@ -1,6 +1,18 @@
 import { messages, type Texts } from '@colegas/shared';
 
 export const texts = {
+  'A ligazón caducou ou xa non serve. Pide outra a quen cha enviou.': [
+    'El enlace ha caducado o ya no sirve. Pide otro a quien te lo envió.',
+    'This link has expired or no longer works. Ask whoever sent it for a new one.',
+  ],
+  'Non cabe ninguén máis: chegouse ao máximo de persoas ou as partes superan o prezo.': [
+    'No cabe nadie más: se ha llegado al máximo de personas o las partes superan el precio.',
+    'There’s no room for anyone else: the maximum number of people was reached or the shares exceed the price.',
+  ],
+  'Xa non queda sitio. Fala con {user}.': ['Ya no queda sitio. Habla con {user}.', 'There’s no room left. Talk to {user}.'],
+  'Ligazón de invitación': ['Enlace de invitación', 'Invitation link'],
+  'Crear unha ligazón para invitar': ['Crear un enlace para invitar', 'Create an invitation link'],
+  'Abrir unha ligazón de invitación': ['Abrir un enlace de invitación', 'Open an invitation link'],
   'Escribe o teu nome de usuario para confirmalo.': ['Escribe tu nombre de usuario para confirmarlo.', 'Type your username to confirm.'],
   'Es o único administrador: nomea outro antes de eliminar a túa conta.': [
     'Eres el único administrador: nombra a otro antes de eliminar tu cuenta.',
@@ -17,6 +29,19 @@ export const texts = {
   'Colegas chegou ao máximo de usuarios e de momento non admite contas novas. Téntao máis adiante.': [
     'Colegas ha llegado al máximo de usuarios y de momento no admite cuentas nuevas. Inténtalo más adelante.',
     'Colegas has reached its maximum number of users and isn’t taking new accounts for now. Try again later.',
+  ],
+  'Escribe un número enteiro.': ['Escribe un número entero.', 'Enter a whole number.'],
+  'A lectura de tickets está desactivada temporalmente polos límites de uso da app. Podes escribir o gasto á man.': [
+    'La lectura de tickets está desactivada temporalmente por los límites de uso de la app. Puedes escribir el gasto a mano.',
+    'Receipt reading is temporarily turned off because of the app’s usage limits. You can enter the expense by hand.',
+  ],
+  'Xa liches {n} tickets hoxe, o máximo por persoa. Podes escribir o gasto á man.': [
+    'Ya has leído {n} tickets hoy, el máximo por persona. Puedes escribir el gasto a mano.',
+    'You’ve already read {n} receipts today, the maximum per person. You can enter the expense by hand.',
+  ],
+  'Agora non se puido ler o ticket. Téntao de novo nun momento.': [
+    'Ahora no se ha podido leer el ticket. Inténtalo de nuevo en un momento.',
+    'The receipt couldn’t be read right now. Try again in a moment.',
   ],
   'Escribe un número enteiro maior ca 0.': ['Escribe un número entero mayor que 0.', 'Enter a whole number greater than 0.'],
   'Colegas achégase ao máximo de usuarios': ['Colegas se acerca al máximo de usuarios', 'Colegas is close to its maximum number of users'],
@@ -237,6 +262,14 @@ export const texts = {
   'Fixo: {what}': ['Hizo: {what}', 'Did: {what}'],
   'Non puido: {what} ({code})': ['No pudo: {what} ({code})', 'Couldn’t: {what} ({code})'],
   'Agardábase un número.': ['Se esperaba un número.', 'Expected a number.'],
+  'GitHub non responde ou limitou as consultas. Téntao de novo nuns minutos.': [
+    'GitHub no responde o ha limitado las consultas. Inténtalo de nuevo en unos minutos.',
+    'GitHub isn’t responding or has limited requests. Try again in a few minutes.',
+  ],
+  'Non hai ningunha versión publicada en GitHub.': ['No hay ninguna versión publicada en GitHub.', 'There’s no version published on GitHub.'],
+  'O texto da versión supera os {n} caracteres.': ['El texto de la versión supera los {n} caracteres.', 'The version’s text is longer than {n} characters.'],
+  'O texto cambiou en GitHub. Revísao antes de anuncialo.': ['El texto ha cambiado en GitHub. Revísalo antes de anunciarlo.', 'The text changed on GitHub. Review it before announcing it.'],
+  'Ver as novidades': ['Ver las novedades', 'See what’s new'],
 } as const satisfies Texts;
 
 export const msg = messages(texts);

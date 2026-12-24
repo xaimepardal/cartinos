@@ -37,6 +37,7 @@ import AdminDialogs from '../core/components/AdminDialogs.astro';
         </div>
         <button id="create-open" class="btn btn--filled" type="button"><Icon name="personAdd" />Crear usuario</button>
         <button id="message-all" class="btn btn--tonal" type="button"><Icon name="campaign" />Aviso a todos</button>
+        <button id="announce-open" class="btn btn--tonal" type="button"><Icon name="newReleases" />Anunciar versión</button>
       </div>
       <div id="user-filters" class="chips" role="group" aria-label="Filtrar usuarios" hidden></div>
       <p id="users-loading" class="loading">Cargando…</p>
@@ -113,6 +114,25 @@ import AdminDialogs from '../core/components/AdminDialogs.astro';
           <div class="row row--end"><button class="btn btn--filled" type="submit" disabled>Gardar</button></div>
         </form>
       </section>
+
+      <!-- Regla 43 -->
+      <section class="card stack" aria-labelledby="limit-tickets-title">
+        <h3 id="limit-tickets-title" class="section-title">Tickets lidos con IA hoxe</h3>
+        <Meter id="tickets-bar" label="Tickets lidos con IA hoxe" />
+        <form class="limits-form stack" novalidate>
+          <div class="text-field">
+            <input id="tickets-per-day" name="ticketsPerDay" class="text-field__input" type="number" inputmode="numeric" min="0" step="1" placeholder=" " autocomplete="off" />
+            <label class="text-field__label" for="tickets-per-day">Tickets ao día en toda a app</label>
+            <span class="text-field__supporting">Ao chegar, a lectura desactívase ata o día seguinte (00:00 UTC). Con 0 queda desactivada. Cloudflare ten ademais o seu propio límite gratis.</span>
+          </div>
+          <div class="text-field">
+            <input id="tickets-per-user" name="ticketsPerUser" class="text-field__input" type="number" inputmode="numeric" min="0" step="1" placeholder=" " autocomplete="off" />
+            <label class="text-field__label" for="tickets-per-user">Tickets ao día por usuario</label>
+            <span class="text-field__supporting">Quen chegue ao máximo pode seguir escribindo os gastos á man.</span>
+          </div>
+          <div class="row row--end"><button class="btn btn--filled" type="submit" disabled>Gardar</button></div>
+        </form>
+      </section>
     </div>
   </section>
 
@@ -169,6 +189,27 @@ import AdminDialogs from '../core/components/AdminDialogs.astro';
   </dialog>
 
   <AdminDialogs />
+
+  <!-- Anunciar versión (regla 44) -->
+  <dialog id="announce-dialog" class="dialog dialog--wide" aria-labelledby="announce-title">
+    <h2 id="announce-title" class="dialog__title">Anunciar versión</h2>
+    <div class="stack">
+      <p id="announce-status" class="dialog__body" role="status"></p>
+      <div class="row">
+        <button id="announce-reload" class="btn btn--text" type="button"><Icon name="restore" />Volver cargar</button>
+        <a id="announce-edit" class="btn btn--text" target="_blank" rel="noopener noreferrer" hidden><Icon name="linkOut" />Editar en GitHub</a>
+      </div>
+      <div id="announce-langs" class="chips" role="group" aria-label="Idioma" hidden></div>
+      <section id="announce-preview" class="card" aria-label="Vista previa" hidden>
+        <h3 id="announce-version" class="dialog__title"></h3>
+        <div id="announce-body" class="release-notes"></div>
+      </section>
+    </div>
+    <div class="dialog__actions">
+      <button id="announce-cancel" class="btn btn--text" type="button">Cancelar</button>
+      <button id="announce-submit" class="btn btn--text" type="button" disabled>Anunciar</button>
+    </div>
+  </dialog>
 
   <!-- Restaurar copia -->
   <dialog id="restore-dialog" class="dialog dialog--wide" aria-labelledby="restore-title">

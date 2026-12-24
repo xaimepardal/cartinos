@@ -1,6 +1,6 @@
 // Administración (reglas 18–22). Todo bajo /api/admin salvo /api/settings/public.
 import {
-  isPositiveInt,
+  minLimit,
   normalizeEmail,
   normalizeUsername,
   validateEmail,
@@ -113,8 +113,10 @@ export function adminRoutes(router: Router<Ctx>): void {
     const open = optionalBool(body, 'openRegistration');
     const writes = LIMITS.filter((l) => body[l] !== undefined).map((l) => {
       const value = body[l];
-      if (!isPositiveInt(value)) throw new HttpError(400, 'invalid_limit', msg('Escribe un número enteiro maior ca 0.'), l);
-      return putLimit(ctx.db, l, value);
+      if (!Number.isSafeInteger(value) || (value as number) < minLimit(l)) {
+        throw new HttpError(400, 'invalid_limit', minLimit(l) === 0 ? msg('Escribe un número enteiro.') : msg('Escribe un número enteiro maior ca 0.'), l);
+      }
+      return putLimit(ctx.db, l, value as number);
     });
     if (open !== undefined) writes.push(putOpenRegistration(ctx.db, open));
     if (writes.length > 0) await ctx.db.batch(writes);

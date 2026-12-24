@@ -2,6 +2,7 @@
 // Regla 32: vista de Quedadas (/quedadas e /quedada?id=N, a URL dos avisos).
 import GroupCards from '../../core/components/GroupCards.astro';
 import Icon from '../../core/components/Icon.astro';
+import InviteLinkDialog from '../../core/components/InviteLinkDialog.astro';
 import Members from '../../core/components/Members.astro';
 import SectionCard from '../../core/components/SectionCard.astro';
 import ReportDialog from '../../core/components/ReportDialog.astro';
@@ -157,6 +158,7 @@ import ReportDialog from '../../core/components/ReportDialog.astro';
     </form>
   </dialog>
 
+<InviteLinkDialog />
 <ReportDialog />
 
 <script>

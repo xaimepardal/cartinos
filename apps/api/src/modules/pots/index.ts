@@ -18,10 +18,12 @@ export const pots: AppModule = {
     { name: 'pot_members', cols: ['pot_id', 'user_id', 'is_admin', 'added_at'], order: 'pot_id, user_id', since: '0012' },
     {
       name: 'pot_expenses',
-      cols: ['id', 'pot_id', 'kind', 'title', 'day', 'amount_cents', 'paid_by', 'created_by', 'created_at', 'charge_id', 'ticket_type', 'ticket_bytes', 'ticket_by'],
+      cols: ['id', 'pot_id', 'kind', 'title', 'day', 'amount_cents', 'paid_by', 'created_by', 'created_at', 'charge_id', 'ticket_type', 'ticket_bytes', 'ticket_by', 'settles_id'],
       since: '0012',
     },
     { name: 'pot_splits', cols: ['expense_id', 'user_id', 'amount_cents'], order: 'expense_id, user_id', since: '0012' },
+    { name: 'pot_items', cols: ['id', 'expense_id', 'position', 'name', 'amount_cents'], since: '0022' },
+    { name: 'pot_item_claims', cols: ['item_id', 'user_id'], order: 'item_id, user_id', since: '0022' },
   ],
   invitations: { pot: groupInvitation(POT, (accepted) => (accepted ? msg('Xa participa.') : msg('Non se engadiu.'))) },
   topics: TOPICS,
@@ -37,8 +39,9 @@ export const pots: AppModule = {
     expense: {
       find: `SELECT t.created_by AS author, t.title AS label FROM pot_expenses t JOIN pots p ON p.id = t.pot_id
              WHERE t.id = ?2 AND t.kind = 'expense' AND ${memberSql(POT, 'p.id')}
-               AND (p.visibility = 'public' OR t.paid_by = ?1 OR EXISTS (SELECT 1 FROM pot_splits s WHERE s.expense_id = t.id AND s.user_id = ?1))`,
-      remove: `UPDATE pot_expenses SET title = ?1, ${NO_TICKET} WHERE id = ?2`,
+               AND (p.visibility = 'public' OR t.paid_by = ?1 OR EXISTS (SELECT 1 FROM pot_items i WHERE i.expense_id = t.id)
+                 OR EXISTS (SELECT 1 FROM pot_splits s WHERE s.expense_id = t.id AND s.user_id = ?1))`,
+      remove: [`UPDATE pot_expenses SET title = ?1, ${NO_TICKET} WHERE id = ?2`, 'UPDATE pot_items SET name = ?1 WHERE expense_id = ?2'],
       files: (id) => [ticketKey(id)],
       url: potUrl,
       urlId: '(SELECT pot_id FROM pot_expenses WHERE id = r.target_id)',
@@ -66,6 +69,8 @@ export const pots: AppModule = {
         done: ['POST /api/pots/:id/expenses', 'PATCH /api/pots/:id/expenses/:expenseId'], undo: ['DELETE /api/pots/:id/expenses/:expenseId'],
       },
       ticket: { label: msg('Subir un ticket'), done: ['PUT /api/pots/:id/expenses/:expenseId/ticket'], undo: ['DELETE /api/pots/:id/expenses/:expenseId/ticket'] },
+      ticket_read: { label: msg('Ler un ticket con IA'), done: ['POST /api/pots/:id/read-ticket'] },
+      claims: { label: msg('Escoller o seu nun ticket'), open: '/botes#claims-dialog', done: ['PUT /api/pots/:id/expenses/:expenseId/claims'] },
       ticket_view: { label: msg('Ver un ticket'), done: ['GET /api/pots/:id/expenses/:expenseId/ticket'] },
       settle: { label: msg('Marcar pagada unha débeda do bote'), done: ['POST /api/pots/:id/settle'] },
       import: { label: msg('Traer cargos de subscricións'), open: '/botes#import-dialog', done: ['POST /api/pots/:id/import'] },

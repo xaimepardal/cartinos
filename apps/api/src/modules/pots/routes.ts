@@ -2,13 +2,19 @@
 // un só ve os gastos nos que paga ou participa, o seu saldo e as súas transferencias. Os saldos calcúlanse ao ler.
 import { type Text, moneyText, addDays, isDay, monthLabel, todayOf } from '@colegas/shared';
 import {
+  claimedShare,
   MAX_EXPENSE_CENTS,
   MAX_EXPENSE_TITLE,
+  MAX_ITEM_NAME,
+  MAX_ITEMS,
+  MAX_READ_CHARS,
   netBalances,
   settle,
   splitEqual,
+  splitItems,
   TICKET_TYPES,
   type Expense,
+  type ExpenseItem,
   type ExpenseKind,
   type ImportableCharge,
   type PotDetail,
@@ -18,6 +24,7 @@ import {
   type Split,
   type TicketType,
 } from '@colegas/shared/pots';
+import { aiQuota } from '../../core/ai.ts';
 import { requireUser, type Ctx } from '../../core/context.ts';
 import { all, first, run, stmt, type Stmt } from '../../core/d1.ts';
 import { readFile, removeFiles, requireFiles, versionedReply } from '../../core/files.ts';
@@ -28,10 +35,11 @@ import type { ModuleEnv } from '../../core/module.ts';
 import { toUserPublic, type UserRow } from '../../core/model.ts';
 import { storageFits, storageFull } from '../../core/storage.ts';
 import { compact, notificationsInsert } from '../../core/notify.ts';
-import { expenseData, type ExpenseData, type PaymentData } from './activity.ts';
+import { expenseData, type ClaimData, type ExpenseData, type PaymentData } from './activity.ts';
 import { NO_TICKET, readTicket, ticketKey } from './files.ts';
 import { POT, potUrl } from './group.ts';
 import { msg } from './i18n.ts';
+import { readTicketPhoto } from './ticket-reader.ts';
 
 /** Quen ten os cargos traídos (ChargesPort). */
 export const HOLDER = 'pots';
@@ -62,9 +70,15 @@ async function requirePotAdmin(ctx: Ctx, potId: number, userId: number): Promise
 type ExpenseRow = {
   id: number; kind: ExpenseKind; title: string; day: string; amount_cents: number; paid_by: number; created_by: number;
   charge_id: number | null; ticket_type: TicketType | null; ticket_bytes: number; ticket_by: number | null; splits: string;
+  settles_id: number | null; items: string; payments: string;
 };
 const EXPENSE_SQL = `SELECT e.id, e.kind, e.title, e.day, e.amount_cents, e.paid_by, e.created_by, e.charge_id, e.ticket_type, e.ticket_bytes, e.ticket_by,
-  (SELECT json_group_array(json_object('userId', user_id, 'amountCents', amount_cents)) FROM pot_splits s WHERE s.expense_id = e.id) AS splits
+  (SELECT json_group_array(json_object('userId', user_id, 'amountCents', amount_cents)) FROM pot_splits s WHERE s.expense_id = e.id) AS splits, e.settles_id,
+  (SELECT json_group_array(json_object('id', i.id, 'name', i.name, 'amountCents', i.amount_cents,
+     'claimedBy', json((SELECT json_group_array(user_id) FROM pot_item_claims c WHERE c.item_id = i.id))))
+   FROM (SELECT * FROM pot_items WHERE expense_id = e.id ORDER BY position, id) i) AS items,
+  (SELECT json_group_array(json_object('userId', t.paid_by, 'amountCents', t.amount_cents)) FROM pot_expenses t
+   JOIN pot_splits s ON s.expense_id = t.id AND s.user_id = e.paid_by WHERE t.settles_id = e.id) AS payments
   FROM pot_expenses e`;
 
 const activity = (ctx: Ctx, targetId: number, verb: string, data: object, ref?: number | string) =>
@@ -72,7 +86,7 @@ const activity = (ctx: Ctx, targetId: number, verb: string, data: object, ref?: 
 /** O recén inserido no batch. */
 const LAST_EXPENSE = '(SELECT max(id) FROM pot_expenses)';
 const rowData = (a: Access, r: ExpenseRow, splits: Split[]): ExpenseData =>
-  expenseData(a.visibility === 'public', { title: r.title, amountCents: r.amount_cents, paidBy: r.paid_by, createdBy: r.created_by, splits });
+  expenseData(a.visibility === 'public', { title: r.title, amountCents: r.amount_cents, paidBy: r.paid_by, createdBy: r.created_by, splits, byItems: parseItems(r) !== null });
 const namesOf = async (ctx: Ctx, ...ids: number[]): Promise<string[]> => {
   const names = new Map((await all<{ id: number; username: string }>(ctx.db, 'SELECT id, username FROM users WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(ids)))
     .map((u) => [u.id, u.username]));
@@ -85,7 +99,14 @@ const paymentData = async (ctx: Ctx, a: Access, from: number, to: number, cents:
 };
 
 const parseSplits = (r: ExpenseRow): Split[] => JSON.parse(r.splits);
+const parseItems = (r: ExpenseRow): ExpenseItem[] | null => {
+  const items = JSON.parse(r.items) as ExpenseItem[];
+  return items.length > 0 ? items : null;
+};
+const paidBefore = (payments: Split[], userId: number) => payments.reduce((n, p) => n + (p.userId === userId ? p.amountCents : 0), 0);
+/** Un gasto por produtos veno todos, tamén nun privado: se non, ninguén podería escoller o seu. */
 const involves = (r: ExpenseRow, splits: Split[], userId: number) =>
+  r.items !== '[]' ||
   r.paid_by === userId || r.created_by === userId || splits.some((s) => s.userId === userId);
 /** Gasto: quen o creou, quen pagou ou un admin. Transferencia: as dúas partes ou un admin. */
 const canEdit = (a: Access, r: ExpenseRow, splits: Split[], userId: number) =>
@@ -94,11 +115,14 @@ const canEdit = (a: Access, r: ExpenseRow, splits: Split[], userId: number) =>
 function toExpense(a: Access, r: ExpenseRow, userId: number): Expense {
   const splits = parseSplits(r);
   // Nun privado, quen só participa ve a súa parte (o que paga e quen o creou ven todo o reparto).
-  const full = a.seesAll || r.paid_by === userId || r.created_by === userId;
+  const items = parseItems(r);
+  const mine = a.seesAll || r.paid_by === userId;
+  const full = mine || r.created_by === userId || items !== null;
+  const payments = JSON.parse(r.payments) as Split[];
   return {
     id: r.id, kind: r.kind, title: r.title, day: r.day, amountCents: r.amount_cents, paidBy: r.paid_by, createdBy: r.created_by,
     splits: full ? splits : splits.filter((s) => s.userId === userId), ticket: r.ticket_type, chargeId: r.charge_id,
-    canEdit: canEdit(a, r, splits, userId),
+    canEdit: canEdit(a, r, splits, userId), items, payments: mine ? payments : payments.filter((p) => p.userId === userId), settlesId: r.settles_id,
   };
 }
 
@@ -145,10 +169,24 @@ const memberIds = async (ctx: Ctx, potId: number): Promise<Set<number>> => new S
 const isId = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0;
 const isCents = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0 && (v as number) <= MAX_EXPENSE_CENTS;
 
-type ParsedExpense = { title: string; day: string; amountCents: number; paidBy: number; splits: Split[] };
+type ParsedExpense = { title: string; day: string; amountCents: number; paidBy: number; splits: Split[]; items: ItemInput[] | null };
+type ItemInput = { id: number | null; name: string; amountCents: number };
+
+/** `existing`: os produtos que xa ten, ao editar. */
+function parseItemsInput(raw: unknown, existing: ExpenseItem[]): ItemInput[] {
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > MAX_ITEMS) throw bad('invalid_items', msg('Pon de 1 a {n} produtos.', { n: MAX_ITEMS }), 'split');
+  const free = new Set(existing.map((i) => i.id));
+  return raw.map((i: Record<string, unknown> | null) => {
+    const name = typeof i?.name === 'string' ? i.name.trim() : '';
+    if (name.length < 1 || name.length > MAX_ITEM_NAME) throw bad('invalid_items', msg('Cada produto precisa un nome de 1 a {n} caracteres.', { n: MAX_ITEM_NAME }), 'split');
+    if (!isCents(i!.amountCents)) throw bad('invalid_items', msg('Importe non válido.'), 'split');
+    if (i!.id !== undefined && !free.delete(i!.id as number)) throw itemsChanged();
+    return { id: (i!.id as number | undefined) ?? null, name, amountCents: i!.amountCents };
+  });
+}
 
 /** Valida o corpo dun gasto contra os membros actuais. */
-function parseExpense(ctx: Ctx, body: Record<string, unknown>, members: Set<number>): ParsedExpense {
+function parseExpense(ctx: Ctx, body: Record<string, unknown>, members: Set<number>, existing: ExpenseItem[] = []): ParsedExpense {
   const title = typeof body.title === 'string' ? body.title.trim() : '';
   if (title.length < 1 || title.length > MAX_EXPENSE_TITLE) throw bad('invalid_title', msg('Concepto de 1 a {n} caracteres.', { n: MAX_EXPENSE_TITLE }), 'title');
   const today = todayOf(ctx.now());
@@ -158,6 +196,7 @@ function parseExpense(ctx: Ctx, body: Record<string, unknown>, members: Set<numb
   if (!isId(body.paidBy) || !members.has(body.paidBy)) throw bad('invalid_payer', msg('Quen paga ten que ser do bote.'), 'paidBy');
   const split = body.split as Record<string, unknown> | undefined;
   let splits: Split[];
+  let items: ItemInput[] | null = null;
   if (split?.mode === 'equal') {
     const ids = split.userIds;
     if (!Array.isArray(ids) || ids.length === 0 || !ids.every((u) => isId(u) && members.has(u))) {
@@ -177,11 +216,46 @@ function parseExpense(ctx: Ctx, body: Record<string, unknown>, members: Set<numb
     if (splits.reduce((t, s) => t + s.amountCents, 0) !== amountCents) {
       throw bad('split_mismatch', msg('As partes teñen que sumar {amount}.', { amount: moneyText(amountCents) }), 'split');
     }
+  } else if (split?.mode === 'items') {
+    items = parseItemsInput(split.items, existing);
+    if (items.reduce((t, i) => t + i.amountCents, 0) !== amountCents) {
+      throw bad('split_mismatch', msg('Os produtos teñen que sumar {amount}.', { amount: moneyText(amountCents) }), 'split');
+    }
+    splits = splitItems(items.map((i) => ({ ...i, claimedBy: existing.find((e) => e.id === i.id)?.claimedBy ?? [] })), body.paidBy);
   } else {
     throw bad('invalid_split', msg('Reparto non válido.'), 'split');
   }
-  return { title, day: body.day, amountCents, paidBy: body.paidBy, splits };
+  return { title, day: body.day, amountCents, paidBy: body.paidBy, splits, items };
 }
+
+/** Garda os produtos de `expenseSql`: actualiza os que teñen id, engade os novos e borra o resto. */
+const itemWrites = (ctx: Ctx, expenseSql: string, items: ItemInput[]): Stmt[] => {
+  const json = JSON.stringify(items);
+  return [
+    stmt(ctx.db, `DELETE FROM pot_items WHERE expense_id = ${expenseSql} AND id NOT IN (SELECT j.value ->> '$.id' FROM json_each(?) j WHERE j.value ->> '$.id' IS NOT NULL)`, json),
+    stmt(ctx.db, `UPDATE pot_items SET (position, name, amount_cents) =
+      (SELECT j.key, j.value ->> '$.name', j.value ->> '$.amountCents' FROM json_each(?) j WHERE j.value ->> '$.id' = pot_items.id) WHERE expense_id = ${expenseSql}`, json),
+    stmt(ctx.db, `INSERT INTO pot_items (expense_id, position, name, amount_cents)
+      SELECT ${expenseSql}, j.key, j.value ->> '$.name', j.value ->> '$.amountCents' FROM json_each(?) j WHERE j.value ->> '$.id' IS NULL`, json),
+    ...resplit(ctx, expenseSql),
+  ];
+};
+
+/** Recalcula as partes dun gasto por produtos no propio batch: dúas persoas escollendo á vez non se pisan. Como `splitItems`. */
+const resplit = (ctx: Ctx, expenseSql: string): Stmt[] => [
+  stmt(ctx.db, `DELETE FROM pot_splits WHERE expense_id = ${expenseSql}`),
+  stmt(ctx.db, `WITH parts AS (
+      SELECT c.user_id, i.amount_cents / count(*) OVER item
+        + (row_number() OVER (PARTITION BY c.item_id ORDER BY c.user_id) <= i.amount_cents % count(*) OVER item) AS cents
+      FROM pot_items i JOIN pot_item_claims c ON c.item_id = i.id WHERE i.expense_id = ${expenseSql} WINDOW item AS (PARTITION BY c.item_id))
+    INSERT INTO pot_splits (expense_id, user_id, amount_cents)
+    SELECT ${expenseSql}, user_id, sum(cents) FROM (
+      SELECT user_id, cents FROM parts
+      UNION ALL SELECT paid_by, amount_cents - (SELECT coalesce(sum(cents), 0) FROM parts) FROM pot_expenses WHERE id = ${expenseSql})
+    GROUP BY user_id HAVING sum(cents) > 0`),
+];
+
+const itemsChanged = () => new HttpError(409, 'items_changed', msg('Alguén cambiou os produtos mentres tanto. Volve abrir o ticket.'));
 
 const splitsInsert = (ctx: Ctx, expenseSql: string, splits: Split[]) =>
   stmt(ctx.db, `INSERT INTO pot_splits (expense_id, user_id, amount_cents)
@@ -351,8 +425,8 @@ export function potRoutes(router: Router<Ctx>): void {
     const [ins] = await db.batch([
       stmt(db, `INSERT INTO pot_expenses (pot_id, kind, title, day, amount_cents, paid_by, created_by, created_at)
                 VALUES (?, 'expense', ?, ?, ?, ?, ?, ?) RETURNING id`, id!, e.title, e.day, e.amountCents, e.paidBy, user.id, ctx.now().toISOString()),
-      splitsInsert(ctx, LAST_EXPENSE, e.splits),
-      activity(ctx, id!, 'add', expenseData(a.visibility === 'public', { ...e, createdBy: user.id }), LAST_EXPENSE),
+      ...(e.items ? itemWrites(ctx, LAST_EXPENSE, e.items) : [splitsInsert(ctx, LAST_EXPENSE, e.splits)]),
+      activity(ctx, id!, 'add', expenseData(a.visibility === 'public', { ...e, createdBy: user.id, byItems: e.items !== null }), LAST_EXPENSE),
     ]);
     const expenseId = (ins!.results[0] as { id: number }).id;
     return { status: 201, json: toExpense(a, (await loadExpense(ctx, a, expenseId, user.id)).row, user.id) };
@@ -365,17 +439,22 @@ export function potRoutes(router: Router<Ctx>): void {
     const { row, splits } = await loadExpense(ctx, a, expenseId!, user.id);
     if (!canEdit(a, row, splits, user.id)) throw forbidden(msg('Só quen o creou, quen pagou ou un administrador pode editalo.'));
     if (row.kind !== 'expense' || row.charge_id !== null) throw new HttpError(409, 'not_editable', msg('Este movemento non se pode editar: bórrao.'));
-    const e = parseExpense(ctx, body, await memberIds(ctx, id!));
+    const before = parseItems(row) ?? [];
+    const e = parseExpense(ctx, body, await memberIds(ctx, id!), before);
     const { db } = ctx;
-    const after = expenseData(a.visibility === 'public', { ...e, createdBy: row.created_by });
+    const after = expenseData(a.visibility === 'public', { ...e, createdBy: row.created_by, byItems: e.items !== null });
     const ids = (splits: Split[]) => splits.map((s) => s.userId);
     const same = (x: Split[], y: Split[]) => x.length === y.length && x.every((s) => y.some((o) => o.userId === s.userId && o.amountCents === s.amountCents));
-    const edited = e.title !== row.title || e.day !== row.day || e.amountCents !== row.amount_cents || e.paidBy !== row.paid_by || !same(e.splits, splits);
-    const out = [row.paid_by, ...ids(splits)].filter((u) => !after.by.includes(u) && !ids(e.splits).includes(u));
+    const edited = e.title !== row.title || e.day !== row.day || e.amountCents !== row.amount_cents || e.paidBy !== row.paid_by || !same(e.splits, splits)
+      || JSON.stringify(e.items ?? []) !== JSON.stringify(before.map(({ id, name, amountCents }) => ({ id, name, amountCents })));
+    const out = e.items ? [] : [row.paid_by, ...ids(splits)].filter((u) => !after.by.includes(u) && !ids(e.splits).includes(u));
     await db.batch(compact([
       stmt(db, 'UPDATE pot_expenses SET title = ?, day = ?, amount_cents = ?, paid_by = ? WHERE id = ?', e.title, e.day, e.amountCents, e.paidBy, expenseId!),
-      stmt(db, 'DELETE FROM pot_splits WHERE expense_id = ?', expenseId!),
-      splitsInsert(ctx, String(expenseId!), e.splits),
+      ...(e.items ? itemWrites(ctx, String(expenseId!), e.items) : [
+        stmt(db, 'DELETE FROM pot_items WHERE expense_id = ?', expenseId!),
+        stmt(db, 'DELETE FROM pot_splits WHERE expense_id = ?', expenseId!),
+        splitsInsert(ctx, String(expenseId!), e.splits),
+      ]),
       edited && activity(ctx, id!, 'edit', { ...after, was: row.title, out }, expenseId!),
     ]));
     return { json: toExpense(a, (await loadExpense(ctx, a, expenseId!, user.id)).row, user.id) };
@@ -396,6 +475,57 @@ export function potRoutes(router: Router<Ctx>): void {
     ]));
     if (row.ticket_type) await removeFiles(ctx, [ticketKey(expenseId!)]);
     return { status: 204 };
+  });
+
+  // ---- Produtos dun ticket (regra 43) ----
+
+  router.add('PUT', '/api/pots/:id/expenses/:expenseId/claims', async (ctx, { id, expenseId }) => {
+    const user = requireUser(ctx);
+    const { itemIds, payCents } = await readJson(ctx.req);
+    if (!Array.isArray(itemIds) || itemIds.length > MAX_ITEMS || !itemIds.every(isId)) throw bad('invalid_items', msg('Escolle os produtos.'), 'itemIds');
+    if (payCents !== undefined && !isCents(payCents)) throw bad('invalid_amount', msg('Importe non válido.'), 'payCents');
+    const a = await access(ctx, id!, user.id);
+    if (!a.member) throw forbidden(msg('Só os membros do bote poden escoller.'));
+    const { row, splits } = await loadExpense(ctx, a, expenseId!, user.id);
+    const items = parseItems(row);
+    if (!items) throw new HttpError(409, 'not_by_items', msg('Este gasto xa non se reparte por produtos.'));
+    const picked = new Set(itemIds as number[]);
+    if ([...picked].some((i) => !items.some((x) => x.id === i))) throw itemsChanged();
+
+    const claims = (list: { claimedBy: number[] }[]) => list.map((i) => i.claimedBy.includes(user.id));
+    const after = items.map((i) => ({ ...i, claimedBy: [...i.claimedBy.filter((u) => u !== user.id), ...(picked.has(i.id) ? [user.id] : [])] }));
+    const cents = claimedShare(after, user.id);
+    if (payCents !== undefined && (user.id === row.paid_by || payCents !== cents - paidBefore(JSON.parse(row.payments), user.id))) {
+      throw new HttpError(409, 'share_changed', msg('A túa parte cambiou mentres tanto. Revísaa e volve marcala.'), 'payCents');
+    }
+    const { db } = ctx;
+    const changed = claims(items).some((c, i) => c !== claims(after)[i]);
+    await db.batch(compact([
+      stmt(db, 'DELETE FROM pot_item_claims WHERE user_id = ? AND item_id IN (SELECT id FROM pot_items WHERE expense_id = ?)', user.id, expenseId!),
+      stmt(db, 'INSERT INTO pot_item_claims (item_id, user_id) SELECT id, ? FROM pot_items WHERE expense_id = ? AND id IN (SELECT value FROM json_each(?))',
+        user.id, expenseId!, JSON.stringify([...picked])),
+      ...resplit(ctx, String(expenseId!)),
+      (changed || payCents !== undefined) && activity(ctx, id!, 'claim', {
+        ...rowData(a, row, splits), mine: cents, was: claimedShare(items, user.id), paid: payCents ?? 0, payer: row.paid_by,
+      } satisfies ClaimData, expenseId!),
+      ...(payCents === undefined ? [] : [
+        stmt(db, `INSERT INTO pot_expenses (pot_id, kind, title, day, amount_cents, paid_by, created_by, created_at, settles_id)
+                  VALUES (?, 'transfer', ?, ?, ?, ?, ?, ?, ?)`, id!, msg('Pagamento')(ctx.lang), todayOf(ctx.now()), payCents, user.id, user.id, ctx.now().toISOString(), expenseId!),
+        splitsInsert(ctx, LAST_EXPENSE, [{ userId: row.paid_by, amountCents: payCents as number }]),
+      ]),
+    ]));
+    return { json: toExpense(a, (await loadExpense(ctx, a, expenseId!, user.id)).row, user.id) };
+  });
+
+  router.add('GET', '/api/pots/read-ticket', async (ctx) => ({ json: await aiQuota(ctx, requireUser(ctx).id) }));
+
+  router.add('POST', '/api/pots/:id/read-ticket', async (ctx, { id }) => {
+    const user = requireUser(ctx);
+    // En base64 xa desde o navegador: convertelo aquí gastaría a CPU do plan gratuíto.
+    const { image } = await readJson(ctx.req, MAX_READ_CHARS + 100);
+    if (typeof image !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(image)) throw bad('invalid_image', msg('A foto debe ser JPEG.'), 'image');
+    await access(ctx, id!, user.id);
+    return { json: await readTicketPhoto(ctx, user.id, image) };
   });
 
   // ---- Tickets (R2) ----

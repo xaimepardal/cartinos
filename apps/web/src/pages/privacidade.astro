@@ -15,7 +15,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
 
   <article class="prose" data-lang="gl">
     <h1 class="headline">Política de privacidade de Colegas</h1>
-    <p>Última actualización: 23 de decembro de 2026</p>
+    <p>Última actualización: 24 de decembro de 2026</p>
 
     <h2>Quen é o responsable</h2>
     <p>{controller ?? '(sen configurar)'}, España. Contacto: <a href={`mailto:${email}`}>{email ?? '(sen configurar)'}</a>.</p>
@@ -44,7 +44,8 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
 
     <h2>Quen os ve</h2>
     <ul>
-      <li><strong>Outros membros:</strong> o teu nome de usuario e a foto, e o que compartes con eles. O email non o ven. Nunha subscrición, o propietario e os administradores que se nomeen ven e xestionan o que debe e pagou cada un, e poñen, cambian ou borran a VPN de cada persoa e ven as súas notas e ligazóns; os demais só ven a súa parte. Nun bote privado cada un ve o seu; nun público, todos ven todo. Nun calendario, todos ven os días e os votos. Cando fas algo que poden ver, chégalles un aviso.</li>
+      <li><strong>Outros membros:</strong> o teu nome de usuario e a foto, e o que compartes con eles. O email non o ven. Nunha subscrición, o propietario e os administradores que se nomeen ven e xestionan o que debe e pagou cada un, e poñen, cambian ou borran a VPN de cada persoa e ven as súas notas e ligazóns; os demais só ven a súa parte. Nun bote privado cada un ve o seu, salvo os tickets que se reparten por produtos, que os ven todos con quen escolleu cada cousa; nun público, todos ven todo. Nun calendario, todos ven os días e os votos. Cando fas algo que poden ver, chégalles un aviso.</li>
+      <li><strong>Quen teña unha ligazón de invitación túa:</strong> o teu nome de usuario e o nome do que compartes, aínda que non teña conta, ata que caduque ou a desactives.</li>
       <li><strong>As denuncias</strong> só as ven os administradores: a quen denuncias non se lle di que fuches ti. A quen bloqueas non se lle avisa.</li>
       <li><strong>O administrador da app:</strong> pode ver e corrixir todo, tamén os emails, os botes privados e o uso que fas da app, agás o ficheiro da VPN doutra persoa, que a app non lle mostra a el nin aos administradores da subscrición. Aínda así, ten a clave de cifrado e podería descifralo.</li>
       <li><strong>Provedores:</strong> Cloudflare (aloxamento, base de datos, ficheiros e copias), Resend (envío de emails) e, se activas os avisos push, o servizo do teu navegador (Google, Apple, Mozilla ou Microsoft), que recibe o contido cifrado.</li>
@@ -59,6 +60,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
     <p>Servizos de Cloudflare que <strong>poden tratar datos fóra da UE</strong>:</p>
     <ul>
       <li><strong>Workers e a rede de Cloudflare:</strong> executan a app e reciben as peticións (enderezo IP e contido), normalmente no centro de datos máis próximo a ti.</li>
+      <li><strong>Workers AI:</strong> se pulsas «Ler os prezos con IA», un modelo de IA que executa Cloudflare le a foto do ticket para sacar o nome, a data, os produtos e os prezos. Cloudflare non a garda despois nin a usa para adestrar modelos. Nós só gardamos cantas lecturas fixeches ese día. É opcional: podes escribir o gasto á man.</li>
       <li><strong>Workers Logs:</strong> os rexistros técnicos.</li>
       <li><strong>Email Routing:</strong> reenvía as mensaxes que mandas aos emails de contacto e de soporte.</li>
     </ul>
@@ -134,7 +136,8 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
 
     <h2>Quién los ve</h2>
     <ul>
-      <li><strong>Otros miembros:</strong> tu nombre de usuario y la foto, y lo que compartes con ellos. El email no lo ven. En una suscripción, el propietario y los administradores que se nombren ven y gestionan lo que debe y pagó cada uno, y ponen, cambian o borran la VPN de cada persona y ven sus notas y enlaces; los demás solo ven su parte. En un bote privado cada uno ve lo suyo; en uno público, todos ven todo. En un calendario, todos ven los días y los votos. Cuando haces algo que pueden ver, les llega un aviso.</li>
+      <li><strong>Otros miembros:</strong> tu nombre de usuario y la foto, y lo que compartes con ellos. El email no lo ven. En una suscripción, el propietario y los administradores que se nombren ven y gestionan lo que debe y pagó cada uno, y ponen, cambian o borran la VPN de cada persona y ven sus notas y enlaces; los demás solo ven su parte. En un bote privado cada uno ve lo suyo, salvo los tickets que se reparten por productos, que los ven todos con quién eligió cada cosa; en uno público, todos ven todo. En un calendario, todos ven los días y los votos. Cuando haces algo que pueden ver, les llega un aviso.</li>
+      <li><strong>Quien tenga un enlace de invitación tuyo:</strong> tu nombre de usuario y el nombre de lo que compartes, aunque no tenga cuenta, hasta que caduque o lo desactives.</li>
       <li><strong>Las denuncias</strong> solo las ven los administradores: a quien denuncias no se le dice que fuiste tú. A quien bloqueas no se le avisa.</li>
       <li><strong>El administrador de la app:</strong> puede ver y corregir todo, también los emails, los botes privados y el uso que haces de la app, salvo el archivo de la VPN de otra persona, que la app no le muestra a él ni a los administradores de la suscripción. Aun así, tiene la clave de cifrado y podría descifrarlo.</li>
       <li><strong>Proveedores:</strong> Cloudflare (alojamiento, base de datos, archivos y copias), Resend (envío de emails) y, si activas los avisos push, el servicio de tu navegador (Google, Apple, Mozilla o Microsoft), que recibe el contenido cifrado.</li>
@@ -149,6 +152,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
     <p>Servicios de Cloudflare que <strong>pueden tratar datos fuera de la UE</strong>:</p>
     <ul>
       <li><strong>Workers y la red de Cloudflare:</strong> ejecutan la app y reciben las peticiones (dirección IP y contenido), normalmente en el centro de datos más cercano a ti.</li>
+      <li><strong>Workers AI:</strong> si pulsas «Leer los precios con IA», un modelo de IA que ejecuta Cloudflare lee la foto del ticket para sacar el nombre, la fecha, los productos y los precios. Cloudflare no la guarda después ni la usa para entrenar modelos. Nosotros solo guardamos cuántas lecturas hiciste ese día. Es opcional: puedes escribir el gasto a mano.</li>
       <li><strong>Workers Logs:</strong> los registros técnicos.</li>
       <li><strong>Email Routing:</strong> reenvía los mensajes que mandas a los emails de contacto y de soporte.</li>
     </ul>
@@ -224,7 +228,8 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
 
     <h2>Who can see it</h2>
     <ul>
-      <li><strong>Other members:</strong> your username and photo, and what you share with them. They don’t see your email. In a subscription, the owner and any admins they appoint see and manage what each person owes and has paid, and they add, change or delete each person’s VPN and see its notes and links; everyone else only sees their own share. In a private pot each person sees their own part; in a public one, everyone sees everything. In a calendar, everyone sees the days and votes. When you do something they can see, they get a notification.</li>
+      <li><strong>Other members:</strong> your username and photo, and what you share with them. They don’t see your email. In a subscription, the owner and any admins they appoint see and manage what each person owes and has paid, and they add, change or delete each person’s VPN and see its notes and links; everyone else only sees their own share. In a private pot each person sees their own part, except receipts split by item, which everyone sees along with who chose what; in a public one, everyone sees everything. In a calendar, everyone sees the days and votes. When you do something they can see, they get a notification.</li>
+      <li><strong>Anyone with an invitation link of yours:</strong> your username and the name of what you’re sharing, even without an account, until it expires or you disable it.</li>
       <li><strong>Reports</strong> are only seen by the admins: the person you report isn’t told it was you. The person you block isn’t told.</li>
       <li><strong>The app’s admin:</strong> can see and correct everything, including emails, private pots and how you use the app, except another person’s VPN file, which the app doesn’t show to them or to the subscription’s admins. Even so, they have the encryption key and could decrypt it.</li>
       <li><strong>Providers:</strong> Cloudflare (hosting, database, files and backups), Resend (sending emails) and, if you turn on push notifications, your browser’s service (Google, Apple, Mozilla or Microsoft), which receives the content encrypted.</li>
@@ -239,6 +244,7 @@ if (process.env.REQUIRE_PRIVACY && !(controller && email)) {
     <p>Cloudflare services that <strong>may process data outside the EU</strong>:</p>
     <ul>
       <li><strong>Workers and Cloudflare’s network:</strong> they run the app and receive the requests (IP address and content), normally in the data centre closest to you.</li>
+      <li><strong>Workers AI:</strong> if you tap “Read the prices with AI”, an AI model run by Cloudflare reads the photo of the receipt to get the name, date, items and prices. Cloudflare doesn’t keep it afterwards or use it to train models. We only store how many readings you made that day. It’s optional: you can enter the expense by hand.</li>
       <li><strong>Workers Logs:</strong> the technical logs.</li>
       <li><strong>Email Routing:</strong> forwards the messages you send to the contact and support emails.</li>
     </ul>

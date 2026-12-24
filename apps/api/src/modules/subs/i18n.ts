@@ -1,6 +1,7 @@
 import { messages, type Texts } from '@colegas/shared';
 
 export const texts = {
+  'Parte non válida.': ['Parte no válida.', 'Invalid share.'],
   'Subscricións': ['Suscripciones', 'Subscriptions'],
   '{name} queda arquivado': ['{name} queda archivado', '{name} has been archived'],
   '{user} eliminou a súa conta. Non se xerarán máis cargos.': [

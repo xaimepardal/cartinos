@@ -190,17 +190,6 @@ svg {
   box-shadow: var(--md-sys-elevation-1);
 }
 
-.card--filled {
-  background: var(--md-sys-color-surface-container-highest);
-  box-shadow: none;
-}
-
-.card--outlined {
-  background: var(--md-sys-color-surface);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  box-shadow: none;
-}
-
 .section-card {
   padding: 0;
 }
@@ -830,6 +819,24 @@ textarea.text-field__input {
   font: var(--md-sys-typescale-body-medium);
   color: var(--md-sys-color-on-surface-variant);
 }
+
+.release-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font: var(--md-sys-typescale-body-medium);
+  color: var(--md-sys-color-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.release-notes :is(h3, p, ul, ol) {
+  margin: 0;
+  font: inherit;
+}
+
+.release-notes h3 { font-weight: 700; }
+.release-notes p { white-space: pre-line; }
+.release-notes :is(ul, ol) { padding-left: 20px; }
 
 .dialog__actions {
   position: sticky;
@@ -1691,8 +1698,6 @@ textarea.text-field__input {
 /* Fondo que tapa el borde bajo el label flotante, según el contenedor */
 .list { --field-bg: var(--md-sys-color-surface-container-low); }
 .card { --field-bg: var(--md-sys-color-surface-container-low); }
-.card--filled { --field-bg: var(--md-sys-color-surface-container-highest); }
-.card--outlined { --field-bg: var(--md-sys-color-surface); }
 .dialog { --field-bg: var(--md-sys-color-surface-container-high); }
 
 /* Botón de tema: muestra la luna en claro y el sol en oscuro (data-mode lo pone scripts/theme.ts). */
@@ -2850,3 +2855,132 @@ a.list-item__headline {
 }
 
 .usage-events__error { color: var(--md-sys-color-error); }
+
+/* ---- Productos de un ticket ---- */
+
+.item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px 40px;
+  align-items: center;
+  gap: 0 8px;
+}
+
+@media (max-width: 359px) {
+  .item-row { grid-template-columns: minmax(0, 1fr) 100px 32px; }
+  .dialog .segmented label { padding-inline: 6px; }
+}
+
+#claims-pay {
+  height: auto;
+  min-height: 40px;
+  padding-block: 8px;
+}
+
+.item-row > .icon-button {
+  margin-right: -8px;
+}
+
+.item-row__split {
+  grid-column: 1;
+  justify-self: start;
+}
+
+.split-hint:empty,
+#claims-paid:empty,
+#e-read-note:empty {
+  display: none;
+}
+
+.claim-row {
+  gap: 8px;
+}
+
+.claim-row__text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.claim-row__text > span {
+  display: block;
+}
+
+.claim-row__text > .claim-row__people {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font: var(--md-sys-typescale-body-small);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.claim-row__amount {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.claims-total {
+  position: sticky;
+  bottom: -24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: -24px;
+  padding-block: 12px 24px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container-high);
+}
+
+.claims-total p {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+}
+
+.claims-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 8px;
+}
+
+/* ---- Enlace para invitar (regla 45) ---- */
+
+#invite-link-dialog .qr {
+  width: min(100%, 224px);
+}
+
+.invite-link__note {
+  text-align: center;
+  text-wrap: balance;
+}
+
+.invite {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 420px;
+  margin: 24px auto;
+  padding: 32px 24px 24px;
+  text-align: center;
+}
+
+.invite__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin-top: 16px;
+}

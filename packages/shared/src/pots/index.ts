@@ -6,6 +6,8 @@ import type { PendingInvite } from '../core/invitations.ts';
 export const MAX_POT_MEMBERS = 50;
 export const MAX_EXPENSE_TITLE = 80;
 export const MAX_EXPENSE_CENTS = 10_000_000;
+export const MAX_ITEMS = 100;
+export const MAX_ITEM_NAME = 80;
 export const MAX_TICKET_BYTES = 10 * 1024 * 1024;
 export const TICKET_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const;
 export type TicketType = (typeof TICKET_TYPES)[number];
@@ -38,6 +40,9 @@ export type UpdatePotRequest = { name?: string; visibility?: PotVisibility };
 export type PotMember = { user: UserPublic; isAdmin: boolean };
 export type Split = { userId: number; amountCents: number };
 
+/** Produto dun gasto que se reparte por produtos (regra 43): divídese entre quen o escolle. */
+export type ExpenseItem = { id: number; name: string; amountCents: number; claimedBy: number[] };
+
 export type Expense = {
   id: number;
   kind: ExpenseKind;
@@ -52,6 +57,12 @@ export type Expense = {
   /** Cargo de subscrición traído ao bote. */
   chargeId: number | null;
   canEdit: boolean;
+  /** null: non se reparte por produtos. O que ninguén escolleu conta na parte de quen pagou. */
+  items: ExpenseItem[] | null;
+  /** O que cada un xa marcou como pagado da súa parte (nun privado, só o teu e o que che pagaron). */
+  payments: Split[];
+  /** Pagamento da parte dun ticket: o seu gasto. */
+  settlesId: number | null;
 };
 
 export type Transfer = { from: number; to: number; amountCents: number };
@@ -78,14 +89,26 @@ export type PotDetail = {
   transfers: Transfer[];
 };
 
-/** POST /pots/:id/expenses → 201 Expense. Reparto: iguais entre `userIds` ou importes por persoa (suman o total). */
+/**
+ * POST /pots/:id/expenses → 201 Expense. Reparto: iguais entre `userIds`, importes por persoa ou produtos que cadaquén escolle
+ * (ambos suman o total). Ao editar, os produtos con `id` conservan quen os escolleu.
+ */
 export type ExpenseRequest = {
   title: string;
   day: Day;
   amountCents: number;
   paidBy: number;
-  split: { mode: 'equal'; userIds: number[] } | { mode: 'amounts'; splits: Split[] };
+  split: { mode: 'equal'; userIds: number[] } | { mode: 'amounts'; splits: Split[] }
+    | { mode: 'items'; items: { id?: number; name: string; amountCents: number }[] };
 };
+/**
+ * PUT /pots/:id/expenses/:expenseId/claims → Expense. Os produtos que son meus (substitúen os de antes). `payCents`: ademais marca
+ * como pagado a quen puxo o diñeiro o que me falta da miña parte (409 share_changed se non coincide); sen el, queda no saldo.
+ */
+export type ClaimsRequest = { itemIds: number[]; payCents?: number };
+/** GET /pots/read-ticket → AiQuota. POST /pots/:id/read-ticket {image: data URL JPEG} → TicketReading (non garda nada). */
+export type TicketReading = { title: string; day: Day | null; totalCents: number; items: { name: string; quantity: number; amountCents: number }[] };
+export const MAX_READ_CHARS = 2_000_000;
 /** POST /pots/:id/settle → 201 Expense (kind transfer). Mándao o que paga ou o que cobra; avisa ao outro. */
 export type SettleRequest = Transfer;
 /** GET /pots/:id/importable → cargos sen pagar de produtos meus cuxo debedor é membro do bote. */
@@ -101,6 +124,35 @@ export function splitEqual(totalCents: number, userIds: number[]): Split[] {
   const base = Math.floor(totalCents / ids.length);
   const rest = totalCents - base * ids.length;
   return ids.map((userId, i) => ({ userId, amountCents: base + (i < rest ? 1 : 0) }));
+}
+
+/** Parte de cada un nun gasto por produtos. O que ninguén escolleu queda a nome de quen pagou. Como o SQL de `resplit` na API. */
+export function splitItems(items: { amountCents: number; claimedBy: number[] }[], paidBy: number): Split[] {
+  const out = new Map<number, number>();
+  for (const i of items) {
+    for (const s of splitEqual(i.amountCents, i.claimedBy.length > 0 ? i.claimedBy : [paidBy])) out.set(s.userId, (out.get(s.userId) ?? 0) + s.amountCents);
+  }
+  return [...out].filter(([, amountCents]) => amountCents > 0).sort((a, b) => a[0] - b[0]).map(([userId, amountCents]) => ({ userId, amountCents }));
+}
+
+/** O que escolleu `userId`: en quen pagou, sen contar o que ninguén escolleu. */
+export const claimedShare = (items: { amountCents: number; claimedBy: number[] }[], userId: number): number =>
+  splitItems(items.filter((i) => i.claimedBy.includes(userId)), 0).find((s) => s.userId === userId)?.amountCents ?? 0;
+
+/** Reparte a diferenza en proporción para que sumen `total` (≥ 1 céntimo por importe). */
+export function scaleItems(amounts: number[], total: number): number[] {
+  const sum = amounts.reduce((n, a) => n + a, 0);
+  if (sum <= 0 || total < amounts.length) return amounts;
+  let before = 0;
+  let given = 0;
+  return amounts.map((a, i) => {
+    before += a;
+    // Redondear o acumulado fai que o último cadre; déixase sitio para 1 céntimo en cada un dos seguintes.
+    const upTo = Math.min(Math.max(Math.round((before * total) / sum), given + 1), total - (amounts.length - 1 - i));
+    const out = upTo - given;
+    given = upTo;
+    return out;
+  });
 }
 
 type Entry = { paidBy: number; amountCents: number; splits: Split[] };

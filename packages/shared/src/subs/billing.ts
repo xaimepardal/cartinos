@@ -18,12 +18,6 @@ export function firstPeriod(now: Date, billingDay: number): Period {
   return day <= dueDay(period, billingDay) ? period : addMonths(period, 1);
 }
 
-/** ¿Hoy es día de pago de este producto? */
-export function isDueToday(now: Date, billingDay: number): boolean {
-  const { period, day } = localDate(now);
-  return day === dueDay(period, billingDay);
-}
-
 /**
  * Periodos que deben tener cargo para una share, hasta `current` incluido
  * (`current` = `lastDuePeriod(now, billingDay)` del producto).

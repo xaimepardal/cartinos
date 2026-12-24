@@ -7,9 +7,10 @@ Una sola aplicación desplegada como **un Worker de Cloudflare**:
 - **Web estática** (Astro → HTML/CSS/JS) servida por *Workers Static Assets*.
 - **API JSON** en `/api/*`, ejecutada por el Worker (`apps/api/src/worker.ts`).
 - **D1** (SQLite gestionado) como base de datos.
-- **Workers KV** para las copias de seguridad.
+- **Workers KV** para las copias de seguridad y **R2** para avatares y tickets.
+- **Workers AI** para leer tickets y **Resend** para los emails.
 - **Cron Trigger** cada 5 minutos para cargos, avisos (incluidos los agrupados), purgas y copias.
-- **Web Push** saliente hacia los servicios push de cada navegador.
+- **Web Push** (VAPID, RFC 8291/8292, con WebCrypto y sin librerías) saliente hacia los servicios push de cada navegador.
 
 No hay servidores propios, contenedores ni puertos abiertos en tu red.
 
@@ -52,11 +53,11 @@ Reparto de peticiones (`wrangler.jsonc` → `assets.run_worker_first: ["/api/*"]
 | Entorno | Puerto | Proceso | Notas |
 |---|---|---|---|
 | Producción | 443 (HTTPS) | Edge de Cloudflare | TLS gestionado por Cloudflare. HTTP se redirige a HTTPS. |
-| Producción, saliente | 443 | Worker → servicios push | Única conexión saliente: `fetch` a la URL de cada suscripción. |
+| Producción, saliente | 443 | Worker → servicios push, Resend y GitHub | `fetch` a la URL de cada suscripción, a la API de Resend y, al anunciar una versión, a la de GitHub (sin token). |
 | Desarrollo | 4321 | `astro dev` | Web con recarga en caliente; proxy de `/api` → 8787 (conserva `Host`). |
 | Desarrollo | 8787 | `wrangler dev` | Worker + D1 y KV locales (`apps/api/.wrangler/`). Sirve también `dist` si existe. |
 
-En desarrollo se abre **:4321**. Para probar como en producción (un solo origen, Service Worker incluido): `npm run build` y `wrangler dev` en :8787.
+En desarrollo se abre **:4321**. Para probar como en producción (un solo origen, Service Worker incluido): `npm run build` y `wrangler dev --local` en :8787.
 
 ## Estructura del repositorio
 
@@ -64,7 +65,7 @@ En desarrollo se abre **:4321**. Para probar como en producción (un solo origen
 colegas-app/
 ├─ packages/shared/      Contrato HTTP y dominio puro: core (`@colegas/shared`) y uno por módulo (`@colegas/shared/subs`…)
 ├─ apps/api/             Worker
-│  ├─ wrangler.jsonc     Bindings (DB, ASSETS, BACKUPS), cron, vars
+│  ├─ wrangler.jsonc     Bindings (DB, ASSETS, BACKUPS, FILES, AI), cron, vars
 │  ├─ migrations/        Una secuencia para todos los módulos (docs/datos.md)
 │  └─ src/
 │     ├─ worker.ts · app.ts   Entrada y createApp(): fetch + scheduled, CSRF, sesión, despacho
@@ -82,7 +83,7 @@ colegas-app/
 │  ├─ src/sw/sw.ts       Service Worker (compilado a public/sw.js)
 │  ├─ scripts/           build-sw.ts (src/sw/sw.ts → public/sw.js) y check-i18n.ts
 │  └─ public/            manifest, iconos, _headers (CSP y cabeceras)
-├─ scripts/              dev, admin (CLI), vapid
+├─ scripts/              dev (con correo e IA locales), admin (CLI), vapid, gifs
 └─ docs/
 ```
 
@@ -115,13 +116,18 @@ Añadir un módulo:
 4. Un `i18n.ts` en cada lado (API y web) con sus textos.
 5. `apps/web/src/modules/<id>/module.ts` (y `admin.ts` si sale en la ficha de usuario), una línea en `modules.ts` y sus páginas en `pages/`.
 
-Principios:
+## Decisiones técnicas
 
+- **TypeScript, HTML y CSS sin frameworks**, ni de interfaz ni de servidor. Astro es solo el generador estático, sin islas.
+- **Dependencias mínimas**, con versión exacta. Una nueva en ejecución hay que justificarla en el PR; la única hoy es `uqr` (QR).
+- **TypeScript 7** no expone la API del compilador, así que `@astrojs/check` no funciona: la lógica de cliente va en `.ts`, no dentro del `.astro`, y se comprueba con `tsc`.
+- **Tests** con `node --test` sobre `createApp().fetch()` y un adaptador de D1 en `node:sqlite`.
+- **SQL** siempre con sentencias preparadas.
 - **Sin estado en memoria que importe.** Cada petición crea su `Ctx`. Lo único por isolate es la caché de claves derivadas, la de claves VAPID importadas y el rate limit (best-effort).
 - **D1 es asíncrono y sin transacciones interactivas.** Toda escritura que toca varias tablas va en un único `db.batch()`, que es atómico. Las lecturas de validación van antes del batch.
 - **Límites del plan gratuito.** Como máximo 50 consultas y 50 subpeticiones por invocación. La API usa unas 8 consultas en el peor caso, y el push tiene un presupuesto de 40 `fetch`. Sin N+1: las listas viajan como JSON a `json_each` y los agregados (saldos, "desde cuándo", resumen) se calculan con `GROUP BY` o subconsultas en el mismo batch.
 - **Atomicidad.** Las decisiones que dependen del estado (límites de email, purgar, desarchivar, corregir un cargo) se repiten como condición en SQL dentro del batch, no solo en la lectura previa.
-- **Reloj inyectable** (`createApp({ now })`) para que los tests simulen meses.
+- **Reloj inyectable** (`createApp({ now })`) para que los tests simulen meses: el dominio nunca llama a `new Date()`.
 
 ## Uso de la app
 
@@ -148,7 +154,7 @@ flowchart TB
     PF["/perfil"]
     A["/admin · /usuario"]
     G["/botes · /quedadas"]
-    AC["/acceso#t="]
+    AC["/acceso#t= · /convite#"]
   end
   P --> M["modules/*"]
   P --> S["core/scripts"]
@@ -159,7 +165,7 @@ flowchart TB
 ```
 
 - **Páginas estáticas.** Los datos se cargan con `fetch` al abrir cada página. Si la API responde 401, se redirige a `/`.
-- **Diseño Material You con CSS propio** (`core/styles/`), con claro/oscuro mediante `light-dark()`.
+- **Diseño Material You con CSS propio** (`core/styles/`), con clases semánticas y claro/oscuro mediante `light-dark()`. Pautas en [DESIGN.md](../DESIGN.md).
 - **Imágenes** (avatar y producto): el navegador las recorta y convierte a WebP de 256 px antes de subirlas.
 - **PWA instalable:** manifest, iconos y metas de iOS. La app no funciona offline ni guarda datos en caché. El Service Worker gestiona los avisos push y, si falla la navegación, responde con una página propia «Necesitas internet» incluida en `sw.ts`. Con la página ya abierta avisan una barra (`offline.ts`) y `NetworkError` (`api.ts`).
 

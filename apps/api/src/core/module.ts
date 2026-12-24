@@ -30,6 +30,9 @@ export type TableSpec = {
 
 export type InvitationRow<D = unknown> = { id: number; userId: number; invitedBy: number; targetId: number; data: D };
 
+/** `member`: ya está dentro; `full`: no cabe. */
+export type Admission = 'ok' | 'member' | 'full';
+
 /** `I`: lo que devuelve `info`. `D`: el JSON `data` de la invitación (p. ej. la parte ofrecida). */
 export type InvitationTarget<I extends { name: string } = any, D = any> = {
   /** SELECT de un json_object con al menos `name`, por `i.target_id`. */
@@ -41,6 +44,10 @@ export type InvitationTarget<I extends { name: string } = any, D = any> = {
   join: (env: ModuleEnv, inv: InvitationRow<D>, info: I) => Stmt;
   /** ¿Puede `userId` cancelarla? (el admin de la app, siempre). */
   manages: (env: ModuleEnv, inv: InvitationRow<D>, info: I, userId: number) => boolean | Promise<boolean>;
+  /** ¿Puede entrar `userId` con `data`? null: alguien sin cuenta (regla 45). */
+  admits: (env: ModuleEnv, targetId: number, data: D, userId: number | null) => Promise<Admission>;
+  /** `data` de un enlace nuevo, validado del cuerpo de la petición. */
+  linkData?: (body: Record<string, unknown>) => D;
   /** Cuerpo del aviso a quien invitó; sin él no se le avisa. */
   answer?: (accepted: boolean) => Text;
   /** A quién más se avisa de que alguien aceptó. */
@@ -52,8 +59,8 @@ export type InvitationTarget<I extends { name: string } = any, D = any> = {
 export type ReportTarget = {
   /** SELECT `author` y `label` del contenido ?2, solo si lo ve ?1. */
   find: string;
-  /** UPDATE que cambia el texto por ?1 y quita los ficheros del contenido ?2, sin tocar importes. */
-  remove: string;
+  /** UPDATE que cambian el texto por ?1 y quitan los ficheros del contenido ?2, sin tocar importes. */
+  remove: string | string[];
   /** Claves de R2 que se borran al retirarlo. */
   files?: (id: number) => string[];
   url: (id: number) => string;

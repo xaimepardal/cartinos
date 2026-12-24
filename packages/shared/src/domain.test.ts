@@ -107,7 +107,7 @@ test('validateProductInput: reglas', () => {
 });
 
 test('día de pago', async () => {
-  const { lastDuePeriod, firstPeriod, isDueToday, dueDay } = await import('./subs/index.ts');
+  const { lastDuePeriod, firstPeriod, dueDay } = await import('./subs/index.ts');
   const d = (iso: string) => new Date(iso);
   assert.equal(dueDay('2027-02', 31), 28);
   assert.equal(dueDay('2028-02', 31), 29);
@@ -116,8 +116,6 @@ test('día de pago', async () => {
   assert.equal(lastDuePeriod(d('2027-02-28T12:00:00Z'), 31), '2027-02');
   assert.equal(firstPeriod(d('2026-12-15T12:00:00Z'), 15), '2026-12');
   assert.equal(firstPeriod(d('2026-12-16T12:00:00Z'), 15), '2027-01');
-  assert.ok(isDueToday(d('2026-12-15T07:00:00Z'), 15));
-  assert.ok(!isDueToday(d('2026-12-16T07:00:00Z'), 15));
 });
 
 test('validateProductInput: billingDay; campos desconocidos de clientes viejos se ignoran', () => {

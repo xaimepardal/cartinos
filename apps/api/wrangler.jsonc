@@ -22,6 +22,8 @@
   // Copias de seguridad (regla 22). `npx wrangler kv namespace create BACKUPS_EU --jurisdiction=eu` y pega aquí el id (en local no hace falta).
   "kv_namespaces": [{ "binding": "BACKUPS", "id": "ae3df6dca40c46d3bf38501a22e764dd" }],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "colegas-app-files-eu", "jurisdiction": "eu" }],
+  // Lectura de tickets (regla 43). En local la sustituye AI_URL (scripts/dev.ts): no hace falta cuenta.
+  "ai": { "binding": "AI" },
   "assets": {
     "directory": "../web/dist",
     "binding": "ASSETS",

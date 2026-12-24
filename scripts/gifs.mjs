@@ -18,6 +18,7 @@ const only = process.argv.slice(2);
 // Cursor visible con onda al pulsar, sin la barra de Astro dev y sin el modal de avisos push.
 const INIT = () => {
   localStorage.setItem('colegas.pushPrompt', String(Date.now()));
+  navigator.share ??= async () => {}; // Chromium en Linux no lo tiene; en el móvil sí.
   addEventListener('DOMContentLoaded', () => {
     const css = document.createElement('style');
     css.textContent = `astro-dev-toolbar{display:none!important}
@@ -275,6 +276,39 @@ await scene('invitaciones', 'bruno', async (page) => {
   await bruno.close();
 }
 await acceptAll('bruno', 'carla');
+
+// 3c. ana invita ao bote cunha ligazón e dora, que aínda non ten conta, rexístrase con ela. O bote bórrase para non saír noutras escenas.
+if (!only.length || only.includes('enlace')) {
+  const ana = await browser.newContext({ storageState: sessions.ana });
+  const pot = await api(ana, 'POST', '/api/pots', { name: 'Cea de Nadal', visibility: 'public' });
+  await scene('enlace', 'ana', async (page) => {
+    await page.ready('/botes');
+    await click(page, '#add-member');
+    await click(page, '#invite-link');
+    await page.waitForTimeout(1800);
+    const { link } = await api(ana, 'GET', `/api/invite-links?type=pot&id=${pot.id}`);
+    await page.context().clearCookies();
+    await page.goto(`${BASE}/convite#${link.token}`);
+    await page.waitForTimeout(1800);
+    await click(page, '#invite-login a');
+    await type(page, '#email', 'dora@example.com');
+    await click(page, '#email-submit');
+    await page.waitForSelector('#email-code:not([hidden])');
+    await page.keyboard.type(await mailCode('dora@example.com'), { delay: 120 });
+    await page.waitForSelector('#register:not([hidden])');
+    await type(page, '#username', 'dora');
+    await click(page, '#register-terms');
+    await click(page, '#register-form button[type=submit]');
+    await click(page, '#offer-skip');
+    await page.waitForSelector('#invite-answer:not([hidden])');
+    await page.waitForTimeout(1200);
+    await click(page, '#invite-accept');
+    await page.waitForTimeout(1200);
+    await api(page.context(), 'POST', '/api/me/delete', { username: 'dora' });
+  });
+  await api(ana, 'DELETE', `/api/pots/${pot.id}`);
+  await ana.close();
+}
 
 // 4. Propietario: ver quién debe qué y marcar pagos.
 await scene('pagos', 'ana', async (page) => {
@@ -570,6 +604,40 @@ await scene('botes', 'ana', async (page) => {
   await scroll(page, 500);
 });
 
+// Ticket por produtos: bruno sobe a foto, repasa o que leu a IA (a de mentira de dev-mail.ts) e ana escolle o seu.
+const PHOTO = join(tmp, 'ticket.png');
+{
+  const page = await browser.newPage({ viewport: { width: 380, height: 560 } });
+  await page.setContent(`<pre style="font: 18px monospace; padding: 24px">TABERNA DO PORTO\n\nPolbo á feira        16,50\nPementos de Padrón    8,00\nCroquetas             9,00\n3 Cervexa             7,50\nTarta de Santiago     6,00\n\nTOTAL                47,00</pre>`);
+  await page.screenshot({ path: PHOTO });
+  await page.close();
+}
+/** Dous usuarios nunha soa escena: o segundo entra cambiando as cookies. */
+await scene('ticket', 'bruno', async (page) => {
+  await page.ready('/botes');
+  await click(page, '.group-card:has-text("Fin de semana") button');
+  await click(page, '#add-expense');
+  await page.locator('#e-ticket').setInputFiles(PHOTO);
+  await page.waitForTimeout(900);
+  await click(page, '#e-read');
+  await page.waitForSelector('#e-items > li');
+  await page.waitForTimeout(1200);
+  await click(page, '.item-row__split');
+  await page.locator('#e-items-sum').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1200);
+  await click(page, '#expense-dialog button[value=confirm]');
+  await page.waitForTimeout(1500);
+  await page.context().clearCookies();
+  await page.context().addCookies(sessions.ana.cookies);
+  await page.goto(`${BASE}/botes`);
+  await click(page, '.group-card:has-text("Fin de semana") button');
+  await click(page, '.claims-row button');
+  for (const i of [1, 4]) await click(page, `#claims-list li:nth-child(${i}) label`);
+  await page.waitForTimeout(800);
+  await click(page, '#claims-pay');
+  await page.waitForTimeout(1500);
+});
+
 // 13. Ficha de usuario: ana, admin da app, ve todo o de carla e corrixe un cargo e un día das quedadas.
 {
   const ana = await browser.newContext({ storageState: sessions.ana });
@@ -629,7 +697,7 @@ await scene('denuncias', 'carla', async (page) => {
 await scene('limites', 'ana', async (page) => {
   await page.ready('/admin#axustes');
   await scroll(page, 250);
-  for (const [input, value] of [['#max-users', '100'], ['#user-storage', '256']]) {
+  for (const [input, value] of [['#max-users', '100'], ['#user-storage', '256'], ['#tickets-per-day', '50']]) {
     await click(page, input);
     await page.locator(input).selectText();
     await page.locator(input).pressSequentially(value, { delay: 70 });
@@ -667,6 +735,19 @@ await scene('uso', 'ana', async (page) => {
   await page.locator('#usage-events').scrollIntoViewIfNeeded();
   await scroll(page, 500);
   await page.waitForTimeout(1200);
+});
+
+// 17. Novidades: ao final, porque o modal sairía no inicio das demais escenas.
+await scene('novidades', 'ana', async (page) => {
+  await page.ready('/admin');
+  await click(page, '#announce-open');
+  await page.waitForTimeout(1800);
+  await click(page, '#announce-submit');
+  await page.waitForTimeout(1500);
+  await click(page, '.top-app-bar__brand');
+  await page.locator('#release-dialog[open]').waitFor();
+  await page.waitForTimeout(2500);
+  await click(page, '#release-dialog button');
 });
 
 await browser.close();

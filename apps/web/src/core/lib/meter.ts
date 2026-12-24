@@ -5,7 +5,7 @@ import { $, formatBytes } from './ui.ts';
 /** Rellena un Meter.astro. */
 export function renderMeter(id: string, used: number, limit: number, format: (n: number) => string = String): void {
   const text = tr('{used} de {limit}', { used: format(used), limit: format(limit) });
-  const share = Math.min(1, used / limit);
+  const share = limit > 0 ? Math.min(1, used / limit) : 1;
   const bar = $(`#${id}`);
   bar.style.setProperty('--spend', String(share));
   bar.classList.toggle('spend-bar--full', share >= 0.9);

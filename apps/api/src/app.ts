@@ -1,6 +1,7 @@
 import { deriveKeys, parseSecret, type Keys } from './core/crypto.ts';
 import { errorReply, HttpError, mediaType, Router, toResponse, type Reply } from './core/http.ts';
 import { authRoutes, loadSession, RateLimiter } from './core/auth.ts';
+import { aiRunner } from './core/ai.ts';
 import { emailRoutes } from './core/email-login.ts';
 import { mailAdmins } from './core/admin-mail.ts';
 import { mailer } from './core/mail.ts';
@@ -8,9 +9,11 @@ import { passkeyRoutes } from './core/passkeys.ts';
 import { userRoutes } from './core/users.ts';
 import { notificationRoutes } from './core/notifications.ts';
 import { adminRoutes } from './core/admin.ts';
+import { releaseReader, releaseRoutes } from './core/releases.ts';
 import { adminUserRoutes } from './core/admin-users.ts';
 import { accountRoutes } from './core/account.ts';
 import { invitationRoutes } from './core/invitations.ts';
+import { inviteLinkRoutes } from './core/invite-links.ts';
 import { countUsage, usageHits, usageRoutes, usageTracker } from './core/usage.ts';
 import { moderationRoutes } from './core/moderation.ts';
 import { moveAvatars } from './core/files.ts';
@@ -33,6 +36,8 @@ export type AppOptions = {
   pushFetch?: FetchFn;
   /** fetch hacia Resend (tests). */
   mailFetch?: FetchFn;
+  /** fetch hacia GitHub (tests). */
+  githubFetch?: FetchFn;
   /** Tiempo máximo de cada envío push (tests; por defecto PUSH_TIMEOUT_MS). */
   pushTimeoutMs?: number;
   /** Módulos activos (por defecto, todos). */
@@ -52,7 +57,7 @@ const API_SECURITY_HEADERS = {
 };
 
 const CORE_ROUTES = [
-  authRoutes, emailRoutes, passkeyRoutes, userRoutes, notificationRoutes, adminRoutes, adminUserRoutes, accountRoutes, invitationRoutes, moderationRoutes, usageRoutes,
+  authRoutes, emailRoutes, passkeyRoutes, userRoutes, notificationRoutes, adminRoutes, adminUserRoutes, accountRoutes, invitationRoutes, inviteLinkRoutes, moderationRoutes, usageRoutes, releaseRoutes,
 ];
 
 /** Digital Asset Links: sen el, a TWA de Android mostra a barra de URL. */
@@ -98,6 +103,7 @@ export function createApp(opts: AppOptions = {}) {
   const loadVapid = vapidLoader();
   const pushFetch: FetchFn = opts.pushFetch ?? ((req) => fetch(req));
   const mailFetch: FetchFn = opts.mailFetch ?? ((req) => fetch(req));
+  const githubFetch: FetchFn = opts.githubFetch ?? ((req) => fetch(req));
   const pushTimeoutMs = opts.pushTimeoutMs ?? PUSH_TIMEOUT_MS;
 
   function keysFor(secret: string | undefined): Promise<Keys> {
@@ -132,8 +138,8 @@ export function createApp(opts: AppOptions = {}) {
         checkCsrf(request, url, match.accept);
         const ctx: Ctx = {
           db: env.DB, modules, keys: await keysFor(env.COLEGAS_SECRET), now, limiter, req: request, url, user: null, isAdmin: false, hasEmail: false, termsAccepted: false, sessionHash: null, renewCookie: null, lang,
-          pushPending: false, usage: [], vapid: () => loadVapid(env), backups: env.BACKUPS ?? null, files: env.FILES ?? null,
-          sendMail: mailer(env, mailFetch),
+          pushPending: false, usage: [], vapid: () => loadVapid(env), backups: env.BACKUPS ?? null, files: env.FILES ?? null, ai: aiRunner(env),
+          sendMail: mailer(env, mailFetch), readRelease: releaseReader(env, githubFetch),
         };
         Object.assign(ctx, await loadSession(env.DB, now(), request));
         ({ renewCookie, lang } = ctx);
