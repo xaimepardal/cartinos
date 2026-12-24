@@ -1,7 +1,8 @@
-// Regla 33: botes. Lista (despregable + crear), saldo, pagamentos para cuadrar, gastos, tickets e débedas de subscrición.
-import { monthNameOf, parseEuros, todayOf, type UserPublic } from '@colegas/shared';
+// Regla 33: botes. Lista (tarxetas + crear), saldo, pagamentos para cuadrar, gastos, tickets e débedas de subscrición.
+import { parseEuros, todayOf, type UserPublic } from '@colegas/shared';
 import {
   MAX_TICKET_BYTES,
+  claimedShare,
   splitEqual,
   type Expense,
   type ExpenseRequest,
@@ -12,41 +13,38 @@ import {
   type Transfer,
 } from '@colegas/shared/pots';
 import { iconSvg } from '../../core/lib/icons.ts';
+import { openInviteLink } from '../../core/lib/invite-link.ts';
 import { pendingInviteItem } from '../../core/lib/invitations.ts';
-import { $, api, confirmDialog, formatCents, h, handleError, hundredthsToInput, loadMe, monthLabel, setFieldError, svg, toast, userAvatar } from '../../core/lib/ui.ts';
+import { $, api, confirmDialog, formatCents, h, handleError, hundredthsToInput, loadMe, monthLabel, setFieldError, shortDay, svg, toast, userAvatar } from '../../core/lib/ui.ts';
+import { cardPeople, renderGroupCards } from '../../core/lib/group-cards.ts';
+import { allowInvite, closeMembers, setMembersTitle } from '../../core/lib/members.ts';
 import { flagButton, flagPerson, initReports, openReport } from '../../core/lib/moderation.ts';
-import { lang } from '../../core/lib/lang.ts';
 import { attachUserSearch } from '../../core/lib/user-search.ts';
+import { chooseItems, hasItems, itemsTotal, offerReading, paidBy, readItems, readTicket, setItems, unclaimed } from './ticket.ts';
 import { tr } from './i18n.ts';
 
 let id = 0;
 let me = 0;
 let pots: PotSummary[] = [];
 let pot: PotDetail;
-const select = $<HTMLSelectElement>('#pot-select');
 
 const people = (): UserPublic[] => [...pot.members.map((m) => m.user), ...pot.others];
 /** O admin da app pode abrir botes alleos: aí non denuncia, xestiona. */
 const isMember = () => pot.members.some((m) => m.user.id === me);
 const nameOf = (userId: number) => (userId === me ? tr('ti') : people().find((u) => u.id === userId)?.username ?? tr('alguén'));
-/** "21/12" (en inglés, "21 Dec") e o ano se non é o actual. */
-const shortDay = (d: string) => {
-  const [year, month, day] = d.split('-') as [string, string, string];
-  const parts = [day, lang === 'en' ? monthNameOf(Number(month), lang).slice(0, 3) : month, ...(year === todayOf(new Date()).slice(0, 4) ? [] : [year])];
-  return parts.join(lang === 'en' ? ' ' : '/');
-};
 const signed = (cents: number) => h('span', { class: cents < 0 ? 'amount-owe' : cents > 0 ? 'amount-owed' : '' }, formatCents(cents));
 
 async function load(): Promise<void> {
-  pot = await api<PotDetail>('GET', `/pots/${id}`);
+  const loaded = await api<PotDetail>('GET', `/pots/${id}`);
+  if (loaded.id !== id) return; // Xa se escolleu outro.
+  pot = loaded;
   render();
 }
 
 async function act(fn: () => Promise<unknown>): Promise<void> {
   try {
     await fn();
-    await Promise.all([load(), loadList()]);
-    renderSelect();
+    await load();
   } catch (err) {
     handleError(err);
   }
@@ -59,10 +57,13 @@ function ask(title: string, body: string): Promise<boolean> {
 }
 
 function render(): void {
-  renderSelect();
-  $('#rename').hidden = !pot.isAdmin;
+  const mine = pot.balances.find((b) => b.userId === me)?.netCents ?? 0;
+  pots = pots.map((p) => (p.id === id
+    ? { ...p, name: pot.name, visibility: pot.visibility, isAdmin: pot.isAdmin, members: pot.members.length, people: cardPeople(pot.members, me), isMember: isMember(), balanceCents: mine }
+    : p));
+  renderCards();
   $('#delete').hidden = !pot.isAdmin;
-  $('#add-member').hidden = !pot.isAdmin;
+  allowInvite(pot.isAdmin);
   $('#report').hidden = pot.isAdmin;
   const toggle = $('#toggle-visibility');
   toggle.hidden = !pot.isAdmin;
@@ -70,10 +71,12 @@ function render(): void {
   $('#visibility-note').textContent = pot.visibility === 'private'
     ? tr('Privado: cada un só ve os seus gastos e o que debe ou lle deben.')
     : tr('Público: todos ven todos os gastos e saldos.');
-  const mine = pot.balances.find((b) => b.userId === me)?.netCents ?? 0;
   $('#my-balance').replaceChildren(mine === 0 ? tr('Estás ao día') : h('span', null, mine > 0 ? tr('Débenche ') : tr('Debes '), h('span', { class: mine < 0 ? 'amount-owe' : 'amount-owed' }, formatCents(Math.abs(mine)))));
+  const empty = pot.expenses.length === 0;
+  $('#no-expenses').hidden = !empty;
+  for (const block of ['#my-balance-card', '#add-expense', '#expenses-block']) $(block).hidden = empty;
   renderTransfers();
-  renderBalances();
+  renderBalances(mine);
   renderExpenses();
   renderMembers();
 }
@@ -89,11 +92,11 @@ function transferItem(t: Transfer): HTMLLIElement {
     await act(() => api('POST', `/pots/${id}/settle`, t));
     toast(tr('Pagamento marcado'));
   });
-  return h('li', { class: 'list-item' },
+  return h('li', { class: 'list-item list-item--actions' },
     h('span', { class: 'list-item__content' },
       h('span', { class: 'list-item__headline' }, text),
       h('span', { class: 'list-item__supporting' }, formatCents(t.amountCents))),
-    btn);
+    btn && h('span', { class: 'list-item__actions' }, btn));
 }
 
 function renderTransfers(): void {
@@ -101,9 +104,11 @@ function renderTransfers(): void {
   $('#transfers-empty').hidden = pot.transfers.length > 0;
 }
 
-function renderBalances(): void {
-  $('#balances-block').hidden = !pot.seesAll;
-  if (!pot.seesAll) return;
+function renderBalances(mine: number): void {
+  const visible = pot.seesAll && pot.expenses.length > 0;
+  $('#balances-block').hidden = !visible;
+  if (!visible) return;
+  $('#balances-summary').replaceChildren(...(isMember() ? [mine === 0 ? tr('En paz') : signed(mine)] : []));
   const byId = new Map(pot.balances.map((b) => [b.userId, b]));
   $('#balance-list').replaceChildren(...people().filter((u) => byId.has(u.id)).map((u) => {
     const b = byId.get(u.id)!;
@@ -119,9 +124,10 @@ function renderBalances(): void {
 // ---- Gastos ----
 
 function expenseItem(e: Expense): HTMLLIElement {
-  const mine = e.splits.find((s) => s.userId === me)?.amountCents ?? 0;
+  const mine = e.items ? claimedShare(e.items, me) : e.splits.find((s) => s.userId === me)?.amountCents ?? 0;
+  const settled = e.settlesId === null ? undefined : pot.expenses.find((x) => x.id === e.settlesId);
   const supporting = e.kind === 'transfer'
-    ? `${shortDay(e.day)} · ${nameOf(e.paidBy)} → ${nameOf(e.splits[0]?.userId ?? 0)}`
+    ? `${shortDay(e.day)} · ${nameOf(e.paidBy)} → ${nameOf(e.splits[0]?.userId ?? 0)}${settled ? ` · ${settled.title}` : ''}`
     : `${shortDay(e.day)} · ${e.paidBy === me ? tr('pagaches ti') : tr('pagou {name}', { name: nameOf(e.paidBy) })}${mine > 0 ? ` · ${tr('a túa parte {amount}', { amount: formatCents(mine) })}` : ''}`;
   const actions: HTMLElement[] = [];
   if (e.kind === 'expense' && e.createdBy !== me && isMember()) {
@@ -139,25 +145,47 @@ function expenseItem(e: Expense): HTMLLIElement {
   if (e.canEdit) {
     const del = h('button', { type: 'button', class: 'icon-button', 'aria-label': tr('Borrar {title}', { title: e.title }) }, svg(iconSvg('delete')));
     del.addEventListener('click', async () => {
-      const extra = e.chargeId !== null ? ` ${tr('O cargo volve quedar pendente en Subscricións.')}` : e.kind === 'transfer' ? ` ${tr('Avisarase á outra persoa.')}` : '';
+      const extra = e.chargeId !== null ? ` ${tr('O cargo volve quedar pendente en Subscricións.')}` : e.kind === 'transfer' ? ` ${tr('Avisarase á outra persoa.')}`
+        : e.payments.length > 0 ? ` ${tr('O que xa se marcou como pagado segue contando no saldo.')}` : '';
       if (await ask(tr('Borrar «{title}»?', { title: e.title }), `${formatCents(e.amountCents)}.${extra}`)) await act(() => api('DELETE', `/pots/${id}/expenses/${e.id}`));
     });
     actions.push(del);
   }
-  return h('li', { class: 'list-item' },
-    h('span', { class: 'list-item__content' },
+  return h('li', { class: 'list-item entry' },
+    h('span', { class: 'entry__head' },
       h('span', { class: 'list-item__headline' }, e.kind === 'transfer' ? tr('Pagamento') : e.title),
-      h('span', { class: 'list-item__supporting' }, supporting)),
-    h('span', { class: 'list-item__trailing' }, formatCents(e.amountCents)),
-    ...actions);
+      h('span', { class: 'list-item__trailing' }, formatCents(e.amountCents))),
+    h('span', { class: 'entry__foot' },
+      h('span', { class: 'list-item__supporting' }, supporting),
+      h('span', { class: 'list-item__actions' }, ...actions)),
+    e.items && claimsRow(e));
+}
+
+/** Gasto por produtos: escoller o meu e o que queda sen dono. */
+function claimsRow(e: Expense): HTMLElement {
+  const left = unclaimed(e);
+  const mine = claimedShare(e.items!, me);
+  const due = mine - paidBy(e, me);
+  const state = mine === 0 || e.paidBy === me ? '' : due <= 0 ? tr('A túa parte está pagada') : tr('Debes {amount}', { amount: formatCents(due) });
+  const button = h('button', { type: 'button', class: `btn ${mine === 0 && left > 0 ? 'btn--tonal' : 'btn--outlined'}` }, mine === 0 ? tr('Escoller o meu') : tr('Cambiar o meu'));
+  button.addEventListener('click', async () => {
+    const body = await chooseItems(e, me, people());
+    if (!body) return;
+    await act(async () => {
+      await api('PUT', `/pots/${id}/expenses/${e.id}/claims`, body);
+      toast(body.payCents ? tr('Pagamento marcado') : tr('Gardado'));
+    });
+  });
+  return h('div', { class: 'claims-row' }, isMember() ? button : null,
+    h('span', { class: 'list-item__supporting' }, [state, left > 0 ? tr('Quedan {amount} sen escoller', { amount: formatCents(left) }) : tr('Todo escollido')].filter(Boolean).join(' · ')));
 }
 
 function renderExpenses(): void {
   $('#expense-list').replaceChildren(...pot.expenses.map(expenseItem));
-  $('#expenses-empty').hidden = pot.expenses.length > 0;
+  $('#expenses-summary').textContent = formatCents(pot.expenses.reduce((total, e) => total + (e.kind === 'expense' ? e.amountCents : 0), 0));
 }
 
-// ---- Diálogo de gasto / ticket ----
+// ---- Diálogo de gasto ----
 
 const dialog = $<HTMLDialogElement>('#expense-dialog');
 const f = {
@@ -169,12 +197,19 @@ const f = {
   removeTicket: $<HTMLInputElement>('#e-ticket-remove'),
   all: $<HTMLInputElement>('#e-all'),
 };
-const splitMode = () => ($<HTMLInputElement>('input[name=split]:checked').value as 'equal' | 'amounts');
+const splitMode = () => ($<HTMLInputElement>('input[name=split]:checked').value as 'equal' | 'amounts' | 'items');
+
+function showSplitMode(): void {
+  const mode = splitMode();
+  $('#equal-block').hidden = mode !== 'equal';
+  $('#amounts-block').hidden = mode !== 'amounts';
+  $('#items-block').hidden = mode !== 'items' && !hasItems();
+  $('#split-hint').textContent = mode === 'items' ? tr('Cadaquén escolle o seu despois de gardar. Os do bote verán quen escolleu cada cousa.')
+    : hasItems() ? tr('Con este reparto os produtos só serven para comprobar o total.') : '';
+}
 
 function renderSplitBlocks(selected: Set<number>, amounts: Map<number, number>): void {
   const members = pot.members.map((m) => m.user);
-  $('#equal-block').hidden = splitMode() !== 'equal';
-  $('#amounts-block').hidden = splitMode() !== 'amounts';
   $('#e-people').hidden = f.all.checked;
   $('#e-people').replaceChildren(...members.map((u) => h('label', { class: 'checkbox-row' },
     h('input', { class: 'checkbox', type: 'checkbox', value: String(u.id), checked: selected.has(u.id) }),
@@ -192,12 +227,20 @@ function renderSplitBlocks(selected: Set<number>, amounts: Map<number, number>):
 
 /** Corpo do gasto ou unha mensaxe de erro. */
 function readForm(): ExpenseRequest | string {
-  const amountCents = parseEuros(f.amount.value);
+  const mode = splitMode();
+  const amountCents = mode === 'items' && !f.amount.value.trim() ? itemsTotal() : parseEuros(f.amount.value);
   if (!f.title.value.trim()) return tr('Pon un concepto.');
   if (amountCents === null || amountCents <= 0) return tr('Importe total non válido.');
   if (!f.day.value) return tr('Pon a data.');
   const base = { title: f.title.value.trim(), day: f.day.value, amountCents, paidBy: Number(f.payer.value) };
-  if (splitMode() === 'equal') {
+  if (mode === 'items') {
+    const items = readItems();
+    if (typeof items === 'string') return items;
+    const sum = items.reduce((t, i) => t + i.amountCents, 0);
+    if (sum !== amountCents) return tr('Os produtos suman {sum} e o total é {total}.', { sum: formatCents(sum), total: formatCents(amountCents) });
+    return { ...base, split: { mode: 'items', items } };
+  }
+  if (mode === 'equal') {
     const userIds = f.all.checked
       ? pot.members.map((m) => m.user.id)
       : [...document.querySelectorAll<HTMLInputElement>('#e-people input:checked')].map((i) => Number(i.value));
@@ -234,8 +277,8 @@ async function prepareTicket(file: File): Promise<Blob> {
   return blob;
 }
 
-async function openExpense(existing?: Expense, ticketFirst = false): Promise<void> {
-  $('#expense-title').textContent = existing ? tr('Editar gasto') : ticketFirst ? tr('Engadir ticket') : tr('Novo gasto');
+async function openExpense(existing?: Expense): Promise<void> {
+  $('#expense-title').textContent = existing ? tr('Editar gasto') : tr('Engadir gasto');
   f.title.value = existing?.title ?? '';
   f.amount.value = existing ? hundredthsToInput(existing.amountCents) : '';
   f.day.value = existing?.day ?? todayOf(new Date());
@@ -244,24 +287,28 @@ async function openExpense(existing?: Expense, ticketFirst = false): Promise<voi
   f.ticket.value = '';
   f.removeTicket.checked = false;
   $('#e-ticket-remove-row').hidden = !existing?.ticket;
-  $('#e-ticket-label').textContent = existing?.ticket ? tr('Cambiar o ticket') : tr('Ticket (PDF, JPEG ou PNG)');
+  $('#e-ticket-label').textContent = existing?.ticket ? tr('Cambiar o ticket') : tr('Subir ticket (opcional)');
+  void offerReading(undefined);
   $('#e-error').textContent = '';
   const memberIds = pot.members.map((m) => m.user.id);
   const splitIds = new Set(existing?.splits.map((s) => s.userId) ?? memberIds);
   const amounts = new Map(existing?.splits.map((s) => [s.userId, s.amountCents]) ?? []);
   // Iguais se o reparto coincide co de partes iguais entre eses.
-  const equal = !existing || JSON.stringify(splitEqual(existing.amountCents, [...splitIds])) === JSON.stringify([...existing.splits].sort((a, b) => a.userId - b.userId));
-  $<HTMLInputElement>(`input[name=split][value=${equal ? 'equal' : 'amounts'}]`).checked = true;
-  f.all.checked = memberIds.every((u) => splitIds.has(u));
+  const equal = !existing?.items && (!existing || JSON.stringify(splitEqual(existing.amountCents, [...splitIds])) === JSON.stringify([...existing.splits].sort((a, b) => a.userId - b.userId)));
+  $<HTMLInputElement>(`input[name=split][value=${existing?.items ? 'items' : equal ? 'equal' : 'amounts'}]`).checked = true;
+  f.all.checked = Boolean(existing?.items) || memberIds.every((u) => splitIds.has(u));
+  setItems(existing?.items ?? []);
   renderSplitBlocks(splitIds, amounts);
+  showSplitMode();
   for (const input of [f.title, f.amount]) setFieldError(input, null);
 
   for (;;) {
     if (!(await confirmDialog(dialog))) return;
     const body = readForm();
-    const needsTicket = ticketFirst && !f.ticket.files?.length;
-    if (typeof body === 'string' || needsTicket) {
-      $('#e-error').textContent = typeof body === 'string' ? body : tr('Escolle o ficheiro do ticket.');
+    if (typeof body === 'string') {
+      $('#e-error').textContent = body;
+      // O diálogo volve abrirse desde arriba e o erro queda ao final.
+      requestAnimationFrame(() => $('#e-error').scrollIntoView({ block: 'center' }));
       continue;
     }
     try {
@@ -284,18 +331,27 @@ async function openExpense(existing?: Expense, ticketFirst = false): Promise<voi
 }
 
 for (const input of document.querySelectorAll<HTMLInputElement>('input[name=split]')) {
-  input.addEventListener('change', () => {
-    $('#equal-block').hidden = splitMode() !== 'equal';
-    $('#amounts-block').hidden = splitMode() !== 'amounts';
-  });
+  input.addEventListener('change', showSplitMode);
 }
 f.all.addEventListener('change', () => ($('#e-people').hidden = f.all.checked));
 f.ticket.addEventListener('change', () => {
   const file = f.ticket.files?.[0];
-  $('#e-ticket-label').textContent = file ? file.name : tr('Ticket (PDF, JPEG ou PNG)');
+  $('#e-ticket-label').textContent = file ? file.name : tr('Subir ticket (opcional)');
+  void offerReading(file);
 });
-$('#add-expense').addEventListener('click', () => void openExpense());
-$('#add-ticket').addEventListener('click', () => void openExpense(undefined, true));
+$('#e-read').addEventListener('click', async () => {
+  const file = f.ticket.files?.[0];
+  const reading = file && await readTicket(id, file);
+  // Mentres lía puido pechar o diálogo ou cambiar de foto.
+  if (!reading || !dialog.open || f.ticket.files?.[0] !== file) return;
+  if (!f.title.value.trim()) f.title.value = reading.title;
+  if (reading.day) f.day.value = reading.day;
+  f.amount.value = hundredthsToInput(reading.totalCents);
+  setItems(reading.items);
+  if (reading.items.length > 0) $<HTMLInputElement>('input[name=split][value=items]').checked = true;
+  showSplitMode();
+});
+for (const button of ['#add-expense', '#add-first-expense']) $(button).addEventListener('click', () => void openExpense());
 
 // ---- Débedas de subscrición ----
 
@@ -319,6 +375,7 @@ $('#import').addEventListener('click', async () => {
 // ---- Persoas ----
 
 function renderMembers(): void {
+  setMembersTitle(pot.members.length, pot.invited.length);
   $('#member-list').replaceChildren(...[...pot.members.map((m) => {
     const actions: HTMLElement[] = m.user.id === me || !isMember() ? [] : [flagPerson(m.user)];
     if (pot.isAdmin) {
@@ -333,18 +390,19 @@ function renderMembers(): void {
         actions.push(remove);
       }
     }
-    return h('li', { class: 'list-item' },
+    return h('li', { class: 'list-item list-item--actions' },
       userAvatar(m.user, 'avatar--sm'),
       h('span', { class: 'list-item__content' },
         h('span', { class: 'list-item__headline' }, m.user.username),
         m.isAdmin ? h('span', { class: 'list-item__supporting' }, tr('Administrador')) : null),
-      ...actions);
+      h('span', { class: 'list-item__actions' }, ...actions));
   }), ...pot.invited.map((i) => pendingInviteItem(i, load))]);
 }
 
 attachUserSearch({
   input: $<HTMLInputElement>('#search'),
   results: $('#search-results'),
+  action: tr('Enviar invitación'),
   exclude: () => new Set([...pot.members, ...pot.invited].map((m) => m.user.id)),
   onPick: (u) => void act(async () => {
     await api('POST', `/pots/${id}/members`, { username: u.username });
@@ -352,11 +410,13 @@ attachUserSearch({
   }),
 });
 
-$('#rename').addEventListener('click', async () => {
+$('#invite-link').addEventListener('click', () => openInviteLink({ type: 'pot', id, name: pot.name }));
+
+async function rename(): Promise<void> {
   const input = $<HTMLInputElement>('#rename-input');
   input.value = pot.name;
   if (await confirmDialog($<HTMLDialogElement>('#rename-dialog'))) await act(() => api('PATCH', `/pots/${id}`, { name: input.value.trim() }));
-});
+}
 
 $('#toggle-visibility').addEventListener('click', async () => {
   const next = pot.visibility === 'private' ? 'public' : 'private';
@@ -393,18 +453,23 @@ async function loadList(): Promise<void> {
   pots = (await api<PotListResponse>('GET', '/pots')).pots;
 }
 
-function renderSelect(): void {
-  select.replaceChildren(...pots.map((p) => h('option', { value: String(p.id) }, p.name)));
-  select.value = String(id);
+function renderCards(): void {
+  renderGroupCards(pots.map((p) => ({
+    id: p.id, name: p.name, people: p.people, members: p.members, canRename: p.isAdmin,
+    ...(!p.isMember ? { line: p.visibility === 'private' ? tr('Privado') : tr('Público') }
+      : p.balanceCents === 0 ? { line: tr('Estás ao día') }
+        : p.balanceCents > 0 ? { line: tr('Débenche ') + formatCents(p.balanceCents), tone: 'owed' }
+          : { line: tr('Debes ') + formatCents(-p.balanceCents), tone: 'owe' }),
+  })), id, (potId) => void show(potId).catch(handleError), () => void rename());
 }
 
 async function show(potId: number): Promise<void> {
   id = potId;
+  closeMembers();
+  renderCards();
   history.replaceState(null, '', `/botes?id=${id}`);
   await load();
 }
-
-select.addEventListener('change', () => void show(Number(select.value)).catch(handleError));
 
 for (const btn of document.querySelectorAll('.new-pot')) {
   btn.addEventListener('click', async () => {

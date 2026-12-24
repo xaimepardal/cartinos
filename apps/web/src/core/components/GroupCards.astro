@@ -1,0 +1,16 @@
+---
+// Tarxetas para cambiar de grupo (calendario ou bote) e crear outro. Funciona con lib/group-cards.ts.
+import Icon from './Icon.astro';
+interface Props {
+  label: string;
+  addLabel: string;
+  addClass: string;
+}
+const { label, addLabel, addClass } = Astro.props;
+---
+
+<ul id="group-cards" class="group-cards" aria-label={label}>
+  <li class="group-card group-card--add">
+    <button class:list={['group-card__main', addClass]} type="button"><Icon name="add" />{addLabel}</button>
+  </li>
+</ul>

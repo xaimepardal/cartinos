@@ -63,7 +63,7 @@ test('monthsLabel', () => {
   assert.equal(monthsLabel(['2026-10', '2026-11', '2026-12', '2027-01', '2026-11'], 'gl'), 'outubro, novembro e decembro de 2026, xaneiro de 2027');
 });
 
-test('10 pagos en un único aviso con nº y total; ventana de 5 min desde el último cambio; push desde el cron', async () => {
+test('10 pagos en un único aviso con nº y total; ventana de 10 min desde el último cambio; push desde el cron', async () => {
   await setup('2026-06-01T12:00:00Z');
   const spotify = await product('Spotify', 1000, [[ids.andrea, 200]]);
   const netflix = await product('Netflix', 1200, [[ids.andrea, 400]]);
@@ -81,11 +81,11 @@ test('10 pagos en un único aviso con nº y total; ventana de 5 min desde el úl
   await env.flush();
   assert.equal(sent.length, 0, 'nada se envía al marcar');
 
-  await cronAt('2026-10-01T12:04:00Z');
-  assert.deepEqual(await payments(xaime), [], 'a los 4 min, nada');
+  await cronAt('2026-10-01T12:09:00Z');
+  assert.deepEqual(await payments(xaime), [], 'a los 9 min, nada');
   assert.equal(await queued(), 10);
 
-  await cronAt('2026-10-01T12:06:00Z');
+  await cronAt('2026-10-01T12:11:00Z');
   const months = 'xuño, xullo, agosto, setembro e outubro de 2026';
   assert.deepEqual(await payments(xaime), [{
     kind: 'payment_marked', title: 'andrea marcou 10 pagamentos', url: '/',
@@ -101,11 +101,11 @@ test('10 pagos en un único aviso con nº y total; ventana de 5 min desde el úl
   // La ventana cuenta desde el último cambio del mismo actor hacia el mismo destinatario.
   const s = (await detail(xaime, spotify.id)).shares[0]!;
   await andrea.post(`/api/charges/${s.paid[0]!.id}/unpay`);
-  at('2026-10-01T12:14:00Z');
+  at('2026-10-01T12:19:00Z');
   await andrea.post(`/api/charges/${s.paid[1]!.id}/unpay`);
-  await cronAt('2026-10-01T12:16:00Z');
+  await cronAt('2026-10-01T12:21:00Z');
   assert.equal((await payments(xaime)).length, 1, 'el último cambio tiene 2 min');
-  await cronAt('2026-10-01T12:19:00Z');
+  await cronAt('2026-10-01T12:30:00Z');
   assert.deepEqual((await payments(xaime))[0], {
     kind: 'payment_unmarked', title: 'andrea desmarcou 2 pagamentos', url: `/product?id=${spotify.id}`,
     body: `Volven estar pendentes ${eur(400)}: Spotify (setembro e outubro de 2026).`,
@@ -146,7 +146,7 @@ test('destinatarios: actúa el deudor, el propietario o un admin ajeno; nunca el
 
   // Propietario → solo el deudor.
   assert.equal((await xaime.post(`/api/shares/${a.id}/pay-all`)).json.paid, 2);
-  await cronAt('2026-12-01T12:06:00Z');
+  await cronAt('2026-12-01T12:11:00Z');
   assert.deepEqual(await payments(andrea), [{
     kind: 'payment_marked', title: 'xaime confirmou 2 pagamentos', url: `/product?id=${p.id}`,
     body: `Total ${eur(800)}: Netflix (novembro e decembro de 2026).`,
@@ -155,7 +155,7 @@ test('destinatarios: actúa el deudor, el propietario o un admin ajeno; nunca el
   assert.deepEqual(await payments(juan), []);
   assert.equal((await andrea.post(`/api/charges/${a.unpaid[0]!.id}/unpay`)).status, 403, 'lo marcó el propietario');
   await xaime.post(`/api/charges/${a.unpaid[1]!.id}/unpay`);
-  await cronAt('2026-12-01T12:12:00Z');
+  await cronAt('2026-12-01T12:22:00Z');
   assert.deepEqual((await payments(andrea))[0], {
     kind: 'payment_unmarked', title: 'xaime desmarcou un pagamento de Netflix', url: `/product?id=${p.id}`,
     body: `Decembro de 2026 (${eur(400)}) volve estar pendente.`,
@@ -163,14 +163,14 @@ test('destinatarios: actúa el deudor, el propietario o un admin ajeno; nunca el
 
   // Deudor → solo el propietario.
   await juan.post(`/api/charges/${j.unpaid[0]!.id}/pay`);
-  await cronAt('2026-12-01T12:18:00Z');
+  await cronAt('2026-12-01T12:33:00Z');
   assert.deepEqual((await payments(xaime)).map((n) => n.title), ['juan pagou Netflix']);
   assert.equal((await payments(juan)).length, 0);
 
   // Admin ajeno → propietario y deudor, cada uno con su texto; el admin no recibe nada.
   assert.equal((await root.post(`/api/charges/${j.unpaid[1]!.id}/pay`)).status, 200);
   assert.equal((await root.post(`/api/charges/${a.unpaid[1]!.id}/pay`)).status, 200);
-  await cronAt('2026-12-01T12:24:00Z');
+  await cronAt('2026-12-01T12:44:00Z');
   assert.deepEqual((await payments(xaime))[0], {
     kind: 'payment_marked', title: 'root marcou 2 pagamentos', url: `/product?id=${p.id}`,
     body: `Total ${eur(800)}: Netflix de andrea (decembro de 2026) e Netflix de juan (decembro de 2026).`,
@@ -180,7 +180,7 @@ test('destinatarios: actúa el deudor, el propietario o un admin ajeno; nunca el
   assert.deepEqual((await payments(andrea))[0]!.title, 'root confirmou o teu pagamento de Netflix');
   assert.deepEqual(await payments(root), []);
   await root.post(`/api/charges/${j.unpaid[1]!.id}/unpay`);
-  await cronAt('2026-12-01T12:30:00Z');
+  await cronAt('2026-12-01T12:55:00Z');
   assert.equal((await payments(xaime))[0]!.title, 'root desmarcou o pagamento de juan en Netflix');
   assert.equal((await payments(juan))[0]!.title, 'root desmarcou un pagamento de Netflix');
 });
@@ -190,13 +190,13 @@ test('idempotencia: dos crons a la vez, o intercalados entre lectura y escritura
   const p = await product('Spotify', 1000, [[ids.andrea, 200]]);
   const charge = p.shares[0]!.unpaid[0]!;
   await andrea.post(`/api/charges/${charge.id}/pay`);
-  at('2026-12-01T12:06:00Z');
+  at('2026-12-01T12:11:00Z');
   await Promise.all([env.cron(), env.cron()]);
   assert.equal((await payments(xaime)).length, 1);
 
   // Intercalado a mano: las dos leen el mismo grupo antes de que ninguna escriba.
   await andrea.post(`/api/charges/${charge.id}/unpay`);
-  const now = new Date('2026-12-01T12:12:00Z');
+  const now = new Date('2026-12-01T12:22:00Z');
   const job = (at: Date) => ({ db: env.db, modules: createRegistry(), now: () => at, pushPending: false });
   const read = async () => (await digestRead(env.db, now).all<EventRow>()).results;
   const [r1, r2] = [await read(), await read()];
@@ -207,14 +207,14 @@ test('idempotencia: dos crons a la vez, o intercalados entre lectura y escritura
 
   // Llega un evento nuevo entre la lectura y la escritura: el grupo no se toca y sale entero más tarde.
   await andrea.post(`/api/charges/${charge.id}/pay`);
-  at('2026-12-01T12:20:00Z');
-  const stale = (await digestRead(env.db, new Date('2026-12-01T12:20:00Z')).all<EventRow>()).results;
+  at('2026-12-01T12:32:00Z');
+  const stale = (await digestRead(env.db, new Date('2026-12-01T12:32:00Z')).all<EventRow>()).results;
   assert.equal(stale.length, 1);
   // Un segundo cambio del mismo actor hacia el mismo destinatario (desmarcar) llega ahora.
   await andrea.post(`/api/charges/${charge.id}/unpay`);
-  assert.equal(await sendDigests(job(new Date('2026-12-01T12:20:00Z')), stale), 0);
+  assert.equal(await sendDigests(job(new Date('2026-12-01T12:32:00Z')), stale), 0);
   assert.equal(await queued(), 2);
-  await cronAt('2026-12-01T12:30:00Z');
+  await cronAt('2026-12-01T12:43:00Z');
   assert.equal((await payments(xaime)).length, 2, 'pagar y desmarcar se anulan');
   assert.equal(await queued(), 0);
 });

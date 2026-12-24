@@ -4,6 +4,7 @@
 // Los metadatos de KV (BackupMeta) permiten listar sin leer los valores.
 import { type Text, TIME_ZONE, type BackupInfo, type BackupKind } from '@colegas/shared';
 import { closeAccounts, deletedKeys, eraseAccounts, userKey } from './account.ts';
+import { AI_OFF_KEY } from './ai.ts';
 import { ADMIN_MAIL_KEY } from './admin-mail.ts';
 import { all, first, stmt, type Db, type Stmt } from './d1.ts';
 import { HttpError } from './http.ts';
@@ -26,12 +27,12 @@ export interface Kv {
 export const BACKUP_FORMAT = 'colegas-backup';
 export const BACKUP_VERSION = 1;
 /** Ajustes que no van en la copia ni se tocan al restaurar. */
-export const EPHEMERAL_SETTINGS = ['backups_indexed', ADMIN_MAIL_KEY] as const;
+export const EPHEMERAL_SETTINGS = ['backups_indexed', ADMIN_MAIL_KEY, AI_OFF_KEY] as const;
 const EPHEMERAL_SQL = EPHEMERAL_SETTINGS.map((k) => `'${k}'`).join(', ');
-const CORE_EPHEMERAL = ['sessions', 'login_codes', 'passkey_challenges'];
+const CORE_EPHEMERAL = ['sessions', 'login_codes', 'passkey_challenges', 'usage_events', 'usage_days', 'activity_events', 'ai_usage', 'invite_links'];
 export const notBackedUp = (modules: Registry): string[] => [...modules.list.flatMap((m) => m.ephemeral ?? []), ...CORE_EPHEMERAL];
-/** Tablas de la propia infraestructura de copias: ni van en la copia ni se tocan al restaurar. */
-export const BACKUP_METADATA_TABLES = ['backups'] as const;
+/** Ni van en la copia ni se tocan al restaurar: el índice de copias y los totales de uso, que no son de nadie y crecen siempre (regla 41). */
+export const BACKUP_METADATA_TABLES = ['backups', 'usage_totals'] as const;
 export const RETENTION: Record<BackupKind, number> = { auto: 14, 'pre-restore': 5, manual: 30 };
 /** /privacidade promete 30 días como máximo. El cron pasa una vez al día: a partir de 29 no llegarían al siguiente pase. */
 export const BACKUP_MAX_AGE_MS = 29 * 24 * 3600 * 1000;
@@ -48,11 +49,12 @@ const PREFIX = 'backup:';
 
 /** Tablas en orden de inserción (padres antes que hijos); se borran en orden inverso. Columnas BLOB aparte. */
 const CORE_TABLES: TableSpec[] = [
-  { name: 'users', cols: ['id', 'username', 'handle', 'created_at', 'is_admin', 'disabled_at', 'email', 'deleted_at', 'hidden', 'terms_version', 'terms_accepted_at', 'locale', 'locale_seen'] },
+  { name: 'users', cols: ['id', 'username', 'handle', 'created_at', 'is_admin', 'disabled_at', 'email', 'deleted_at', 'hidden', 'terms_version', 'terms_accepted_at', 'locale', 'locale_seen', 'usage_off', 'release_seen'] },
   { name: 'passkeys', cols: ['id', 'user_id', 'credential_id', 'public_key', 'alg', 'name', 'created_at', 'last_used_at'], blobs: ['public_key'], since: '0013' },
   { name: 'settings', cols: ['key', 'value'], where: `key NOT IN (${EPHEMERAL_SQL})` },
   { name: 'push_subscriptions', cols: ['id', 'user_id', 'endpoint', 'p256dh', 'auth', 'created_at'] },
   { name: 'notifications', cols: ['id', 'user_id', 'kind', 'title', 'body', 'url', 'created_at', 'read_at', 'pushed_at'] },
+  { name: 'notification_mutes', cols: ['user_id', 'topic'], order: 'user_id, topic', since: '0021' },
   // Regla 35.
   { name: 'invitations', cols: ['id', 'user_id', 'invited_by', 'kind', 'target_id', 'data', 'created_at'], since: '0014' },
   // Regla 37.
@@ -228,7 +230,7 @@ const imagesOf = (modules: Registry) => [
 const KEEP = '_restore_images';
 const keepCols = (i: { cols: string[] }) => ['data', 'mime', 'at', 'bytes'].slice(0, i.cols.length).join(', ');
 /**
- * Las credenciales actuales (email y passkeys) mandan sobre las de la copia: así una copia antigua ni deja fuera a nadie ni
+ * Las credenciales actuales (email y passkeys) y el registro de uso desactivado (regla 41) mandan sobre las de la copia: así una copia antigua ni deja fuera a nadie ni
  * revive un acceso retirado. `created_at` evita dárselas a otra persona si la copia es de otra BD.
  */
 const ACCOUNTS = '_restore_accounts';
@@ -236,14 +238,14 @@ const PASSKEYS = '_restore_passkeys';
 const SAME_USER = `SELECT u.id FROM users u JOIN ${ACCOUNTS} k ON k.id = u.id AND k.created_at = u.created_at`;
 const keepAccounts = (db: Db): Stmt[] => [
   ...[ACCOUNTS, PASSKEYS].map((t) => stmt(db, `DROP TABLE IF EXISTS ${t}`)),
-  stmt(db, `CREATE TABLE ${ACCOUNTS} AS SELECT id, created_at, handle, email FROM users`),
+  stmt(db, `CREATE TABLE ${ACCOUNTS} AS SELECT id, created_at, handle, email, usage_off FROM users`),
   stmt(db, `CREATE TABLE ${PASSKEYS} AS SELECT * FROM passkeys`),
 ];
 const restoreAccounts = (db: Db): Stmt[] => {
   const cols = 'user_id, credential_id, public_key, alg, name, created_at, last_used_at';
   return [
     stmt(db, `UPDATE users SET email = NULL WHERE id IN (${SAME_USER}) OR email IN (SELECT email FROM ${ACCOUNTS})`),
-    stmt(db, `UPDATE users SET (handle, email) = (SELECT handle, email FROM ${ACCOUNTS} k WHERE k.id = users.id) WHERE id IN (${SAME_USER})`),
+    stmt(db, `UPDATE users SET (handle, email, usage_off) = (SELECT handle, email, usage_off FROM ${ACCOUNTS} k WHERE k.id = users.id) WHERE id IN (${SAME_USER})`),
     stmt(db, `DELETE FROM passkeys WHERE user_id IN (${SAME_USER}) OR credential_id IN (SELECT credential_id FROM ${PASSKEYS})`),
     stmt(db, `INSERT INTO passkeys (${cols}) SELECT ${cols} FROM ${PASSKEYS} WHERE user_id IN (${SAME_USER}) ORDER BY id`),
     ...[ACCOUNTS, PASSKEYS].map((t) => stmt(db, `DROP TABLE ${t}`)),

@@ -1,0 +1,130 @@
+---
+// Portada pública, una por idioma (/es, /gl, /en). La app sigue en «/».
+import '../core/styles/tokens.css';
+import '../core/styles/components.css';
+import '../landing/landing.css';
+import { LANGS, type Lang } from '@colegas/shared';
+import Icon from '../core/components/Icon.astro';
+import Logo from '../core/components/Logo.astro';
+import Social from '../landing/Social.astro';
+import { LANDING, LANG_NAMES } from '../landing/texts.ts';
+
+export const getStaticPaths = () => LANGS.map((lang) => ({ params: { lang } }));
+
+const lang = Astro.params.lang as Lang;
+const t = LANDING[lang];
+const abs = (path: string) => new URL(path, Astro.site).href;
+const APP = '/?entrar';
+const REPO = 'https://github.com/xaimepardal/colegas-app';
+/** Una semana del calendario de quedadas. */
+const WEEK = [[9, ''], [10, 'busy'], [11, 'free'], [12, 'meetup'], [13, 'busy'], [14, ''], [15, 'free']] as const;
+const SERVICES = [['N', 265], ['D', 330], ['P', 40]] as const;
+/** «Galleta» de Material: círculo ondulado de 10 lóbulos. */
+const cookie = Array.from({ length: 180 }, (_, i) => {
+  const a = (i * Math.PI) / 90;
+  const r = 47 + 3 * Math.cos(10 * a);
+  return `${(50 + r * Math.cos(a)).toFixed(1)},${(50 + r * Math.sin(a)).toFixed(1)}`;
+}).join(' ');
+const app = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'Colegas',
+  url: abs(`/${lang}`),
+  description: t.description,
+  inLanguage: lang,
+  applicationCategory: 'FinanceApplication',
+  operatingSystem: 'Web, Android, iOS',
+  isAccessibleForFree: true,
+  license: 'https://www.gnu.org/licenses/agpl-3.0.html',
+  sameAs: REPO,
+  screenshot: abs(`/landing/${lang}.webp`),
+  featureList: [t.expenses.heading, t.subs.heading, t.meetups.heading, ...t.more.chips],
+  offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' },
+};
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{t.title}</title>
+    <Social lang={lang} path={`/${lang}`} />
+    <link rel="canonical" href={abs(`/${lang}`)} />
+    {LANGS.map((l) => <link rel="alternate" hreflang={l} href={abs(`/${l}`)} />)}
+    <link rel="alternate" hreflang="x-default" href={abs('/')} />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <script is:inline src="/theme.js"></script>
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(app)} />
+  </head>
+  <body class="landing">
+    <header class="landing-bar">
+      <a class="top-app-bar__brand" href={`/${lang}`}><Logo /></a>
+      <a class="btn btn--text" href={APP}>{t.signIn}</a>
+    </header>
+
+    <main>
+      <section class="landing-hero">
+        <div class="landing-intro">
+          <h1>{t.heading[0]}<br />{t.heading[1]}</h1>
+          <p class="landing-lead">{t.lead}</p>
+          <p class="landing-actions">
+            <a class="btn btn--filled" href={APP}>{t.start}</a>
+            <a class="btn btn--outlined" href={`${REPO}/releases`} rel="noopener"><Icon name="download" />{t.apk}</a>
+          </p>
+          <ul class="landing-chips">{t.chips.map((c) => <li>{c}</li>)}</ul>
+        </div>
+        <div class="landing-shot">
+          <img src={`/landing/${lang}.webp`} width="780" height="1560" alt={t.alt} fetchpriority="high" />
+          <svg class="landing-cookie" viewBox="0 0 100 100" aria-hidden="true"><polygon points={cookie} /><image href="/icons/mail-hand.png" x="24" y="24" width="52" height="52" /></svg>
+        </div>
+      </section>
+
+      <section class="landing-card landing-card--expenses">
+        <h2>{t.expenses.heading}</h2>
+        <p>{t.expenses.text}</p>
+        <div class="landing-demo" aria-hidden="true">
+          {t.expenses.transfers.map(([from, to, amount]) => <span class="landing-pill">{from} → {to}<b>{amount}</b></span>)}
+        </div>
+      </section>
+      <section class="landing-card landing-card--subs">
+        <h2>{t.subs.heading}</h2>
+        <p>{t.subs.text}</p>
+        <div class="landing-demo" aria-hidden="true">
+          {SERVICES.map(([letter, hue]) => <span class="avatar avatar--square" style={`--avatar-hue:${hue}`}>{letter}</span>)}
+          <span class="landing-pill">{t.subs.each}</span>
+        </div>
+      </section>
+      <section class="landing-card landing-card--meetups">
+        <h2>{t.meetups.heading}</h2>
+        <p>{t.meetups.text}</p>
+        <div class="landing-demo landing-week" aria-hidden="true">
+          {WEEK.map(([day, state]) => <span data-state={state}>{day}</span>)}
+        </div>
+      </section>
+      <section class="landing-card landing-card--data">
+        <h2>{t.data.heading}</h2>
+        <p>{t.data.text}</p>
+        <p class="landing-links"><a href={REPO} rel="noopener"><Icon name="github" />{t.source}</a><a href="/privacidade"><Icon name="shield" />{t.privacy}</a></p>
+      </section>
+      <section class="landing-card landing-card--more">
+        <h2>{t.more.heading}</h2>
+        <ul class="landing-chips">{t.more.chips.map((c) => <li>{c}</li>)}</ul>
+      </section>
+      <p class="landing-note">{t.note}</p>
+    </main>
+
+    <footer class="landing-footer">
+      <nav aria-label={t.languages}>
+        {LANGS.map((l) => <a href={`/${l}`} hreflang={l} lang={l} aria-current={l === lang ? 'page' : undefined}>{LANG_NAMES[l]}</a>)}
+      </nav>
+      <p>
+        <a href="/condicions">{t.terms}</a>
+        <a href="/privacidade">{t.privacy}</a>
+      </p>
+    </footer>
+  </body>
+</html>

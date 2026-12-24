@@ -6,8 +6,11 @@ import type { PushPayload } from '@colegas/shared';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 
-sw.addEventListener('install', () => {
+sw.addEventListener('install', (event) => {
   void sw.skipWaiting();
+  // /api va directo a la red. Pasando por aquí, Chrome pierde lo que una página envía con sendBeacon al cerrarse (regla 41).
+  const { addRoutes } = event as { addRoutes?: (rule: object) => Promise<void> };
+  if (addRoutes) event.waitUntil(addRoutes.call(event, { condition: { urlPattern: '/api/*' }, source: 'network' }).catch(() => {}));
 });
 
 sw.addEventListener('activate', (event) => {
@@ -46,15 +49,15 @@ body {
   margin: 0; min-height: 100dvh; box-sizing: border-box; padding: 24px;
   display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center;
   font: 400 1rem/1.5 system-ui, sans-serif;
-  background: light-dark(#f6faf7, #111613); color: light-dark(#404944, #bfc9c2);
+  background: light-dark(#f3f9f6, #0a100d); color: light-dark(#3f4b44, #b3c2b9);
 }
-svg { width: 56px; height: 56px; fill: light-dark(#006c4a, #7fd8ae); }
-h1 { margin: 0; font-size: 1.5rem; font-weight: 400; color: light-dark(#171d1a, #dfe4e0); }
+svg { width: 56px; height: 56px; fill: light-dark(#006738, #85d9ad); }
+h1 { margin: 0; font-size: 1.5rem; font-weight: 400; color: light-dark(#141a17, #dfe7e2); }
 p { margin: 0 0 12px; max-width: 34ch; }
 button {
   min-height: 48px; padding: 0 24px; border: 0; border-radius: 24px; cursor: pointer;
   font: 500 .875rem system-ui, sans-serif;
-  background: light-dark(#006c4a, #7fd8ae); color: light-dark(#fff, #003824);
+  background: light-dark(#006738, #85d9ad); color: light-dark(#fff, #002a11);
 }
 [data-lang] { display: none; }
 :root[lang=gl] [data-lang=gl], :root[lang=es] [data-lang=es], :root[lang=en] [data-lang=en] { display: inline; }

@@ -1,5 +1,4 @@
 import { MAX_IMAGE_BYTES, type MeResponse, type Text, type UserPublic } from '@colegas/shared';
-import { renderSVG } from 'uqr';
 import { api, HttpError } from './api.ts';
 import { applyLocale, lang } from './lang.ts';
 import { tr } from '../i18n.ts';
@@ -135,7 +134,7 @@ export function toast(message: string): void {
 export function handleError(err: unknown): void {
   if (err instanceof HttpError) {
     if (err.status === 401) {
-      location.replace('/');
+      location.replace('/?entrar');
       return;
     }
     toast(err.message);
@@ -172,14 +171,6 @@ export function debounce<A extends unknown[]>(fn: (...args: A) => void, ms: numb
     clearTimeout(t);
     t = setTimeout(() => fn(...args), ms);
   };
-}
-
-// ---- QR ----
-
-export function renderQr(container: HTMLElement, text: string, label: string): void {
-  container.replaceChildren(svg(renderSVG(text, { ecc: 'M', pixelSize: 4 })));
-  container.setAttribute('role', 'img');
-  container.setAttribute('aria-label', label);
 }
 
 // ---- Imágenes ----

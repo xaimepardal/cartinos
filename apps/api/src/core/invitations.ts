@@ -27,9 +27,9 @@ export async function findInvitable(ctx: Ctx, username: unknown): Promise<UserRo
     normalizeUsername(username), ctx.user!.id);
 }
 
-/** Quen borra un destino borra as súas invitacións no mesmo batch. `ids`: SQL entre parénteses. */
-export const invitationsDelete = (db: Db, kind: string, ids: string, ...params: unknown[]): Stmt =>
-  stmt(db, `DELETE FROM invitations WHERE target_id IN ${ids} AND kind = ?`, ...params, kind);
+/** Quen borra un destino borra as súas invitacións e a súa ligazón no mesmo batch: os ids reutilízanse. `ids`: SQL entre parénteses. */
+export const invitationsDelete = (db: Db, kind: string, ids: string, ...params: unknown[]): Stmt[] =>
+  ['invitations', 'invite_links'].map((table) => stmt(db, `DELETE FROM ${table} WHERE target_id IN ${ids} AND kind = ?`, ...params, kind));
 
 /** ?1 ten unha invitación a `id`. */
 export const invitedSql = (kind: string, id: string) =>
@@ -43,7 +43,7 @@ type Row = {
 type Loaded = { row: Row; inv: InvitationRow; target: InvitationTarget; info: { name: string } };
 
 /** As de módulos inactivos ou destinos que xa non existen non saen. `rest`: sobre `i`, `u` (o invitado) e `f` (quen invita). */
-async function load(db: Db, modules: Registry, rest: string, ...params: unknown[]): Promise<(Loaded & { to: UserRow })[]> {
+export async function loadInvitations(db: Db, modules: Registry, rest: string, ...params: unknown[]): Promise<(Loaded & { to: UserRow })[]> {
   const kinds = Object.entries(modules.invitations);
   if (kinds.length === 0) return [];
   const rows = await all<Row & { to_username: string; to_avatar: string | null }>(db,
@@ -59,7 +59,7 @@ async function load(db: Db, modules: Registry, rest: string, ...params: unknown[
   }));
 }
 
-const toInvitation = ({ row, inv, target, info }: Loaded, now: Date): Invitation => ({
+export const toInvitation = ({ row, inv, target, info }: Loaded, now: Date): Invitation => ({
   id: row.id, type: row.kind, targetId: row.target_id, name: info.name,
   from: toUserPublic({ id: row.invited_by, username: row.from_username, avatar_updated_at: row.from_avatar }),
   ...target.details?.(inv, info, now),
@@ -67,37 +67,39 @@ const toInvitation = ({ row, inv, target, info }: Loaded, now: Date): Invitation
 
 /** Pendentes que recibiu ou enviou `userId`, para o admin. */
 export async function adminInvitationsOf(ctx: Ctx, userId: number): Promise<AdminInvitation[]> {
-  const list = await load(ctx.db, ctx.modules, 'i.user_id = ?1 OR i.invited_by = ?1', userId);
+  const list = await loadInvitations(ctx.db, ctx.modules, 'i.user_id = ?1 OR i.invited_by = ?1', userId);
   return list.map((l) => ({ ...toInvitation(l, ctx.now()), to: toUserPublic(l.to), createdAt: l.row.created_at }));
 }
 
 const invitationNotFound = () => notFound(msg('Esta invitación xa non está dispoñible.'));
 
-/** Aviso a quen invitou, só se a invitación segue aí ao executarse o batch. */
+/** Aviso a quen invitou (e, se acepta, a `watchers`), só se a invitación segue aí ao executarse o batch. */
 function answerNotice(ctx: Ctx, { inv, target, info }: Loaded, accepted: boolean): Stmt | null {
   if (!target.answer) return null;
   const user = ctx.user!;
-  return notificationsInsert(ctx, user.id, [{
-    userId: inv.invitedBy, kind: accepted ? 'invitation_accepted' : 'invitation_rejected', url: target.url(inv.targetId),
+  const to = new Set([inv.invitedBy, ...(accepted ? target.watchers?.(info) ?? [] : [])]);
+  const { answer } = target;
+  return notificationsInsert(ctx, user.id, [...to].map((userId) => ({
+    userId, kind: accepted ? 'invitation_accepted' : 'invitation_rejected', url: target.url(inv.targetId),
     title: accepted ? msg('{user} aceptou a invitación a {name}', { user: user.username, name: info.name })
       : msg('{user} rexeitou a invitación a {name}', { user: user.username, name: info.name }),
-    body: target.answer(accepted),
-  }], { where: 'EXISTS (SELECT 1 FROM invitations WHERE id = ?3)', params: [inv.id] });
+    body: answer(accepted),
+  })), { where: 'EXISTS (SELECT 1 FROM invitations WHERE id = ?3)', params: [inv.id] });
 }
 
 export function invitationRoutes(router: Router<Ctx>): void {
   router.add('GET', '/api/invitations', async (ctx) => {
     const user = requireUser(ctx);
-    const list = await load(ctx.db, ctx.modules, 'i.user_id = ?', user.id);
+    const list = await loadInvitations(ctx.db, ctx.modules, 'i.user_id = ?', user.id);
     return { json: { invitations: list.map((l) => toInvitation(l, ctx.now())) } satisfies InvitationListResponse };
   });
 
   router.add('POST', '/api/invitations/:id/accept', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const { db } = ctx;
-    const [l] = await load(db, ctx.modules, 'i.id = ? AND i.user_id = ?', id!, user.id);
+    const [l] = await loadInvitations(db, ctx.modules, 'i.id = ? AND i.user_id = ?', id!, user.id);
     if (!l) throw invitationNotFound();
-    const results = await db.batch(compact([l.target.join(ctx, l.inv, l.info), answerNotice(ctx, l, true), stmt(db, 'DELETE FROM invitations WHERE id = ?', id!)]));
+    const results = await db.batch(compact([l.target.join(ctx, l.inv, l.info), answerNotice(ctx, l, true), l.target.joined?.(ctx, l.inv, user.username), stmt(db, 'DELETE FROM invitations WHERE id = ?', id!)]));
     if (results.at(-1)!.meta.changes === 0) throw invitationNotFound();
     return { json: { url: l.target.url(l.inv.targetId) } satisfies AcceptInvitationResponse };
   });
@@ -105,7 +107,7 @@ export function invitationRoutes(router: Router<Ctx>): void {
   router.add('DELETE', '/api/invitations/:id', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const { db } = ctx;
-    const [l] = await load(db, ctx.modules, 'i.id = ?', id!);
+    const [l] = await loadInvitations(db, ctx.modules, 'i.id = ?', id!);
     if (!l) throw invitationNotFound();
     const mine = l.inv.userId === user.id;
     if (!mine && !ctx.isAdmin && !await l.target.manages(ctx, l.inv, l.info, user.id)) throw invitationNotFound();

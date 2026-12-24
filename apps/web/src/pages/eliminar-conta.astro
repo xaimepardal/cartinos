@@ -5,13 +5,13 @@ import App from '../layouts/App.astro';
 const email = import.meta.env.PRIVACY_EMAIL;
 ---
 
-<App title="Eliminar a conta" back="/" noAvatar>
+<App index title="Eliminar a conta" back="/" noAvatar>
   <LegalLang />
 
   <article class="stack" data-lang="gl">
     <h2 class="headline">Eliminar a túa conta de Colegas</h2>
     <ol class="steps">
-      <li>Entra en <a href="/">Colegas</a> co teu email.</li>
+      <li>Entra en <a href="/?entrar">Colegas</a> co teu email.</li>
       <li>Abre o <a href="/perfil">teu perfil</a> e preme <strong>Eliminar a conta</strong>.</li>
       <li>Escribe o teu nome de usuario para confirmalo. Elimínase no momento.</li>
     </ol>
@@ -30,7 +30,7 @@ const email = import.meta.env.PRIVACY_EMAIL;
   <article class="stack" lang="es" data-lang="es">
     <h2 class="headline">Eliminar tu cuenta de Colegas</h2>
     <ol class="steps">
-      <li>Entra en <a href="/">Colegas</a> con tu email.</li>
+      <li>Entra en <a href="/?entrar">Colegas</a> con tu email.</li>
       <li>Abre <a href="/perfil">tu perfil</a> y pulsa <strong>Eliminar la cuenta</strong>.</li>
       <li>Escribe tu nombre de usuario para confirmarlo. Se elimina en el momento.</li>
     </ol>
@@ -49,7 +49,7 @@ const email = import.meta.env.PRIVACY_EMAIL;
   <article class="stack" lang="en" data-lang="en">
     <h2 class="headline">Delete your Colegas account</h2>
     <ol class="steps">
-      <li>Sign in to <a href="/">Colegas</a> with your email.</li>
+      <li>Sign in to <a href="/?entrar">Colegas</a> with your email.</li>
       <li>Open <a href="/perfil">your profile</a> and tap <strong>Delete account</strong>.</li>
       <li>Type your username to confirm. It’s deleted straight away.</li>
     </ol>

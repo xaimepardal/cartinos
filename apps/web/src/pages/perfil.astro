@@ -87,6 +87,13 @@ import { MODULES } from '../modules.ts';
         </span>
         <input id="hidden-toggle" class="switch" type="checkbox" role="switch" />
       </label>
+      <label class="switch-row">
+        <span class="list-item__content">
+          <span class="list-item__headline">Rexistrar o meu uso</span>
+          <span class="list-item__supporting">O administrador ve que pantallas e opcións usas e cando, para mellorar a app; nunca o que escribes nin os importes. Se o apagas, bórrase o gardado.</span>
+        </span>
+        <input id="usage-toggle" class="switch" type="checkbox" role="switch" />
+      </label>
       <h3 class="list-item__headline">Persoas bloqueadas</h3>
       <p class="body-medium">Ningún dos dous poderá buscar nin invitar ao outro. Non se lle avisa. O que xa compartides segue igual.</p>
       <ul id="block-list" class="list" aria-label="Persoas bloqueadas" hidden></ul>
@@ -105,7 +112,7 @@ import { MODULES } from '../modules.ts';
       <label id="push-row" class="switch-row" hidden>
         <span class="list-item__content">
           <span class="list-item__headline">Avisos neste dispositivo</span>
-          <span class="list-item__supporting">Días de pagamento, pagamentos marcados e cambios nos teus produtos.</span>
+          <span class="list-item__supporting">O que pasa nas túas subscricións, botes e quedadas.</span>
         </span>
         <input id="push-toggle" class="switch" type="checkbox" role="switch" disabled />
       </label>
@@ -118,6 +125,7 @@ import { MODULES } from '../modules.ts';
           <li>Abre Colegas dende a icona nova e volve a esta sección.</li>
         </ol>
       </div>
+      <a class="btn btn--outlined" href="/perfil/avisos"><Icon name="settings" />Configurar notificacións</a>
     </section>
 
     <ul class="list">

@@ -17,7 +17,6 @@
   --md-sys-color-secondary: light-dark(oklch(from var(--md-ref-seed) 45% calc(c * 0.3) h), oklch(from var(--md-ref-seed) 82% calc(c * 0.3) h));
   --md-sys-color-secondary-container: light-dark(oklch(from var(--md-ref-seed) 92% calc(c * 0.25) h), oklch(from var(--md-ref-seed) 32% calc(c * 0.25) h));
   --md-sys-color-on-secondary-container: light-dark(oklch(from var(--md-ref-seed) 24% calc(c * 0.3) h), oklch(from var(--md-ref-seed) 91% calc(c * 0.25) h));
-  --md-sys-color-inverse-primary: light-dark(oklch(from var(--md-ref-seed) 82% calc(c * 0.8) h), oklch(from var(--md-ref-seed) 44% c h));
 
   /* Superficies: neutro teñido con un poco de semilla */
   --md-sys-color-surface: light-dark(color-mix(in oklch, var(--md-ref-seed) 3%, var(--md-ref-neutral-light)), color-mix(in oklch, var(--md-ref-seed) 4%, var(--md-ref-neutral-dark)));
@@ -38,12 +37,14 @@
   --md-sys-color-error-container: light-dark(oklch(92% 0.05 27), oklch(38% 0.13 27));
   --md-sys-color-on-error-container: light-dark(oklch(30% 0.12 27), oklch(92% 0.04 27));
 
+  /* Fuera de Material: día ocupado en el calendario */
+  --app-color-busy: light-dark(oklch(86% 0.11 62), oklch(45% 0.11 55));
+  --app-color-on-busy: light-dark(oklch(30% 0.08 50), oklch(94% 0.04 62));
+
   /* Capas de estado (hover/focus/pressed) sobre el color del contenido */
   --md-sys-state-hover: 8%;
-  --md-sys-state-focus: 10%;
   --md-sys-state-pressed: 12%;
 
-  --md-sys-shape-corner-none: 0;
   --md-sys-shape-corner-extra-small: 4px;
   --md-sys-shape-corner-small: 8px;
   --md-sys-shape-corner-medium: 12px;
@@ -52,7 +53,6 @@
   --md-sys-shape-corner-full: 9999px;
 
   /* font shorthand: peso tamaño/interlineado familia */
-  --md-sys-typescale-display-small: 400 2.25rem/2.75rem var(--md-ref-typeface);
   --md-sys-typescale-headline-small: 400 1.5rem/2rem var(--md-ref-typeface);
   --md-sys-typescale-title-large: 400 1.375rem/1.75rem var(--md-ref-typeface);
   --md-sys-typescale-title-medium: 500 1rem/1.5rem var(--md-ref-typeface);

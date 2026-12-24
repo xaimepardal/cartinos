@@ -3,6 +3,7 @@ import '../core/styles/tokens.css';
 import '../core/styles/components.css';
 import Icon from '../core/components/Icon.astro';
 import Logo from '../core/components/Logo.astro';
+import Social from '../landing/Social.astro';
 import { MODULES } from '../modules.ts';
 
 interface Props {
@@ -14,9 +15,16 @@ interface Props {
   noAvatar?: boolean;
   /** Contenedor ancho (la rejilla de tarjetas de la home en escritorio). */
   wide?: boolean;
+  /** Indexable por los buscadores (inicio y páginas legales). */
+  index?: boolean;
+  /** Dos columnas (.split) en pantallas de ordenador. */
+  split?: boolean;
 }
-const { title, back, noAvatar = false, wide = false } = Astro.props;
-const path = Astro.url.pathname;
+const { title, back, noAvatar = false, wide = false, split = false, index = false } = Astro.props;
+// Al compilar (build.format: 'file') la ruta es /index.html, /quedadas.html…; en dev, la pública.
+const path = Astro.url.pathname.replace(/(\/index)?\.html$/, '') || '/';
+/** Nombre del sitio en los buscadores: solo se lee en la raíz del dominio. */
+const SITE = { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Colegas', url: new URL('/', Astro.site).href };
 const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }));
 ---
 
@@ -26,9 +34,12 @@ const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f6faf7" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)" />
-    <meta name="description" content="Gastos recorrentes compartidos" />
+    <meta name="theme-color" content="#f3f9f6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a100d" media="(prefers-color-scheme: dark)" />
+    {!index && <meta name="robots" content="noindex" />}
+    <!-- La portada en español: es lo que se ve al compartir el dominio, sin JS que elija idioma. -->
+    {path === '/' && <Social lang="es" path="/" />}
+    {path === '/' && <script is:inline type="application/ld+json" set:html={JSON.stringify(SITE)} />}
     <meta name="referrer" content="no-referrer" />
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -40,6 +51,7 @@ const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }
     <!-- Bloqueantes y externos (la CSP no permite inline): aplican el tema y el idioma antes de pintar. -->
     <script is:inline src="/theme.js"></script>
     <script is:inline src="/lang.js"></script>
+    <slot name="head" />
     <title>{title ? `${title} · Colegas` : 'Colegas'}</title>
   </head>
   <body>
@@ -64,6 +76,7 @@ const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }
           <nav id="app-nav" class="app-nav" aria-label="Secciones" hidden>
             {NAV.map((n) => (
               <a class="app-nav__link" href={n.href} aria-current={n.active ? 'page' : undefined}>
+                <Icon name={n.icon} />
                 {n.label}
               </a>
             ))}
@@ -102,13 +115,14 @@ const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }
         </dialog>
       )
     }
-    <main class:list={['page', { 'page--wide': wide }]}>
+    <main class:list={['page', { 'page--wide': wide, 'page--split': split }]}>
       <slot />
     </main>
     <div id="snackbar" class="snackbar" role="status" aria-live="polite"></div>
     <script>
       import '../core/scripts/sw-register.ts';
       import '../core/scripts/offline.ts';
+      import '../core/scripts/usage.ts';
       import '../core/scripts/theme.ts';
       import '../core/scripts/nav.ts';
       // Con sus diccionarios: traducen la navegación y las páginas.

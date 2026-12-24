@@ -1,10 +1,12 @@
 // Regla 32: un calendario de quedadas. Vistas: todos (ninguén ocupado), filtro por persoas (todas libres) e as miñas marcas.
-import { addMonths, todayOf, type Day, type Period } from '@colegas/shared';
+import { addMonths, periodOf, periodRange, todayOf, type Day, type Period, type UserPublic } from '@colegas/shared';
 import {
   availableForAll,
   countDay,
   freeForAll,
   indexMarks,
+  MAX_MONTH,
+  MIN_MONTH,
   monthGrid,
   type CalendarDetail,
   type CalendarListResponse,
@@ -15,7 +17,10 @@ import {
 } from '@colegas/shared/meetups';
 import { iconSvg } from '../../core/lib/icons.ts';
 import { pendingInviteItem } from '../../core/lib/invitations.ts';
-import { $, api, confirmDialog, h, handleError, loadMe, monthLabel, svg, toast, userAvatar } from '../../core/lib/ui.ts';
+import { $, api, confirmDialog, h, handleError, loadMe, monthLabel, monthName, shortDay, svg, toast, userAvatar } from '../../core/lib/ui.ts';
+import { cardPeople, renderGroupCards } from '../../core/lib/group-cards.ts';
+import { openInviteLink } from '../../core/lib/invite-link.ts';
+import { allowInvite, closeMembers, setMembersTitle } from '../../core/lib/members.ts';
 import { flagButton, flagPerson, initReports, openReport } from '../../core/lib/moderation.ts';
 import { attachUserSearch } from '../../core/lib/user-search.ts';
 import { dayLabel, weekdays } from './calendar.ts';
@@ -26,7 +31,6 @@ type Brush = DayStatus | 'clear';
 
 let id = 0;
 let calendars: CalendarSummary[] = [];
-const select = $<HTMLSelectElement>('#calendar-select');
 const actorSelect = $<HTMLSelectElement>('#actor-select');
 let me = 0;
 /** De quen se marcan os días e votos: eu ou, para o admin da app que chega dende /usuario, ese membro (?como=). */
@@ -46,7 +50,10 @@ const names = (ids: number[]) => (ids.length ? ids.map(nameOf).join(', ') : '—
 const today = () => todayOf(new Date());
 
 async function load(): Promise<void> {
-  cal = await api<CalendarDetail>('GET', `/calendars/${id}${month ? `?month=${month}` : ''}`);
+  const wanted = month;
+  const loaded = await api<CalendarDetail>('GET', `/calendars/${id}${month ? `?month=${month}` : ''}`);
+  if (loaded.id !== id || month !== wanted) return; // Xa se escolleu outro calendario ou mes.
+  cal = loaded;
   month = cal.month;
   idx = indexMarks(cal.marks);
   // Un admin da app que non é membro só pode corrixir os doutros.
@@ -58,12 +65,18 @@ async function load(): Promise<void> {
 const reload = () => load().catch(handleError);
 
 function render(): void {
-  renderSelect();
+  // As quedadas do detalle inclúen todas as futuras, sexa cal sexa o mes.
+  const next = cal.meetups.find((m) => m.day >= today());
+  const summary: CalendarSummary = {
+    id, name: cal.name, isAdmin: cal.isAdmin, members: cal.members.length, people: cardPeople(cal.members, me),
+    nextMeetup: next ? { day: next.day, title: next.title } : null,
+  };
+  calendars = calendars.some((c) => c.id === id) ? calendars.map((c) => (c.id === id ? summary : c)) : [...calendars, summary];
+  renderCards();
   renderActor();
   $('#leave').hidden = !isMember(me);
-  $('#rename').hidden = !cal.isAdmin;
   $('#delete').hidden = !cal.isAdmin;
-  $('#add-member').hidden = !cal.isAdmin;
+  allowInvite(cal.isAdmin);
   $('#report').hidden = cal.isAdmin;
   renderGrid();
   renderFilter();
@@ -113,6 +126,8 @@ function dayState(d: Day): { cls: string | null; text: string } {
 
 function renderGrid(): void {
   $('#month-label').textContent = monthLabel(cal.month);
+  $<HTMLButtonElement>('#prev-month').disabled = cal.month <= MIN_MONTH;
+  $<HTMLButtonElement>('#next-month').disabled = cal.month >= MAX_MONTH;
   const meetupDays = new Set(cal.meetups.map((m) => m.day));
   const t = today();
   const cells: HTMLElement[] = weekdays.map((w) => h('span', { class: 'cal-grid__weekday', 'aria-hidden': 'true' }, w.slice(0, 2)));
@@ -136,11 +151,7 @@ function renderGrid(): void {
     s.style.setProperty('--swatch', `var(${v})`);
     return s;
   };
-  const busySwatch = (label: string) => {
-    const el = h('span', null, label);
-    el.style.setProperty('--swatch', 'light-dark(oklch(86% 0.11 62), oklch(45% 0.11 55))');
-    return el;
-  };
+  const busySwatch = (label: string) => swatch(label, '--app-color-busy');
   const meetup = h('span', { class: 'cal-legend__meetup' }, tr('Quedada'));
   $('#legend').replaceChildren(...(mode === 'all'
     ? [swatch(tr('Todos libres'), '--md-sys-color-primary'), swatch(tr('Ninguén ocupado'), '--md-sys-color-primary-container'), busySwatch(tr('Alguén ocupado'))]
@@ -171,8 +182,8 @@ async function mark(d: Day, brush = radio('brush') as Brush): Promise<void> {
 function renderFilter(): void {
   $('#filter-bar').hidden = mode !== 'filter';
   $('#mine-bar').hidden = mode !== 'mine';
-  const chip = (label: string, pressed: boolean, onClick: () => void) => {
-    const b = h('button', { type: 'button', class: 'chip chip--plain chip--action', 'aria-pressed': String(pressed) }, label);
+  const chip = (label: string, pressed: boolean, onClick: () => void, user?: UserPublic) => {
+    const b = h('button', { type: 'button', class: `chip chip--action${user ? '' : ' chip--plain'}`, 'aria-pressed': String(pressed) }, user && userAvatar(user, 'avatar--xs'), label);
     b.addEventListener('click', onClick);
     return b;
   };
@@ -186,7 +197,7 @@ function renderFilter(): void {
       if (!selected.delete(m.user.id)) selected.add(m.user.id);
       renderFilter();
       renderGrid();
-    })),
+    }, m.user)),
   );
 }
 
@@ -271,26 +282,27 @@ function meetupItem(m: Meetup): HTMLLIElement {
       handleError(err);
     }
   });
-  return h('li', { class: 'list-item' },
-    h('span', { class: 'list-item__content' },
-      h('span', { class: 'list-item__headline' }, m.title),
-      h('span', { class: 'list-item__supporting' }, tr('{day} · propúxoa {name}', { day: dayLabel(m.day), name: nameOf(m.proposedBy) })),
-      h('span', { class: 'list-item__supporting' }, tr('Si: {yes} · Non: {no}', { yes: names(m.yes), no: names(m.no) })),
-      h('span', { class: 'vote-row' }, vote('yes', tr('Si')), vote('no', tr('Non')))),
-    m.proposedBy === me || !isMember(me) ? null : flagButton({ type: 'meetup', id: m.id, name: m.title, person: cal.members.find((x) => x.user.id === m.proposedBy)?.user ?? null }),
-    del);
+  return h('li', { class: 'list-item entry' },
+    h('span', { class: 'list-item__headline' }, m.title),
+    h('span', { class: 'list-item__supporting' }, tr('{day} · propúxoa {name}', { day: dayLabel(m.day), name: nameOf(m.proposedBy) })),
+    h('span', { class: 'list-item__supporting' }, tr('Si: {yes} · Non: {no}', { yes: names(m.yes), no: names(m.no) })),
+    h('span', { class: 'entry__foot' },
+      h('span', { class: 'vote-row' }, vote('yes', tr('Si')), vote('no', tr('Non'))),
+      h('span', { class: 'list-item__actions' }, m.proposedBy === me || !isMember(me) ? null : flagButton({ type: 'meetup', id: m.id, name: m.title, person: cal.members.find((x) => x.user.id === m.proposedBy)?.user ?? null }), del)));
 }
 
 function renderMeetups(): void {
   const upcoming = cal.meetups.filter((m) => m.day >= today());
   $('#meetup-list').replaceChildren(...upcoming.map(meetupItem));
   $('#meetup-list').hidden = upcoming.length === 0;
+  $('#meetups-summary').textContent = upcoming.length ? String(upcoming.length) : '';
   $('#meetups-empty').hidden = upcoming.length > 0;
 }
 
 // ---- Persoas ----
 
 function renderMembers(): void {
+  setMembersTitle(cal.members.length, cal.invited.length);
   $('#member-list').replaceChildren(...[...cal.members.map((m) => {
     const actions: HTMLElement[] = m.user.id === me || !isMember(me) ? [] : [flagPerson(m.user)];
     if (cal.isAdmin) {
@@ -307,12 +319,12 @@ function renderMembers(): void {
         actions.push(remove);
       }
     }
-    return h('li', { class: 'list-item' },
+    return h('li', { class: 'list-item list-item--actions' },
       userAvatar(m.user, 'avatar--sm'),
       h('span', { class: 'list-item__content' },
         h('span', { class: 'list-item__headline' }, m.user.username),
         m.isAdmin ? h('span', { class: 'list-item__supporting' }, tr('Administrador')) : null),
-      ...actions);
+      h('span', { class: 'list-item__actions' }, ...actions));
   }), ...cal.invited.map((i) => pendingInviteItem(i, load))]);
 }
 
@@ -343,15 +355,50 @@ for (const input of document.querySelectorAll<HTMLInputElement>('input[name=mode
 $('#prev-month').addEventListener('click', () => ((month = addMonths(cal.month, -1)), reload()));
 $('#next-month').addEventListener('click', () => ((month = addMonths(cal.month, 1)), reload()));
 
-$('#rename').addEventListener('click', async () => {
+const monthDialog = $<HTMLDialogElement>('#month-dialog');
+const yearSelect = $<HTMLSelectElement>('#year-select');
+const [minYear, maxYear] = [MIN_MONTH, MAX_MONTH].map((p) => Number(p.slice(0, 4))) as [number, number];
+yearSelect.replaceChildren(...Array.from({ length: maxYear - minYear + 1 }, (_, i) => h('option', null, String(minYear + i))));
+
+function goTo(p: Period): void {
+  monthDialog.close();
+  month = p;
+  void reload();
+}
+
+function renderMonths(): void {
+  const year = yearSelect.value;
+  const current = periodOf(new Date());
+  $<HTMLButtonElement>('#prev-year').disabled = Number(year) <= minYear;
+  $<HTMLButtonElement>('#next-year').disabled = Number(year) >= maxYear;
+  $('#month-grid').replaceChildren(...periodRange(`${year}-01`, `${year}-12`).map((p) => {
+    const b = h('button', { type: 'button', class: 'month-grid__month', 'aria-label': monthLabel(p), 'aria-pressed': String(p === cal.month) }, monthName(p).slice(0, 3));
+    b.classList.toggle('month-grid__month--current', p === current);
+    b.addEventListener('click', () => goTo(p));
+    return b;
+  }));
+}
+
+const shiftYear = (n: number) => {
+  yearSelect.value = String(Number(yearSelect.value) + n);
+  renderMonths();
+};
+$('#month-open').addEventListener('click', () => {
+  yearSelect.value = cal.month.slice(0, 4);
+  renderMonths();
+  monthDialog.showModal();
+});
+yearSelect.addEventListener('change', renderMonths);
+$('#prev-year').addEventListener('click', () => shiftYear(-1));
+$('#next-year').addEventListener('click', () => shiftYear(1));
+$('#this-month').addEventListener('click', () => goTo(periodOf(new Date())));
+
+async function rename(): Promise<void> {
   const input = $<HTMLInputElement>('#rename-input');
   input.value = cal.name;
   if (!(await confirmDialog($<HTMLDialogElement>('#rename-dialog')))) return;
-  await act(async () => {
-    await api('PATCH', `/calendars/${id}`, { name: input.value.trim() });
-    await loadList();
-  });
-});
+  await act(() => api('PATCH', `/calendars/${id}`, { name: input.value.trim() }));
+}
 
 $('#leave').addEventListener('click', async () => {
   if (!(await ask(tr('Saír do calendario?'), tr('Bórranse as túas marcas e votos. Se es a última persoa, bórrase o calendario.')))) return;
@@ -379,6 +426,7 @@ $('#delete').addEventListener('click', async () => {
 attachUserSearch({
   input: $<HTMLInputElement>('#search'),
   results: $('#search-results'),
+  action: tr('Enviar invitación'),
   exclude: () => new Set([...cal.members, ...cal.invited].map((m) => m.user.id)),
   onPick: (u) => void act(async () => {
     await api('POST', `/calendars/${id}/members`, { username: u.username });
@@ -386,29 +434,32 @@ attachUserSearch({
   }),
 });
 
-// ---- Varios calendarios: o primeiro por defecto, despregable e crear ----
+$('#invite-link').addEventListener('click', () => openInviteLink({ type: 'calendar', id, name: cal.name }));
+
+// ---- Varios calendarios: o primeiro por defecto, tarxetas e crear ----
 
 async function loadList(): Promise<void> {
   calendars = (await api<CalendarListResponse>('GET', '/calendars')).calendars;
 }
 
-function renderSelect(): void {
-  const foreign = calendars.some((c) => c.id === id) ? [] : [{ id, name: cal.name }];
-  select.replaceChildren(...[...calendars, ...foreign].map((c) => h('option', { value: String(c.id) }, c.name)));
-  select.value = String(id);
+function renderCards(): void {
+  renderGroupCards(calendars.map((c) => ({
+    id: c.id, name: c.name, people: c.people, members: c.members, canRename: c.isAdmin,
+    line: c.nextMeetup ? `${shortDay(c.nextMeetup.day)} · ${c.nextMeetup.title}` : tr('Sen quedadas'),
+  })), id, (calendarId) => void show(calendarId).catch(handleError), () => void rename());
 }
 
 /** Cambia de calendario (mes en curso e sen filtro). */
 async function show(calendarId: number, as = me): Promise<void> {
   id = calendarId;
+  closeMembers();
+  renderCards();
   month = undefined;
   actor = as;
   selected.clear();
   history.replaceState(null, '', `/quedadas?id=${id}${as === me ? '' : `&como=${as}`}`);
   await load();
 }
-
-select.addEventListener('change', () => void show(Number(select.value)).catch(handleError));
 
 const createDialog = $<HTMLDialogElement>('#create-dialog');
 for (const btn of document.querySelectorAll('.new-calendar')) {

@@ -1,7 +1,7 @@
-import type { NotificationKind, ProductInvitation } from '@colegas/shared/subs';
+import type { NotificationKind, ProductInvitation, TOPICS } from '@colegas/shared/subs';
 import { formatCents } from '../../core/lib/format.ts';
 import type { IconName } from '../../core/lib/icons.ts';
-import type { WebModule } from '../../core/lib/module.ts';
+import type { TopicText, WebModule } from '../../core/lib/module.ts';
 import { tr } from './i18n.ts';
 
 export const subs: WebModule = {
@@ -23,7 +23,16 @@ export const subs: WebModule = {
     vpn_updated: 'vpnKey',
     vpn_removed: 'vpnKey',
     credit_refunded: 'savings',
+    product_changed: 'edit',
+    product_deleted: 'deleteForever',
+    product_admin: 'shield',
   } satisfies Record<NotificationKind, IconName>,
+  topics: {
+    billing: { label: tr('Día de pagamento'), hint: tr('Cando che toca pagar un mes') },
+    payments: { label: tr('Pagos'), hint: tr('Quen marca ou desmarca un pago, e devolucións do saldo a favor') },
+    products: { label: tr('Cambios na subscrición'), hint: tr('Prezo, a túa parte, cargos, administradores e arquivado') },
+    vpn: { label: tr('VPN'), hint: tr('Cando che poñen, cambian ou quitan a configuración') },
+  } satisfies Record<keyof typeof TOPICS, TopicText>,
   invitations: {
     product: {
       to: tr('á subscrición'),

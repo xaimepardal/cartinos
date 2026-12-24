@@ -1,6 +1,8 @@
 ---
 import App from '../layouts/App.astro';
 import Icon from '../core/components/Icon.astro';
+import InviteLinkDialog from '../core/components/InviteLinkDialog.astro';
+import Members from '../core/components/Members.astro';
 import ReportDialog from '../core/components/ReportDialog.astro';
 import ArchivedDialogs from '../modules/subs/ArchivedDialogs.astro';
 ---
@@ -27,6 +29,7 @@ import ArchivedDialogs from '../modules/subs/ArchivedDialogs.astro';
       </div>
       <div id="owner-actions" class="row" hidden>
         <a id="edit-link" class="btn btn--tonal" href="#"><Icon name="edit" />Editar</a>
+        <button id="invite-link" class="btn btn--tonal" type="button"><Icon name="qrCode" />Invitar</button>
         <button id="archive-btn" class="btn btn--text btn--danger" type="button"><Icon name="archive" />Arquivar</button>
         <button id="unarchive-btn" class="btn btn--tonal" type="button" hidden><Icon name="unarchive" />Desarquivar</button>
         <button id="purge-btn" class="btn btn--text btn--danger" type="button" hidden><Icon name="deleteForever" />Eliminar definitivamente</button>
@@ -39,7 +42,7 @@ import ArchivedDialogs from '../modules/subs/ArchivedDialogs.astro';
       <h3 class="section-title">Invitacións pendentes</h3>
       <ul id="invited-list" class="list" aria-label="Invitacións pendentes"></ul>
     </div>
-    <p id="no-shares" class="body-medium" hidden>Aínda non hai ninguén máis neste produto. Edítao para engadir participantes.</p>
+    <p id="no-shares" class="body-medium" hidden>Aínda non hai ninguén máis neste produto. Edítao para engadir participantes ou invítaos cunha ligazón.</p>
 
     <!-- Regla 29: a miña VPN -->
     <div id="vpn" class="stack" hidden>
@@ -89,9 +92,10 @@ import ArchivedDialogs from '../modules/subs/ArchivedDialogs.astro';
     </div>
 
     <section id="members-section" class="stack" aria-labelledby="members-title" hidden>
-      <h3 id="members-title" class="section-title">Administradores e VPN</h3>
-      <p class="body-medium">Os administradores editan a subscrición, xestionan os pagos e poñen a VPN de cada persoa.</p>
-      <ul id="members" class="list" aria-labelledby="members-title"></ul>
+      <Members>
+        <p class="body-medium">Os administradores editan a subscrición, xestionan os pagos e poñen a VPN de cada persoa.</p>
+        <ul id="members" class="list" aria-labelledby="members-title"></ul>
+      </Members>
     </section>
 
     <section id="prices-section" class="stack" aria-labelledby="prices-title" hidden>
@@ -101,6 +105,19 @@ import ArchivedDialogs from '../modules/subs/ArchivedDialogs.astro';
   </section>
 
   <ArchivedDialogs />
+  <InviteLinkDialog>
+    <p class="body-medium">Que parte pagará cada persoa que entre coa ligazón?</p>
+    <div class="segmented" role="radiogroup" aria-label="Tipo de parte">
+      <label><input type="radio" name="link-kind" value="fixed" checked aria-label="Importe fixo" />€</label>
+      <label><input type="radio" name="link-kind" value="percent" aria-label="Porcentaxe" />%</label>
+    </div>
+    <div class="text-field">
+      <input id="link-value" class="text-field__input" placeholder=" " inputmode="decimal" autocomplete="off" />
+      <label class="text-field__label" for="link-value">Parte ao mes</label>
+      <span id="link-suffix" class="text-field__suffix" aria-hidden="true">€</span>
+      <span class="text-field__supporting"></span>
+    </div>
+  </InviteLinkDialog>
   <ReportDialog />
 
   <!-- Regla 36: VPN dunha persoa, para os administradores -->

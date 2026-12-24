@@ -35,6 +35,13 @@ function dateParts(date: Date, timeZone?: string): { y: number; m: number; d: nu
 /** "10 de decembro" (en inglés, "10 December"). */
 export const dayMonth = (day: number, month: number): string => `${day}${lang === 'en' ? ' ' : ' de '}${shared.monthNameOf(month, lang)}`;
 
+/** "21/12" (en inglés, "21 Dec") e o ano se non é o actual. */
+export function shortDay(d: shared.Day): string {
+  const [year, month, day] = d.split('-') as [string, string, string];
+  const parts = [day, lang === 'en' ? shared.monthNameOf(Number(month), lang).slice(0, 3) : month, ...(year === shared.todayOf(new Date()).slice(0, 4) ? [] : [year])];
+  return parts.join(lang === 'en' ? ' ' : '/');
+}
+
 /** "10 de decembro de 2026, 14:05" (hora local o de `timeZone`). */
 export function formatDateTime(date: Date, timeZone?: string): string {
   const { y, m, d, hh, mm } = dateParts(date, timeZone);

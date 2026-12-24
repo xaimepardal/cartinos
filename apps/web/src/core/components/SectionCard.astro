@@ -1,0 +1,18 @@
+---
+// Sección en tarxeta: icona, título e, á dereita, un resumo que enche a páxina en `summaryId`.
+import type { IconName } from '../lib/icons.ts';
+import Icon from './Icon.astro';
+interface Props {
+  icon: IconName;
+  title: string;
+  summaryId: string;
+}
+const { icon, title, summaryId } = Astro.props;
+---
+
+<div class="card section-card">
+  <div class="section-card__header">
+    <Icon name={icon} /><h3 class="section-card__title">{title}</h3><span id={summaryId} class="section-card__summary"></span>
+  </div>
+  <slot />
+</div>

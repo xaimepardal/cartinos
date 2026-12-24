@@ -1,7 +1,7 @@
 import { tr } from '../i18n.ts';
 // Botón de la top app bar: alterna claro/oscuro y guarda la elección (ver public/theme.js).
 const KEY = 'colegas-theme';
-const COLORS = { light: '#f6faf7', dark: '#111613' } as const;
+const COLORS = { light: '#f3f9f6', dark: '#0a100d' } as const;
 type Mode = keyof typeof COLORS;
 
 const media = matchMedia('(prefers-color-scheme: dark)');

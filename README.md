@@ -2,11 +2,11 @@
 
 **English** · [Español](README.es.md) · [Galego](README.gl.md)
 
-Shared recurring expenses (Spotify, Netflix, electricity…): who pays, how much each person owes and which months are missing. Plus **meetups**: shared calendars to find a day when everyone is free. Plus **pots**: a group's expenses (trips, dinners) and who owes whom, with as few payments as possible. A PWA in Galician, Spanish and English, with no passwords: you sign in with your email or a passkey.
+Shared recurring expenses (Disney+, Netflix, Prime Video…): who pays, how much each person owes and which months are missing. Plus **meetups**: shared calendars to find a day when everyone is free. Plus **pots**: a group's expenses (trips, dinners) and who owes whom, with as few payments as possible. A PWA in Galician, Spanish and English, with no passwords: you sign in with your email or a passkey.
 
 [![Buy me a coffee on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/xaimepardal)
 
-Cloudflare Workers + D1 + KV + R2 and a static Astro site, with no UI frameworks. It runs entirely locally, without a Cloudflare account. Technical documentation in [docs/](docs/README.md) and domain rules in [PLAN.md](PLAN.md), both in Spanish.
+Cloudflare Workers + D1 + KV + R2 and a static Astro site, with no UI frameworks. It runs entirely locally, without a Cloudflare account. Technical documentation in [docs/](docs/README.md) and domain rules in [docs/reglas.md](docs/reglas.md), both in Spanish.
 
 - [User guide](#user-guide)
 - [Deploy to Cloudflare](#deploy-to-cloudflare) · [Android app](#android-app)
@@ -20,11 +20,11 @@ The app has three sections in the ☰ menu (at the top on wide screens): **Subsc
 - **Account**: [sign in](#sign-in-and-create-an-account) · [install on your phone](#install-on-your-phone) · [invitations](#invitations-and-privacy) · [notifications and profile](#notifications-and-profile) · [storage](#storage) · [languages](#languages) · [offline](#offline) · [report and block](#report-and-block)
 - **Subscriptions**: [create](#create-a-subscription-and-split-it) · [edit, price and archive](#edit-change-the-price-and-archive) · [payments](#payments-owner) · [participant](#participant-debt-and-advance-payments) · [previous months](#previous-months-and-corrections) · [admins](#subscription-admins) · [VPN](#wireguard-vpn) · [summary](#personal-summary)
 - **Groups**: [meetups](#meetups) · [pots](#pots)
-- **App admin**: [users](#users-admin) · [reports, backups and settings](#administration-reports-backups-and-settings) · [limits](#limits)
+- **App admin**: [users](#users-admin) · [announce a version](#announce-a-version) · [usage](#app-usage) · [reports, backups and settings](#administration-reports-backups-and-settings) · [limits](#limits)
 
 ### Sign in and create an account
 
-Enter your email and you get a **6-digit code** and a **link** (on Android it opens the app). The first time, you choose a username and accept the [terms of use](https://colegasapp.com/condicions). You can then create a **passkey** to sign in with your fingerprint, face or PIN. You stay signed in until you sign out. The code lasts 10 minutes. Anyone can sign up and only manages their own things; **the first user is the admin**.
+[colegasapp.com](https://colegasapp.com) explains what the app does; **Sign in** or **Create an account** takes you to the form (the installed app opens it directly). Enter your email and you get a **6-digit code** and a **link** (on Android it opens the app). The first time, you choose a username and accept the [terms of use](https://colegasapp.com/condicions). You can then create a **passkey** to sign in with your fingerprint, face or PIN. You stay signed in until you sign out. The code lasts 10 minutes. Anyone can sign up and only manages their own things; **the first user is the admin**.
 
 <img src="docs/gifs/primer-acceso.gif" width="300" alt="Signing up with the code received by email">
 
@@ -39,17 +39,25 @@ Colegas installs from the browser and behaves like any other app:
 
 To add someone to a subscription, calendar or pot you have to type their **full username**, and they aren't in until they **accept** the invitation in Notifications (they can also decline it). Meanwhile, whoever invited them sees *Not accepted yet* and can cancel it; in a subscription they aren't charged anything, and if their share changes they get a new invitation.
 
+If they don't have an account yet or you don't know their username, **invite them with a link or QR code**: under *Add person* (pots and meetups) or *Invite* (subscriptions, choosing the share they'll pay). Send it to them; they sign up and accept. It works for 7 days for anyone who has it, and you can disable it earlier.
+
+<img src="docs/gifs/enlace.gif" width="300" alt="ana invites to a pot with a link; dora signs up with it and accepts">
+
 Profile → Privacy → **Don't receive invitations**: you don't show up in searches and no one can invite you. You stay in whatever you already take part in.
+
+In the same place, **Record my usage** lets you turn off [usage recording](#app-usage) and delete what was stored.
 
 <img src="docs/gifs/invitaciones.gif" width="300" alt="bruno accepts the invitation to Netflix and turns off invitations in the profile">
 
 ### Notifications and profile
 
-The bell shows pending invitations and the history: invitations, price changes, payments marked (grouped), months added… With push on (Profile → *Notifications on this device*) they also reach your phone, including the **payment day** reminder. On iPhone you have to [install it](#install-on-your-phone) first.
+The bell shows pending invitations and the history: payment days, invitations and everything the others do in your subscriptions, meetups and pots (payments, expenses, votes, marked days, changes…). Several actions in a row by the same person are grouped into one notification after 10 minutes, and in a private pot you only hear about what involves you. With push on (Profile → *Notifications on this device*) they also reach your phone, including the **payment day** reminder. On iPhone you have to [install it](#install-on-your-phone) first.
+
+In Profile → *Notification settings* you choose, type by type, which ones you get; the ones you turn off still go to the history, without alerting you.
 
 In your profile: photo, username, [storage used](#storage), email, [language](#languages), passkeys, help and support (the email to write to), signing out (here or on your other devices) and **deleting your account**: your data is deleted, your subscriptions are archived and shared payments remain for the others as a deleted user. At the very bottom, the GitHub logo opens this repository and the cup leads to [Ko-fi](https://ko-fi.com/xaimepardal), in case you'd like to buy me a coffee.
 
-<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Notification history, profile and dark theme">
+<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Notification history, profile, notification settings and dark theme">
 
 ### Storage
 
@@ -85,7 +93,7 @@ When you add people, the suggested share is **equal** between them and you (unti
 
 Example: *Netflix €17.99, day 15; bruno and carla* → once they accept, each owes €5.99 a month (or 33.33%) and your share is €6.01.
 
-Every month, on the payment day, each participant's charge is created. In the list, each card says how much you owe or are owed and since when; the totals are below.
+Every month, on the payment day, each participant's charge is created. In the list, each card says how much you owe or are owed and since when.
 
 <img src="docs/gifs/crear-producto.gif" width="300" alt="Creating Netflix and splitting it equally">
 
@@ -122,7 +130,7 @@ If someone already owed money from before using the app: **Add previous months**
 
 ### Subscription admins
 
-Whoever creates it is the initial admin. On its page, under **Admins and VPN**, they can make other participants admins: they edit the subscription, manage payments and set up the VPNs just like the creator. The debt is still owed to whoever created it.
+Whoever creates it is the initial admin. On its page, under **Members** (collapsed; tap to open it), they can make other participants admins: they edit the subscription, manage payments and set up the VPNs just like the creator. The debt is still owed to whoever created it.
 
 <img src="docs/gifs/administradores.gif" width="300" alt="Making bruno an admin and uploading their VPN">
 
@@ -140,8 +148,9 @@ Profile → **Your summary**: for each service, how much you've paid, how much y
 
 ### Meetups
 
-The dropdown switches calendars and **+** creates one. Whoever creates it is an admin: they invite or remove people, appoint other admins, rename it and delete it. Anyone can leave.
+Each calendar is a **card** showing its next meetup and who's in it: tap one to switch, swipe to see more, and the last one creates a new calendar. The pencil on the selected card renames it. Whoever creates it is an admin: they invite or remove people, appoint other admins, rename it and delete it. Anyone can leave. The people in it are under **Members** (collapsed; tap to open it); the person icon with a plus opens the search to invite someone.
 
+- **Change month**: the arrows, or tap the month name to jump to any month and year.
 - **Mark your days**: *Mark mine* for several in a row, or tap a day. Free, busy or unmarked (no preference).
 - **Everyone**: green if no one is busy (stronger if everyone is free), orange if someone is.
 - **Filter**: one person's days, or the days when everyone you choose is free.
@@ -153,13 +162,18 @@ Example: bruno and carla have already marked next month; ana marks the 5th and t
 
 ### Pots
 
-**+** creates a pot, **private** (each person only sees their own expenses and what they owe or are owed) or **public** (everyone sees everything). Whoever creates it is an admin: they manage people and admins, rename it, change its visibility and delete it.
+Each pot is a **card** showing what you owe or are owed and who's in it: tap one to switch, and the pencil on the selected card renames it. The last one creates a pot, **private** (each person only sees their own expenses and what they owe or are owed) or **public** (everyone sees everything). Whoever creates it is an admin: they manage people and admins, rename it, change its visibility and delete it. The people in it are under **Members** (collapsed; tap to open it); the person icon with a plus opens the search to invite someone.
 
-- **Add expense**: description, amount, date, who paid and a split in **equal shares** (everyone or the people you choose) or **own amounts**. It can be edited or deleted by whoever created it, whoever paid or an admin.
-- **Add receipt**: the same, with a PDF, JPEG or PNG (up to 10 MB; it counts towards your [storage](#storage)). To remove it, edit the expense.
+- **Add expense**: description, amount, date, who paid and a split in **equal shares** (everyone or the people you choose), by **amounts** or **by item**. It can be edited or deleted by whoever created it, whoever paid or an admin. You can attach a **receipt** as a PDF, JPEG or PNG (up to 10 MB; it counts towards your [storage](#storage)); to remove it, edit the expense.
+- **Receipt by item**: in *Add expense*, upload the photo and tap *Read the prices with AI*. Check the items, prices and total (you can fix, remove or add items, and *Split into 3* a line such as “3 × Beer”) and save. Then everyone taps *Choose mine* and ticks their items; anything ticked by several people is split between them. **I already paid** settles your share with whoever paid; **Put it on my tab, I'll pay later** adds it to your balance. Anything no one chooses stays under the payer's name. In a private pot, everyone sees these receipts and who chose what. You can also type the items by hand.
+- **Sections**: an empty pot only shows the button to add the first expense. After that, **Balances** (public pots only), **Expenses** and **Members** each get a card, with your balance, the total and the number of people in the header.
 - **Settle up**: at the top, your balance and the minimum payments. *Mark as paid* is available to the payer, the recipient or an admin, and sends a notification. To undo it, delete the payment from the expense list.
 - **Add subscription debts**: brings the unpaid charges from your subscriptions into the pot (they become paid in Subscriptions; if you delete the expense, they become unpaid again).
 - **Leave pot**: only with a zero balance.
+
+Example: bruno uploads the dinner receipt, checks what the AI read and saves; ana chooses hers and marks it as paid.
+
+<img src="docs/gifs/ticket.gif" width="300" alt="Reading a receipt with AI and choosing your own items">
 
 Example: bruno added the petrol; ana adds the dinner in equal shares and marks what carla pays them.
 
@@ -182,6 +196,42 @@ The only thing the admin can't see is the VPN file.
 
 <img src="docs/gifs/ficha-usuario.gif" width="300" alt="The admin corrects one of carla's charges and opens their meetups">
 
+### Announce a version
+
+`/admin` → **Users** → *Announce version* shows the latest [GitHub release](https://github.com/xaimepardal/colegas-app/releases) exactly as people will see it. Once you confirm, each user sees what’s new once, when they open the app. Deploy before announcing.
+
+The text is written in the release, with one section per language (without sections, everyone sees the same text):
+
+```markdown
+## Galego
+### Botes
+- **Tickets con IA:** fai unha foto e énchense os produtos e os prezos.
+
+## Español
+### Botes
+- **Tickets con IA:** haz una foto y se rellenan los productos y los precios.
+
+## English
+### Pots
+- **AI receipts:** take a photo and the items and prices fill in.
+```
+
+Headings, lists, bold, code and links are supported. If you fix it on GitHub later, open *Announce version* again → *Update text*; people who already saw it won’t see it again.
+
+<img src="docs/gifs/novidades.gif" width="300" alt="The admin announces a version and sees the what’s new dialog">
+
+### App usage
+
+`/admin` → **Usage** shows what people have done in the last 7, 30 or 90 days:
+
+- Active people, how far they get when signing in and getting started, and how many come back each week.
+- For each action, how often it's started, finished, undone or fails, and with which error; places where people get stuck are in red. Also what nobody uses.
+- Tap a person to see everything they did, in order and with the time.
+
+Only the action and the moment are stored, never text, amounts or who was searched for, and it all stays in your database. The detail is kept for one year; totals without names, forever.
+
+<img src="docs/gifs/uso.gif" width="300" alt="The admin looks at the app's usage and what ana did">
+
 ### Administration: reports, backups and settings
 
 - **Reports**: *Remove content* (deletes the text and the image or receipt, not the amounts), *I've taken action* (if you've already warned the person or disabled the account) or *No action*. Whoever reported it is notified.
@@ -201,6 +251,7 @@ When there are new reports, deleted accounts or sign-ups, each admin gets an ema
 - **Maximum number of users** (64): once reached, no one else can sign up. Existing accounts can still sign in and admins can create more.
 - **Total space** (9 GB, below Cloudflare's free 10 GB): once full, no one can upload files.
 - **Space per user** (128 MB).
+- **Receipts read with AI** per day: in the whole app (100) and per user (5). 0 turns it off. Once reached, or if Cloudflare's free daily quota runs out, the app says reading is temporarily turned off and the expense can be entered by hand.
 
 Admins are notified when users or total space reach 90%.
 
@@ -220,7 +271,7 @@ npx wrangler kv namespace create BACKUPS_EU --jurisdiction=eu   # → kv_namespa
 npx wrangler r2 bucket create colegas-app-files-eu --jurisdiction=eu
 ```
 
-**2. Your own configuration**, also in `apps/api/wrangler.jsonc`: `routes` and `APP_ORIGIN` (your domain), `MAIL_FROM` (a sender on the domain verified in Resend) and `VAPID_PUBLIC_KEY` (the one from `npm run vapid`, or empty for no push).
+**2. Your own configuration**, also in `apps/api/wrangler.jsonc`: `routes` and `APP_ORIGIN` (your domain, also `site` in `apps/web/astro.config.mjs`), `MAIL_FROM` (a sender on the domain verified in Resend) and `VAPID_PUBLIC_KEY` (the one from `npm run vapid`, or empty for no push).
 
 **3. Secrets, privacy controller, tables and deployment**:
 
@@ -322,7 +373,7 @@ Open http://localhost:4321 and sign up: you're the admin. To try it as someone e
 | Have debts without waiting months | Subscription page → *Add previous months* |
 | Run the cron (charges, notifications, backup) | `curl http://localhost:8787/cdn-cgi/local/scheduled` |
 | Try push notifications | `npm run vapid`, paste the keys into `apps/api/.dev.vars` and restart; turn on notifications in the profile (push works on `localhost`) |
-| Test as in production (service worker and `_headers`, a single port) | `npm run build && npx wrangler dev --infer-origin-from-routes=false --config apps/api/wrangler.jsonc` → :8787 |
+| Test as in production (service worker and `_headers`, a single port) | `npm run build && npx wrangler dev --local --infer-origin-from-routes=false --config apps/api/wrangler.jsonc` → :8787 |
 | Start from scratch | `rm -rf apps/api/.wrangler/state` |
 | Not send wrangler telemetry | `export WRANGLER_SEND_METRICS=false` |
 
@@ -349,7 +400,7 @@ The API tests call `createApp().fetch()` with an in-memory D1: they don't need `
 
 ### Common changes
 
-- **Business rule**: update its numbered rule in [PLAN.md](PLAN.md).
+- **Business rule**: update its numbered rule in [docs/reglas.md](docs/reglas.md).
 - **Text**: written in Galician, with `tr('…')` on the web and `msg('…')` in the API, and translated in the module's `i18n.ts` as `'text': ['Spanish', 'English']` ([Languages](docs/arquitectura.md#idiomas)).
 - **Database**: a new `apps/api/migrations/00NN_*.sql` (never edit one that's already applied) and bump `SCHEMA_MIGRATION` in `apps/api/src/schema.ts`. New tables and columns are also declared in the module's `index.ts` (or in `core/backup.ts`) so that backups include them, and `upgradeBackup` adapts earlier backups ([Migrations](docs/datos.md#migraciones)).
 - **New module**: [steps](docs/arquitectura.md#módulos).
@@ -367,6 +418,7 @@ Branch from `main` and open a pull request. CI runs `npm run check`, the build a
 rm -rf apps/api/.wrangler/state && npm run dev
 npm i --no-save playwright && npx playwright install chromium
 node scripts/gifs.mjs              # all of them; or just some: node scripts/gifs.mjs pagos vpn
+node scripts/landing.mjs           # landing page images (apps/web/public/landing), also with an empty database
 ```
 
 ## License

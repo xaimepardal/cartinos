@@ -8,7 +8,10 @@ import type { Vapid } from './webpush.ts';
 import type { Kv } from './backup.ts';
 import type { FileStore } from './files.ts';
 import type { SendMail } from './mail.ts';
+import type { ReadRelease } from './releases.ts';
+import type { UsageHit } from './usage.ts';
 import type { Registry } from './module.ts';
+import type { AiRunner } from './ai.ts';
 import { msg } from './i18n.ts';
 
 /** Bindings que necesita la app (worker.ts los tipa con D1Database/Fetcher). */
@@ -26,10 +29,15 @@ export type AppEnv = {
   BACKUPS?: Kv;
   /** R2: avatares e tickets. */
   FILES?: FileStore;
+  /** Workers AI (regla 43) y su sustituto local. */
+  AI?: AiRunner;
+  AI_URL?: string;
   /** Emails de acceso (regla 27): clave de Resend (secret), remitente (var) y URL alternativa (solo local). */
   RESEND_API_KEY?: string;
   MAIL_FROM?: string;
   RESEND_API_URL?: string;
+  /** Sustituto local de las releases de GitHub (regla 44). */
+  GITHUB_RELEASES_URL?: string;
   /** Origen público, para los enlaces de los correos del cron (regla 40). Sin él no se envían. */
   APP_ORIGIN?: string;
   /** App Android (TWA): applicationId (var) e huellas SHA-256 do certificado separadas por comas (secret). */
@@ -59,10 +67,15 @@ export type Ctx = {
   renewCookie: string | null;
   /** Lo activa notificationsInsert: tras responder se envían los push pendientes. */
   pushPending: boolean;
+  /** Eventos de uso que añade la ruta a los que salen de su resultado (regla 41). */
+  usage: UsageHit[];
   /** KV de copias (null si no hay binding). */
   backups: Kv | null;
   files: FileStore | null;
+  ai: AiRunner | null;
   sendMail: SendMail;
+  /** Última release publicada en GitHub (regla 44). */
+  readRelease: ReadRelease;
   /** Claves VAPID, o null si no hay push configurado. */
   vapid: () => Promise<Vapid | null>;
 };

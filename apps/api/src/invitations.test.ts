@@ -120,8 +120,7 @@ test('calendario e bote: só se entra ao aceptar; o admin ve e cancela as penden
     assert.deepEqual((await andrea.get(url)).json.invited, []);
     await juan.del(`/api/invitations/${(await invitations(juan))[0]!.id}`);
   }
-  // Nas quedadas só se avisa ao propoñer: as respostas só avisan no bote.
-  assert.deepEqual(await kinds(xaime), ['invitation_rejected', 'invitation_accepted']);
+  assert.deepEqual(await kinds(xaime), ['invitation_rejected', 'invitation_accepted', 'invitation_rejected', 'invitation_accepted']);
 });
 
 test('invitar pide o nome exacto: co id só non se pode percorrer a lista de usuarios', async () => {

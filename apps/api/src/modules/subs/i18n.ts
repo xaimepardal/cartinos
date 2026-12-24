@@ -1,6 +1,7 @@
 import { messages, type Texts } from '@colegas/shared';
 
 export const texts = {
+  'Parte non válida.': ['Parte no válida.', 'Invalid share.'],
   'Subscricións': ['Suscripciones', 'Subscriptions'],
   '{name} queda arquivado': ['{name} queda archivado', '{name} has been archived'],
   '{user} eliminou a súa conta. Non se xerarán máis cargos.': [
@@ -146,6 +147,15 @@ export const texts = {
     'Lo que has pagado por adelantado ({amount}) queda a devolver.',
     'What you paid in advance ({amount}) is to be refunded.',
   ],
+  '{actor} rexistrou un pagamento por adiantado de {debtor}': ['{actor} ha registrado un pago por adelantado de {debtor}', '{actor} recorded an advance payment by {debtor}'],
+  'Antes chamábase «{name}».': ['Antes se llamaba «{name}».', 'It used to be called “{name}”.'],
+  'Agora págase o día {day} (antes o {before}).': ['Ahora se paga el día {day} (antes el {before}).', 'It’s now paid on day {day} (it was day {before}).'],
+  '{user} eliminou {name}': ['{user} ha eliminado {name}', '{user} deleted {name}'],
+  'Bórrase tamén o seu historial.': ['Se borra también su historial.', 'Its history is deleted too.'],
+  '{user} nomeoute administrador de {name}': ['{user} te ha nombrado administrador de {name}', '{user} made you an admin of {name}'],
+  '{user} quitouche a administración de {name}': ['{user} te ha quitado la administración de {name}', '{user} removed you as an admin of {name}'],
+  'Podes editala e ver o que debe cada un.': ['Puedes editarla y ver lo que debe cada uno.', 'You can edit it and see what everyone owes.'],
+  'Segues participando como antes.': ['Sigues participando como antes.', 'You still take part as before.'],
   '{user} modificou {name}': ['{user} ha modificado {name}', '{user} changed {name}'],
   'Un administrador cambiou o teu produto. Revisa o prezo e as partes.': [
     'Un administrador ha cambiado tu producto. Revisa el precio y las partes.',
@@ -200,6 +210,22 @@ export const texts = {
     '{user} ha cambiado {what}. Consulta los cambios en la suscripción.',
     '{user} changed {what}. See the changes in the subscription.',
   ],
+  'Detalle dunha subscrición': ['Detalle de una suscripción', 'Subscription details'],
+  'Nova subscrición': ['Nueva suscripción', 'New subscription'],
+  'Editar subscrición': ['Editar suscripción', 'Edit subscription'],
+  'Resumo persoal': ['Resumen personal', 'Personal summary'],
+  'Crear unha subscrición': ['Crear una suscripción', 'Create a subscription'],
+  'Editar unha subscrición': ['Editar una suscripción', 'Edit a subscription'],
+  'Arquivar unha subscrición': ['Archivar una suscripción', 'Archive a subscription'],
+  'Marcar un pago': ['Marcar un pago', 'Mark a payment'],
+  'Pagar por adiantado': ['Pagar por adelantado', 'Pay in advance'],
+  'Engadir meses anteriores': ['Añadir meses anteriores', 'Add previous months'],
+  'Corrixir un cargo': ['Corregir un cargo', 'Correct a charge'],
+  'Marcar unha devolución': ['Marcar una devolución', 'Mark a refund'],
+  'Configurar unha VPN': ['Configurar una VPN', 'Set up a VPN'],
+  'Descargar ou ver a VPN': ['Descargar o ver la VPN', 'Download or view the VPN'],
+  'Cambiar administradores': ['Cambiar administradores', 'Change admins'],
+  'Subscricións sen participantes': ['Suscripciones sin participantes', 'Subscriptions with no participants'],
 } as const satisfies Texts;
 
 export const msg = messages(texts);

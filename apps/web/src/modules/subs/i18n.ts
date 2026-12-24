@@ -2,6 +2,11 @@ import type { Texts } from '@colegas/shared';
 import { dictionary } from '../../core/lib/lang.ts';
 
 export const texts = {
+  'Invitar': ['Invitar', 'Invite'],
+  'Que parte pagará cada persoa que entre coa ligazón?': ['¿Qué parte pagará cada persona que entre con el enlace?', 'What share will each person who joins with the link pay?'],
+  'Tipo de parte': ['Tipo de parte', 'Share type'],
+  'Parte ao mes': ['Parte al mes', 'Share per month'],
+  'Cada persoa pagará {amount} ao mes.': ['Cada persona pagará {amount} al mes.', 'Each person will pay {amount} a month.'],
   ' · Débenlle ': [' · Le deben ', ' · Is owed '],
   ' · con saldo a favor': [' · con saldo a favor', ' · with credit'],
   ' · marcouno {user}': [' · lo ha marcado {user}', ' · marked by {user}'],
@@ -262,9 +267,9 @@ export const texts = {
   ],
   'á subscrición': ['a la suscripción', 'to the subscription'],
   'Aínda non hai nada que repartir': ['Aún no hay nada que repartir', 'Nothing to split yet'],
-  'Crea un produto co botón + (Spotify, Netflix, a luz…) e engade a quen comparte o gasto contigo.': [
-    'Crea un producto con el botón + (Spotify, Netflix, la luz…) y añade a quien comparte el gasto contigo.',
-    'Create a subscription with the + button (Spotify, Netflix, electricity…) and add whoever shares the cost with you.',
+  'Crea un produto co botón + (Disney+, Netflix, Prime Video…) e engade a quen comparte o gasto contigo.': [
+    'Crea un producto con el botón + (Disney+, Netflix, Prime Video…) y añade a quien comparte el gasto contigo.',
+    'Create a subscription with the + button (Disney+, Netflix, Prime Video…) and add whoever shares the cost with you.',
   ],
   'Os teus produtos': ['Tus productos', 'Your subscriptions'],
   'Produtos': ['Productos', 'Subscriptions'],
@@ -278,9 +283,9 @@ export const texts = {
   'Eliminar definitivamente': ['Eliminar definitivamente', 'Delete permanently'],
   'Meses pendentes': ['Meses pendientes', 'Unpaid months'],
   'Invitacións pendentes': ['Invitaciones pendientes', 'Pending invitations'],
-  'Aínda non hai ninguén máis neste produto. Edítao para engadir participantes.': [
-    'Aún no hay nadie más en este producto. Edítalo para añadir participantes.',
-    'There’s no one else in this subscription yet. Edit it to add participants.',
+  'Aínda non hai ninguén máis neste produto. Edítao para engadir participantes ou invítaos cunha ligazón.': [
+    'Todavía no hay nadie más en este producto. Edítalo para añadir participantes o invítalos con un enlace.',
+    'There’s no one else in this subscription yet. Edit it to add members, or invite them with a link.',
   ],
   'Descargar .conf': ['Descargar .conf', 'Download .conf'],
   'Mostrar QR': ['Mostrar QR', 'Show QR code'],
@@ -311,7 +316,6 @@ export const texts = {
     'Se guarda cifrada en el servidor, pero no es 100% privada: el administrador de la app tiene la clave y podría descifrarla.',
     'It’s stored encrypted on the server, but it isn’t 100% private: the app’s admin has the key and could decrypt it.',
   ],
-  'Administradores e VPN': ['Administradores y VPN', 'Admins and VPN'],
   'Os administradores editan a subscrición, xestionan os pagos e poñen a VPN de cada persoa.': [
     'Los administradores editan la suscripción, gestionan los pagos y ponen la VPN de cada persona.',
     'Admins edit the subscription, manage payments and set up each person’s VPN.',
@@ -376,7 +380,7 @@ export const texts = {
   'Pendentes': ['Pendientes', 'Unpaid'],
   'Corrixir o importe': ['Corregir el importe', 'Correct the amount'],
   'Escoller imaxe': ['Elegir imagen', 'Choose image'],
-  'Por exemplo: Spotify, Netflix, a luz…': ['Por ejemplo: Spotify, Netflix, la luz…', 'For example: Spotify, Netflix, electricity…'],
+  'Por exemplo: Disney+, Netflix, Prime Video…': ['Por ejemplo: Disney+, Netflix, Prime Video…', 'For example: Disney+, Netflix, Prime Video…'],
   'Prezo mensual': ['Precio mensual', 'Monthly price'],
   'Dende que mes': ['Desde qué mes', 'From which month'],
   'O prezo novo aplícase dende ese mes. Os meses anteriores non cambian.': [
@@ -391,6 +395,23 @@ export const texts = {
   'Participantes': ['Participantes', 'Participants'],
   'Engadir persoa por usuario': ['Añadir persona por usuario', 'Add person by username'],
   'Repartir a partes iguais': ['Repartir a partes iguales', 'Split equally'],
+  'Día de pagamento': ['Día de pago', 'Payment day'],
+  'Cando che toca pagar un mes': ['Cuando te toca pagar un mes', 'When a month’s payment is due'],
+  'Pagos': ['Pagos', 'Payments'],
+  'Quen marca ou desmarca un pago, e devolucións do saldo a favor': [
+    'Quién marca o desmarca un pago, y devoluciones del saldo a favor',
+    'Who marks or unmarks a payment, and credit refunds',
+  ],
+  'Cambios na subscrición': ['Cambios en la suscripción', 'Subscription changes'],
+  'Prezo, a túa parte, cargos, administradores e arquivado': [
+    'Precio, tu parte, cargos, administradores y archivado',
+    'Price, your share, charges, admins and archiving',
+  ],
+  'VPN': ['VPN', 'VPN'],
+  'Cando che poñen, cambian ou quitan a configuración': [
+    'Cuando te ponen, cambian o quitan la configuración',
+    'When your configuration is added, changed or removed',
+  ],
 } as const satisfies Texts;
 
 export const tr = dictionary(texts);

@@ -1,11 +1,13 @@
 // Regla 32: quedadas. Só os membros (e o admin da app, que pode todo) ven un calendario; 404 para o resto. Os admins do
 // calendario xestionan membros, nome e propostas alleas. As marcas e os votos son do propio usuario; só o admin da app
-// corrixe os doutro. Só se avisa ao propoñer unha quedada.
+// corrixe os doutro. Propoñer avisa no momento; o demais vai á cola de actividade (regla 42).
 import { type Text, dayText, addDays, isDay, isPeriod, periodOf, todayOf } from '@colegas/shared';
 import {
   MAX_DAYS_AHEAD,
   MAX_MARK_DAYS,
   MAX_MEETUP_TITLE,
+  MAX_MONTH,
+  MIN_MONTH,
   monthGrid,
   type CalendarDetail,
   type CalendarListResponse,
@@ -18,7 +20,9 @@ import { all, first, stmt } from '../../core/d1.ts';
 import { forbidden, HttpError, notFound, readJson, type Router } from '../../core/http.ts';
 import { toUserPublic, type UserRow } from '../../core/model.ts';
 import { compact, notificationsInsert } from '../../core/notify.ts';
-import { deleteGroup, inviteToGroup, parseName, pendingStatement, toPending } from '../../core/groups.ts';
+import { deletedText, deleteGroup, goneNotice, groupMembers, inviteToGroup, parseName, peopleSql, pendingStatement, removedText, toPending, toPeople } from '../../core/groups.ts';
+import { activityInsert } from '../../core/activity.ts';
+import type { MarksData, MeetupData, VoteData } from './activity.ts';
 import { CALENDAR, calendarUrl } from './group.ts';
 import { msg } from './i18n.ts';
 
@@ -52,6 +56,12 @@ async function access(ctx: Ctx, calendarId: number, userId: number): Promise<Mem
   if (!c) throw calendarNotFound();
   return { name: c.name, is_admin: 1 };
 }
+
+const activity = (ctx: Ctx, targetId: number, verb: string, data: object, ref?: number) =>
+  activityInsert(ctx, ctx.user!.id, { scope: CALENDAR.kind, targetId, verb, data, ...(ref === undefined ? {} : { ref }) });
+
+const nameOf = async (ctx: Ctx, userId: number): Promise<string> =>
+  (userId === ctx.user!.id ? ctx.user! : (await first<{ username: string }>(ctx.db, 'SELECT username FROM users WHERE id = ?', userId))!).username;
 
 /** De quen son as marcas ou o voto: propios ou, só para o admin da app, os do membro `userId`. */
 async function subject(ctx: Ctx, calendarId: number, userId: unknown): Promise<number> {
@@ -115,13 +125,14 @@ const adminCount = (ctx: Ctx, id: number) =>
   first<{ n: number; total: number }>(ctx.db, 'SELECT sum(is_admin) AS n, count(*) AS total FROM calendar_members WHERE calendar_id = ?', id);
 
 export async function calendarsOf(ctx: Ctx, userId: number): Promise<CalendarSummary[]> {
-  const rows = await all<{ id: number; name: string; is_admin: number; members: number; next: string | null }>(ctx.db,
+  const rows = await all<{ id: number; name: string; is_admin: number; members: number; people: string; next: string | null }>(ctx.db,
     `SELECT c.id, c.name, m.is_admin,
             (SELECT count(*) FROM calendar_members x WHERE x.calendar_id = c.id) AS members,
+            ${peopleSql(CALENDAR, 'c.id')} AS people,
             (SELECT json_object('day', day, 'title', title) FROM meetups WHERE calendar_id = c.id AND day >= ?2 ORDER BY day, id LIMIT 1) AS next
      FROM calendar_members m JOIN calendars c ON c.id = m.calendar_id WHERE m.user_id = ?1 ORDER BY c.name COLLATE NOCASE, c.id`,
     userId, todayOf(ctx.now()));
-  return rows.map((r) => ({ id: r.id, name: r.name, isAdmin: r.is_admin === 1, members: r.members, nextMeetup: r.next ? JSON.parse(r.next) : null }));
+  return rows.map((r) => ({ id: r.id, name: r.name, isAdmin: r.is_admin === 1, members: r.members, people: toPeople(r.people), nextMeetup: r.next ? JSON.parse(r.next) : null }));
 }
 
 export function calendarRoutes(router: Router<Ctx>): void {
@@ -146,22 +157,26 @@ export function calendarRoutes(router: Router<Ctx>): void {
   router.add('GET', '/api/calendars/:id', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const month = ctx.url.searchParams.get('month');
-    if (month !== null && (!isPeriod(month) || month < '2000-01' || month > '2100-12')) throw bad('invalid_month', msg('Mes non válido.'), 'month');
+    if (month !== null && (!isPeriod(month) || month < MIN_MONTH || month > MAX_MONTH)) throw bad('invalid_month', msg('Mes non válido.'), 'month');
     return { json: await detail(ctx, id!, user.id, month ?? undefined) };
   });
 
   router.add('PATCH', '/api/calendars/:id', async (ctx, { id }) => {
     const user = requireUser(ctx);
     const name = parseName((await readJson(ctx.req)).name);
-    await requireCalendarAdmin(ctx, id!, user.id);
-    await stmt(ctx.db, 'UPDATE calendars SET name = ? WHERE id = ?', name, id!).run();
+    const old = await requireCalendarAdmin(ctx, id!, user.id);
+    await ctx.db.batch(compact([
+      stmt(ctx.db, 'UPDATE calendars SET name = ? WHERE id = ?', name, id!),
+      name !== old.name && activity(ctx, id!, 'renamed', { from: old.name }),
+    ]));
     return { json: await detail(ctx, id!, user.id) };
   });
 
   router.add('DELETE', '/api/calendars/:id', async (ctx, { id }) => {
     const user = requireUser(ctx);
-    await requireCalendarAdmin(ctx, id!, user.id);
-    await ctx.db.batch(deleteGroup(ctx.db, CALENDAR, id!));
+    const { name } = await requireCalendarAdmin(ctx, id!, user.id);
+    const members = await groupMembers(ctx.db, CALENDAR, id!);
+    await ctx.db.batch(compact([...deleteGroup(ctx.db, CALENDAR, id!), goneNotice(ctx, CALENDAR, members, name, deletedText(user.username))]));
     return { status: 204 };
   });
 
@@ -178,38 +193,42 @@ export function calendarRoutes(router: Router<Ctx>): void {
     const body = await readJson(ctx.req);
     if (typeof body.isAdmin !== 'boolean') throw bad('invalid_admin', msg('isAdmin debe ser true ou false.'), 'isAdmin');
     await requireCalendarAdmin(ctx, id!, user.id);
+    const before = await first<{ is_admin: number; username: string }>(ctx.db,
+      'SELECT m.is_admin, u.username FROM calendar_members m JOIN users u ON u.id = m.user_id WHERE m.calendar_id = ? AND m.user_id = ?', id!, userId!);
     // Sempre queda polo menos un admin (a condición vai na mesma sentenza).
     const r = await stmt(ctx.db,
       `UPDATE calendar_members SET is_admin = ?3 WHERE calendar_id = ?1 AND user_id = ?2
          AND (?3 = 1 OR EXISTS (SELECT 1 FROM calendar_members o WHERE o.calendar_id = ?1 AND o.user_id != ?2 AND o.is_admin = 1))`,
       id!, userId!, Number(body.isAdmin)).run();
     if (r.meta.changes === 0) {
-      const exists = await first(ctx.db, 'SELECT 1 FROM calendar_members WHERE calendar_id = ? AND user_id = ?', id!, userId!);
-      if (!exists) throw notFound(msg('Non é membro do calendario.'));
+      if (!before) throw notFound(msg('Non é membro do calendario.'));
       throw new HttpError(409, 'last_admin', msg('Ten que quedar polo menos un administrador.'));
     }
+    if (before && (before.is_admin === 1) !== body.isAdmin) await activity(ctx, id!, 'admin', { who: before.username, on: body.isAdmin }, userId!).run();
     return { json: await detail(ctx, id!, user.id) };
   });
 
   router.add('DELETE', '/api/calendars/:id/members/:userId', async (ctx, { id, userId }) => {
     const user = requireUser(ctx);
     const self = userId === user.id;
-    if (self) await membership(ctx, id!, user.id);
-    else await requireCalendarAdmin(ctx, id!, user.id);
-    const target = await first<{ is_admin: number }>(ctx.db, 'SELECT is_admin FROM calendar_members WHERE calendar_id = ? AND user_id = ?', id!, userId!);
+    const { name } = self ? await membership(ctx, id!, user.id) : await requireCalendarAdmin(ctx, id!, user.id);
+    const target = await first<{ is_admin: number; username: string }>(ctx.db,
+      'SELECT m.is_admin, u.username FROM calendar_members m JOIN users u ON u.id = m.user_id WHERE m.calendar_id = ? AND m.user_id = ?', id!, userId!);
     if (!target) throw notFound(msg('Non é membro do calendario.'));
     const counts = (await adminCount(ctx, id!))!;
     const { db } = ctx;
     // Se sae o último membro, o calendario desaparece.
     if (counts.total === 1) {
-      await db.batch(deleteGroup(db, CALENDAR, id!));
+      await db.batch(compact([...deleteGroup(db, CALENDAR, id!), goneNotice(ctx, CALENDAR, [userId!], name, removedText(user.username))]));
       return { status: 204 };
     }
     if (target.is_admin && counts.n === 1) throw new HttpError(409, 'last_admin', msg('Ten que quedar polo menos un administrador: nomea outro antes.'));
-    await db.batch([
+    await db.batch(compact([
       stmt(db, 'DELETE FROM meetup_votes WHERE user_id = ? AND meetup_id IN (SELECT id FROM meetups WHERE calendar_id = ?)', userId!, id!),
       stmt(db, 'DELETE FROM calendar_members WHERE calendar_id = ? AND user_id = ?', id!, userId!),
-    ]);
+      self ? activity(ctx, id!, 'left', {}) : activity(ctx, id!, 'removed', { who: target.username }),
+      goneNotice(ctx, CALENDAR, [userId!], name, removedText(user.username)),
+    ]));
     return { status: 204 };
   });
 
@@ -224,12 +243,18 @@ export function calendarRoutes(router: Router<Ctx>): void {
     const days = [...new Set(body.days.map((d, i) => parseFutureDay(ctx, d, `days[${i}]`)))];
     const target = await subject(ctx, id!, body.userId);
     const json = JSON.stringify(days);
-    await (status === null
+    const old = new Map((await all<{ day: string; status: DayStatus }>(ctx.db,
+      'SELECT day, status FROM calendar_marks WHERE calendar_id = ? AND user_id = ? AND day IN (SELECT value FROM json_each(?))', id!, target, json)).map((m) => [m.day, m.status]));
+    const changed = days.filter((d) => (old.get(d) ?? null) !== status);
+    if (changed.length === 0) return { status: 204 };
+    const data: MarksData = { who: await nameOf(ctx, target), days: changed.map((d) => [d, old.get(d) ?? null, status]) };
+    await ctx.db.batch([status === null
       ? stmt(ctx.db, 'DELETE FROM calendar_marks WHERE calendar_id = ? AND user_id = ? AND day IN (SELECT value FROM json_each(?))', id!, target, json)
       : stmt(ctx.db,
         `INSERT INTO calendar_marks (calendar_id, user_id, day, status) SELECT ?1, ?2, value, ?3 FROM json_each(?4)
          WHERE EXISTS (SELECT 1 FROM calendar_members WHERE calendar_id = ?1 AND user_id = ?2)
-         ON CONFLICT DO UPDATE SET status = excluded.status`, id!, target, status, json)).run();
+         ON CONFLICT DO UPDATE SET status = excluded.status`, id!, target, status, json),
+    activity(ctx, id!, 'marks', data)]);
     return { status: 204 };
   });
 
@@ -262,7 +287,10 @@ export function calendarRoutes(router: Router<Ctx>): void {
     const m = await access(ctx, id!, user.id);
     const meetup = await loadMeetup(ctx, id!, meetupId!);
     if (!m.is_admin && meetup.proposedBy !== user.id) throw forbidden(msg('Só quen a propuxo ou un administrador pode borrala.'));
-    await stmt(ctx.db, 'DELETE FROM meetups WHERE id = ?', meetupId!).run();
+    await ctx.db.batch([
+      stmt(ctx.db, 'DELETE FROM meetups WHERE id = ?', meetupId!),
+      activity(ctx, id!, 'unproposed', { title: meetup.title, day: meetup.day } satisfies MeetupData, meetupId!),
+    ]);
     return { status: 204 };
   });
 
@@ -271,11 +299,15 @@ export function calendarRoutes(router: Router<Ctx>): void {
     const { answer, userId } = await readJson(ctx.req);
     if (answer !== null && answer !== 'yes' && answer !== 'no') throw bad('invalid_answer', msg('Resposta non válida.'), 'answer');
     const target = await subject(ctx, id!, userId);
-    await loadMeetup(ctx, id!, meetupId!);
-    await (answer === null
+    const meetup = await loadMeetup(ctx, id!, meetupId!);
+    const from = meetup.yes.includes(target) ? 'yes' : meetup.no.includes(target) ? 'no' : null;
+    if (from === answer) return { json: meetup };
+    const data: VoteData = { who: await nameOf(ctx, target), title: meetup.title, day: meetup.day, from, to: answer };
+    await ctx.db.batch([answer === null
       ? stmt(ctx.db, 'DELETE FROM meetup_votes WHERE meetup_id = ? AND user_id = ?', meetupId!, target)
       : stmt(ctx.db, 'INSERT INTO meetup_votes (meetup_id, user_id, answer) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET answer = excluded.answer',
-        meetupId!, target, answer)).run();
+        meetupId!, target, answer),
+    activity(ctx, id!, 'vote', data, meetupId!)]);
     return { json: await loadMeetup(ctx, id!, meetupId!) };
   });
 }

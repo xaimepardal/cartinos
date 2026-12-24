@@ -2,11 +2,11 @@
 
 [English](README.md) · [Español](README.es.md) · **Galego**
 
-Gastos recorrentes compartidos (Spotify, Netflix, a luz…): quen paga, canto lle debe cada un e que meses faltan. E **quedadas**: calendarios compartidos para atopar un día libre para todos. E **botes**: gastos dun grupo (viaxes, ceas) e quen lle debe a quen co mínimo de pagamentos. PWA en galego, español e inglés, sen contrasinais: éntrase co email ou cunha passkey.
+Gastos recorrentes compartidos (Disney+, Netflix, Prime Video…): quen paga, canto lle debe cada un e que meses faltan. E **quedadas**: calendarios compartidos para atopar un día libre para todos. E **botes**: gastos dun grupo (viaxes, ceas) e quen lle debe a quen co mínimo de pagamentos. PWA en galego, español e inglés, sen contrasinais: éntrase co email ou cunha passkey.
 
 [![Convídame a un café en Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/xaimepardal)
 
-Cloudflare Workers + D1 + KV + R2 e web estática con Astro, sen frameworks de UI. Funciona enteira en local, sen conta de Cloudflare. Documentación técnica en [docs/](docs/README.md); regras de dominio en [PLAN.md](PLAN.md).
+Cloudflare Workers + D1 + KV + R2 e web estática con Astro, sen frameworks de UI. Funciona enteira en local, sen conta de Cloudflare. Documentación técnica en [docs/](docs/README.md); regras de dominio en [docs/reglas.md](docs/reglas.md).
 
 - [Instrucións de uso](#instrucións-de-uso)
 - [Despregar en Cloudflare](#despregar-en-cloudflare) · [App Android](#app-android)
@@ -20,11 +20,11 @@ A app ten tres seccións no menú ☰ (arriba, en pantallas anchas): **Subscrici
 - **Conta**: [entrar](#entrar-e-crear-a-conta) · [instalar no móbil](#instalar-no-móbil) · [invitacións](#invitacións-e-privacidade) · [avisos e perfil](#avisos-e-perfil) · [almacenamento](#almacenamento) · [idiomas](#idiomas) · [sen conexión](#sen-conexión) · [denunciar e bloquear](#denunciar-e-bloquear)
 - **Subscricións**: [crear](#crear-un-produto-e-repartilo) · [editar, prezo e arquivar](#editar-cambiar-o-prezo-e-arquivar) · [pagos](#pagos-propietario) · [participante](#participante-débeda-e-pagos-por-adiantado) · [meses anteriores](#meses-anteriores-e-correccións) · [administradores](#administradores-da-subscrición) · [VPN](#vpn-wireguard) · [resumo](#resumo-persoal)
 - **Grupos**: [quedadas](#quedadas) · [botes](#botes)
-- **Administrador da app**: [usuarios](#usuarios-admin) · [denuncias, copias e axustes](#administración-denuncias-copias-e-axustes) · [límites](#límites)
+- **Administrador da app**: [usuarios](#usuarios-admin) · [anunciar unha versión](#anunciar-unha-versión) · [uso](#uso-da-app) · [denuncias, copias e axustes](#administración-denuncias-copias-e-axustes) · [límites](#límites)
 
 ### Entrar e crear a conta
 
-Escribes o teu email e chega un **código de 6 cifras** e unha **ligazón** (en Android abre a app). Se é a primeira vez, escolles o nome de usuario e aceptas as [condicións de uso](https://colegasapp.com/condicions). Despois podes crear unha **passkey** para entrar coa pegada, a cara ou o PIN. A sesión queda aberta ata que a peches. O código vale 10 minutos. Calquera pode rexistrarse e só xestiona o seu; **o primeiro usuario é o administrador**.
+[colegasapp.com](https://colegasapp.com) explica que fai a app; **Entrar** ou **Crear unha conta** leva ao formulario (a app instalada ábreo directamente). Escribes o teu email e chega un **código de 6 cifras** e unha **ligazón** (en Android abre a app). Se é a primeira vez, escolles o nome de usuario e aceptas as [condicións de uso](https://colegasapp.com/condicions). Despois podes crear unha **passkey** para entrar coa pegada, a cara ou o PIN. A sesión queda aberta ata que a peches. O código vale 10 minutos. Calquera pode rexistrarse e só xestiona o seu; **o primeiro usuario é o administrador**.
 
 <img src="docs/gifs/primer-acceso.gif" width="300" alt="Rexistro co código recibido por email">
 
@@ -39,17 +39,25 @@ Colegas instálase dende o navegador e queda como unha app máis:
 
 Para engadir a alguén a un produto, calendario ou bote hai que escribir o seu **nome de usuario completo**, e non entra ata que **acepta** a invitación en Avisos (tamén pode rexeitala). Mentres, quen invita veo como *Pendente de aceptar* e pode cancelala; nun produto non se lle cobra nada, e se cambia a súa parte recibe unha invitación nova.
 
+Se aínda non ten conta ou non sabes o seu nome, **invita cunha ligazón ou QR**: en *Engadir persoa* (botes e quedadas) ou en *Invitar* (subscricións, escollendo a parte que pagará). Mándaslla, a persoa rexístrase e acepta. Vale 7 días para calquera que a teña, e pódese desactivar antes.
+
+<img src="docs/gifs/enlace.gif" width="300" alt="ana invita a un bote cunha ligazón e dora rexístrase con ela e acepta">
+
 Perfil → Privacidade → **Non recibir invitacións**: non apareces nas buscas e ninguén pode invitarte. Segues no que xa participas.
+
+Aí mesmo, **Rexistrar o meu uso** permite apagar o [rexistro de uso](#uso-da-app) e borrar o gardado.
 
 <img src="docs/gifs/invitaciones.gif" width="300" alt="bruno acepta a invitación a Netflix e desactiva as invitacións no perfil">
 
 ### Avisos e perfil
 
-A campá mostra as invitacións pendentes e o historial: invitacións, cambios de prezo, pagos marcados (agrupados), meses engadidos… Con push activado (Perfil → *Avisos neste dispositivo*) chegan tamén ao móbil, incluído o aviso do **día de pagamento**. En iPhone hai que [instalala](#instalar-no-móbil) antes.
+A campá mostra as invitacións pendentes e o historial: días de pagamento, invitacións e todo o que fan os demais nas túas subscricións, quedadas e botes (pagos, gastos, votos, días marcados, cambios…). Varias accións seguidas da mesma persoa xúntanse nun só aviso aos 10 minutos, e nun bote privado só che chega o que che toca. Con push activado (Perfil → *Avisos neste dispositivo*) chegan tamén ao móbil, incluído o aviso do **día de pagamento**. En iPhone hai que [instalala](#instalar-no-móbil) antes.
+
+En Perfil → *Configurar notificacións* escolles, tipo a tipo, cales che chegan; os que desactives quedan no historial, sen avisarte.
 
 No perfil: foto, nome de usuario, [almacenamento usado](#almacenamento), email, [idioma](#idiomas), passkeys, axuda e soporte (o email ao que escribir), pechar a sesión (aquí ou nos demais dispositivos) e **eliminar a conta**: bórranse os teus datos, arquívanse as túas subscricións e os pagos compartidos quedan para os demais como «Usuario eliminado». Abaixo de todo, o logo de GitHub abre este repositorio e a cunca leva a [Ko-fi](https://ko-fi.com/xaimepardal), por se queres convidar a un café.
 
-<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Historial de avisos, perfil e tema escuro">
+<img src="docs/gifs/avisos-perfil.gif" width="300" alt="Historial de avisos, perfil, configurar notificacións e tema escuro">
 
 ### Almacenamento
 
@@ -85,7 +93,7 @@ Ao engadir xente, a parte proponse **a partes iguais** contigo (ata que a cambie
 
 Exemplo: *Netflix 17,99 €, día 15; bruno e carla* → ao aceptar, cada un debe 5,99 € ao mes (ou 33,33 %) e a túa parte é 6,01 €.
 
-Cada mes, ao chegar o día de pagamento, xérase o cargo de cada participante. Na lista, cada tarxeta di canto debes ou che deben e desde cando; abaixo, os totais.
+Cada mes, ao chegar o día de pagamento, xérase o cargo de cada participante. Na lista, cada tarxeta di canto debes ou che deben e desde cando.
 
 <img src="docs/gifs/crear-producto.gif" width="300" alt="Crear Netflix e repartilo a partes iguais">
 
@@ -122,7 +130,7 @@ Se alguén xa debía de antes de usar a app: **Engadir meses anteriores** (rango
 
 ### Administradores da subscrición
 
-Quen a crea é o administrador inicial. No detalle, en **Administradores e VPN**, pode facer admin a outros participantes: editan a subscrición, xestionan os pagos e poñen as VPN coma el. A débeda segue sendo con quen a creou.
+Quen a crea é o administrador inicial. No detalle, en **Membros** (pregado; tócao para abrilo), pode facer admin a outros participantes: editan a subscrición, xestionan os pagos e poñen as VPN coma el. A débeda segue sendo con quen a creou.
 
 <img src="docs/gifs/administradores.gif" width="300" alt="Facer admin a bruno e subirlle a VPN">
 
@@ -140,8 +148,9 @@ Perfil → **O teu resumo**: por servizo, canto pagaches, canto debes, canto che
 
 ### Quedadas
 
-O despregable cambia de calendario e o **+** crea un. Quen o crea é admin: invita ou quita persoas, nomea outros admins, renomea e borra. Calquera pode saír.
+Cada calendario é unha **tarxeta** coa súa próxima quedada e quen está: tócaa para cambiar, desliza para ver máis, e a última crea un novo. O lapis da elixida renoméaa. Quen o crea é admin: invita ou quita persoas, nomea outros admins, renomea e borra. Calquera pode saír. Quen forma parte vese en **Membros** (pregado; tócao para abrilo); a icona de persoa cun máis abre o buscador para invitar a alguén.
 
+- **Cambiar de mes**: coas frechas, ou toca o nome do mes para saltar a calquera mes e ano.
 - **Marcar os teus días**: *Marcar os meus* para varios seguidos, ou toca un día. Libre, ocupado ou sen marcar (indiferente).
 - **Todos**: verde se ninguén está ocupado (máis forte se todos están libres), laranxa se alguén o está.
 - **Filtrar**: os días dunha persoa, ou os libres para todas as que escollas.
@@ -153,13 +162,18 @@ Exemplo: bruno e carla xa marcaron o mes seguinte; ana marca o 5 e o 18 en *Marc
 
 ### Botes
 
-O **+** crea un bote, **privado** (cada un só ve os seus gastos e o que debe ou lle deben) ou **público** (todos ven todo). Quen o crea é admin: xestiona as persoas e os admins, renomea, cambia a visibilidade e borra.
+Cada bote é unha **tarxeta** co que debes ou che deben e quen está: tócaa para cambiar, e o lapis da elixida renoméaa. A última crea un bote, **privado** (cada un só ve os seus gastos e o que debe ou lle deben) ou **público** (todos ven todo). Quen o crea é admin: xestiona as persoas e os admins, renomea, cambia a visibilidade e borra. Quen forma parte vese en **Membros** (pregado; tócao para abrilo); a icona de persoa cun máis abre o buscador para invitar a alguén.
 
-- **Engadir gasto**: concepto, importe, data, quen pagou e reparto a **partes iguais** (todos ou os que escollas) ou **cada un o seu**. Edítao ou bórrao quen o creou, quen pagou ou un admin.
-- **Engadir ticket**: o mesmo, con PDF, JPEG ou PNG (ata 10 MB; contan no teu [almacenamento](#almacenamento)). Para quitalo, edita o gasto.
+- **Engadir gasto**: concepto, importe, data, quen pagou e reparto a **partes iguais** (todos ou os que escollas), por **importes** ou **por produtos**. Edítao ou bórrao quen o creou, quen pagou ou un admin. Podes achegar o **ticket** en PDF, JPEG ou PNG (ata 10 MB; conta no teu [almacenamento](#almacenamento)); para quitalo, edita o gasto.
+- **Ticket por produtos**: en *Engadir gasto*, sube a foto e preme *Ler os prezos con IA*. Revisa os produtos, os prezos e o total (podes corrixir, quitar ou engadir, e *Separar en 3* unha liña como «3 × Cervexa») e garda. Despois cadaquén preme *Escoller o meu* e marca os seus produtos; o que marcan varios divídese entre eles. **Xa llo paguei** deixa a túa parte saldada con quen pagou; **Apúntamo, pago logo** súmaa ao teu saldo. O que ninguén escolle segue a nome de quen pagou. Nun bote privado, estes tickets venos todos, con quen escolleu cada cousa. Os produtos tamén se poden escribir á man.
+- **Seccións**: un bote baleiro só amosa o botón para engadir o primeiro gasto. Despois, **Saldos** (só nos botes públicos), **Gastos** e **Membros** van cada un na súa tarxeta, co teu saldo, o total e o número de persoas na cabeceira.
 - **Cadrar contas**: arriba, o teu saldo e os pagamentos mínimos. *Marcar pagado* pódeo facer quen paga, quen cobra ou un admin, e avísase. Para desfacelo, borra o pagamento da lista de gastos.
 - **Engadir débedas de subscrición**: trae ao bote os cargos sen pagar dos teus produtos (en Subscricións quedan pagados; se borras o gasto, volven quedar pendentes).
 - **Saír do bote**: só co saldo a cero.
+
+Exemplo: bruno sube o ticket da cea, revisa o que leu a IA e garda; ana escolle o seu e márcao como pagado.
+
+<img src="docs/gifs/ticket.gif" width="300" alt="Ler un ticket con IA e escoller o teu">
 
 Exemplo: bruno apuntou a gasolina; ana engade a cea a partes iguais e marca o que lle paga carla.
 
@@ -182,6 +196,42 @@ O único que non ve é o ficheiro da VPN.
 
 <img src="docs/gifs/ficha-usuario.gif" width="300" alt="O admin corrixe un cargo de carla e abre as súas quedadas">
 
+### Anunciar unha versión
+
+`/admin` → **Usuarios** → *Anunciar versión* ensina a última [release de GitHub](https://github.com/xaimepardal/colegas-app/releases) tal como se verá. Ao confirmar, cada usuario ve as novidades unha vez, ao entrar. Desprega antes de anunciar.
+
+O texto escríbese na release, cun apartado por idioma (sen apartados, todos ven o mesmo texto):
+
+```markdown
+## Galego
+### Botes
+- **Tickets con IA:** fai unha foto e énchense os produtos e os prezos.
+
+## Español
+### Botes
+- **Tickets con IA:** haz una foto y se rellenan los productos y los precios.
+
+## English
+### Pots
+- **AI receipts:** take a photo and the items and prices fill in.
+```
+
+Admite títulos, listas, negriña, código e ligazóns. Se o corrixes en GitHub despois, volve abrir *Anunciar versión* → *Actualizar o texto*; quen xa o viu non o verá outra vez.
+
+<img src="docs/gifs/novidades.gif" width="300" alt="O admin anuncia unha versión e ve o modal de novidades">
+
+### Uso da app
+
+`/admin` → **Uso** ensina que fai a xente nos últimos 7, 30 ou 90 días:
+
+- Persoas activas, ata onde chegan ao entrar e ao empezar, e cantas volven cada semana.
+- De cada acción, cantas veces se empeza, se acaba, se desfai ou falla e con que erro; en vermello, onde se atascan. Tamén o que ninguén usa.
+- Ao tocar unha persoa, todo o que fixo, en orde e coa hora.
+
+Gárdanse a acción e o momento, nunca textos, importes nin a quen se busca, e todo queda na túa base de datos. O detalle dura un ano; os totais sen nomes, sempre.
+
+<img src="docs/gifs/uso.gif" width="300" alt="O admin mira o uso da app e o que fixo ana">
+
 ### Administración: denuncias, copias e axustes
 
 - **Denuncias**: *Retirar contido* (borra o texto e a imaxe ou o ticket, non os importes), *Tomei medidas* (se xa avisaches ou desactivaches a conta) ou *Sen medidas*. Avísase a quen denunciou.
@@ -201,6 +251,7 @@ Cando hai denuncias, contas eliminadas ou rexistros novos, cada administrador re
 - **Máximo de usuarios** (64): ao chegar, ninguén máis pode rexistrarse. As contas que xa existen seguen entrando e os administradores poden crear máis.
 - **Espazo total** (9 GB, por debaixo dos 10 GB gratis de Cloudflare): ao encherse, ninguén pode subir ficheiros.
 - **Espazo por usuario** (128 MB).
+- **Tickets lidos con IA** ao día: en toda a app (100) e por usuario (5). Con 0 queda desactivado. Ao chegar, ou se se esgota a cota diaria gratis de Cloudflare, a app avisa de que a lectura está desactivada temporalmente e o gasto escríbese á man.
 
 Os administradores reciben un aviso cando os usuarios ou o espazo total chegan ao 90 %.
 
@@ -220,7 +271,7 @@ npx wrangler kv namespace create BACKUPS_EU --jurisdiction=eu   # → kv_namespa
 npx wrangler r2 bucket create colegas-app-files-eu --jurisdiction=eu
 ```
 
-**2. Configuración propia**, tamén en `apps/api/wrangler.jsonc`: `routes` e `APP_ORIGIN` (o teu dominio), `MAIL_FROM` (remitente do dominio verificado en Resend) e `VAPID_PUBLIC_KEY` (a de `npm run vapid`, ou baleira para non ter push).
+**2. Configuración propia**, tamén en `apps/api/wrangler.jsonc`: `routes` e `APP_ORIGIN` (o teu dominio, tamén `site` en `apps/web/astro.config.mjs`), `MAIL_FROM` (remitente do dominio verificado en Resend) e `VAPID_PUBLIC_KEY` (a de `npm run vapid`, ou baleira para non ter push).
 
 **3. Segredos, responsable da privacidade, táboas e despregue**:
 
@@ -322,7 +373,7 @@ Abre http://localhost:4321 e rexístrate: es o admin. Para probar como outra per
 | Ter débedas sen esperar meses | No detalle → *Engadir meses anteriores* |
 | Executar o cron (cargos, avisos, copia) | `curl http://localhost:8787/cdn-cgi/local/scheduled` |
 | Probar os avisos push | `npm run vapid`, pega as claves en `apps/api/.dev.vars` e reinicia; activa os avisos no perfil (push funciona en `localhost`) |
-| Probar como en produción (service worker e `_headers`, un só porto) | `npm run build && npx wrangler dev --infer-origin-from-routes=false --config apps/api/wrangler.jsonc` → :8787 |
+| Probar como en produción (service worker e `_headers`, un só porto) | `npm run build && npx wrangler dev --local --infer-origin-from-routes=false --config apps/api/wrangler.jsonc` → :8787 |
 | Empezar de cero | `rm -rf apps/api/.wrangler/state` |
 | Non enviar telemetría de wrangler | `export WRANGLER_SEND_METRICS=false` |
 
@@ -349,7 +400,7 @@ Os da API chaman a `createApp().fetch()` cun D1 en memoria: non precisan `npm ru
 
 ### Cambios habituais
 
-- **Regra de negocio**: actualiza a súa regra numerada en [PLAN.md](PLAN.md).
+- **Regra de negocio**: actualiza a súa regra numerada en [docs/reglas.md](docs/reglas.md).
 - **Texto**: escríbese en galego, con `tr('…')` na web e `msg('…')` na API, e tradúcese no `i18n.ts` do módulo como `'texto': ['español', 'inglés']` ([Idiomas](docs/arquitectura.md#idiomas)).
 - **Base de datos**: nova `apps/api/migrations/00NN_*.sql` (nunca edites unha xa aplicada) e sobe `SCHEMA_MIGRATION` en `apps/api/src/schema.ts`. As táboas e columnas novas decláranse tamén no `index.ts` do módulo (ou en `core/backup.ts`), para que entren nas copias, e `upgradeBackup` adapta as copias anteriores ([Migracións](docs/datos.md#migraciones)).
 - **Módulo novo**: [pasos](docs/arquitectura.md#módulos).
@@ -367,6 +418,7 @@ Grávaos [`scripts/gifs.mjs`](scripts/gifs.mjs) con Playwright contra `npm run d
 rm -rf apps/api/.wrangler/state && npm run dev
 npm i --no-save playwright && npx playwright install chromium
 node scripts/gifs.mjs              # todos; ou só algúns: node scripts/gifs.mjs pagos vpn
+node scripts/landing.mjs           # imaxes da portada (apps/web/public/landing), tamén coa BD baleira
 ```
 
 ## Licenza

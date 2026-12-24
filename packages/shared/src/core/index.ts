@@ -6,3 +6,5 @@ export * from './days.ts';
 export * from './validate.ts';
 export * from './invitations.ts';
 export * from './moderation.ts';
+export * from './usage.ts';
+export * from './releases.ts';

@@ -30,8 +30,10 @@ export function eraseAccounts(env: ModuleEnv, userIds: number[]): Stmt[] {
   const handles = JSON.stringify(userIds.map((id) => ({ id, handle: newHandle() })));
   return [
     stmt(db, `DELETE FROM login_codes WHERE user_id ${IN} OR email IN (SELECT email FROM users WHERE id ${IN})`, ids),
-    ...['sessions', 'passkeys', 'passkey_challenges', 'push_subscriptions', 'notifications'].map((t) => stmt(db, `DELETE FROM ${t} WHERE user_id ${IN}`, ids)),
+    ...['sessions', 'passkeys', 'passkey_challenges', 'push_subscriptions', 'notifications', 'usage_events', 'usage_days', 'ai_usage', 'notification_mutes'].map((t) => stmt(db, `DELETE FROM ${t} WHERE user_id ${IN}`, ids)),
+    stmt(db, `DELETE FROM activity_events WHERE actor_id ${IN}`, ids),
     stmt(db, `DELETE FROM invitations WHERE user_id ${IN} OR invited_by ${IN}`, ids),
+    stmt(db, `DELETE FROM invite_links WHERE created_by ${IN}`, ids),
     stmt(db, `DELETE FROM blocks WHERE blocker_id ${IN} OR blocked_id ${IN}`, ids),
     // As denuncias sobre contido seu que segue á vista (un bote, un gasto) aínda hai que revisalas.
     stmt(db, `DELETE FROM reports WHERE reporter_id ${IN} OR (author_id ${IN} AND type = 'user')`, ids),

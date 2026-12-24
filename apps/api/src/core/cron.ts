@@ -1,10 +1,12 @@
 // Cron Trigger (cada 5 min): el trabajo de cada módulo, limpieza y envío de los push pendientes. Todo es idempotente: varias
 // ejecuciones (o dos a la vez) no duplican nada.
-import { TIME_ZONE } from '@colegas/shared';
+import { addDays, TIME_ZONE, todayOf, USAGE_RETENTION_DAYS } from '@colegas/shared';
+import { activityCron } from './activity.ts';
 import { sessionCutoff } from './auth.ts';
 import { stmt, type Db } from './d1.ts';
 import { CODE_RETENTION_MS } from './email-login.ts';
 import { limitAlerts } from './limits.ts';
+import { usageTotals } from './usage.ts';
 import type { ModuleEnv } from './module.ts';
 import { deliverPending, type DeliveryStats } from './push.ts';
 import type { FetchFn, Vapid } from './webpush.ts';
@@ -28,12 +30,19 @@ export const RESOLVED_REPORT_MAX_AGE_MS = 180 * 24 * 3600 * 1000;
  * pasen de los 500 más recientes). Un batch; el cron lo ejecuta una vez por hora (primer pase de cada hora).
  */
 export async function purge(db: Db, now: Date): Promise<number> {
+  const usageFrom = addDays(todayOf(now), -USAGE_RETENTION_DAYS);
   const results = await db.batch([
+    // Antes de borrar.
+    usageTotals(db),
     stmt(db, 'DELETE FROM sessions WHERE last_seen_at <= ?', sessionCutoff(now)),
     stmt(db, 'DELETE FROM notifications WHERE user_id IN (SELECT id FROM users WHERE deleted_at IS NOT NULL)'),
     stmt(db, 'DELETE FROM login_codes WHERE created_at <= ?', new Date(now.getTime() - CODE_RETENTION_MS).toISOString()),
     stmt(db, 'DELETE FROM reports WHERE resolved_at < ?', new Date(now.getTime() - RESOLVED_REPORT_MAX_AGE_MS).toISOString()),
+    stmt(db, 'DELETE FROM usage_days WHERE day < ?', usageFrom),
+    // Por id, que sigue el orden de llegada: así solo lee lo que borra.
+    stmt(db, `DELETE FROM usage_events WHERE id < coalesce((SELECT id FROM usage_events WHERE at >= ? ORDER BY id LIMIT 1), ${Number.MAX_SAFE_INTEGER})`, usageFrom),
     stmt(db, 'DELETE FROM passkey_challenges WHERE expires_at <= ?', now.toISOString()),
+    stmt(db, 'DELETE FROM invite_links WHERE expires_at <= ?', now.toISOString()),
     stmt(db, 'DELETE FROM notifications WHERE read_at IS NOT NULL AND created_at < ?',
       new Date(now.getTime() - READ_NOTIFICATION_MAX_AGE_MS).toISOString()),
     stmt(db, `DELETE FROM notifications WHERE id IN (
@@ -41,7 +50,7 @@ export async function purge(db: Db, now: Date): Promise<number> {
                                 WHERE user_id IN (SELECT user_id FROM notifications GROUP BY user_id HAVING count(*) > ?1))
                 WHERE rn > ?1)`, MAX_NOTIFICATIONS_PER_USER),
   ]);
-  return results.reduce((n, r) => n + r.meta.changes, 0);
+  return results.slice(1).reduce((n, r) => n + r.meta.changes, 0);
 }
 
 /** El fallo de un módulo no impide que corran los demás ni el envío; al final se relanza para que la ejecución conste como fallida. */
@@ -50,7 +59,7 @@ export async function runCron(env: ModuleEnv, vapid: Vapid | null, fetchFn: Fetc
   const now = env.now();
   const counts: Record<string, number> = {};
   const errors: unknown[] = [];
-  const jobs = [{ id: 'limits', cron: limitAlerts }, ...env.modules.list];
+  const jobs = [{ id: 'limits', cron: limitAlerts }, { id: 'activity', cron: activityCron }, ...env.modules.list];
   for (const { id, cron } of jobs) {
     try {
       Object.assign(counts, await cron?.(env));

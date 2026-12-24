@@ -18,6 +18,7 @@ const only = process.argv.slice(2);
 // Cursor visible con onda al pulsar, sin la barra de Astro dev y sin el modal de avisos push.
 const INIT = () => {
   localStorage.setItem('colegas.pushPrompt', String(Date.now()));
+  navigator.share ??= async () => {}; // Chromium en Linux no lo tiene; en el móvil sí.
   addEventListener('DOMContentLoaded', () => {
     const css = document.createElement('style');
     css.textContent = `astro-dev-toolbar{display:none!important}
@@ -135,7 +136,8 @@ async function scroll(page, dy) {
   if (!res.ticket) throw new Error('La BD local no está vacía: para `npm run dev`, rm -rf apps/api/.wrangler y vuelve a arrancar.');
 }
 await scene('primer-acceso', null, async (page) => {
-  await page.ready('/');
+  await page.ready('/gl');
+  await click(page, '.landing-actions .btn--filled');
   await type(page, '#email', 'ana@example.com');
   await click(page, '#email-submit');
   await page.waitForSelector('#email-code:not([hidden])');
@@ -191,30 +193,30 @@ await scene('crear-usuarios', 'ana', async (page) => {
   await ana.close();
 }
 
-// Datos de partida (fuera de cámara): ana paga Spotify con bruno y carla, y bruno paga la luz con ana.
+// Datos de partida (fuera de cámara): ana paga Disney+ con bruno y carla, y bruno paga Prime Video con ana.
 const ids = {};
 {
   const ana = await browser.newContext({ storageState: sessions.ana });
   const bruno = await browser.newContext({ storageState: sessions.bruno });
   const users = (await api(ana, 'GET', '/api/admin/users')).users;
   for (const u of users) ids[u.username] = u.id;
-  let spotify = await api(ana, 'POST', '/api/products', {
-    name: 'Spotify Familiar', monthlyCostCents: 1799, billingDay: 5,
+  let disney = await api(ana, 'POST', '/api/products', {
+    name: 'Disney+', monthlyCostCents: 1799, billingDay: 5,
     shares: [{ userId: ids.bruno, username: 'bruno', kind: 'fixed', value: 450 }, { userId: ids.carla, username: 'carla', kind: 'fixed', value: 450 }],
   });
   await acceptAll('bruno', 'carla');
-  spotify = await api(ana, 'GET', `/api/products/${spotify.id}`);
-  ids.spotify = spotify.id;
-  for (const s of spotify.shares) {
+  disney = await api(ana, 'GET', `/api/products/${disney.id}`);
+  ids.disney = disney.id;
+  for (const s of disney.shares) {
     await api(ana, 'POST', `/api/shares/${s.id}/charges`, { from: '2026-08', to: '2026-11', amountCents: 450 });
   }
-  let luz = await api(bruno, 'POST', '/api/products', {
-    name: 'Luz do piso', monthlyCostCents: 6000, billingDay: 10,
+  let prime = await api(bruno, 'POST', '/api/products', {
+    name: 'Prime Video', monthlyCostCents: 600, billingDay: 10,
     shares: [{ userId: ids.ana, username: 'ana', kind: 'percent', value: 5000 }],
   });
   await acceptAll('ana');
-  luz = await api(bruno, 'GET', `/api/products/${luz.id}`);
-  await api(bruno, 'POST', `/api/shares/${luz.shares[0].id}/charges`, { from: '2026-10', to: '2026-11', amountCents: 3000 });
+  prime = await api(bruno, 'GET', `/api/products/${prime.id}`);
+  await api(bruno, 'POST', `/api/shares/${prime.shares[0].id}/charges`, { from: '2026-10', to: '2026-11', amountCents: 300 });
   await ana.close();
   await bruno.close();
 }
@@ -276,10 +278,43 @@ await scene('invitaciones', 'bruno', async (page) => {
 }
 await acceptAll('bruno', 'carla');
 
+// 3c. ana invita ao bote cunha ligazón e dora, que aínda non ten conta, rexístrase con ela. O bote bórrase para non saír noutras escenas.
+if (!only.length || only.includes('enlace')) {
+  const ana = await browser.newContext({ storageState: sessions.ana });
+  const pot = await api(ana, 'POST', '/api/pots', { name: 'Cea de Nadal', visibility: 'public' });
+  await scene('enlace', 'ana', async (page) => {
+    await page.ready('/botes');
+    await click(page, '#add-member');
+    await click(page, '#invite-link');
+    await page.waitForTimeout(1800);
+    const { link } = await api(ana, 'GET', `/api/invite-links?type=pot&id=${pot.id}`);
+    await page.context().clearCookies();
+    await page.goto(`${BASE}/convite#${link.token}`);
+    await page.waitForTimeout(1800);
+    await click(page, '#invite-login a');
+    await type(page, '#email', 'dora@example.com');
+    await click(page, '#email-submit');
+    await page.waitForSelector('#email-code:not([hidden])');
+    await page.keyboard.type(await mailCode('dora@example.com'), { delay: 120 });
+    await page.waitForSelector('#register:not([hidden])');
+    await type(page, '#username', 'dora');
+    await click(page, '#register-terms');
+    await click(page, '#register-form button[type=submit]');
+    await click(page, '#offer-skip');
+    await page.waitForSelector('#invite-answer:not([hidden])');
+    await page.waitForTimeout(1200);
+    await click(page, '#invite-accept');
+    await page.waitForTimeout(1200);
+    await api(page.context(), 'POST', '/api/me/delete', { username: 'dora' });
+  });
+  await api(ana, 'DELETE', `/api/pots/${pot.id}`);
+  await ana.close();
+}
+
 // 4. Propietario: ver quién debe qué y marcar pagos.
 await scene('pagos', 'ana', async (page) => {
   await page.ready('/');
-  await click(page, '.product-grid li:has-text("Spotify") a');
+  await click(page, '.product-grid li:has-text("Disney+") a');
   await page.waitForTimeout(1200);
   await scroll(page, 250);
   await click(page, '[aria-label^="Marcar"][aria-label*="agosto"] >> nth=0');
@@ -322,7 +357,7 @@ await scene('editar-producto', 'ana', async (page) => {
 await scene('participante', 'bruno', async (page) => {
   await page.ready('/');
   await page.waitForTimeout(800);
-  await click(page, '.product-grid li:has-text("Spotify") a');
+  await click(page, '.product-grid li:has-text("Disney+") a');
   await page.waitForTimeout(1000);
   await click(page, 'button:has-text("Pagar por adiantado")');
   await click(page, '#advance-months label:has-text("3")');
@@ -335,7 +370,7 @@ await scene('participante', 'bruno', async (page) => {
 // 6. Meses anteriores y corrección de un importe (0 = condonar).
 await scene('meses-anteriores', 'bruno', async (page) => {
   await page.ready('/');
-  await click(page, '.product-grid li:has-text("Luz") a');
+  await click(page, '.product-grid li:has-text("Prime Video") a');
   await page.waitForTimeout(1000);
   await click(page, 'button:has-text("Engadir meses anteriores")');
   await page.selectOption('#from-month', { index: 6 });
@@ -359,7 +394,7 @@ await scene('resumen', 'ana', async (page) => {
   await scroll(page, 600);
 });
 
-// 8. Avisos y perfil (email, passkeys, sesión, tema).
+// 8. Avisos y perfil (email, passkeys, sesión, configurar notificaciones, tema).
 await scene('avisos-perfil', 'ana', async (page) => {
   await page.ready('/');
   await click(page, '#appbar-notifications');
@@ -370,6 +405,12 @@ await scene('avisos-perfil', 'ana', async (page) => {
   await scroll(page, 2000);
   await page.waitForTimeout(800);
   await scroll(page, -2450);
+  await click(page, 'a[href="/perfil/avisos"]');
+  await page.waitForTimeout(1200);
+  await click(page, '[data-topic=vpn]');
+  await click(page, '[data-topic=meetup_votes]');
+  await scroll(page, 600);
+  await page.waitForTimeout(800);
   await click(page, '#theme-toggle');
   await page.waitForTimeout(1200);
 });
@@ -387,7 +428,7 @@ await scene('idiomas', 'ana', async (page) => {
   await choose('en');
   await click(page, '.top-app-bar__brand');
   await page.waitForTimeout(1500);
-  await click(page, '.product-grid li:has-text("Spotify") a');
+  await click(page, '.product-grid li:has-text("Disney+") a');
   await page.waitForTimeout(1500);
   await page.goto(`${BASE}/perfil`);
   await page.waitForTimeout(800);
@@ -454,7 +495,7 @@ let vpnProduct;
   const conf = `[Interface]\nPrivateKey = ${key()}\nAddress = 10.8.0.2/32\nDNS = 1.1.1.1\n\n[Peer]\nPublicKey = ${key()}\nEndpoint = vpn.example.org:51820\nAllowedIPs = 0.0.0.0/0\n`;
   const ana = await browser.newContext({ storageState: sessions.ana });
   const p = await api(ana, 'POST', '/api/products', {
-    name: 'Servidor da casa', monthlyCostCents: 900, billingDay: 1,
+    name: 'Disney+ Premium', monthlyCostCents: 900, billingDay: 1,
     shares: ['bruno', 'carla'].map((username) => ({ userId: ids[username], username, kind: 'fixed', value: 300 })),
   });
   await acceptAll('bruno', 'carla');
@@ -462,6 +503,7 @@ let vpnProduct;
   await scene('administradores', 'ana', async (page) => {
     await page.ready(vpnProduct);
     await scroll(page, 500);
+    await click(page, '#members-toggle');
     await click(page, '#members li:nth-child(2) >> text=Facer admin');
     await page.waitForTimeout(1200);
     await click(page, '#members li:nth-child(2) >> text=VPN');
@@ -493,6 +535,9 @@ await scene('vpn', 'bruno', async (page) => {
   const ana = await browser.newContext({ storageState: sessions.ana });
   const cal = await api(ana, 'POST', '/api/calendars', { name: 'Cea do grupo' });
   for (const username of ['bruno', 'carla']) await api(ana, 'POST', `/api/calendars/${cal.id}/members`, { username });
+  const other = await api(ana, 'POST', '/api/calendars', { name: 'Baloncesto' });
+  await api(ana, 'POST', `/api/calendars/${other.id}/members`, { username: 'bruno' });
+  await api(ana, 'POST', `/api/calendars/${other.id}/meetups`, { day: days(9)[0], title: 'Adestramento' });
   await acceptAll('bruno', 'carla');
   await ana.close();
   for (const [user, free, busy] of [['bruno', [3, 4, 5, 10, 11, 12, 17, 18], [6, 13]], ['carla', [4, 5, 11, 12, 18, 19], [3, 10, 17]]]) {
@@ -505,7 +550,11 @@ await scene('vpn', 'bruno', async (page) => {
 const day = (n) => `#grid button.cal-day:not(.cal-day--other):text-is("${n}")`;
 await scene('quedadas', 'ana', async (page) => {
   await page.ready('/quedadas');
-  await click(page, '#next-month');
+  await click(page, '.group-card:has-text("Cea do grupo") button');
+  await page.waitForTimeout(800);
+  await click(page, '#month-open');
+  if (new Date().getMonth() === 11) await click(page, '#next-year');
+  await click(page, `#month-grid button >> nth=${(new Date().getMonth() + 1) % 12}`);
   await click(page, 'label:has-text("Marcar os meus")');
   for (const n of [5, 18]) await click(page, day(n));
   await click(page, 'label:has-text("Todos")');
@@ -523,7 +572,13 @@ await scene('quedadas', 'ana', async (page) => {
   const ana = await browser.newContext({ storageState: sessions.ana });
   const pot = await api(ana, 'POST', '/api/pots', { name: 'Fin de semana en Ons', visibility: 'public' });
   for (const username of ['bruno', 'carla']) await api(ana, 'POST', `/api/pots/${pot.id}/members`, { username });
+  const flat = await api(ana, 'POST', '/api/pots', { name: 'Piso', visibility: 'public' });
+  await api(ana, 'POST', `/api/pots/${flat.id}/members`, { username: 'bruno' });
   await acceptAll('bruno', 'carla');
+  await api(ana, 'POST', `/api/pots/${flat.id}/expenses`, {
+    title: 'Compra', day: new Date().toISOString().slice(0, 10), amountCents: 6240, paidBy: ids.ana,
+    split: { mode: 'equal', userIds: [ids.ana, ids.bruno] },
+  });
   await ana.close();
   const bruno = await browser.newContext({ storageState: sessions.bruno });
   await api(bruno, 'POST', `/api/pots/${pot.id}/expenses`, {
@@ -535,6 +590,10 @@ await scene('quedadas', 'ana', async (page) => {
 await scene('botes', 'ana', async (page) => {
   await page.ready('/botes');
   await page.waitForTimeout(800);
+  for (const name of ['Piso', 'Fin de semana']) {
+    await click(page, `.group-card:has-text("${name}") button`);
+    await page.waitForTimeout(800);
+  }
   await click(page, '#add-expense');
   await type(page, '#e-title', 'Cea no porto');
   await type(page, '#e-amount', '96');
@@ -546,11 +605,45 @@ await scene('botes', 'ana', async (page) => {
   await scroll(page, 500);
 });
 
+// Ticket por produtos: bruno sobe a foto, repasa o que leu a IA (a de mentira de dev-mail.ts) e ana escolle o seu.
+const PHOTO = join(tmp, 'ticket.png');
+{
+  const page = await browser.newPage({ viewport: { width: 380, height: 560 } });
+  await page.setContent(`<pre style="font: 18px monospace; padding: 24px">TABERNA DO PORTO\n\nPolbo á feira        16,50\nPementos de Padrón    8,00\nCroquetas             9,00\n3 Cervexa             7,50\nTarta de Santiago     6,00\n\nTOTAL                47,00</pre>`);
+  await page.screenshot({ path: PHOTO });
+  await page.close();
+}
+/** Dous usuarios nunha soa escena: o segundo entra cambiando as cookies. */
+await scene('ticket', 'bruno', async (page) => {
+  await page.ready('/botes');
+  await click(page, '.group-card:has-text("Fin de semana") button');
+  await click(page, '#add-expense');
+  await page.locator('#e-ticket').setInputFiles(PHOTO);
+  await page.waitForTimeout(900);
+  await click(page, '#e-read');
+  await page.waitForSelector('#e-items > li');
+  await page.waitForTimeout(1200);
+  await click(page, '.item-row__split');
+  await page.locator('#e-items-sum').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1200);
+  await click(page, '#expense-dialog button[value=confirm]');
+  await page.waitForTimeout(1500);
+  await page.context().clearCookies();
+  await page.context().addCookies(sessions.ana.cookies);
+  await page.goto(`${BASE}/botes`);
+  await click(page, '.group-card:has-text("Fin de semana") button');
+  await click(page, '.claims-row button');
+  for (const i of [1, 4]) await click(page, `#claims-list li:nth-child(${i}) label`);
+  await page.waitForTimeout(800);
+  await click(page, '#claims-pay');
+  await page.waitForTimeout(1500);
+});
+
 // 13. Ficha de usuario: ana, admin da app, ve todo o de carla e corrixe un cargo e un día das quedadas.
 {
   const ana = await browser.newContext({ storageState: sessions.ana });
   const { shares } = await api(ana, 'GET', `/api/products/${vpnProduct.split('=')[1]}`);
-  // A escena `pagos` deixa a carla sen débeda en Spotify.
+  // A escena `pagos` deixa a carla sen débeda en Disney+.
   await api(ana, 'POST', `/api/shares/${shares.find((x) => x.user.id === ids.carla).id}/charges`, { from: '2026-11', to: '2026-11', amountCents: 300 });
   await ana.close();
 }
@@ -605,7 +698,7 @@ await scene('denuncias', 'carla', async (page) => {
 await scene('limites', 'ana', async (page) => {
   await page.ready('/admin#axustes');
   await scroll(page, 250);
-  for (const [input, value] of [['#max-users', '100'], ['#user-storage', '256']]) {
+  for (const [input, value] of [['#max-users', '100'], ['#user-storage', '256'], ['#tickets-per-day', '50']]) {
     await click(page, input);
     await page.locator(input).selectText();
     await page.locator(input).pressSequentially(value, { delay: 70 });
@@ -629,6 +722,33 @@ await scene('admin', 'ana', async (page) => {
   await page.waitForTimeout(800);
   await click(page, '#open-registration');
   await page.waitForTimeout(1500);
+});
+
+// 16. Uso da app: o que fixeron todos nas escenas anteriores.
+await scene('uso', 'ana', async (page) => {
+  await page.ready('/admin');
+  await click(page, '#tab-uso');
+  await page.waitForTimeout(1500);
+  for (let i = 0; i < 5; i++) { await scroll(page, 420); await page.waitForTimeout(700); }
+  await click(page, '#usage-people a:has-text("ana")');
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(1200);
+  await page.locator('#usage-events').scrollIntoViewIfNeeded();
+  await scroll(page, 500);
+  await page.waitForTimeout(1200);
+});
+
+// 17. Novidades: ao final, porque o modal sairía no inicio das demais escenas.
+await scene('novidades', 'ana', async (page) => {
+  await page.ready('/admin');
+  await click(page, '#announce-open');
+  await page.waitForTimeout(1800);
+  await click(page, '#announce-submit');
+  await page.waitForTimeout(1500);
+  await click(page, '.top-app-bar__brand');
+  await page.locator('#release-dialog[open]').waitFor();
+  await page.waitForTimeout(2500);
+  await click(page, '#release-dialog button');
 });
 
 await browser.close();

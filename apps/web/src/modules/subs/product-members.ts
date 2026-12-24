@@ -15,6 +15,7 @@ import {
 import { ask, formatDateTime } from '../../core/lib/admin.ts';
 import { iconSvg } from '../../core/lib/icons.ts';
 import { lang } from '../../core/lib/lang.ts';
+import { setMembersTitle } from '../../core/lib/members.ts';
 import { $, api, formatBytes, h, handleError, HttpError, parseServerDate, svg, toast, userAvatar } from '../../core/lib/ui.ts';
 import { loadVpn as loadMyVpn } from './product-vpn.ts';
 import { tr } from './i18n.ts';
@@ -52,7 +53,7 @@ export function renderMembers(p: ProductDetail, meId: number, canManage: boolean
     }
     return h(
       'li',
-      { class: 'list-item member-item' },
+      { class: 'list-item list-item--actions' },
       userAvatar(user),
       h(
         'span',
@@ -60,10 +61,12 @@ export function renderMembers(p: ProductDetail, meId: number, canManage: boolean
         h('span', { class: 'list-item__headline' }, user.id === meId ? tr('{user} (ti)', { user: user.username }) : user.username),
         isOwner || isAdmin ? h('span', { class: 'list-item__supporting' }, isOwner ? tr('Creador · administrador') : tr('Administrador')) : null,
       ),
-      h('span', { class: 'member-item__actions' }, ...buttons),
+      h('span', { class: 'list-item__actions' }, ...buttons),
     );
   };
-  $('#members').replaceChildren(row(p.owner, true, true), ...p.shares.filter((s) => s.active).map((s) => row(s.user, s.isAdmin, false)));
+  const rows = [row(p.owner, true, true), ...p.shares.filter((s) => s.active).map((s) => row(s.user, s.isAdmin, false))];
+  setMembersTitle(rows.length);
+  $('#members').replaceChildren(...rows);
 }
 
 function openVpn(u: UserPublic): void {

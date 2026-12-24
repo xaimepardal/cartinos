@@ -2,11 +2,12 @@
 
 | Documento | Contenido |
 |---|---|
-| [arquitectura.md](arquitectura.md) | Componentes, despliegue, puertos, estructura del repo y módulos |
-| [datos.md](datos.md) | Modelo de datos (ER y clases), reglas de dominio y ciclo de vida de un cargo |
-| [flujos.md](flujos.md) | Secuencias: alta y acceso, petición autenticada, productos, precios con fecha, pagos, correcciones, avisos, cron y copias |
-| [seguridad.md](seguridad.md) | Autenticación, sesiones, CSRF, permisos, secretos, cifrado y riesgos conocidos |
-| [auditoria-seguridad.md](auditoria-seguridad.md) | Auditoría de seguridad (2026-12-10): pruebas, hallazgos, correcciones y cómo reproducirlas |
-| [cloudflare.md](cloudflare.md) | Operación: desplegar, configurar, actualizar y mantener |
+| [reglas.md](reglas.md) | Reglas de dominio numeradas («regla N» en el código) |
+| [arquitectura.md](arquitectura.md) | Componentes, estructura del repo, módulos, decisiones técnicas y tareas programadas |
+| [api.md](api.md) | Rutas de la API |
+| [datos.md](datos.md) | Modelo de datos, migraciones y ciclo de vida de un cargo |
+| [flujos.md](flujos.md) | Diagramas de secuencia: acceso, productos, pagos, avisos, cron y copias |
+| [seguridad.md](seguridad.md) | Autenticación, permisos, secretos, cifrado y riesgos conocidos |
+| [cloudflare.md](cloudflare.md) | Desplegar, configurar y mantener |
 
-Las reglas de negocio numeradas (regla 5, regla 16…) se refieren a [PLAN.md](../PLAN.md). Los diagramas son Mermaid y GitHub los muestra directamente.
+Paleta y pautas de interfaz: [DESIGN.md](../DESIGN.md).
