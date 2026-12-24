@@ -12,6 +12,10 @@ export const MAX_SHARES = 50;
 export const MAX_BACKFILL_MONTHS = 36;
 export const MAX_BACKFILL_AGE_MONTHS = 120;
 
+/** Parte de un participante: importe fijo en céntimos o porcentaje en centésimas. */
+export const isShare = (kind: unknown, value: unknown): boolean =>
+  isPositiveInt(value) && (kind === 'fixed' ? value <= MAX_COST_CENTS : kind === 'percent' && value <= PERCENT_SCALE);
+
 function validateShare(s: unknown, i: number, ownerId: number): ValidationError | null {
   const field = `shares[${i}]`;
   if (typeof s !== 'object' || s === null) return { field, code: 'invalid_share', message: msg('Participante non válido.') };

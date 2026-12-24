@@ -1,0 +1,42 @@
+---
+// Regla 45: /convite#TOKEN. El fragmento no llega a ningún servidor.
+import App from '../layouts/App.astro';
+import Icon from '../core/components/Icon.astro';
+const image = new URL('/icons/icon-512.png', Astro.site).href;
+---
+
+<App title="Invitación" noAvatar>
+  <Fragment slot="head">
+    <meta property="og:title" content="Te han invitado a Colegas" />
+    <meta property="og:description" content="Abre el enlace para ver la invitación y aceptarla." />
+    <meta property="og:image" content={image} />
+  </Fragment>
+  <p id="loading" class="loading">Cargando…</p>
+  <section id="invite" class="card invite" hidden aria-labelledby="invite-name">
+    <span id="invite-avatar"></span>
+    <p id="invite-from" class="body-medium"></p>
+    <h2 id="invite-name" class="headline"></h2>
+    <p id="invite-details" class="body-medium" hidden></p>
+    <div id="invite-answer" class="invite__actions" hidden>
+      <button id="invite-accept" class="btn btn--filled btn--block" type="button">Aceptar</button>
+      <button id="invite-reject" class="btn btn--text btn--block" type="button">Rexeitar</button>
+    </div>
+    <div id="invite-login" class="invite__actions" hidden>
+      <a class="btn btn--filled btn--block" href="/?entrar">Entrar ou crear unha conta</a>
+      <p class="body-medium">Só precisas un email. Despois poderás aceptar a invitación.</p>
+    </div>
+  </section>
+  <div id="failed" class="empty-state" hidden>
+    <Icon name="link" />
+    <p id="failed-title" class="headline">Non se puido abrir a invitación</p>
+    <p id="failed-text" class="body-medium"></p>
+    <a class="btn btn--tonal" href="/">Ir ao inicio</a>
+  </div>
+</App>
+
+<script>
+  import { initInvite } from '../core/scripts/convite.ts';
+  import { MODULES } from '../modules.ts';
+
+  initInvite(MODULES);
+</script>

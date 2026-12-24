@@ -70,6 +70,17 @@ import ProductList from '../modules/subs/ProductList.astro';
     <ProductList />
   </section>
 
+  <!-- Regla 44 -->
+  <dialog id="release-dialog" class="dialog" aria-labelledby="release-title">
+    <form method="dialog">
+      <h2 id="release-title" class="dialog__title"></h2>
+      <div id="release-body" class="release-notes"></div>
+      <div class="dialog__actions">
+        <button class="btn btn--filled" autofocus>Entendido</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="push-prompt" class="dialog" aria-labelledby="push-prompt-title" aria-describedby="push-prompt-body">
     <form method="dialog">
       <h2 id="push-prompt-title" class="dialog__title">Queres avisos no móbil?</h2>

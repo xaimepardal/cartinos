@@ -13,12 +13,12 @@ import {
   type Transfer,
 } from '@colegas/shared/pots';
 import { iconSvg } from '../../core/lib/icons.ts';
+import { openInviteLink } from '../../core/lib/invite-link.ts';
 import { pendingInviteItem } from '../../core/lib/invitations.ts';
 import { $, api, confirmDialog, formatCents, h, handleError, hundredthsToInput, loadMe, monthLabel, setFieldError, shortDay, svg, toast, userAvatar } from '../../core/lib/ui.ts';
 import { cardPeople, renderGroupCards } from '../../core/lib/group-cards.ts';
 import { allowInvite, closeMembers, setMembersTitle } from '../../core/lib/members.ts';
 import { flagButton, flagPerson, initReports, openReport } from '../../core/lib/moderation.ts';
-import { lang } from '../../core/lib/lang.ts';
 import { attachUserSearch } from '../../core/lib/user-search.ts';
 import { chooseItems, hasItems, itemsTotal, offerReading, paidBy, readItems, readTicket, setItems, unclaimed } from './ticket.ts';
 import { tr } from './i18n.ts';
@@ -409,6 +409,8 @@ attachUserSearch({
     toast(tr('Invitación enviada a {user}', { user: u.username }));
   }),
 });
+
+$('#invite-link').addEventListener('click', () => openInviteLink({ type: 'pot', id, name: pot.name }));
 
 async function rename(): Promise<void> {
   const input = $<HTMLInputElement>('#rename-input');

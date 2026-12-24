@@ -6,7 +6,7 @@ Gastos recurrentes compartidos (Disney+, Netflix, Prime Video…): quién paga, 
 
 [![Invítame a un café en Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/xaimepardal)
 
-Cloudflare Workers + D1 + KV + R2 y web estática con Astro, sin frameworks de UI. Funciona entera en local, sin cuenta de Cloudflare. Documentación técnica en [docs/](docs/README.md); reglas de dominio en [PLAN.md](PLAN.md).
+Cloudflare Workers + D1 + KV + R2 y web estática con Astro, sin frameworks de UI. Funciona entera en local, sin cuenta de Cloudflare. Documentación técnica en [docs/](docs/README.md); reglas de dominio en [docs/reglas.md](docs/reglas.md).
 
 - [Instrucciones de uso](#instrucciones-de-uso)
 - [Desplegar en Cloudflare](#desplegar-en-cloudflare) · [App Android](#app-android)
@@ -20,7 +20,7 @@ La app tiene tres secciones en el menú ☰ (arriba, en pantallas anchas): **Sus
 - **Cuenta**: [entrar](#entrar-y-crear-la-cuenta) · [instalar en el móvil](#instalar-en-el-móvil) · [invitaciones](#invitaciones-y-privacidad) · [avisos y perfil](#avisos-y-perfil) · [almacenamiento](#almacenamiento) · [idiomas](#idiomas) · [sin conexión](#sin-conexión) · [denunciar y bloquear](#denunciar-y-bloquear)
 - **Suscripciones**: [crear](#crear-un-producto-y-repartirlo) · [editar, precio y archivar](#editar-cambiar-el-precio-y-archivar) · [pagos](#pagos-propietario) · [participante](#participante-deuda-y-pagos-por-adelantado) · [meses anteriores](#meses-anteriores-y-correcciones) · [administradores](#administradores-de-la-suscripción) · [VPN](#vpn-wireguard) · [resumen](#resumen-personal)
 - **Grupos**: [quedadas](#quedadas) · [botes](#botes)
-- **Administrador de la app**: [usuarios](#usuarios-admin) · [uso](#uso-de-la-app) · [denuncias, copias y ajustes](#administración-denuncias-copias-y-ajustes) · [límites](#límites)
+- **Administrador de la app**: [usuarios](#usuarios-admin) · [anunciar una versión](#anunciar-una-versión) · [uso](#uso-de-la-app) · [denuncias, copias y ajustes](#administración-denuncias-copias-y-ajustes) · [límites](#límites)
 
 ### Entrar y crear la cuenta
 
@@ -38,6 +38,10 @@ Colegas se instala desde el navegador y queda como una app más:
 ### Invitaciones y privacidad
 
 Para añadir a alguien a un producto, calendario o bote hay que escribir su **nombre de usuario completo**, y no entra hasta que **acepta** la invitación en Avisos (también puede rechazarla). Mientras, quien invita lo ve como *Pendiente de aceptar* y puede cancelarla; en un producto no se le cobra nada, y si cambia su parte recibe una invitación nueva.
+
+Si aún no tiene cuenta o no sabes su nombre, **invita con un enlace o QR**: en *Añadir persona* (botes y quedadas) o en *Invitar* (suscripciones, eligiendo la parte que pagará). Se lo mandas, la persona se registra y acepta. Vale 7 días para cualquiera que lo tenga, y se puede desactivar antes.
+
+<img src="docs/gifs/enlace.gif" width="300" alt="ana invita a un bote con un enlace y dora se registra con él y acepta">
 
 Perfil → Privacidad → **No recibir invitaciones**: no apareces en las búsquedas y nadie puede invitarte. Sigues en lo que ya participas.
 
@@ -191,6 +195,30 @@ Al tocar un usuario se abre su ficha, con todo lo suyo para verlo y corregirlo:
 Lo único que no ve es el archivo de la VPN.
 
 <img src="docs/gifs/ficha-usuario.gif" width="300" alt="El admin corrige un cargo de carla y abre sus quedadas">
+
+### Anunciar una versión
+
+`/admin` → **Usuarios** → *Anunciar versión* enseña la última [release de GitHub](https://github.com/xaimepardal/colegas-app/releases) tal como se verá. Al confirmar, cada usuario ve las novedades una vez, al entrar. Despliega antes de anunciar.
+
+El texto se escribe en la release, con un apartado por idioma (sin apartados, todos ven el mismo texto):
+
+```markdown
+## Galego
+### Botes
+- **Tickets con IA:** fai unha foto e énchense os produtos e os prezos.
+
+## Español
+### Botes
+- **Tickets con IA:** haz una foto y se rellenan los productos y los precios.
+
+## English
+### Pots
+- **AI receipts:** take a photo and the items and prices fill in.
+```
+
+Admite títulos, listas, negrita, código y enlaces. Si lo corriges en GitHub después, vuelve a abrir *Anunciar versión* → *Actualizar el texto*; quien ya lo vio no lo verá otra vez.
+
+<img src="docs/gifs/novidades.gif" width="300" alt="El admin anuncia una versión y ve el modal de novedades">
 
 ### Uso de la app
 
@@ -372,7 +400,7 @@ Los de la API llaman a `createApp().fetch()` con un D1 en memoria: no necesitan 
 
 ### Cambios habituales
 
-- **Regla de negocio**: actualiza su regla numerada en [PLAN.md](PLAN.md).
+- **Regla de negocio**: actualiza su regla numerada en [docs/reglas.md](docs/reglas.md).
 - **Texto**: se escribe en gallego, con `tr('…')` en la web y `msg('…')` en la API, y se traduce en el `i18n.ts` del módulo como `'texto': ['español', 'inglés']` ([Idiomas](docs/arquitectura.md#idiomas)).
 - **Base de datos**: nueva `apps/api/migrations/00NN_*.sql` (nunca edites una ya aplicada) y sube `SCHEMA_MIGRATION` en `apps/api/src/schema.ts`. Las tablas y columnas nuevas se declaran también en el `index.ts` del módulo (o en `core/backup.ts`), para que entren en las copias, y `upgradeBackup` adapta las copias anteriores ([Migraciones](docs/datos.md#migraciones)).
 - **Módulo nuevo**: [pasos](docs/arquitectura.md#módulos).

@@ -13,7 +13,9 @@ import { initEmailCode } from '../lib/email-code.ts';
 import {
   createPasskey, dismissPasskeyOffer, loginWithPasskey, offerPasskeyNext, passkeyErrorText, passkeysSupported, saveTicket, shouldOfferPasskey, takeTicket,
 } from '../lib/passkey.ts';
+import { takeInvite } from '../lib/invite-link-pending.ts';
 import { maybeAskPush } from './push-prompt.ts';
+import { showRelease } from './release-prompt.ts';
 import { $, api, handleError, HttpError, setAppBarMe, setFieldError, toast } from '../lib/ui.ts';
 import { tr } from '../i18n.ts';
 
@@ -33,6 +35,8 @@ export async function initHome(show: () => Promise<void>): Promise<void> {
   setAppBarMe(me);
   if (!me.termsAccepted) await askTerms();
   if (shouldOfferPasskey()) await offerPasskey(me);
+  const invite = takeInvite();
+  if (invite) return location.replace(`/convite#${invite}`);
   $('#add-email').hidden = me.hasEmail;
   try {
     await show();
@@ -41,7 +45,8 @@ export async function initHome(show: () => Promise<void>): Promise<void> {
     handleError(err);
   }
   loading.hidden = true;
-  void maybeAskPush();
+  // Un modal por visita.
+  void (me.newRelease ? showRelease() : maybeAskPush());
 }
 
 /** Se resuelve al aceptar las condiciones (regla 37). */

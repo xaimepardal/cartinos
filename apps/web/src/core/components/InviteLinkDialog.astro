@@ -1,0 +1,23 @@
+---
+// Regla 45: enlace y QR para invitar. Contenido opcional: lo que se elige antes de crearlo. Funciona con lib/invite-link.ts.
+import Icon from './Icon.astro';
+---
+
+<dialog id="invite-link-dialog" class="dialog" aria-labelledby="invite-link-title">
+  <h2 id="invite-link-title" class="dialog__title"></h2>
+  <form id="invite-link-offer" class="stack" novalidate hidden>
+    <slot />
+    <p id="invite-link-error" class="error-text" role="alert"></p>
+    <button id="invite-link-create" class="btn btn--filled btn--block" type="submit">Crear a ligazón</button>
+  </form>
+  <div id="invite-link-ready" class="stack" hidden>
+    <div id="invite-link-qr" class="qr" role="img" aria-label="Código QR da invitación"></div>
+    <p id="invite-link-note" class="body-medium invite-link__note"></p>
+    <button id="invite-link-share" class="btn btn--filled btn--block" type="button"><Icon name="share" />Enviar</button>
+    <button id="invite-link-copy" class="btn btn--tonal btn--block" type="button"><Icon name="copy" />Copiar a ligazón</button>
+  </div>
+  <div class="dialog__actions">
+    <button id="invite-link-disable" class="btn btn--text btn--danger" type="button" hidden>Desactivar</button>
+    <button id="invite-link-close" class="btn btn--text" type="button">Pechar</button>
+  </div>
+</dialog>

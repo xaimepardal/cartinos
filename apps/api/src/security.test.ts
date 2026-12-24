@@ -1,4 +1,4 @@
-// Tests de regresión de la auditoría de seguridad (docs/auditoria-seguridad.md). Cada test reproduce el ataque de la
+// Tests de regresión de la auditoría de seguridad (2026-12-10). Cada test reproduce el ataque de la
 // prueba de concepto original y comprueba que ahora FALLA; P10, P12 y P13 comprueban lo que ya era correcto.
 //   node --test apps/api/src/security.test.ts
 import { before, test } from 'node:test';

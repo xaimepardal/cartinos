@@ -64,7 +64,7 @@ flowchart TD
   B -. avisos generados .-> WU[waitUntil: enviar push]
 ```
 
-Rutas públicas (sin el paso de sesión obligatoria): `/health`, `/auth/*` (salvo `logout-others`), `/settings/public` y `/push/public-key`.
+Rutas públicas (sin el paso de sesión obligatoria): `/health`, `/auth/*` (salvo `logout-others`), `/invite-links/open`, `/settings/public` y `/push/public-key`.
 
 ## 4. Crear o editar un producto
 
@@ -198,7 +198,7 @@ sequenceDiagram
   A->>K: put(id, gz, metadata{kind, fecha, tamaño, filas})
   AD->>UI: Restaurar (escribe RESTAURAR)
   UI->>A: POST /admin/backups/:id/restore
-  A->>K: get(id) → gunzip (máx. 8 M caracteres) → validar formato, versión y migración (0003–0022,<br/>las anteriores a 0006 reciben el tramo de precio inicial de cada producto, las anteriores a 0008 sin VPN,<br/>las anteriores a 0009 sin tablas, columna ni avisos de grupos)
+  A->>K: get(id) → gunzip (máx. 8 M caracteres) → validar formato, versión y migración
   A->>K: copia pre-restore del estado actual
   A->>D: batch único: borrar sesiones y colas → apartar imágenes y credenciales actuales →<br/>borrar tablas → insertar filas → reponer lo apartado → reaplicar cuentas eliminadas
   A-->>UI: 204 + Set-Cookie que caduca la sesión → todos vuelven a entrar

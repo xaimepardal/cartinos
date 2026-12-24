@@ -27,7 +27,7 @@ test('registro y sesión en otro dispositivo', async () => {
 
   const me = await a.get('/api/me');
   assert.equal(me.status, 200);
-  assert.deepEqual(me.json, { user: r.json.user, totals: { owesCents: 0, owedCents: 0 }, unreadNotifications: 0, isAdmin: true, hasEmail: true, termsAccepted: true, hidden: false, locale: null, usage: true });
+  assert.deepEqual(me.json, { user: r.json.user, totals: { owesCents: 0, owedCents: 0 }, unreadNotifications: 0, isAdmin: true, hasEmail: true, termsAccepted: true, hidden: false, locale: null, usage: true, newRelease: false });
 
   const b = env.client();
   assert.equal((await b.get('/api/me')).status, 401);

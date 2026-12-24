@@ -2,7 +2,7 @@
 import { newHandle } from './core/crypto.ts';
 
 /** Última migración: una copia solo se restaura sobre el mismo esquema (backup.test.ts comprueba que coincide). */
-export const SCHEMA_MIGRATION = '0022';
+export const SCHEMA_MIGRATION = '0024';
 const OLDEST = '0003';
 
 export const isCompatible = (migration: unknown): migration is string =>
@@ -60,4 +60,5 @@ export function upgradeBackup(migration: string, t: Tables): void {
     }
   }
   if (before('0020')) for (const u of t.users!) u.usage_off = 0;
+  if (before('0023')) for (const u of t.users!) u.release_seen = null;
 }

@@ -1,8 +1,8 @@
 import { comparePeriods, type Period } from '@colegas/shared';
-import { firstPeriod, priceAt, shareAmountCents, TOPICS, type PricePoint, type ProductInvitation, type ShareKind, type SubsAdminDetail, type SubsAdminUser, type SubsMe } from '@colegas/shared/subs';
+import { firstPeriod, isShare, lastDuePeriod, MAX_SHARES, priceAt, pricesFrom, validateSharesWithinPrices, shareAmountCents, TOPICS, type PricePoint, type ProductInvitation, type ShareKind, type SubsAdminDetail, type SubsAdminUser, type SubsMe } from '@colegas/shared/subs';
 import type { Ctx } from '../../core/context.ts';
-import { stmt } from '../../core/d1.ts';
-import type { Router } from '../../core/http.ts';
+import { all, first, stmt } from '../../core/d1.ts';
+import { HttpError, type Router } from '../../core/http.ts';
 import { invitedSql } from '../../core/invitations.ts';
 import type { AppModule, InvitationTarget } from '../../core/module.ts';
 import { subsAccount } from './account.ts';
@@ -10,7 +10,7 @@ import { adminChargeRoutes } from './admin.ts';
 import { chargesPort } from './charges-port.ts';
 import { chargeRoutes } from './charges.ts';
 import { subsCron } from './cron.ts';
-import { adminsSql, isProductAdmin, pricesSql, readSync, syncWrites, toPrices } from './ledger.ts';
+import { adminsSql, isProductAdmin, parsePrices, pricesSql, readSync, syncWrites, toPrices } from './ledger.ts';
 import { productRoutes } from './products.ts';
 import { summaryOf, summaryRoutes } from './summary.ts';
 import { productUrl } from './urls.ts';
@@ -27,7 +27,7 @@ function startOf(p: InvitationInfo, now: Date): Period {
 
 const productInvitation: InvitationTarget<InvitationInfo, { kind: ShareKind; value: number }> = {
   info: `SELECT json_object('name', p.name, 'owner', p.owner_id, 'day', p.billing_day, 'start', p.start_period,
-           'prices', json(${pricesSql('p')}), 'admins', ${adminsSql('p')} || '') FROM products p WHERE p.id = i.target_id`,
+           'prices', json(${pricesSql('p')}), 'admins', ${adminsSql('p')} || '') FROM products p WHERE p.id = i.target_id AND p.archived_at IS NULL`,
   url: productUrl,
   details: ({ data }, p, now): Pick<ProductInvitation, 'share'> => {
     const prices: PricePoint[] = toPrices(p.prices);
@@ -41,6 +41,22 @@ const productInvitation: InvitationTarget<InvitationInfo, { kind: ShareKind; val
     inv.id, startOf(p, env.now())),
   watchers: (p) => [p.owner, ...JSON.parse(p.admins) as number[]],
   manages: (_env, _inv, p, userId) => isProductAdmin({ owner_id: p.owner, admins: p.admins }, userId),
+  linkData: ({ share }) => {
+    const { kind, value } = (typeof share === 'object' && share !== null ? share : {}) as { kind?: unknown; value?: unknown };
+    if (!isShare(kind, value)) throw new HttpError(400, 'invalid_share', msg('Parte non válida.'), 'share');
+    return { kind: kind as ShareKind, value: value as number };
+  },
+  async admits(env, id, data, userId) {
+    const rows = await all<{ kind: ShareKind; value: number; user_id: number }>(env.db,
+      `SELECT owner_id AS user_id, 'fixed' AS kind, 0 AS value FROM products WHERE id = ?1
+       UNION ALL SELECT user_id, kind, value FROM shares WHERE product_id = ?1 AND end_period IS NULL
+       UNION ALL SELECT 0, data ->> '$.kind', data ->> '$.value' FROM invitations WHERE kind = 'product' AND target_id = ?1`, id);
+    if (rows.some((r) => r.user_id === userId)) return 'member';
+    const p = (await first<{ day: number; prices: string }>(env.db, `SELECT p.billing_day AS day, ${pricesSql('p')} AS prices FROM products p WHERE p.id = ?`, id))!;
+    const costs = pricesFrom(parsePrices(p.prices), lastDuePeriod(env.now(), p.day));
+    // La primera fila es el propietario.
+    return rows.length > MAX_SHARES || validateSharesWithinPrices([...rows.slice(1), data], costs) ? 'full' : 'ok';
+  },
   answer: (accepted) => (accepted ? msg('Xa participa.') : msg('A súa parte segue sendo túa.')),
 };
 
