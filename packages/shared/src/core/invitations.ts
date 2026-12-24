@@ -20,3 +20,12 @@ export type InviteRequest = { username: string };
 
 /** Invitación sen responder, para quen xestiona. */
 export type PendingInvite = { id: number; user: UserPublic };
+
+/** Regla 45. */
+export const INVITE_LINK_DAYS = 7;
+/** El módulo añade los campos de su invitación (p. ej. `share`). */
+export type InviteLink = { token: string; expiresAt: string };
+/** GET /invite-links?type=&id= (quien gestiona). POST /invite-links {type, id, …} crea uno y anula el anterior. DELETE, con la misma query. */
+export type InviteLinkResponse = { link: InviteLink | null };
+/** POST /invite-links/open {token}. Con sesión crea la invitación; sin ella `id` es null; `url` si ya está dentro. 404 link_invalid, 409 link_full. */
+export type OpenInviteLinkResponse = { url: string } | { invitation: Omit<Invitation, 'id'> & { id: number | null } };

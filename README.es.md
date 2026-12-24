@@ -39,6 +39,10 @@ Colegas se instala desde el navegador y queda como una app más:
 
 Para añadir a alguien a un producto, calendario o bote hay que escribir su **nombre de usuario completo**, y no entra hasta que **acepta** la invitación en Avisos (también puede rechazarla). Mientras, quien invita lo ve como *Pendiente de aceptar* y puede cancelarla; en un producto no se le cobra nada, y si cambia su parte recibe una invitación nueva.
 
+Si aún no tiene cuenta o no sabes su nombre, **invita con un enlace o QR**: en *Añadir persona* (botes y quedadas) o en *Invitar* (suscripciones, eligiendo la parte que pagará). Se lo mandas, la persona se registra y acepta. Vale 7 días para cualquiera que lo tenga, y se puede desactivar antes.
+
+<img src="docs/gifs/enlace.gif" width="300" alt="ana invita a un bote con un enlace y dora se registra con él y acepta">
+
 Perfil → Privacidad → **No recibir invitaciones**: no apareces en las búsquedas y nadie puede invitarte. Sigues en lo que ya participas.
 
 Ahí mismo, **Registrar mi uso** permite apagar el [registro de uso](#uso-de-la-app) y borrar lo guardado.

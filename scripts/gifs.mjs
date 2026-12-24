@@ -18,6 +18,7 @@ const only = process.argv.slice(2);
 // Cursor visible con onda al pulsar, sin la barra de Astro dev y sin el modal de avisos push.
 const INIT = () => {
   localStorage.setItem('colegas.pushPrompt', String(Date.now()));
+  navigator.share ??= async () => {}; // Chromium en Linux no lo tiene; en el móvil sí.
   addEventListener('DOMContentLoaded', () => {
     const css = document.createElement('style');
     css.textContent = `astro-dev-toolbar{display:none!important}
@@ -275,6 +276,39 @@ await scene('invitaciones', 'bruno', async (page) => {
   await bruno.close();
 }
 await acceptAll('bruno', 'carla');
+
+// 3c. ana invita ao bote cunha ligazón e dora, que aínda non ten conta, rexístrase con ela. O bote bórrase para non saír noutras escenas.
+if (!only.length || only.includes('enlace')) {
+  const ana = await browser.newContext({ storageState: sessions.ana });
+  const pot = await api(ana, 'POST', '/api/pots', { name: 'Cea de Nadal', visibility: 'public' });
+  await scene('enlace', 'ana', async (page) => {
+    await page.ready('/botes');
+    await click(page, '#add-member');
+    await click(page, '#invite-link');
+    await page.waitForTimeout(1800);
+    const { link } = await api(ana, 'GET', `/api/invite-links?type=pot&id=${pot.id}`);
+    await page.context().clearCookies();
+    await page.goto(`${BASE}/convite#${link.token}`);
+    await page.waitForTimeout(1800);
+    await click(page, '#invite-login a');
+    await type(page, '#email', 'dora@example.com');
+    await click(page, '#email-submit');
+    await page.waitForSelector('#email-code:not([hidden])');
+    await page.keyboard.type(await mailCode('dora@example.com'), { delay: 120 });
+    await page.waitForSelector('#register:not([hidden])');
+    await type(page, '#username', 'dora');
+    await click(page, '#register-terms');
+    await click(page, '#register-form button[type=submit]');
+    await click(page, '#offer-skip');
+    await page.waitForSelector('#invite-answer:not([hidden])');
+    await page.waitForTimeout(1200);
+    await click(page, '#invite-accept');
+    await page.waitForTimeout(1200);
+    await api(page.context(), 'POST', '/api/me/delete', { username: 'dora' });
+  });
+  await api(ana, 'DELETE', `/api/pots/${pot.id}`);
+  await ana.close();
+}
 
 // 4. Propietario: ver quién debe qué y marcar pagos.
 await scene('pagos', 'ana', async (page) => {

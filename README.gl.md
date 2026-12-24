@@ -39,6 +39,10 @@ Colegas instálase dende o navegador e queda como unha app máis:
 
 Para engadir a alguén a un produto, calendario ou bote hai que escribir o seu **nome de usuario completo**, e non entra ata que **acepta** a invitación en Avisos (tamén pode rexeitala). Mentres, quen invita veo como *Pendente de aceptar* e pode cancelala; nun produto non se lle cobra nada, e se cambia a súa parte recibe unha invitación nova.
 
+Se aínda non ten conta ou non sabes o seu nome, **invita cunha ligazón ou QR**: en *Engadir persoa* (botes e quedadas) ou en *Invitar* (subscricións, escollendo a parte que pagará). Mándaslla, a persoa rexístrase e acepta. Vale 7 días para calquera que a teña, e pódese desactivar antes.
+
+<img src="docs/gifs/enlace.gif" width="300" alt="ana invita a un bote cunha ligazón e dora rexístrase con ela e acepta">
+
 Perfil → Privacidade → **Non recibir invitacións**: non apareces nas buscas e ninguén pode invitarte. Segues no que xa participas.
 
 Aí mesmo, **Rexistrar o meu uso** permite apagar o [rexistro de uso](#uso-da-app) e borrar o gardado.

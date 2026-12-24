@@ -36,7 +36,7 @@ export const subsAccount: AccountHooks = {
         stmt(db, `${unpaid} EXISTS (SELECT 1 FROM json_each(?) j WHERE charges.share_id = j.value ->> '$.id' AND charges.period >= j.value ->> '$.current')`,
           JSON.stringify(ended)),
         creditApply(db, affected, now),
-        invitationsDelete(db, 'product', '(SELECT id FROM products WHERE owner_id IN (SELECT value FROM json_each(?)))', ids),
+        ...invitationsDelete(db, 'product', '(SELECT id FROM products WHERE owner_id IN (SELECT value FROM json_each(?)))', ids),
       ],
       notices: !actor ? [] : shares.map((s) => (s.owner_id === actor.id
         ? { userId: s.user_id, kind: 'product_archived', url: productUrl(s.product_id), title: msg('{name} queda arquivado', { name: s.name }),

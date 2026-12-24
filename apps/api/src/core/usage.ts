@@ -17,6 +17,7 @@ const CORE: UsageSpec = {
     '/': msg('Inicio'),
     '/notificaciones': msg('Avisos'),
     '/perfil': msg('Perfil'),
+    '/convite': msg('Ligazón de invitación'),
     '/perfil/avisos': msg('Configurar notificacións'),
   },
   actions: {
@@ -32,6 +33,8 @@ const CORE: UsageSpec = {
     search: { label: msg('Buscar unha persoa'), done: ['GET /api/users'] },
     accept: { label: msg('Aceptar unha invitación'), done: ['POST /api/invitations/:id/accept'] },
     reject: { label: msg('Rexeitar ou cancelar unha invitación'), done: ['DELETE /api/invitations/:id'] },
+    invite_link: { label: msg('Crear unha ligazón para invitar'), done: ['POST /api/invite-links'], undo: ['DELETE /api/invite-links'] },
+    invite_open: { label: msg('Abrir unha ligazón de invitación'), done: ['POST /api/invite-links/open'] },
     topics: { label: msg('Escoller que avisos recibe'), done: ['PUT /api/me/notification-settings'] },
     photo: { label: msg('Poñer foto'), done: ['PUT /api/me/avatar'], undo: ['DELETE /api/me/avatar'] },
     email: { label: msg('Cambiar o email'), open: 'POST /api/me/email/start', done: ['POST /api/me/email/verify'] },
@@ -45,7 +48,7 @@ const CORE: UsageSpec = {
   }],
 };
 /** Acciones que se hacen sin sesión: no se sabe de quién son. */
-const ANONYMOUS = ['code', 'enter', 'register', 'passkey'];
+const ANONYMOUS = ['code', 'enter', 'register', 'passkey', 'invite_open'];
 const OTHER = 'other';
 const PUSH_RESULTS = ['denied', 'dismissed', 'unconfigured'];
 

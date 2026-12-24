@@ -29,7 +29,7 @@ export const BACKUP_VERSION = 1;
 /** Ajustes que no van en la copia ni se tocan al restaurar. */
 export const EPHEMERAL_SETTINGS = ['backups_indexed', ADMIN_MAIL_KEY, AI_OFF_KEY] as const;
 const EPHEMERAL_SQL = EPHEMERAL_SETTINGS.map((k) => `'${k}'`).join(', ');
-const CORE_EPHEMERAL = ['sessions', 'login_codes', 'passkey_challenges', 'usage_events', 'usage_days', 'activity_events', 'ai_usage'];
+const CORE_EPHEMERAL = ['sessions', 'login_codes', 'passkey_challenges', 'usage_events', 'usage_days', 'activity_events', 'ai_usage', 'invite_links'];
 export const notBackedUp = (modules: Registry): string[] => [...modules.list.flatMap((m) => m.ephemeral ?? []), ...CORE_EPHEMERAL];
 /** Ni van en la copia ni se tocan al restaurar: el índice de copias y los totales de uso, que no son de nadie y crecen siempre (regla 41). */
 export const BACKUP_METADATA_TABLES = ['backups', 'usage_totals'] as const;

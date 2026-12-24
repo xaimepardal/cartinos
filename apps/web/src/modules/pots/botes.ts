@@ -13,6 +13,7 @@ import {
   type Transfer,
 } from '@colegas/shared/pots';
 import { iconSvg } from '../../core/lib/icons.ts';
+import { openInviteLink } from '../../core/lib/invite-link.ts';
 import { pendingInviteItem } from '../../core/lib/invitations.ts';
 import { $, api, confirmDialog, formatCents, h, handleError, hundredthsToInput, loadMe, monthLabel, setFieldError, shortDay, svg, toast, userAvatar } from '../../core/lib/ui.ts';
 import { cardPeople, renderGroupCards } from '../../core/lib/group-cards.ts';
@@ -408,6 +409,8 @@ attachUserSearch({
     toast(tr('Invitación enviada a {user}', { user: u.username }));
   }),
 });
+
+$('#invite-link').addEventListener('click', () => openInviteLink({ type: 'pot', id, name: pot.name }));
 
 async function rename(): Promise<void> {
   const input = $<HTMLInputElement>('#rename-input');

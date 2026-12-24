@@ -17,6 +17,8 @@ JSON con prefijo `/api`. Los cuerpos y respuestas están tipados, con sus errore
 | POST | `/me/terms` · `/me/delete` | Acepta las condiciones (regla 37) · elimina la cuenta (regla 34) |
 | GET | `/users?q=` · `/users/:id/avatar` | Búsqueda por nombre exacto (regla 35) · foto, con `ETag` |
 | GET / POST / DELETE | `/invitations`, `/invitations/:id/accept`, `/invitations/:id` | Recibidas / aceptar / rechazar o cancelar (regla 35) |
+| GET / POST / DELETE | `/invite-links?type=&id=` | Enlace para invitar: lo ve, lo crea o lo desactiva quien gestiona (regla 45) |
+| POST | `/invite-links/open` | Abre un enlace, también sin sesión; con ella crea la invitación |
 | GET / POST / DELETE | `/blocks[/:userId]` | Personas bloqueadas (regla 37) |
 | POST | `/reports` | Denuncia (regla 37) |
 | GET / POST | `/notifications?before=` · `/notifications/read` | Historial paginado / marca todas como leídas |
