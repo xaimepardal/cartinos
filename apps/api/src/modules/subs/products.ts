@@ -366,7 +366,7 @@ export function productRoutes(router: Router<Ctx>): void {
         // El mes del archivado ya no se factura (billablePeriods).
         stmt(db, 'DELETE FROM charges WHERE period >= ? AND paid_at IS NULL AND share_id IN (SELECT id FROM shares WHERE product_id = ?)',
           month, p.id),
-        invitationsDelete(db, 'product', '(?)', p.id),
+        ...invitationsDelete(db, 'product', '(?)', p.id),
         // El saldo a favor resultante cubre primero la deuda que quede (lo que sobre, a devolver).
         shareIds.length > 0 && creditApply(db, shareIds, now),
         notificationsInsert(ctx, user.id, [...participants.map((s) => s.user_id), p.owner_id].map((userId) => ({
@@ -443,7 +443,7 @@ export function productRoutes(router: Router<Ctx>): void {
     // pausas y eventos de pagos se borran en cascada (FK ON DELETE CASCADE); los avisos que apuntan al producto, aquí.
     const [deleted] = await db.batch(compact([
       stmt(db, `DELETE FROM products WHERE id = ?1 AND archived_at IS NOT NULL AND NOT ${debt} AND NOT ${refund}`, p.id),
-      invitationsDelete(db, 'product', '(SELECT ?1 WHERE NOT EXISTS (SELECT 1 FROM products WHERE id = ?1))', p.id),
+      ...invitationsDelete(db, 'product', '(SELECT ?1 WHERE NOT EXISTS (SELECT 1 FROM products WHERE id = ?1))', p.id),
       stmt(db, 'DELETE FROM notifications WHERE url = ?2 AND NOT EXISTS (SELECT 1 FROM products WHERE id = ?1)', p.id, productUrl(p.id)),
       notificationsInsert(ctx, user.id, people.map((r) => ({
         userId: r.user_id, kind: 'product_deleted', url: '/', title: msg('{user} eliminou {name}', { user: user.username, name: p.name }),

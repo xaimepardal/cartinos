@@ -42,6 +42,7 @@ const NAV = MODULES.map(({ nav }) => ({ ...nav, active: nav.section.test(path) }
     <!-- Bloqueantes y externos (la CSP no permite inline): aplican el tema y el idioma antes de pintar. -->
     <script is:inline src="/theme.js"></script>
     <script is:inline src="/lang.js"></script>
+    <slot name="head" />
     <title>{title ? `${title} · Colegas` : 'Colegas'}</title>
   </head>
   <body>

@@ -5,7 +5,7 @@ import { activityDelete, activityInsert } from './activity.ts';
 import { all, first, stmt, type Db, type Stmt } from './d1.ts';
 import { HttpError, isUniqueViolation } from './http.ts';
 import { findInvitable, INVITATIONS_URL, invitationsDelete, notInvitable } from './invitations.ts';
-import type { AccountHooks, ActivityEvent, ActivityInfo, InvitationTarget } from './module.ts';
+import type { AccountHooks, ActivityEvent, ActivityInfo, Admission, InvitationTarget } from './module.ts';
 import { toUserPublic, type UserRow } from './model.ts';
 import { compact, notificationsInsert, type NotificationItem } from './notify.ts';
 import { msg } from './i18n.ts';
@@ -51,18 +51,24 @@ export const pendingStatement = (db: Db, g: Group, id: number): Stmt =>
 export const toPending = (rows: unknown[]): PendingInvite[] =>
   (rows as (UserRow & { invitation_id: number })[]).map((r) => ({ id: r.invitation_id, user: toUserPublic(r) }));
 
+/** Las invitaciones sin responder ocupan sitio. */
+async function admits(db: Db, g: Group, id: number, userId: number | null): Promise<Admission> {
+  const { member, total } = (await first<{ member: number; total: number }>(db,
+    `SELECT EXISTS (SELECT 1 FROM ${g.members} WHERE ${g.key} = ?1 AND user_id = ?2) AS member,
+            (SELECT count(*) FROM ${g.members} WHERE ${g.key} = ?1) + (SELECT count(*) FROM invitations WHERE kind = ?3 AND target_id = ?1) AS total`,
+    id, userId, g.kind))!;
+  return member ? 'member' : total >= g.max ? 'full' : 'ok';
+}
+
 /** Los permisos los comprueba quien llama. */
 export async function inviteToGroup(ctx: Ctx, g: Group, id: number, name: string, username: unknown): Promise<void> {
   const { db } = ctx;
   const actor = ctx.user!;
   const invitee = await findInvitable(ctx, username);
   if (!invitee) throw notInvitable('username');
-  const state = (await first<{ member: number; total: number }>(db,
-    `SELECT EXISTS (SELECT 1 FROM ${g.members} WHERE ${g.key} = ?1 AND user_id = ?2) AS member,
-            (SELECT count(*) FROM ${g.members} WHERE ${g.key} = ?1) + (SELECT count(*) FROM invitations WHERE kind = ?3 AND target_id = ?1) AS total`,
-    id, invitee.id, g.kind))!;
-  if (state.member) throw new HttpError(409, 'already_member', msg('Xa está dentro.'), 'username');
-  if (state.total >= g.max) throw new HttpError(409, 'too_many_members', msg('Como moito {max} membros.', { max: g.max }));
+  const state = await admits(db, g, id, invitee.id);
+  if (state === 'member') throw new HttpError(409, 'already_member', msg('Xa está dentro.'), 'username');
+  if (state === 'full') throw new HttpError(409, 'too_many_members', msg('Como moito {max} membros.', { max: g.max }));
   try {
     await db.batch(compact([
       stmt(db, `INSERT INTO invitations (user_id, invited_by, kind, target_id, created_at) VALUES (?, ?, ?, ?, ?)`,
@@ -90,13 +96,14 @@ export const groupInvitation = (g: Group, answer: InvitationTarget['answer']): I
   }),
   manages: async (env, inv, _info, userId) =>
     await first(env.db, `SELECT 1 FROM ${g.members} WHERE ${g.key} = ? AND user_id = ? AND is_admin = 1`, inv.targetId, userId) !== null,
+  admits: (env, id, _data, userId) => admits(env.db, g, id, userId),
   answer,
 });
 
 /** Borra el grupo con sus avisos e invitaciones. */
 export const deleteGroup = (db: Db, g: Group, id: number): Stmt[] => [
   stmt(db, 'DELETE FROM notifications WHERE url = ?', g.url(id)),
-  invitationsDelete(db, g.kind, `(${id})`),
+  ...invitationsDelete(db, g.kind, `(${id})`),
   activityDelete(db, g.kind, `(${id})`),
   stmt(db, `DELETE FROM ${g.table} WHERE id = ?`, id),
 ];
@@ -110,7 +117,7 @@ export const leaveGroups = (db: Db, g: Group, ids: string): Stmt =>
 /** Borra los grupos que quedaron vacíos y, en los que quedaron sin administrador, nombra al miembro más antiguo. */
 export const cleanGroups = (db: Db, g: Group): Stmt[] => [
   stmt(db, `DELETE FROM notifications WHERE url IN (SELECT ? || id FROM ${emptyGroups(g)})`, g.url(0).slice(0, -1)),
-  invitationsDelete(db, g.kind, emptyGroups(g)),
+  ...invitationsDelete(db, g.kind, emptyGroups(g)),
   activityDelete(db, g.kind, emptyGroups(g)),
   stmt(db, `DELETE FROM ${g.table} WHERE id IN ${emptyGroups(g)}`),
   stmt(db, `UPDATE ${g.members} SET is_admin = 1 WHERE (${g.key}, user_id) IN (

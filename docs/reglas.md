@@ -224,6 +224,15 @@ El admin anuncia la última release publicada en GitHub (también las «pre-rele
 - **Idiomas**: apartados `## Galego`, `## Español` y `## English`; lo que haya antes del primero lo ven todos. Si falta el de alguien, ve el inglés o el primero que haya; sin apartados, todo el texto.
 - Markdown básico (títulos, listas sin anidar, negrita, código y enlaces `https`), nunca HTML. Máximo 20 000 caracteres.
 
+## 45. Invitar con un enlace
+
+Quien gestiona un producto, calendario o bote puede crear un enlace (`/convite#TOKEN`, con QR) para quien no tiene cuenta o no sabe su nombre. Uno por destino, para cualquiera que lo tenga, durante **7 días**; crear otro o desactivarlo lo anula.
+
+- Sin sesión se ve quién invita y a qué. Con sesión, abrirlo crea una invitación normal: nadie entra sin aceptar (regla 35). El navegador la recuerda 24 h mientras la persona se registra.
+- **Producto**: el enlace lleva la parte (fija o en %) que pagará cada persona que entre, mientras Σ partes ≤ precio.
+- 409 `link_full` si no cabe nadie más; las invitaciones sin responder ocupan sitio.
+- 404 `link_invalid` si caducó, si quien lo creó ya no gestiona el destino o tiene la cuenta desactivada, o si hay un bloqueo entre ambos (regla 37). «No recibir invitaciones» no impide abrirlo: es la persona quien quiere entrar.
+
 ## Fuera de alcance
 
 - Descartado: pagos parciales manuales (las únicas cantidades parciales salen de las diferencias por cambio de precio y del saldo a favor, regla 31), multimoneda (siempre EUR), pagos reales (Bizum, transferencias), reparto no mensual.

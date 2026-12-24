@@ -154,7 +154,7 @@ flowchart TB
     PF["/perfil"]
     A["/admin · /usuario"]
     G["/botes · /quedadas"]
-    AC["/acceso#t="]
+    AC["/acceso#t= · /convite#"]
   end
   P --> M["modules/*"]
   P --> S["core/scripts"]

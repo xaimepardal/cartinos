@@ -13,6 +13,7 @@ import { releaseReader, releaseRoutes } from './core/releases.ts';
 import { adminUserRoutes } from './core/admin-users.ts';
 import { accountRoutes } from './core/account.ts';
 import { invitationRoutes } from './core/invitations.ts';
+import { inviteLinkRoutes } from './core/invite-links.ts';
 import { countUsage, usageHits, usageRoutes, usageTracker } from './core/usage.ts';
 import { moderationRoutes } from './core/moderation.ts';
 import { moveAvatars } from './core/files.ts';
@@ -56,7 +57,7 @@ const API_SECURITY_HEADERS = {
 };
 
 const CORE_ROUTES = [
-  authRoutes, emailRoutes, passkeyRoutes, userRoutes, notificationRoutes, adminRoutes, adminUserRoutes, accountRoutes, invitationRoutes, moderationRoutes, usageRoutes, releaseRoutes,
+  authRoutes, emailRoutes, passkeyRoutes, userRoutes, notificationRoutes, adminRoutes, adminUserRoutes, accountRoutes, invitationRoutes, inviteLinkRoutes, moderationRoutes, usageRoutes, releaseRoutes,
 ];
 
 /** Digital Asset Links: sen el, a TWA de Android mostra a barra de URL. */

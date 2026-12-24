@@ -202,6 +202,7 @@ Fuera de D1:
 | `0021_activity.sql` | `activity_events`, `notification_mutes` y `payment_events.debtor_id` (regla 42) |
 | `0022_ticket_items.sql` | `pot_items`, `pot_item_claims`, `pot_expenses.settles_id` y `ai_usage` (regla 43) |
 | `0023_release_seen.sql` | `users.release_seen` (regla 44) |
+| `0024_invite_links.sql` | `invite_links`: un enlace por destino; no va en las copias (regla 45) |
 
 ### Copias antiguas
 

@@ -39,6 +39,10 @@ Colegas installs from the browser and behaves like any other app:
 
 To add someone to a subscription, calendar or pot you have to type their **full username**, and they aren't in until they **accept** the invitation in Notifications (they can also decline it). Meanwhile, whoever invited them sees *Not accepted yet* and can cancel it; in a subscription they aren't charged anything, and if their share changes they get a new invitation.
 
+If they don't have an account yet or you don't know their username, **invite them with a link or QR code**: under *Add person* (pots and meetups) or *Invite* (subscriptions, choosing the share they'll pay). Send it on WhatsApp; they sign up and accept. It works for 7 days for anyone who has it, and you can disable it earlier.
+
+<img src="docs/gifs/enlace.gif" width="300" alt="ana invites to a pot with a link; dora signs up with it and accepts">
+
 Profile → Privacy → **Don't receive invitations**: you don't show up in searches and no one can invite you. You stay in whatever you already take part in.
 
 In the same place, **Record my usage** lets you turn off [usage recording](#app-usage) and delete what was stored.
