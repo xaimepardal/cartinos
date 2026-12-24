@@ -2,6 +2,23 @@ import type { Texts } from '@colegas/shared';
 import { dictionary } from './lib/lang.ts';
 
 export const texts = {
+  'Invitar con ligazón ou QR': ['Invitar con enlace o QR', 'Invite with a link or QR code'],
+  'Crear a ligazón': ['Crear el enlace', 'Create link'],
+  'Código QR da invitación': ['Código QR de la invitación', 'Invitation QR code'],
+  'Copiar a ligazón': ['Copiar el enlace', 'Copy link'],
+  'Invitar a «{name}»': ['Invitar a «{name}»', 'Invite to “{name}”'],
+  'Únete a «{name}» en Colegas': ['Únete a «{name}» en Colegas', 'Join “{name}” on Colegas'],
+  'Quen teña a ligazón pode unirse ata o {date}.': ['Quien tenga el enlace puede unirse hasta el {date}.', 'Anyone with the link can join until {date}.'],
+  'Ligazón copiada': ['Enlace copiado', 'Link copied'],
+  'Non se puido copiar a ligazón': ['No se ha podido copiar el enlace', 'The link couldn’t be copied'],
+  'Ligazón desactivada': ['Enlace desactivado', 'Link disabled'],
+  'Invitación': ['Invitación', 'Invitation'],
+  'Entrar ou crear unha conta': ['Entrar o crear una cuenta', 'Sign in or create an account'],
+  'Só precisas un email. Despois poderás aceptar a invitación.': [
+    'Solo necesitas un email. Después podrás aceptar la invitación.',
+    'All you need is an email. Then you can accept the invitation.',
+  ],
+  'Non se puido abrir a invitación': ['No se ha podido abrir la invitación', 'The invitation couldn’t be opened'],
   ' en ': [' en ', ' on '],
   ' · aberta ': [' · abierta ', ' · opened '],
   ' · lido': [' · leído', ' · read'],
@@ -608,6 +625,30 @@ export const texts = {
   'Que che inviten, e a resposta de quen invitas': ['Que te inviten, y la respuesta de quien invitas', 'Being invited, and replies from people you invite'],
   'Avisos que recibe': ['Avisos que recibe', 'Notifications they get'],
   'Xeral': ['General', 'General'],
+  'Novidades da versión {version}': ['Novedades de la versión {version}', 'What’s new in version {version}'],
+  'Entendido': ['Entendido', 'Got it'],
+  'Anunciar versión': ['Anunciar versión', 'Announce version'],
+  'Anunciar': ['Anunciar', 'Announce'],
+  'Actualizar o texto': ['Actualizar el texto', 'Update text'],
+  'Volver cargar': ['Volver a cargar', 'Reload'],
+  'Editar en GitHub': ['Editar en GitHub', 'Edit on GitHub'],
+  'Vista previa': ['Vista previa', 'Preview'],
+  'Aínda non a anunciaches. Cada usuario verá isto unha vez, ao entrar.': [
+    'Aún no la has anunciado. Cada usuario verá esto una vez, al entrar.',
+    'You haven’t announced it yet. Each user will see this once, when they open the app.',
+  ],
+  'Xa está anunciada, pero o texto cambiou en GitHub. Quen xa a viu non a verá outra vez.': [
+    'Ya está anunciada, pero el texto ha cambiado en GitHub. Quien ya la vio no la verá otra vez.',
+    'It’s already announced, but the text changed on GitHub. People who’ve already seen it won’t see it again.',
+  ],
+  'Xa está anunciada con este texto.': ['Ya está anunciada con este texto.', 'It’s already announced with this text.'],
+  'Non ten apartados por idioma: todos verán o mesmo texto.': [
+    'No tiene apartados por idioma: todos verán el mismo texto.',
+    'It has no language sections: everyone will see the same text.',
+  ],
+  'Falta o apartado de: {langs}.': ['Falta el apartado de: {langs}.', 'Missing section for: {langs}.'],
+  'Texto actualizado': ['Texto actualizado', 'Text updated'],
+  'Versión anunciada': ['Versión anunciada', 'Version announced'],
 } as const satisfies Texts;
 
 export const tr = dictionary(texts);

@@ -48,6 +48,7 @@ import {
   userAvatar,
 } from '../../core/lib/ui.ts';
 import { productThumb } from './products.ts';
+import { inviteToProduct } from './product-link.ts';
 import { renderMembers } from './product-members.ts';
 import { loadVpn } from './product-vpn.ts';
 import { tr } from './i18n.ts';
@@ -123,11 +124,14 @@ function renderHeader(): void {
     $<HTMLAnchorElement>('#edit-link').href = `/product/edit?id=${p.id}`;
     $('#archive-btn').hidden = p.archived;
     $('#edit-link').hidden = p.archived;
+    $('#invite-link').hidden = p.archived;
     $('#unarchive-btn').hidden = !p.archived;
     $('#purge-btn').hidden = !p.archived;
   }
   $('#shares-title').textContent = canManage() ? tr('Meses pendentes por persoa') : tr('Os teus meses pendentes');
 }
+
+$('#invite-link').addEventListener('click', () => inviteToProduct(product));
 
 const perMonth = (cents: number): string => tr('{amount}/mes', { amount: formatCents(cents) });
 

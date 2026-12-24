@@ -214,6 +214,25 @@ Un gasto puede llevar una lista de productos que suman el total (`pot_items`), y
 - **Lectura con IA**: el navegador reduce la foto (JPEG, lado ≤ 2000 px) y el Worker la pasa a Gemma 4 en Workers AI. No se guarda nada: el usuario revisa productos, precios y total, y al guardar valen las reglas de siempre. Solo fotos, no PDF.
 - **Límites** (ajustables en `/admin`, por día UTC como la cuota de Cloudflare; 0 = desactivado): 5 lecturas por usuario y 100 en total. Al llegar al total, o si Cloudflare dice que no queda cuota (se recuerda hasta el día siguiente), se avisa de que está desactivada temporalmente por los límites de uso; el gasto se puede escribir a mano. Los fallos de Cloudflare no cuentan.
 
+## 44. Novedades de cada versión
+
+El admin anuncia la última release publicada en GitHub (también las «pre-release») desde `/admin` → Usuarios → «Anunciar versión», con vista previa. El texto solo se cambia en GitHub. No es automático: primero se despliega.
+
+- Al anunciar, el Worker vuelve a leer GitHub, comprueba que es lo que se revisó (si no, 409 `release_changed`) y guarda una copia en `settings` (`release`). El navegador de los usuarios nunca se conecta a GitHub.
+- Cada usuario la ve **una vez**, en un modal al entrar en el inicio, en cualquiera de sus dispositivos (`users.release_seen`). Solo la última anunciada, y solo si su cuenta es anterior al anuncio. En esa visita no se ofrece además activar el push (regla 17).
+- Volver a anunciar la misma etiqueta actualiza el texto sin mostrarlo otra vez.
+- **Idiomas**: apartados `## Galego`, `## Español` y `## English`; lo que haya antes del primero lo ven todos. Si falta el de alguien, ve el inglés o el primero que haya; sin apartados, todo el texto.
+- Markdown básico (títulos, listas sin anidar, negrita, código y enlaces `https`), nunca HTML. Máximo 20 000 caracteres.
+
+## 45. Invitar con un enlace
+
+Quien gestiona un producto, calendario o bote puede crear un enlace (`/convite#TOKEN`, con QR) para quien no tiene cuenta o no sabe su nombre. Uno por destino, para cualquiera que lo tenga, durante **7 días**; crear otro o desactivarlo lo anula.
+
+- Sin sesión se ve quién invita y a qué. Con sesión, abrirlo crea una invitación normal: nadie entra sin aceptar (regla 35). El navegador la recuerda 24 h mientras la persona se registra.
+- **Producto**: el enlace lleva la parte (fija o en %) que pagará cada persona que entre, mientras Σ partes ≤ precio.
+- 409 `link_full` si no cabe nadie más; las invitaciones sin responder ocupan sitio.
+- 404 `link_invalid` si caducó, si quien lo creó ya no gestiona el destino o tiene la cuenta desactivada, o si hay un bloqueo entre ambos (regla 37). «No recibir invitaciones» no impide abrirlo: es la persona quien quiere entrar.
+
 ## Fuera de alcance
 
 - Descartado: pagos parciales manuales (las únicas cantidades parciales salen de las diferencias por cambio de precio y del saldo a favor, regla 31), multimoneda (siempre EUR), pagos reales (Bizum, transferencias), reparto no mensual.

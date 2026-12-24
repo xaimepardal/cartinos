@@ -2,6 +2,11 @@ import type { Texts } from '@colegas/shared';
 import { dictionary } from '../../core/lib/lang.ts';
 
 export const texts = {
+  'Invitar': ['Invitar', 'Invite'],
+  'Que parte pagará cada persoa que entre coa ligazón?': ['¿Qué parte pagará cada persona que entre con el enlace?', 'What share will each person who joins with the link pay?'],
+  'Tipo de parte': ['Tipo de parte', 'Share type'],
+  'Parte ao mes': ['Parte al mes', 'Share per month'],
+  'Cada persoa pagará {amount} ao mes.': ['Cada persona pagará {amount} al mes.', 'Each person will pay {amount} a month.'],
   ' · Débenlle ': [' · Le deben ', ' · Is owed '],
   ' · con saldo a favor': [' · con saldo a favor', ' · with credit'],
   ' · marcouno {user}': [' · lo ha marcado {user}', ' · marked by {user}'],
@@ -278,9 +283,9 @@ export const texts = {
   'Eliminar definitivamente': ['Eliminar definitivamente', 'Delete permanently'],
   'Meses pendentes': ['Meses pendientes', 'Unpaid months'],
   'Invitacións pendentes': ['Invitaciones pendientes', 'Pending invitations'],
-  'Aínda non hai ninguén máis neste produto. Edítao para engadir participantes.': [
-    'Aún no hay nadie más en este producto. Edítalo para añadir participantes.',
-    'There’s no one else in this subscription yet. Edit it to add participants.',
+  'Aínda non hai ninguén máis neste produto. Edítao para engadir participantes ou invítaos cunha ligazón.': [
+    'Todavía no hay nadie más en este producto. Edítalo para añadir participantes o invítalos con un enlace.',
+    'There’s no one else in this subscription yet. Edit it to add members, or invite them with a link.',
   ],
   'Descargar .conf': ['Descargar .conf', 'Download .conf'],
   'Mostrar QR': ['Mostrar QR', 'Show QR code'],

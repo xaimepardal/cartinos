@@ -17,11 +17,14 @@ JSON con prefijo `/api`. Los cuerpos y respuestas están tipados, con sus errore
 | POST | `/me/terms` · `/me/delete` | Acepta las condiciones (regla 37) · elimina la cuenta (regla 34) |
 | GET | `/users?q=` · `/users/:id/avatar` | Búsqueda por nombre exacto (regla 35) · foto, con `ETag` |
 | GET / POST / DELETE | `/invitations`, `/invitations/:id/accept`, `/invitations/:id` | Recibidas / aceptar / rechazar o cancelar (regla 35) |
+| GET / POST / DELETE | `/invite-links?type=&id=` | Enlace para invitar: lo ve, lo crea o lo desactiva quien gestiona (regla 45) |
+| POST | `/invite-links/open` | Abre un enlace, también sin sesión; con ella crea la invitación |
 | GET / POST / DELETE | `/blocks[/:userId]` | Personas bloqueadas (regla 37) |
 | POST | `/reports` | Denuncia (regla 37) |
 | GET / POST | `/notifications?before=` · `/notifications/read` | Historial paginado / marca todas como leídas |
 | GET | `/push/public-key` | Clave pública VAPID |
 | POST / DELETE | `/push/subscriptions` | Alta y baja de un dispositivo (regla 17) |
+| GET / POST | `/release` · `/me/release` | Novedades anunciadas · las marca como vistas (regla 44) |
 | POST | `/usage` | Eventos que solo ve el navegador (regla 41) |
 | GET | `/health` · `/settings/public` | Comprobación de vida · si se admiten cuentas nuevas |
 
@@ -81,6 +84,7 @@ Solo administradores de la app, con prefijo `/admin`.
 | DELETE | `/users/:id/{sessions,passkeys,push,notifications}/:itemId` | Borra una sesión, passkey, dispositivo o aviso |
 | GET | `/usage`, `/users/:id/usage[/events]` | Uso de la app y de una persona (regla 41) |
 | POST | `/messages` | Aviso a una lista o a todos (regla 30) |
+| GET / POST | `/release` | Última release de GitHub / la anuncia (regla 44) |
 | GET / POST | `/reports`, `/reports/:id/resolve` | Denuncias / las resuelve |
 | GET / PATCH | `/settings` | Registro abierto y límites (reglas 21, 39 y 43) |
 | GET / POST / DELETE | `/backups[/:id]`, `/backups/:id/download` · `/restore`, `/backups/restore-upload` | Copias de seguridad (regla 22) |

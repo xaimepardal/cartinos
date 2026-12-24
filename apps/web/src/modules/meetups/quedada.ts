@@ -19,6 +19,7 @@ import { iconSvg } from '../../core/lib/icons.ts';
 import { pendingInviteItem } from '../../core/lib/invitations.ts';
 import { $, api, confirmDialog, h, handleError, loadMe, monthLabel, monthName, shortDay, svg, toast, userAvatar } from '../../core/lib/ui.ts';
 import { cardPeople, renderGroupCards } from '../../core/lib/group-cards.ts';
+import { openInviteLink } from '../../core/lib/invite-link.ts';
 import { allowInvite, closeMembers, setMembersTitle } from '../../core/lib/members.ts';
 import { flagButton, flagPerson, initReports, openReport } from '../../core/lib/moderation.ts';
 import { attachUserSearch } from '../../core/lib/user-search.ts';
@@ -432,6 +433,8 @@ attachUserSearch({
     toast(tr('Invitación enviada a {user}', { user: u.username }));
   }),
 });
+
+$('#invite-link').addEventListener('click', () => openInviteLink({ type: 'calendar', id, name: cal.name }));
 
 // ---- Varios calendarios: o primeiro por defecto, tarxetas e crear ----
 

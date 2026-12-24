@@ -42,6 +42,7 @@ export async function purge(db: Db, now: Date): Promise<number> {
     // Por id, que sigue el orden de llegada: así solo lee lo que borra.
     stmt(db, `DELETE FROM usage_events WHERE id < coalesce((SELECT id FROM usage_events WHERE at >= ? ORDER BY id LIMIT 1), ${Number.MAX_SAFE_INTEGER})`, usageFrom),
     stmt(db, 'DELETE FROM passkey_challenges WHERE expires_at <= ?', now.toISOString()),
+    stmt(db, 'DELETE FROM invite_links WHERE expires_at <= ?', now.toISOString()),
     stmt(db, 'DELETE FROM notifications WHERE read_at IS NOT NULL AND created_at < ?',
       new Date(now.getTime() - READ_NOTIFICATION_MAX_AGE_MS).toISOString()),
     stmt(db, `DELETE FROM notifications WHERE id IN (

@@ -9,6 +9,7 @@ import { nextVersion, toUserPublic, USER_COLS, type UserRow } from './model.ts';
 import { findInvitable } from './invitations.ts';
 import { requireStorage } from './storage.ts';
 import { statsColumns, statsSync } from './stats.ts';
+import { NEW_RELEASE_SQL } from './releases.ts';
 import { forgetUsage } from './usage.ts';
 import { msg } from './i18n.ts';
 
@@ -23,15 +24,15 @@ export function userRoutes(router: Router<Ctx>): void {
     const user = requireUser(ctx);
     const pre = await statsSync(ctx, user.id);
     const [rows] = after(await ctx.db.batch([...pre, stmt(ctx.db,
-      `SELECT u.hidden, u.usage_off, u.locale, u.locale_seen, (SELECT count(*) FROM notifications WHERE user_id = u.id AND read_at IS NULL) AS unread${statsColumns(ctx.modules)}
-       FROM users u WHERE u.id = ?`, user.id)]), pre) as [{ hidden: number; usage_off: number; locale: Lang | null; locale_seen: Lang | null; unread: number }[]];
+      `SELECT u.hidden, u.usage_off, u.locale, u.locale_seen, ${NEW_RELEASE_SQL} AS new_release, (SELECT count(*) FROM notifications WHERE user_id = u.id AND read_at IS NULL) AS unread${statsColumns(ctx.modules)}
+       FROM users u WHERE u.id = ?`, user.id)]), pre) as [{ hidden: number; usage_off: number; locale: Lang | null; locale_seen: Lang | null; new_release: number; unread: number }[]];
     const row = rows[0]!;
     // Los avisos que salen sin él delante (cron, otros usuarios) van en el último idioma de su dispositivo.
     const seen = langOfHeader(ctx.req.headers.get('accept-language'));
     if (row.locale === null && seen !== row.locale_seen) await run(ctx.db, 'UPDATE users SET locale_seen = ? WHERE id = ?', seen, user.id);
     const json: MeResponse = {
       user: toUserPublic(user), unreadNotifications: row.unread, isAdmin: ctx.isAdmin, hasEmail: ctx.hasEmail, termsAccepted: ctx.termsAccepted,
-      hidden: row.hidden === 1, locale: row.locale, usage: row.usage_off === 0, ...Object.assign({}, ...ctx.modules.list.map((m) => m.userStats?.me(row))),
+      hidden: row.hidden === 1, locale: row.locale, usage: row.usage_off === 0, newRelease: row.new_release === 1, ...Object.assign({}, ...ctx.modules.list.map((m) => m.userStats?.me(row))),
     };
     return { json };
   });

@@ -64,7 +64,7 @@ flowchart TD
   B -. avisos generados .-> WU[waitUntil: enviar push]
 ```
 
-Rutas públicas (sin el paso de sesión obligatoria): `/health`, `/auth/*` (salvo `logout-others`), `/settings/public` y `/push/public-key`.
+Rutas públicas (sin el paso de sesión obligatoria): `/health`, `/auth/*` (salvo `logout-others`), `/invite-links/open`, `/settings/public` y `/push/public-key`.
 
 ## 4. Crear o editar un producto
 

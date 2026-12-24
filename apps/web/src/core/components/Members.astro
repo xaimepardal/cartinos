@@ -24,6 +24,11 @@ const { invite = false, card = false } = Astro.props;
       </button>
     )}
   </div>
-  {invite && <div id="add-member-box" class="stack" hidden><UserSearch label="Engadir persoa" /></div>}
+  {invite && (
+    <div id="add-member-box" class="stack" hidden>
+      <button id="invite-link" class="btn btn--tonal btn--block" type="button"><Icon name="qrCode" />Invitar con ligazón ou QR</button>
+      <UserSearch label="Engadir persoa" />
+    </div>
+  )}
   <div id="members-box" class="stack" hidden><slot /></div>
 </div>

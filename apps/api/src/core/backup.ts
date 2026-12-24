@@ -29,7 +29,7 @@ export const BACKUP_VERSION = 1;
 /** Ajustes que no van en la copia ni se tocan al restaurar. */
 export const EPHEMERAL_SETTINGS = ['backups_indexed', ADMIN_MAIL_KEY, AI_OFF_KEY] as const;
 const EPHEMERAL_SQL = EPHEMERAL_SETTINGS.map((k) => `'${k}'`).join(', ');
-const CORE_EPHEMERAL = ['sessions', 'login_codes', 'passkey_challenges', 'usage_events', 'usage_days', 'activity_events', 'ai_usage'];
+const CORE_EPHEMERAL = ['sessions', 'login_codes', 'passkey_challenges', 'usage_events', 'usage_days', 'activity_events', 'ai_usage', 'invite_links'];
 export const notBackedUp = (modules: Registry): string[] => [...modules.list.flatMap((m) => m.ephemeral ?? []), ...CORE_EPHEMERAL];
 /** Ni van en la copia ni se tocan al restaurar: el índice de copias y los totales de uso, que no son de nadie y crecen siempre (regla 41). */
 export const BACKUP_METADATA_TABLES = ['backups', 'usage_totals'] as const;
@@ -49,7 +49,7 @@ const PREFIX = 'backup:';
 
 /** Tablas en orden de inserción (padres antes que hijos); se borran en orden inverso. Columnas BLOB aparte. */
 const CORE_TABLES: TableSpec[] = [
-  { name: 'users', cols: ['id', 'username', 'handle', 'created_at', 'is_admin', 'disabled_at', 'email', 'deleted_at', 'hidden', 'terms_version', 'terms_accepted_at', 'locale', 'locale_seen', 'usage_off'] },
+  { name: 'users', cols: ['id', 'username', 'handle', 'created_at', 'is_admin', 'disabled_at', 'email', 'deleted_at', 'hidden', 'terms_version', 'terms_accepted_at', 'locale', 'locale_seen', 'usage_off', 'release_seen'] },
   { name: 'passkeys', cols: ['id', 'user_id', 'credential_id', 'public_key', 'alg', 'name', 'created_at', 'last_used_at'], blobs: ['public_key'], since: '0013' },
   { name: 'settings', cols: ['key', 'value'], where: `key NOT IN (${EPHEMERAL_SQL})` },
   { name: 'push_subscriptions', cols: ['id', 'user_id', 'endpoint', 'p256dh', 'auth', 'created_at'] },
