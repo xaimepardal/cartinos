@@ -5,7 +5,6 @@ export const texts = {
   'Invitar con ligazón ou QR': ['Invitar con enlace o QR', 'Invite with a link or QR code'],
   'Crear a ligazón': ['Crear el enlace', 'Create link'],
   'Código QR da invitación': ['Código QR de la invitación', 'Invitation QR code'],
-  'Enviar por WhatsApp': ['Enviar por WhatsApp', 'Send on WhatsApp'],
   'Copiar a ligazón': ['Copiar el enlace', 'Copy link'],
   'Invitar a «{name}»': ['Invitar a «{name}»', 'Invite to “{name}”'],
   'Únete a «{name}» en Colegas': ['Únete a «{name}» en Colegas', 'Join “{name}” on Colegas'],

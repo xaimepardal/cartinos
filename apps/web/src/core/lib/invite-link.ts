@@ -27,7 +27,6 @@ let target: Target;
 let url = '';
 
 const query = () => `/invite-links?type=${target.type}&id=${target.id}`;
-const shareText = () => tr('Únete a «{name}» en Colegas', { name: target.name });
 
 function show(link: InviteLink | null): void {
   offerForm.hidden = link !== null;
@@ -41,7 +40,6 @@ function show(link: InviteLink | null): void {
     target.offer?.note(link),
     tr('Quen teña a ligazón pode unirse ata o {date}.', { date: dayMonth(until.getDate(), until.getMonth() + 1) }),
   ].filter(Boolean).join(' ');
-  $<HTMLAnchorElement>('#invite-link-whatsapp').href = `https://wa.me/?text=${encodeURIComponent(`${shareText()}: ${url}`)}`;
 }
 
 const newLink = async (extra: object = {}): Promise<InviteLink | null> =>
@@ -73,12 +71,14 @@ offerForm.addEventListener('submit', async (e) => {
   create.disabled = false;
 });
 
-const canShare = typeof navigator.share === 'function';
-$('#invite-link-share').hidden = !canShare;
-$('#invite-link-whatsapp').hidden = canShare;
+// Sin menú de compartir en el navegador, copiar pasa a ser la acción principal.
+if (typeof navigator.share !== 'function') {
+  $('#invite-link-share').hidden = true;
+  $('#invite-link-copy').classList.replace('btn--tonal', 'btn--filled');
+}
 $('#invite-link-share').addEventListener('click', () => {
   // Cancelar también rechaza la promesa.
-  navigator.share({ text: shareText(), url }).catch(() => {});
+  navigator.share({ text: tr('Únete a «{name}» en Colegas', { name: target.name }), url }).catch(() => {});
 });
 $('#invite-link-copy').addEventListener('click', async () => {
   try {

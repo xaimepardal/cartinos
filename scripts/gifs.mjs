@@ -18,6 +18,7 @@ const only = process.argv.slice(2);
 // Cursor visible con onda al pulsar, sin la barra de Astro dev y sin el modal de avisos push.
 const INIT = () => {
   localStorage.setItem('colegas.pushPrompt', String(Date.now()));
+  navigator.share ??= async () => {}; // Chromium en Linux no lo tiene; en el móvil sí.
   addEventListener('DOMContentLoaded', () => {
     const css = document.createElement('style');
     css.textContent = `astro-dev-toolbar{display:none!important}
