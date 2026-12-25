@@ -21,6 +21,7 @@ Lo que hace el código. Los tests de regresión de la auditoría de 2026-12-10 e
 | Passkeys | Clave privada, solo en el dispositivo | En D1, la clave pública (SPKI). Sin atestación. |
 | `COLEGAS_SECRET` | Secret del Worker | Nunca sale del Worker. Si se filtra junto con la BD, se pueden descifrar las VPN. Si se pierde, hay que volver a subirlas; las cuentas siguen valiendo. Si falta o es incorrecto, la API responde 500 `misconfigured` con un mensaje genérico; el detalle va al log. |
 | `RESEND_API_KEY` | Secret del Worker | Permite enviar emails como el dominio. Créala solo con permiso de envío. |
+| `GITHUB_TOKEN` | Secret del Worker | Solo lee repositorios públicos; créalo sin permisos. |
 | Token de sesión | Cookie `colegas_session` | `HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS, `Max-Age` de 400 días, renovado con el uso. En D1 solo `SHA-256(token)`. |
 | Configuración VPN (`.conf` WireGuard, con la clave privada del cliente), notas y enlaces | D1 (`product_vpns`) y copias | `AES-256-GCM` con una subclave HKDF propia (`colegas/vpn/enc`), formato `iv \| tag \| ct`. Nunca en claro en D1, en las copias ni en logs. Ver abajo. |
 | `VAPID_PRIVATE_KEY` | Secret del Worker | Firma los envíos push. Si cambia, todas las suscripciones dejan de valer. |

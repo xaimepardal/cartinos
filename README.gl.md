@@ -198,7 +198,7 @@ O único que non ve é o ficheiro da VPN.
 
 ### Anunciar unha versión
 
-`/admin` → **Usuarios** → *Anunciar versión* ensina a última [release de GitHub](https://github.com/xaimepardal/colegas-app/releases) tal como se verá. Ao confirmar, cada usuario ve as novidades unha vez, ao entrar. Desprega antes de anunciar.
+`/admin` → **Usuarios** → *Anunciar versión* ensina a última [release de GitHub](https://github.com/xaimepardal/colegas-app/releases) tal como se verá. Ao confirmar, cada usuario ve as novidades unha vez, ao entrar. Desprega antes de anunciar. Se GitHub limita as consultas, configura [`GITHUB_TOKEN`](docs/cloudflare.md#2-configuración).
 
 O texto escríbese na release, cun apartado por idioma (sen apartados, todos ven o mesmo texto):
 

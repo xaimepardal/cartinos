@@ -198,7 +198,7 @@ The only thing the admin can't see is the VPN file.
 
 ### Announce a version
 
-`/admin` → **Users** → *Announce version* shows the latest [GitHub release](https://github.com/xaimepardal/colegas-app/releases) exactly as people will see it. Once you confirm, each user sees what’s new once, when they open the app. Deploy before announcing.
+`/admin` → **Users** → *Announce version* shows the latest [GitHub release](https://github.com/xaimepardal/colegas-app/releases) exactly as people will see it. Once you confirm, each user sees what’s new once, when they open the app. Deploy before announcing. If GitHub limits the requests, set [`GITHUB_TOKEN`](docs/cloudflare.md#2-configuración).
 
 The text is written in the release, with one section per language (without sections, everyone sees the same text):
 

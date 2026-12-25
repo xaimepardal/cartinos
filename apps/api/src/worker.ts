@@ -15,6 +15,7 @@ export interface Env {
   RESEND_API_KEY?: string;
   MAIL_FROM?: string;
   RESEND_API_URL?: string;
+  GITHUB_TOKEN?: string;
   APP_ORIGIN?: string;
   ANDROID_PACKAGE?: string;
   ANDROID_CERT_SHA256?: string;

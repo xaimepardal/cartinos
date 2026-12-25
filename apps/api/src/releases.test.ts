@@ -72,6 +72,14 @@ test('se anuncia la última publicada y cada usuario la ve una vez; quien llega 
   assert.deepEqual([await isNew(ana), await isNew(bob)], [true, true]);
 });
 
+test('con GITHUB_TOKEN se identifica; sin él, no', async () => {
+  publish(release('v1.1.0'));
+  await admin.get('/api/admin/release');
+  env.env.GITHUB_TOKEN = 'abc\n';
+  await admin.get('/api/admin/release');
+  assert.deepEqual(requests.map((r) => r.headers.get('authorization')), [null, 'Bearer abc']);
+});
+
 test('solo se guarda lo que revisó el admin, y solo él puede', async () => {
   publish(release('v1.1.0', 'a'));
   const { version } = (await admin.get('/api/admin/release')).json;
@@ -93,6 +101,8 @@ test('GitHub falla, no hay releases o el texto es enorme', async () => {
   assert.deepEqual(await code(), [502, 'github_failed']);
   github = new Response('{}', { status: 403 });
   assert.deepEqual(await code(), [502, 'github_failed']);
+  github = new Response('{}', { status: 401 });
+  assert.match((await admin.get('/api/admin/release')).json.error.message, /token/);
   publish();
   assert.deepEqual(await code(), [404, 'no_release']);
   publish(release('v1', 'x'.repeat(20_001)));
