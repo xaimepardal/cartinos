@@ -26,15 +26,21 @@ const TIMEOUT_MS = 10_000;
 /** GITHUB_RELEASES_URL solo se usa en local (scripts/dev.ts). */
 export const releaseReader = (env: AppEnv, fetchFn: FetchFn): ReadRelease => async () => {
   let list: GithubRelease[];
+  let status = 0;
   try {
     const res = await fetchFn(new Request(env.GITHUB_RELEASES_URL || RELEASES_URL, {
-      headers: { accept: 'application/vnd.github+json', 'user-agent': 'colegas-app' },
+      headers: {
+        accept: 'application/vnd.github+json', 'user-agent': 'colegas-app',
+        ...(env.GITHUB_TOKEN ? { authorization: `Bearer ${env.GITHUB_TOKEN.trim()}` } : {}),
+      },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     }));
+    status = res.status;
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     list = await res.json() as GithubRelease[];
   } catch (err) {
     console.error('github:', String(err));
+    if (status === 401) throw new HttpError(502, 'github_failed', msg('GitHub rexeitou o token: caducou ou non é válido.'));
     throw new HttpError(502, 'github_failed', msg('GitHub non responde ou limitou as consultas. Téntao de novo nuns minutos.'));
   }
   const last = list.reduce<GithubRelease | null>((a, b) => (a && a.published_at >= b.published_at ? a : b), null);

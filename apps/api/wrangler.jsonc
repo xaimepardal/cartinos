@@ -47,6 +47,7 @@
   // Secrets (local: apps/api/.dev.vars):
   //   COLEGAS_SECRET:   `npx wrangler secret put COLEGAS_SECRET --config apps/api/wrangler.jsonc`
   //   RESEND_API_KEY:   `npx wrangler secret put RESEND_API_KEY --config apps/api/wrangler.jsonc` (sin ella nadie puede entrar con email)
+  //   GITHUB_TOKEN:     `npx wrangler secret put GITHUB_TOKEN --config apps/api/wrangler.jsonc` (opcional, para «Anunciar versión»)
   //   VAPID_PRIVATE_KEY: `npx wrangler secret put VAPID_PRIVATE_KEY --config apps/api/wrangler.jsonc`
   //   VAPID_SUBJECT:     `npx wrangler secret put VAPID_SUBJECT --config apps/api/wrangler.jsonc` (mailto:<email>; secret para no publicar el email)
   //   ANDROID_CERT_SHA256: huellas SHA-256 separadas por comas (clave de subida + firma de Google Play). Sin ella, assetlinks.json da 404.

@@ -36,6 +36,8 @@ export type AppEnv = {
   RESEND_API_KEY?: string;
   MAIL_FROM?: string;
   RESEND_API_URL?: string;
+  /** Token de GitHub para leer las releases (secret, opcional): sin él, el límite es por IP y las de Cloudflare son compartidas. */
+  GITHUB_TOKEN?: string;
   /** Sustituto local de las releases de GitHub (regla 44). */
   GITHUB_RELEASES_URL?: string;
   /** Origen público, para los enlaces de los correos del cron (regla 40). Sin él no se envían. */

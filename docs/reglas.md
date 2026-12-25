@@ -219,6 +219,7 @@ Un gasto puede llevar una lista de productos que suman el total (`pot_items`), y
 El admin anuncia la última release publicada en GitHub (también las «pre-release») desde `/admin` → Usuarios → «Anunciar versión», con vista previa. El texto solo se cambia en GitHub. No es automático: primero se despliega.
 
 - Al anunciar, el Worker vuelve a leer GitHub, comprueba que es lo que se revisó (si no, 409 `release_changed`) y guarda una copia en `settings` (`release`). El navegador de los usuarios nunca se conecta a GitHub.
+- La consulta usa `GITHUB_TOKEN` si está configurado ([cloudflare.md](cloudflare.md#2-configuración)).
 - Cada usuario la ve **una vez**, en un modal al entrar en el inicio, en cualquiera de sus dispositivos (`users.release_seen`). Solo la última anunciada, y solo si su cuenta es anterior al anuncio. En esa visita no se ofrece además activar el push (regla 17).
 - Volver a anunciar la misma etiqueta actualiza el texto sin mostrarlo otra vez.
 - **Idiomas**: apartados `## Galego`, `## Español` y `## English`; lo que haya antes del primero lo ven todos. Si falta el de alguien, ve el inglés o el primero que haya; sin apartados, todo el texto.

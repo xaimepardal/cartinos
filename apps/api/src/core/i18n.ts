@@ -266,6 +266,10 @@ export const texts = {
     'GitHub no responde o ha limitado las consultas. Inténtalo de nuevo en unos minutos.',
     'GitHub isn’t responding or has limited requests. Try again in a few minutes.',
   ],
+  'GitHub rexeitou o token: caducou ou non é válido.': [
+    'GitHub ha rechazado el token: ha caducado o no es válido.',
+    'GitHub rejected the token: it has expired or isn’t valid.',
+  ],
   'Non hai ningunha versión publicada en GitHub.': ['No hay ninguna versión publicada en GitHub.', 'There’s no version published on GitHub.'],
   'O texto da versión supera os {n} caracteres.': ['El texto de la versión supera los {n} caracteres.', 'The version’s text is longer than {n} characters.'],
   'O texto cambiou en GitHub. Revísao antes de anuncialo.': ['El texto ha cambiado en GitHub. Revísalo antes de anunciarlo.', 'The text changed on GitHub. Review it before announcing it.'],
